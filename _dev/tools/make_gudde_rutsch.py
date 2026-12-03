@@ -31,7 +31,7 @@ rep('<meta property="og:url" content="https://andreasbraun.lu/demos/tabletop-tur
 s = s.replace('https://andreasbraun.lu/demos/tabletop-turbo/img/og.jpg', URL + 'img/og-xmas.jpg').replace('img/og.jpg', 'img/og-xmas.jpg')
 rep('<meta name="theme-color" content="#1f1a17">', '<meta name="theme-color" content="#14233a">')
 rep('<h1 class="logo"><span class="l1">Tabletop</span><span class="l2">Turbo</span></h1>',
-    '<h1 class="logo"><span class="l1" data-copy="title.line1">Gudde</span><span class="l2" data-copy="title.line2">Rutsch!</span></h1>\n'
+    '<h1 class="logo"><span class="l1" data-copy="title.line1">Gudde</span> <span class="l2" data-copy="title.line2">Rutsch!</span></h1>\n'
     '    <p class="edition-tag" data-copy="title.tag">The Luxembourg Christmas racer</p>')
 rep('<p class="tagline">Tiny cars, big furniture. Up to four drivers on one keyboard. Fall off the screen and you\'re out.</p>',
     '<p class="tagline" data-copy="title.tagline">Toy cars slide across Luxembourg tables, from Kleeschen to New Year\'s Eve.</p>')
