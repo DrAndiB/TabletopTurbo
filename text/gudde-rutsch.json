@@ -1,0 +1,40 @@
+{
+  "_about": "All menu text of Gudde Rutsch!. Edit the values only. *text* is italic, [text](url) is a link, {name} is filled in by the page. Open the game with #edit at the end of the address to edit in place.",
+  "title.line1": "Gudde",
+  "title.line2": "Rutsch!",
+  "title.tag": "The Luxembourg Christmas racer",
+  "title.tagline": "Toy cars slide across Luxembourg tables, from Kleeschen to New Year's Eve. A new cup opens every Sunday in December.",
+  "title.play": "Play",
+  "title.locked": "The first cup opens on {date}",
+  "title.credit": "Built on [Tabletop Turbo](https://andreasbraun.lu/demos/tabletop-turbo/)",
+  "title.back": "[← Back to the demos on andreasbraun.lu](https://andreasbraun.lu/demos/)",
+  "title.loading": "Laying the Christmas table…",
+
+  "lobby.closed": "Still to open",
+  "lobby.opens": "Opens {date}",
+  "tour.name": "Advent Tour",
+  "tour.blurb": "Every open table, cup after cup",
+
+  "collect.name": "Boxemännercher",
+  "collect.hint": "Pick up the golden Boxemännercher on every table: {found} of {total} found",
+  "collect.all": "All {total} Boxemännercher!",
+  "collect.new": "{n} new",
+
+  "cup.kleeschen.name": "Kleeschen Cup",
+  "cup.kleeschen.blurb": "Saint Nicholas comes on 6 December",
+  "cup.wantermaart.name": "Wantermaart Cup",
+  "cup.wantermaart.blurb": "Christmas markets, ice and lights",
+  "cup.chreschtdag.name": "Chrëschtdag Cup",
+  "cup.chreschtdag.blurb": "Christmas Eve and Christmas Day",
+  "cup.silvester.name": "Silvester Cup",
+  "cup.silvester.blurb": "New Year's Eve: everything slides",
+
+  "table.slippers.name": "Slipper Sprint",
+  "table.slippers.blurb": "Kleeschen came in the night: race round the slippers, his sack and a tin tram in the hall.",
+  "table.moselle-x.name": "Crémant Curves",
+  "table.moselle-x.blurb": "Icing-sugar snow on the Moselle vines, and Kleeschen arrives by boat.",
+  "table.bakery.name": "Boxemännchen Bakery",
+  "table.bakery.blurb": "Race round a giant brioche man on the bakery bench. Mind the rolling pin and the egg wash.",
+  "table.himmelsland.name": "Am Himmelsland",
+  "table.himmelsland.blurb": "Kleeschen's letter office: conveyor belts, a slamming date stamp and leaking ink."
+}

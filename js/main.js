@@ -5,10 +5,25 @@ import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { Game, ordinal } from './game.js';
 import { Hud } from './hud.js';
-import { WORLDS, CUPS, worldById, cupById, cupWorlds } from './worlds/index.js';
+import { WORLDS, CUPS, SHOW_WORLD, worldById, cupById, cupWorlds } from './worlds/index.js';
 import { PLAYER_COLORS } from './util.js';
 import { formatTime, loadBest, loadTrophies, awardTrophy, MEDALS, loadStars } from './records.js';
-import { XMAS, storeKey } from './edition.js';
+import { XMAS, EARLY, setEarly, storeKey } from './edition.js';
+import { setupCopy } from './copy-edit.js';
+
+// Gudde Rutsch!: every menu text comes from text/gudde-rutsch.json and can be edited in the page (add #edit to
+// the address). T(key, vars) reads a text; table and cup names and blurbs are filled into their definitions.
+const COPY = XMAS ? await setupCopy({ url: new URL('../text/gudde-rutsch.json', import.meta.url), demo: 'gudde-rutsch' }) : null;
+const T = (key, vars, fallback = key) => { const s = COPY ? COPY.t(key, vars) : key; return s === key ? fallback : s; };
+function applyCopy() {
+  if (!COPY) return;
+  for (const c of CUPS) {
+    c.name = T(`cup.${c.id}.name`, null, c.name); c.blurb = T(`cup.${c.id}.blurb`, null, c.blurb);
+    if (c.soon) c.soon = T('lobby.opens', { date: c.opensText });
+  }
+  for (const w of WORLDS) { w.name = T(`table.${w.id}.name`, null, w.name); w.blurb = T(`table.${w.id}.blurb`, null, w.blurb); }
+}
+applyCopy();
 
 // career stars as text: three places, filled for the ones won
 const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
@@ -24,14 +39,14 @@ document.documentElement.classList.toggle('in-app', IN_APP);
 const SETTINGS_KEY = storeKey('tabletop-turbo.settings.v1');
 const MODES = ['h2h', 'race', 'tt', 'champ'];
 // championships are raced per cup; the "Grand Tour" visits every table, cup after cup
-const GRAND_TOUR = XMAS ? { id: 'all', name: 'Advent Tour', blurb: 'Every Christmas table, cup after cup', color: '#4a413a' }
+const GRAND_TOUR = XMAS ? { id: 'all', name: T('tour.name'), blurb: T('tour.blurb'), color: '#4a413a' }
   : { id: 'all', name: 'Grand Tour', blurb: 'Every table, cup after cup', color: '#4a413a' };
 const CUP_IDS = [...CUPS.map((c) => c.id), GRAND_TOUR.id];
 
 const defaults = {
-  world: WORLDS[0].id,
+  world: SHOW_WORLD.id,
   mode: 'h2h',
-  cup: CUPS[0].id,
+  cup: (CUPS.find((c) => cupWorlds(c).length) || CUPS[0]).id,
   points: 5,
   laps: 3,
   skill: 'auto', // easy | normal | hard | auto (Matched: pace per table follows the player's results)
@@ -45,6 +60,9 @@ const defaults = {
   slots: [{ type: 'keys' }, { type: 'cpu' }, { type: 'cpu' }, { type: 'cpu' }],
 };
 let settings = loadSettings();
+// a table or cup that is not open (yet, or any more) falls back to the first open one
+if (!WORLDS.some((w) => w.id === settings.world)) settings.world = defaults.world;
+if (settings.cup !== GRAND_TOUR.id && !cupWorlds(cupById(settings.cup)).length) settings.cup = defaults.cup;
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
@@ -278,7 +296,7 @@ function renderLobby() {
   if (soon.length) {
     const box = document.createElement('div');
     box.className = 'cup-group soon-group'; box.style.setProperty('--cc', '#6b5f55');
-    box.innerHTML = `<div class="cup-head"><span class="cup-tag">Coming soon</span><span class="cup-blurb">${soon.map((c) => `<b style="color:${c.color}">${c.name}</b> · ${c.blurb}`).join('<br>')}</span></div>`;
+    box.innerHTML = `<div class="cup-head"><span class="cup-tag">${T('lobby.closed', null, 'Coming soon')}</span><span class="cup-blurb">${soon.map((c) => `<b style="color:${c.color}">${c.name}</b> · ${c.soon}`).join('<br>')}</span></div>`;
     wl.appendChild(box);
   }
   if (champMode) {
@@ -291,7 +309,7 @@ function renderLobby() {
       + (medal ? ` Your best: <span class="medal-word m-${medal}">${MEDAL_NAME[medal]}</span>` : '');
   } else {
     // the tiles only show names: describe the selected table underneath
-    const sel = WORLDS.find((w) => w.id === settings.world) || WORLDS[0];
+    const sel = WORLDS.find((w) => w.id === settings.world) || SHOW_WORLD;
     $('#worlds-h').innerHTML = `1 · Pick a table<span class="star-total">★ ${starTotal()}/${WORLDS.length * 3}</span>`;
     $('#world-blurb').innerHTML = `<b>${sel.name}</b> · ${sel.blurb}`;
   }
@@ -642,7 +660,20 @@ function togglePause() {
 }
 
 // ---------- buttons ----------
-$('#btn-play').onclick = () => { sound.ensure(); sound.click(); showScreen('lobby'); renderLobby(); };
+$('#btn-play').onclick = () => { if (!WORLDS.length) return; sound.ensure(); sound.click(); showScreen('lobby'); renderLobby(); };
+if (XMAS) {
+  // before the first cup opens: nothing to play yet
+  if (!WORLDS.length) { const b = $('#btn-play'); b.disabled = true; b.textContent = T('title.locked', { date: CUPS[0].opensText }); }
+  // early access for Andreas: five quick taps on the logo open (or lock) every cup, then the page reloads
+  let taps = 0, tapT = 0;
+  $('.logo').addEventListener('click', () => {
+    const now = performance.now();
+    taps = now - tapT < 600 ? taps + 1 : 1; tapT = now;
+    if (taps >= 5) { setEarly(!EARLY); location.reload(); }
+  });
+  // texts edited in the page (#edit) show at once
+  COPY.onChange(() => { applyCopy(); GRAND_TOUR.name = T('tour.name'); GRAND_TOUR.blurb = T('tour.blurb'); if (screen === 'lobby') renderLobby(); });
+}
 $('#btn-controls').onclick = () => { sound.click(); showScreen('controls'); renderControls(); };
 $('#btn-controls-back').onclick = () => { sound.click(); input.capture = null; showScreen(prevForControls || 'title'); if (prevForControls === 'lobby') renderLobby(); };
 $('#btn-controls-reset').onclick = () => { input.resetBindings(); renderControls(); };

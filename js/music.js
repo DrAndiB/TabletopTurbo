@@ -416,6 +416,22 @@ export const PIECES = {
       { id: 'drums', play: 'drums', ...DR.chip, gain: 0.22 },
     ],
   },
+  // Gudde Rutsch!'s menu theme: a music-box sleigh ride (glockenspiel over harp, pizzicato bass, sleigh bells)
+  menux: {
+    level: 1.3, bpm: 108, key: 'D', form: 'A B A C',
+    sections: {
+      A: ['D', 'G', 'D', 'A7', 'D', 'G', 'A7', 'D'],
+      B: ['G', 'D', 'Em', 'A7', 'Bm', 'G', 'A7', 'D'],
+      C: ['Bm', 'F#m', 'G', 'D', 'Em', 'D', 'A7', 'D'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'glock', rh: 'folk', range: [69, 88], seed: 2026, send: 0.3, gain: 0.9 },
+      { id: 'harp', play: 'comp', inst: 'harp', r: 'x.x.x.x.x.x.x.x.', arp: 'updown', span: 2, center: 60, gain: 1.0, pan: -0.25, send: 0.3 },
+      { id: 'pad', play: 'comp', inst: 'strings', r: 'x...............', voice: 'full', center: 62, gain: 0.7, send: 0.35 },
+      { id: 'bass', play: 'bass', inst: 'pizz', ...B.march, center: 42, gain: 1.6 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x.o.x.o.x.o.x.o.' }, gain: 0.5, pan: 0.2 },
+    ],
+  },
   breakfast: {
     level: 0.759, bpm: 128, key: 'D', form: 'A B A C',
     sections: {

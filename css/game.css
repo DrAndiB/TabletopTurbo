@@ -452,3 +452,16 @@ html:not(.in-app) .app-only { display: none !important; }
 .cup-card.soon .cup-count { font-size: 9.5px; }
 .soon-group .cup-head { flex-wrap: wrap; row-gap: 4px; }
 .soon-group .cup-blurb { line-height: 1.55; }
+
+/* ---------- Gudde Rutsch! (its own look on top of the Christmas edition rules above) ---------- */
+.xmas #screen-title.active { background: radial-gradient(120% 90% at 50% 0%, rgba(40, 78, 130, .55), rgba(10, 20, 40, .2) 55%, rgba(8, 14, 30, .78)); }
+.xmas .logo { transform: rotate(-4deg); cursor: default; user-select: none; -webkit-user-select: none; }
+.xmas .logo .l1 { color: #fff; -webkit-text-stroke: 3px #14233a; text-shadow: 0 6px 0 #14233a, 0 0 28px rgba(150, 205, 255, .7); font-size: clamp(50px, 9.5vw, 104px); margin-right: .9em; }
+.xmas .logo .l2 { color: #e2233a; -webkit-text-stroke: 4px #14233a; font-style: italic; transform: skewX(-9deg); margin-left: .35em; position: relative;
+  text-shadow: 0 8px 0 #14233a, -14px 4px 0 rgba(255, 255, 255, .22), -30px 7px 0 rgba(255, 255, 255, .1), 0 14px 40px rgba(0, 0, 0, .45); }
+.xmas .edition-tag { background: #14233a; color: #ffd84a; border-color: #fff; box-shadow: 0 4px 0 rgba(0, 0, 0, .35); transform: rotate(-4deg) translateY(-2px); letter-spacing: .06em; }
+.xmas .tagline { max-width: 30em; }
+.xmas .small.credit { opacity: .75; margin-top: 4px; }
+.xmas .small.credit a, .xmas .small.back a { color: inherit; }
+.xmas #btn-play:disabled { opacity: .8; cursor: default; font-size: clamp(15px, 2.4vw, 20px); }
+.ce-root .ce-bar, .ce-root .ce-toast { z-index: 1000; } .ce-root .ce-panel { z-index: 999; } .ce-root .ce-dialog { z-index: 1001; }

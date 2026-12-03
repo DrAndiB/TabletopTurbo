@@ -10,6 +10,7 @@
 import { MusicKit, Player, compileSong, pieceFor, mulberry } from './music.js';
 import { Ambience, CUES, EV, makeNoises } from './ambience.js';
 import { SampleLib, SampledPlayer, SampledAmbience, MENU, prefetch } from './samples.js';
+import { XMAS } from './edition.js';
 
 const LOOKAHEAD = 0.3;
 const MUSIC_LEVEL = 0.084; // race music sits ~8 dB under one engine at full throttle (see _dev/README.md, Audio)
@@ -63,7 +64,7 @@ function makeIR(ctx, sec = 0.8) {
 
 export class Sound {
   constructor() {
-    prefetch(MENU.src); // the menu theme downloads while the title waits for the first click
+    if (!XMAS) prefetch(MENU.src); // the menu theme downloads while the title waits for the first click
     this.ctx = null;
     this.muted = false;
     try { this.muted = localStorage.getItem('tabletop-turbo.muted') === '1'; } catch (e) { /* ignore */ }
@@ -126,7 +127,7 @@ export class Sound {
     this.kit = new MusicKit(ctx, this.revIn);
     this.fxA = { ctx, N: this.N, bus: this.sfx };
     this.lib = new SampleLib(ctx);
-    this.menuLoad = this.lib.load(MENU.src);
+    this.menuLoad = XMAS ? null : this.lib.load(MENU.src);
     if (this.want) this.lib.preload(...this.want);
     this.shapers = new Map();
   }
@@ -401,15 +402,15 @@ export class Sound {
     this.wantMenu = true;
     if (this.menu || this.menuWait || !this.musicOn || !this.ensure()) return;
     this.raceStop(0.4);
-    if (!this.lib.menu() && this.menuLoad) {
+    if (!XMAS && !this.lib.menu() && this.menuLoad) {
       this.menuWait = Promise.race([this.menuLoad, new Promise((r) => setTimeout(r, 1000))]).then(() => {
         this.menuWait = null;
         if (this.wantMenu && !this.race) this.startMusic();
       });
       return;
     }
-    const M = this.lib.menu();
-    this.menu = M ? new SampledPlayer(this.lib, M, this.musicIn) : new Player(this.kit, this.compiled('menu'), this.musicIn);
+    const M = XMAS ? null : this.lib.menu(); // Gudde Rutsch! has its own (synthesised) menu theme
+    this.menu = M ? new SampledPlayer(this.lib, M, this.musicIn) : new Player(this.kit, this.compiled(XMAS ? 'menux' : 'menu'), this.musicIn);
     this.menu.start(this.ctx.currentTime + 0.1);
     this.menuLoad = null;
     this.pump();

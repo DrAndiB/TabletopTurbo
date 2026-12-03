@@ -35,12 +35,9 @@ import dino from './dino.js';
 import castle from './castle.js';
 import pirate from './pirate.js';
 import robot from './robot.js';
-// the Christmas edition (christmas.html)
+// Gudde Rutsch!, the Christmas racer (gudde-rutsch.html), has its own registry
 import { XMAS } from '../edition.js';
-import slippers from './slippers.js';
-import bakery from './bakery.js';
-import moselleX from './moselle-x.js';
-import himmelsland from './himmelsland.js';
+import * as X from './index-xmas.js';
 
 // Cups of four tables, easiest cup first and easiest table first within each cup (Mario Kart style).
 // `level` (1-4) is the difficulty shown in the menu, `color` the cup's accent. Worlds that are not in
@@ -63,18 +60,10 @@ const MAIN_CUPS = [
   { id: 'time', name: 'Time Machine Cup', level: 3, color: '#12b5a0', blurb: 'Dinosaurs, knights, pirates and robots', worlds: ['dino', 'castle', 'pirate', 'robot'] },
 ];
 
-// The Christmas edition: a season of Luxembourg tables, a cup for each stage of it. Cups without tables yet show as
-// "coming soon" (`soon`: when they open).
-const XMAS_CUPS = [
-  { id: 'kleeschen', name: 'Kleeschen Cup', level: 1, color: '#c8283a', blurb: 'Saint Nicholas comes on 6 December', worlds: ['slippers', 'moselle-x', 'bakery', 'himmelsland'] },
-  { id: 'wantermaart', name: 'Wantermaart Cup', level: 2, color: '#1f8a5b', blurb: 'Christmas markets, ice and lights', worlds: [], soon: 'Coming in Advent' },
-  { id: 'chreschtdag', name: 'Chrëschtdag Cup', level: 3, color: '#c9962b', blurb: 'Christmas Eve and Christmas Day', worlds: [], soon: 'Coming for Christmas' },
-  { id: 'guddeRutsch', name: 'Gudde Rutsch Cup', level: 4, color: '#3b4bb8', blurb: 'New Year\'s Eve: a good slide', worlds: [], soon: 'Coming for New Year' },
-];
-export const CUPS = XMAS ? XMAS_CUPS : MAIN_CUPS;
+export const CUPS = XMAS ? X.CUPS : MAIN_CUPS;
 
 // menu order = cup order (also the order of the "Grand Tour" championship)
-const ALL = XMAS ? [slippers, moselleX, bakery, himmelsland] : [
+const ALL = [
   breakfast, garden, gingerbread, toybox,
   desk, bathroom, pool, watertable,
   workshop, boardroom, mars, railway,
@@ -87,8 +76,10 @@ const ALL = XMAS ? [slippers, moselleX, bakery, himmelsland] : [
 ];
 // Worlds still under construction can be listed here: they stay out of the menu but load with ?world=<id>.
 const IN_PROGRESS = new Set([]);
-export const WORLDS = ALL.filter((w) => !IN_PROGRESS.has(w.id));
-export function worldById(id) { return ALL.find((w) => w.id === id) || WORLDS[0]; }
+export const WORLDS = XMAS ? X.WORLDS : ALL.filter((w) => !IN_PROGRESS.has(w.id));
+// a table to show behind the menus even when no cup is open yet
+export const SHOW_WORLD = XMAS ? X.SHOW_WORLD : WORLDS[0];
+export function worldById(id) { return XMAS ? X.worldById(id) : ALL.find((w) => w.id === id) || WORLDS[0]; }
 // the playable tables of a cup, in cup order
 export function cupWorlds(cup) { return cup ? cup.worlds.map((id) => WORLDS.find((w) => w.id === id)).filter(Boolean) : []; }
 export function cupById(id) { return CUPS.find((c) => c.id === id) || null; }
