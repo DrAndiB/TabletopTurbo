@@ -139,7 +139,7 @@ export default {
       for (const [ex, zr] of [[x0, -40], [x1, 7]]) {
         const s = sAt(ex, zr), rz = track.at(sAt(PIN.x, zr)).z;
         const on = (t) => Math.abs(pinZ(t) - rz) < W / 2 + PIN.r + 2;
-        A.haz.push({ s, lo: -W / 2, hi: W / 2, busy: (t) => { for (let k = 0; k <= 3.4; k += 0.4) if (on(t + k)) return true; return false; } });
+        A.haz.push({ s, lo: -W / 2, hi: W / 2, warn: 'Rolling pin', busy: (t) => { for (let k = 0; k <= 3.4; k += 0.4) if (on(t + k)) return true; return false; } });
       }
     }
 

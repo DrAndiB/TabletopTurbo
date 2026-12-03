@@ -10,6 +10,7 @@ import { PLAYER_COLORS } from './util.js';
 import { formatTime, loadBest, loadTrophies, awardTrophy, MEDALS, loadStars } from './records.js';
 import { XMAS, EARLY, setEarly, storeKey } from './edition.js';
 import { setupCopy } from './copy-edit.js';
+import { COLLECT_N, BOXE_SVG, loadCollected, collectedCount } from './collect.js';
 
 // Gudde Rutsch!: every menu text comes from text/gudde-rutsch.json and can be edited in the page (add #edit to
 // the address). T(key, vars) reads a text; table and cup names and blurbs are filled into their definitions.
@@ -28,6 +29,12 @@ applyCopy();
 // career stars as text: three places, filled for the ones won
 const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const starTotal = () => { const s = loadStars(); return WORLDS.reduce((a, w) => a + (s[w.id] || 0), 0); };
+// Gudde Rutsch!: Boxemännercher found on the open tables
+const boxeTotal = () => {
+  if (!XMAS) return '';
+  const all = loadCollected(), n = WORLDS.reduce((a, w) => a + collectedCount(w.id, all), 0), total = WORLDS.length * COLLECT_N;
+  return `<span class="boxe-total" title="${T('collect.hint', { found: n, total }, '')}">${BOXE_SVG}${n}/${total}</span>`;
+};
 const starNote = (st) => (st ? `${starStr(st.n)}${st.improved ? ' new best' : st.best > st.n ? ` (your best: ${starStr(st.best)})` : ''}` : '');
 
 const $ = (s) => document.querySelector(s);
@@ -96,6 +103,7 @@ sound.setMusic(settings.music !== 'off');
 sound.setEffects(settings.sfx !== 'off');
 const hud = new Hud($('#hud'));
 const game = new Game(R, input, sound, hud);
+if (XMAS) game.collectLabels = { one: T('collect.one', null, 'Boxemännchen'), all: T('collect.all', null, 'All {total} Boxemännercher!') };
 const perf = new Perf(R, {
   onScaleChange: () => game.updateParticleScale(),
   onTierChange: (q) => { R.setQuality(q); game.updateParticleScale(); },
@@ -144,6 +152,7 @@ async function ensureWorld(id) {
   await new Promise((r) => setTimeout(r, 30));
   await game.loadWorld(worldById(id), {});
   loadedWorld = id;
+  document.body.classList.toggle('snowing', !!game.def.snow); // Gudde Rutsch!: snow falls over the outdoor tables
   // the card stays up until warmUp() has built the shaders
 }
 
@@ -224,7 +233,9 @@ function worldTile(w, num) {
   const stars = loadStars()[w.id] || 0;
   const starTag = `<span class="wstars${stars ? '' : ' none'}" title="Your best race result here: 3 stars for a win, 2 for second, 1 for third">${starStr(stars)}</span>`;
   const bestTag = best ? `<span class="wbest" title="Your best time-trial lap"><span class="wbl">Best </span>${formatTime(best.t)}</span>` : '';
-  b.innerHTML = `<span class="thumb" style="background-image:url(img/${w.id}.jpg)">${num ? `<span class="wnum">${num}</span>` : ''}${starTag}</span><span class="wname">${w.name}${bestTag}</span><span class="wblurb">${w.blurb}</span>`;
+  const found = XMAS ? collectedCount(w.id) : 0;
+  const boxeTag = XMAS ? `<span class="wboxe${found === COLLECT_N ? ' all' : found ? '' : ' none'}" title="${T('collect.name', null, 'Boxemännercher')}: ${found}/${COLLECT_N}">${BOXE_SVG}${found}/${COLLECT_N}</span>` : '';
+  b.innerHTML = `<span class="thumb" style="background-image:url(img/${w.id}.jpg)">${num ? `<span class="wnum">${num}</span>` : ''}${starTag}${boxeTag}</span><span class="wname">${w.name}${bestTag}</span><span class="wblurb">${w.blurb}</span>`;
   if (champMode) b.setAttribute('aria-disabled', 'true');
   b.title = `${w.name}: ${w.blurb}`;
   b.onclick = () => { if (settings.mode === 'champ') return; sound.click(); settings.world = w.id; saveSettings(); renderLobby(); };
@@ -304,13 +315,13 @@ function renderLobby() {
     const count = champIds(cup.id).length;
     const medal = medalOf(trophies, cup.id);
     const soon = cup.worlds && count < cup.worlds.length ? ' More tables coming soon.' : '';
-    $('#worlds-h').innerHTML = `1 · Pick a cup <span class="sub">top three wins a trophy</span><span class="star-total">★ ${starTotal()}/${WORLDS.length * 3}</span>`;
+    $('#worlds-h').innerHTML = `1 · Pick a cup <span class="sub">top three wins a trophy</span>${boxeTotal()}<span class="star-total">★ ${starTotal()}/${WORLDS.length * 3}</span>`;
     $('#world-blurb').innerHTML = `<b>${cup.name}</b> · ${cup.blurb}. ${count === 1 ? '1 race.' : `${count} races, in this order.`}${soon}`
       + (medal ? ` Your best: <span class="medal-word m-${medal}">${MEDAL_NAME[medal]}</span>` : '');
   } else {
     // the tiles only show names: describe the selected table underneath
     const sel = WORLDS.find((w) => w.id === settings.world) || SHOW_WORLD;
-    $('#worlds-h').innerHTML = `1 · Pick a table<span class="star-total">★ ${starTotal()}/${WORLDS.length * 3}</span>`;
+    $('#worlds-h').innerHTML = `1 · Pick a table${boxeTotal()}<span class="star-total">★ ${starTotal()}/${WORLDS.length * 3}</span>`;
     $('#world-blurb').innerHTML = `<b>${sel.name}</b> · ${sel.blurb}`;
   }
   // players

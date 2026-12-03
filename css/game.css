@@ -465,3 +465,18 @@ html:not(.in-app) .app-only { display: none !important; }
 .xmas .small.credit a, .xmas .small.back a { color: inherit; }
 .xmas #btn-play:disabled { opacity: .8; cursor: default; font-size: clamp(15px, 2.4vw, 20px); }
 .ce-root .ce-bar, .ce-root .ce-toast { z-index: 1000; } .ce-root .ce-panel { z-index: 999; } .ce-root .ce-dialog { z-index: 1001; }
+/* Boxemännercher to collect: in-race counter, tile tag, lobby total */
+.boxe-ico { width: 1.05em; height: 1.05em; vertical-align: -0.17em; margin-right: 3px; fill: #f0b030; stroke: #7a4a12; stroke-width: 1.2; stroke-linejoin: round; }
+#collect { position: absolute; top: 10px; left: calc(10px + env(safe-area-inset-left, 0px)); background: rgba(255, 244, 220, .93); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 3px 0 var(--ink); padding: 2px 11px 2px 8px; color: var(--ink); font-size: 14px; font-weight: 700; }
+#collect b { font-weight: 800; }
+#collect.all { background: var(--yellow); }
+#collect.below-tt { top: 132px; }
+#collect[hidden] { display: none; }
+@media (max-width: 620px) { #collect { top: 52px; font-size: 13px; } #collect.below-tt { top: 132px; } }
+.wboxe { position: absolute; left: 3px; bottom: 3px; padding: 0 6px 0 4px; border-radius: 999px; background: rgba(27, 22, 18, .82); color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; }
+.wboxe.none { color: rgba(255, 255, 255, .6); } .wboxe.none .boxe-ico { fill: rgba(255, 255, 255, .45); stroke: none; }
+.wboxe.all { background: var(--yellow); color: var(--ink); }
+.boxe-total { float: right; margin-left: 6px; font-family: var(--body); font-size: 14px; font-weight: 800; background: var(--ink); color: #fff; border-radius: 999px; padding: 2px 10px 2px 7px; }
+/* snow over the outdoor tables during a race (body.snowing is set per table) */
+.xmas #snowfall { display: none; position: fixed; z-index: 2; opacity: .75; }
+.xmas body.snowing[data-screen="none"] #snowfall, .xmas body.snowing[data-screen="pause"] #snowfall { display: block; }

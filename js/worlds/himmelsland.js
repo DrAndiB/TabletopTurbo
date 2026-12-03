@@ -164,7 +164,7 @@ export default {
       imp.rotation.order = 'YXZ'; imp.rotation.y = -head.angle; imp.rotation.x = -PI / 2;
       A.stamp = { arm, lamp, imp, x: head.x, z: head.z, reach, col: K.box(head.x, head.z, STAMP.wAlong / 2, STAMP.wAcross / 2, head.angle, 0) };
       const sS = sAt(head.x, head.z);
-      A.haz.push({ s: sS, lo: STAMP.lat - STAMP.wAcross / 2, hi: STAMP.lat + STAMP.wAcross / 2, busy: (t) => { const u = stampU(t); return u < 1.25 || u > 5.6; } });
+      A.haz.push({ s: sS, lo: STAMP.lat - STAMP.wAcross / 2, hi: STAMP.lat + STAMP.wAcross / 2, warn: 'Date stamp', busy: (t) => { const u = stampU(t); return u < 1.25 || u > 5.6; } });
       A.stampS = sS;
     }
 

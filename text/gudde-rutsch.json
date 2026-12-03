@@ -16,9 +16,9 @@
   "tour.blurb": "Every open table, cup after cup",
 
   "collect.name": "Boxemännercher",
+  "collect.one": "Boxemännchen",
   "collect.hint": "Pick up the golden Boxemännercher on every table: {found} of {total} found",
   "collect.all": "All {total} Boxemännercher!",
-  "collect.new": "{n} new",
 
   "cup.kleeschen.name": "Kleeschen Cup",
   "cup.kleeschen.blurb": "Saint Nicholas comes on 6 December",

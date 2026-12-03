@@ -39,6 +39,7 @@ rep('<p class="small back"><a href="https://andreasbraun.lu/demos/">← Back to 
     '<p class="small back" data-copy="title.back"><a href="https://andreasbraun.lu/demos/">← Back to the demos on andreasbraun.lu</a></p>\n'
     '    <p class="small credit" data-copy="title.credit">Built on Tabletop Turbo</p>')
 rep('<section id="screen-title" class="screen">', '<section id="screen-title" class="screen">\n  <div class="snow" aria-hidden="true"></div>')
+rep('<div id="hud"', '<div id="snowfall" class="snow" aria-hidden="true"></div>\n<div id="hud"')
 rep('<div id="boot"><div class="boot-car"></div><p>Setting the table…</p></div>', '<div id="boot"><div class="boot-car"></div><p>Laying the Christmas table…</p></div>')
 open(os.path.join(root, 'gudde-rutsch.html'), 'w', encoding='utf-8').write(s)
 print('gudde-rutsch.html written')

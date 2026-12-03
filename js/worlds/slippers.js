@@ -292,7 +292,7 @@ export default {
       K.mover({ type: 'box', hw: TRAM.len / 2, hd: TRAM.wid / 2, h: 7 }, (t) => ({ x: TRAM.x, z: tramZ(t), angle: PI / 2 }));
       const sC = sAt(TRAM.x, 88);
       A.cross = sC;
-      A.haz = [{ s: sC, lo: -W / 2, hi: W / 2, busy: (t) => { const z = tramZ(t); return z > 88 - W / 2 - TRAM.len / 2 - 2 && z < 88 + W / 2 + TRAM.len / 2 + 2; } }];
+      A.haz = [{ s: sC, lo: -W / 2, hi: W / 2, warn: 'Tram crossing', busy: (t) => { const z = tramZ(t); return z > 88 - W / 2 - TRAM.len / 2 - 2 && z < 88 + W / 2 + TRAM.len / 2 + 2; } }];
     }
 
     // ---------------- things to push: clementines, walnuts, gold chocolate coins ----------------

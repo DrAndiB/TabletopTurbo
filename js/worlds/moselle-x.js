@@ -16,6 +16,7 @@ export default {
   name: 'Crémant Curves',
   blurb: 'Icing-sugar snow on the Moselle vines, and Kleeschen arrives by boat.',
   sound: 'moselle',
+  snow: true, // snow falls over this table (a page overlay, see css)
   seed: base.seed + 100,
   lighting: {
     ...base.lighting,
