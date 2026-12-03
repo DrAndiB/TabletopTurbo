@@ -42,6 +42,17 @@ Useful URL parameters: `?world=<id>`, `?quality=low|medium|high`, `?view=top`,
 
 `app/` holds the Android app (Capacitor), built on GitHub by `.github/workflows/android.yml`. See `app/README.md`.
 
+## Editions (the Christmas edition)
+
+`js/edition.js` reads the edition from `<html data-edition="xmas">` (set by `christmas.html`) or `?edition=xmas`
+(handy with the test tools: add `&edition=xmas` to a `tt.py` query). `js/worlds/index.js` then exports the Christmas
+cups and tables instead of the main ones; a cup with `soon` and no tables yet shows as "coming soon". `storeKey()`
+gives the edition its own localStorage entries (settings, best laps, trophies, stars, Matched pace); mute and key
+bindings are shared. `christmas.html` is generated from `index.html`: after changing `index.html`, run
+`python _dev/tools/make_christmas.py`. Christmas props shared by its worlds (Kleeschen, the Housecker, Boxemännchen,
+clementines, presents, fairy lights) are in `js/worlds/xmas-kit.js`. A world can borrow another's music and background
+with `sound: '<id>'` (the winter Crémant Curves, `moselle-x.js`, wraps `moselle.js` and plays its recordings).
+
 ## Adding a world
 
 Read `WORLD_GUIDE.md` (units, camera, kit API, quality bar, performance budget). In short:

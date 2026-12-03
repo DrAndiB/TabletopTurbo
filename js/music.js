@@ -917,6 +917,55 @@ export const PIECES = {
       { id: 'arp2', play: 'comp', inst: 'chipArpSoft', r: '..x...x...x...x.', arp: 'up', span: 1, center: 76, gain: 0.8, pan: 0.35, send: 0.3, layer: 'final' },
     ],
   },
+  // Christmas edition, Kleeschen Cup: a toy-shop march for the morning of 6 December (toy piano, glockenspiel,
+  // pizzicato bass and sleigh bells), a bakery musette waltz (accordion over harp) and an evening swing in the letter
+  // office (vibraphone and electric piano over a walking bass, sleigh bells on the final lap)
+  slippers: {
+    level: 0.918, bpm: 126, key: 'G', form: 'A B A C',
+    sections: {
+      A: ['G', 'D7', 'G', 'C', 'G', 'Em', 'A7', 'D7'],
+      B: ['C', 'G', 'Am', 'D7', 'Em', 'C', 'D7', 'G'],
+      C: ['C', 'D', 'Bm', 'Em', 'C', 'G', 'D7', 'G'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'toypiano', rh: 'march', range: [67, 86], seed: 206, send: 0.25, gain: 1.0 },
+      { id: 'glock', play: 'comp', inst: 'glock', r: '..x...x...x...x.', arp: 'updown', span: 2, center: 76, gain: 0.7, pan: 0.3, send: 0.3 },
+      { id: 'pad', play: 'comp', inst: 'strings', r: 'x...............', voice: 'full', center: 62, gain: 0.8, send: 0.35 },
+      { id: 'bass', play: 'bass', inst: 'pizz', ...B.march, center: 43, gain: 1.8 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x...o...x...o...', bd: 'o.......o.......' }, fill: { sl: 'x.o.x.o.x.o.x.o.' }, gain: 0.6, pan: 0.2 },
+      { id: 'celesta', play: 'double', of: 'lead', inst: 'celesta', oct: 12, gain: 0.7, layer: 'final', pan: -0.3 },
+    ],
+  },
+  bakery: {
+    level: 1.18, bpm: 150, meter: 3, key: 'F', form: 'A B A C',
+    sections: {
+      A: ['F', 'F', 'C7', 'C7', 'C7', 'C7', 'F', 'F'],
+      B: ['Bb', 'Bb', 'F', 'F', 'G7', 'C7', 'F', 'C7'],
+      C: ['Dm', 'Dm', 'A7', 'A7', 'Gm', 'C7', 'F', 'F'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'accordion', rh: 'waltz', range: [62, 79], seed: 311, send: 0.25, gain: 0.85 },
+      { id: 'harp', play: 'comp', inst: 'harp', r: 'x...x...x...', arp: 'up', span: 2, center: 57, gain: 1.2, pan: -0.3, send: 0.3 },
+      { id: 'oom', play: 'comp', inst: 'squeeze', r: '....x...x...', voice: 'triad', center: 60, gain: 0.5, pan: 0.2 },
+      { id: 'bass', play: 'bass', inst: 'pizz', ...B.waltz, center: 41, gain: 1.9 },
+      { id: 'drums', play: 'drums', ...DR.waltz, gain: 0.5 },
+      { id: 'glock', play: 'double', of: 'lead', inst: 'glock', oct: 12, gain: 0.6, layer: 'final', pan: 0.3 },
+    ],
+  },
+  himmelsland: {
+    level: 0.87, bpm: 112, swing: 0.2, key: 'Bb', form: 'A B A B',
+    sections: {
+      A: ['Bbmaj7', 'Gm7', 'Cm7', 'F7', 'Dm7', 'G7', 'Cm7', 'F7'],
+      B: ['Ebmaj7', 'Edim7', 'Bbmaj7', 'G7', 'Cm7', 'F7', 'Bbmaj7', 'F7'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'vibes', rh: 'jazz', range: [65, 82], seed: 412, send: 0.3, gain: 1.0 },
+      { id: 'keys', play: 'comp', inst: 'epiano', r: '..x...x.', voice: 'full', center: 60, strum: 0.02, gain: 0.3, send: 0.3 },
+      { id: 'bass', play: 'bass', inst: 'upright', ...B.walk2, center: 38, gain: 1.4 },
+      { id: 'drums', play: 'drums', ...DR.jazz, gain: 0.5 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x.o.x.o.' }, gain: 0.45, pan: -0.25, layer: 'final' },
+    ],
+  },
 };
 // worlds without a piece of their own (new or renamed worlds) borrow one
 export const pieceFor = (id) => PIECES[id] ? id : 'breakfast';

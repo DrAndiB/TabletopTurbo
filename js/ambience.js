@@ -320,6 +320,12 @@ const AMBIENT = {
   castle: { bed: [{ n: 'pink', f: ['bandpass', 1800, 0.6], g: 0.007, am: [0.11, 0.6] }], ev: [['birds', 4, 10, 2, 0.018], ['coo', 14, 28, 6, 0.012], ['churchbells', 45, 80, 20, 0.018], ['cheer', 22, 45, 10, 0.016]] },
   pirate: { bed: [{ n: 'brown', f: ['lowpass', 620, 0.7], g: 0.065, am: [0.25, 0.6], sweep: [0.15, 190] }, { n: 'white', f: ['bandpass', 2500, 1.2], g: 0.006, am: [0.55, 0.7] }], ev: [['splash', 6, 14, 3, 0.018], ['birds', 7, 16, 4, 0.012], ['creak', 9, 20, 5, 0.02]] },
   robot: { bed: [{ n: 'brown', f: ['lowpass', 280, 0.7], g: 0.04, am: [0.15, 0.4] }, { hum: [55, 110], g: 0.006 }], ev: [['beeps', 5, 12, 2, 0.01], ['radio', 16, 30, 8, 0.012], ['ding', 20, 40, 10, 0.008]] },
+  // Christmas edition: the hall on Kleeschen morning (the house waking, birds outside the door, a wind-up toy, far bells),
+  // a bakery before dawn (oven fan, clinks, the radio, the oven timer), the letter office in the evening (typing,
+  // stamps, a creaking chair, a radio)
+  slippers: { bed: [{ n: 'brown', f: ['lowpass', 320, 0.7], g: 0.035 }], ev: [['birds', 4, 10, 2, 0.016], ['clink', 9, 20, 5, 0.014], ['windup', 12, 24, 6, 0.025], ['churchbells', 45, 80, 20, 0.02]] },
+  bakery: { bed: [{ n: 'brown', f: ['lowpass', 420, 0.7], g: 0.04 }, { hum: [50, 100, 150], g: 0.005 }], ev: [['clink', 4, 10, 2, 0.025], ['radio', 14, 28, 7, 0.012], ['ding', 30, 60, 15, 0.012]] },
+  himmelsland: { bed: [{ n: 'pink', f: ['bandpass', 500, 0.8], g: 0.03, am: [0.21, 0.4] }, { hum: [60], g: 0.003 }], ev: [['typing', 5, 12, 2, 0.025], ['clacks', 7, 16, 3, 0.03], ['creak', 12, 26, 6, 0.015], ['radio', 20, 40, 10, 0.01]] },
 };
 export const ambientFor = (id) => AMBIENT[id] || null;
 

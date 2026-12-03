@@ -31,6 +31,16 @@ up to four players on one keyboard, plus gamepads and computer drivers.
 - **Arcade touches:** adjustable catch-up, slipstream, crashes that shove and spin, turbo starts,
   moving hazards in every world, a mini map, and no shortcuts across the infield.
 
+## Christmas edition
+
+`christmas.html` (https://andreasbraun.lu/demos/tabletop-turbo/christmas.html) is a separate, Luxembourg-themed
+Christmas edition with its own cups, records, trophies and stars: sixteen tables in four cups that follow the season,
+from Kleeschen (6 December) to New Year. Ready so far:
+  - Kleeschen Cup: Slipper Sprint (monster trucks in the hall on Kleeschen morning, a tin tram crossing), Crémant
+    Curves in winter dress (icing-sugar snow, Kleeschen arriving by boat), Boxemännchen Bakery (round a giant raw-dough
+    brioche man, a rolling pin), Am Himmelsland (Kleeschen's letter office: conveyor belts and a date stamp)
+  - coming: Wantermaart Cup, Chrëschtdag Cup, Gudde Rutsch Cup (see `_dev/ROADMAP.md`)
+
 ## Controls
 
 | Player | Gas | Brake / reverse | Steer |

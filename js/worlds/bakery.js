@@ -17,13 +17,13 @@ const TRACK = [
 const W = 15, PI = Math.PI, START = 40;
 const TB = { w: 372, d: 262 };
 // the rolling pin: its axis runs east-west at x = PIN.x, it rolls north-south across the right arm, waiting at each end
-const PIN = { x: 120, zN: -64, zS: 30, len: 44, r: 3.1, period: 21, phase: 1.5 };
+const PIN = { x: 120, zN: -64, zS: 30, len: 36, r: 3.1, period: 23, phase: 1.5 };
 function pinZ(t) {
   const u = mod(t - PIN.phase, PIN.period), d = PIN.zS - PIN.zN;
   if (u < 3) return PIN.zN;
-  if (u < 10.5) return PIN.zN + d * ss(0, 1, (u - 3) / 7.5);
-  if (u < 13.5) return PIN.zS;
-  return PIN.zS - d * ss(0, 1, (u - 13.5) / 7.5);
+  if (u < 11.5) return PIN.zN + d * ss(0, 1, (u - 3) / 8.5);
+  if (u < 14.5) return PIN.zS;
+  return PIN.zS - d * ss(0, 1, (u - 14.5) / 8.5);
 }
 
 let A = null;
@@ -53,7 +53,7 @@ export default {
     hemiSky: 0xf2e4cc, hemiGround: 0x7a5a3a, hemiIntensity: 0.62,
     envIntensity: 0.45, exposure: 1.0, background: 0x231b16, shadowRadius: 2.4,
   },
-  noGrid(track) { return [[track.nearest(PIN.x, -40).s - 24, track.nearest(PIN.x, -40).s + 10], [track.nearest(PIN.x, 7).s - 24, track.nearest(PIN.x, 7).s + 10]]; },
+  noGrid(track) { const a = track.nearest(PIN.x, -40).s, b = track.nearest(PIN.x, 7).s; return [[a - 50, a + 34], [b - 50, b + 34]]; },
 
   async build(K) {
     const { THREE: T, TX, r, track } = K;
@@ -133,9 +133,13 @@ export default {
       const sh = K.contact(PIN.x, PIN.zN, PIN.len / 2 + 10, PIN.r * 1.4, 0.38);
       A.pin = { grp, roll, fl, sh };
       K.mover({ type: 'capsule', r: PIN.r, h: PIN.r * 2.2 }, (t) => { const z = pinZ(t); return { x1: PIN.x - PIN.len / 2 - 10, z1: z, x2: PIN.x + PIN.len / 2 + 10, z2: z }; });
-      for (const zr of [-40, 7]) {
-        const s = sAt(PIN.x, zr), p = track.at(s);
-        A.haz.push({ s, lo: -W / 2, hi: W / 2, busy: (t) => Math.abs(pinZ(t) - p.z) < W / 2 + PIN.r + 2.5 });
+      // the pin sweeps a whole stretch of each arm road at once: computer drivers wait at the start of the stretch
+      // (east-bound above the arm, west-bound below it) while it will be on the road in the next 3.4 s
+      const x0 = PIN.x - PIN.len / 2 - 14, x1 = PIN.x + PIN.len / 2 + 14;
+      for (const [ex, zr] of [[x0, -40], [x1, 7]]) {
+        const s = sAt(ex, zr), rz = track.at(sAt(PIN.x, zr)).z;
+        const on = (t) => Math.abs(pinZ(t) - rz) < W / 2 + PIN.r + 2;
+        A.haz.push({ s, lo: -W / 2, hi: W / 2, busy: (t) => { for (let k = 0; k <= 3.4; k += 0.4) if (on(t + k)) return true; return false; } });
       }
     }
 
@@ -263,7 +267,7 @@ export default {
     // a wooden clunk as the pin starts to roll (cue), and cars queuing for it don't count as stuck
     const u = mod(time - PIN.phase, PIN.period), pu = A.prevU;
     A.prevU = u;
-    if (pu != null && cueOK(game) && ((pu < 2.6 && u >= 2.6) || (pu < 13.1 && u >= 13.1))) game.sound.cue('clank', { x: PIN.x, z: pinZ(time), game });
+    if (pu != null && cueOK(game) && ((pu < 2.6 && u >= 2.6) || (pu < 14.1 && u >= 14.1))) game.sound.cue('clank', { x: PIN.x, z: pinZ(time), game });
     for (const h of A.haz) if (h.busy(time)) for (const e of game.cars) { const d = (((h.s - e.trackS) % game.track.length) + game.track.length) % game.track.length; if (d < 30 && d > 0) e.holdT = 0.25; }
   },
 

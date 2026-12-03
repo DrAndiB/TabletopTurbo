@@ -1724,3 +1724,7 @@ export default {
     }
   },
 };
+
+// for the Christmas edition's winter dress of this table (moselle-x.js): the excursion boat's group, the river line
+export function boatGroup() { return A && A.boat ? A.boat.grp : null; }
+export { riverZ, BRIDGE_X, TB as MOSELLE_TABLE };
