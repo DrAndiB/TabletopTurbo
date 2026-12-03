@@ -9,25 +9,27 @@
 // and an optional `final` layer runs alongside in sync and fades in on the final lap.
 
 export const ENGINES = {
+  // Dec 2026: every loop re-cut away from its old crossfade (it dipped ~2 dB once per loop: a throb at top speed),
+  // its slow pitch wander resampled flat where that measurably helped, and its level ridden flat over 0.2 s
   // Mini Cooper S contact recording (on load, steady ~3600 rpm), pitched by the revs the synth computes:
   // rate = (f / f0) ^ bend, so the top gears don't turn into a chipmunk
-  sports: { src: 'eng/sports.mp3', loop: 2.984036, f0: 117.96, bend: 0.75, gain: 0.47, lp: [1800, 5000, 4000] },
+  sports: { src: 'eng/sports.mp3', loop: 2.609116, f0: 117.96, bend: 0.75, gain: 0.47, lp: [1800, 5000, 4000] },
   // the drift coupé (Drift Cup) has no recording of its own: the same Mini Cooper S loop, at its own revs (audio.js VEH)
-  drifter: { src: 'eng/sports.mp3', loop: 2.984036, f0: 128.2, bend: 0.75, gain: 0.47, lp: [1900, 5200, 4000] },
+  drifter: { src: 'eng/sports.mp3', loop: 2.609116, f0: 128.2, bend: 0.75, gain: 0.47, lp: [1900, 5200, 4000] },
   // the others: f0 = the revs (audio.js VEH) at which the recording plays at its own pitch, set so half speed
   // sounds ~1.2x up, like the sports car; electric motors span more revs, so they bend less
-  formula: { src: 'eng/formula.mp3', loop: 2.966599, f0: 198, bend: 0.75, gain: 0.565, lp: [2200, 6000, 4000] }, // constant fast car engine
-  rally: { src: 'eng/rally.mp3', loop: 3.029161, f0: 154, bend: 0.75, gain: 0.565, lp: [1600, 5000, 4000] }, // race car onboard
+  formula: { src: 'eng/formula.mp3', loop: 2.351905, f0: 198, bend: 0.75, gain: 0.565, lp: [2200, 6000, 4000] }, // constant fast car engine
+  rally: { src: 'eng/rally.mp3', loop: 2.328458, f0: 154, bend: 0.75, gain: 0.565, lp: [1600, 5000, 4000] }, // race car onboard
   // the dune buggy (Pharaoh Cup) has no recording of its own: the rally loop at its lower revs, a little darker
-  buggy: { src: 'eng/rally.mp3', loop: 3.029161, f0: 138, bend: 0.75, gain: 0.565, lp: [1300, 4200, 3600] },
-  truck: { src: 'eng/truck.mp3', loop: 2.971338, f0: 55, bend: 0.7, gain: 0.527, lp: [900, 2600, 2400] }, // old truck working hard
-  monster: { src: 'eng/monster.mp3', loop: 2.995918, f0: 49, bend: 0.7, gain: 0.424, lp: [800, 2400, 2400] }, // V8 hot rod
-  suv: { src: 'eng/suv.mp3', loop: 2.987415, f0: 97, bend: 0.7, gain: 0.352, lp: [1200, 3500, 3000] }, // sedan engine
-  boat: { src: 'eng/boat.mp3', loop: 2.978639, f0: 104, bend: 0.7, gain: 0.487, lp: [1600, 5000, 4000] }, // outboard at speed
-  hover: { src: 'eng/hover.mp3', loop: 2.986667, f0: 62, bend: 0.7, gain: 0.414, lp: [1000, 3000, 3000] }, // air-cushion hovercraft
-  snowmobile: { src: 'eng/snowmobile.mp3', loop: 3.016485, f0: 124, bend: 0.75, gain: 0.487, lp: [1600, 5000, 4000] },
-  rover: { src: 'eng/rover.mp3', loop: 3.010499, f0: 688, bend: 0.5, gain: 0.578, lp: [3000, 5000, 3000] }, // electric motor whine
-  bumper: { src: 'eng/bumper.mp3', loop: 3.012336, f0: 285, bend: 0.6, gain: 0.533, lp: [1500, 3000, 2000] }, // electric motor hum
+  buggy: { src: 'eng/rally.mp3', loop: 2.328458, f0: 138, bend: 0.75, gain: 0.565, lp: [1300, 4200, 3600] },
+  truck: { src: 'eng/truck.mp3', loop: 2.508073, f0: 55, bend: 0.7, gain: 0.527, lp: [900, 2600, 2400] }, // old truck working hard
+  monster: { src: 'eng/monster.mp3', loop: 2.441678, f0: 49, bend: 0.7, gain: 0.424, lp: [800, 2400, 2400] }, // V8 hot rod
+  suv: { src: 'eng/suv.mp3', loop: 2.688027, f0: 97, bend: 0.7, gain: 0.352, lp: [1200, 3500, 3000] }, // sedan engine
+  boat: { src: 'eng/boat.mp3', loop: 2.532766, f0: 104, bend: 0.7, gain: 0.487, lp: [1600, 5000, 4000] }, // outboard at speed
+  hover: { src: 'eng/hover.mp3', loop: 2.631066, f0: 62, bend: 0.7, gain: 0.414, lp: [1000, 3000, 3000] }, // air-cushion hovercraft
+  snowmobile: { src: 'eng/snowmobile.mp3', loop: 2.580181, f0: 124, bend: 0.75, gain: 0.487, lp: [1600, 5000, 4000] },
+  rover: { src: 'eng/rover.mp3', loop: 2.61517, f0: 688, bend: 0.5, gain: 0.578, lp: [3000, 5000, 3000] }, // electric motor whine
+  bumper: { src: 'eng/bumper.mp3', loop: 2.323583, f0: 285, bend: 0.6, gain: 0.533, lp: [1500, 3000, 2000] }, // electric motor hum
 };
 
 // the title and lobby theme (no final layer)

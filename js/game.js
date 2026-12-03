@@ -1107,7 +1107,11 @@ export class Game {
     this.cars.forEach((e, i) => {
       const c = e.car;
       const vis = !e.out && c.state === 'drive';
-      const vol = vis ? (e.human ? 1 : 0.55) * (this.onScreen(c.x, c.y, c.z, 0.3) ? 1 : 0.3) : 0;
+      const vol0 = vis ? (e.human ? 1 : 0.55) * (this.onScreen(c.x, c.y, c.z, 0.3) ? 1 : 0.3) : 0;
+      // a car riding along the edge of the view flicks on and off screen: ease its level (0.25 s), don't pump it
+      const now = this.time, dtA = Math.min(0.1, Math.max(0, now - (e.volT ?? now)));
+      e.volT = now;
+      const vol = e.volS = !vis || e.volS == null ? vol0 : e.volS + (vol0 - e.volS) * (1 - Math.exp(-dtA / 0.25));
       // countdown revs: keyboard gas, or for auto-gas drivers (touch, Easy keys) the turbo-start press
       let rev = c.throttle;
       if (this.state === 'countdown') {
