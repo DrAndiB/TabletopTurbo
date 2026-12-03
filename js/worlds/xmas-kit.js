@@ -131,5 +131,65 @@ export function xmasTools(TM) {
     K.contact(x, z, r * 1.8, r * 1.8, 0.35);
     return { body, flame };
   }
-  return { kleeschen, housecker, boxemann, clementine, walnut, chocKleeschen, present, flag, fairyLights, candle };
+  // a Christmas-market chalet: timber hut w x d with a snowy gable roof, a counter and a warm lit window (front = +z)
+  function chalet(w = 16, d = 11, h = 8, sign = 0xc8283a) {
+    const rl = d * 0.62, parts = [
+      P(G.box(w, h, d), 0x8a5a32, 0, h / 2, 0), P(G.box(w + 0.3, 0.5, d + 0.3), 0x6a4020, 0, h * 0.45, 0),
+      P(G.box(w * 0.7, h * 0.36, 0.4), 0xffd27a, 0, h * 0.62, d / 2 + 0.05), P(G.box(w * 0.8, 0.6, 2.2), 0x6a4020, 0, h * 0.42, d / 2 + 1),
+      P(G.box(w * 0.5, 1.6, 0.3), sign, 0, h + 0.2, d / 2 + 0.4),
+    ];
+    for (const sd of [-1, 1]) {
+      parts.push(P(G.box(w + 2, 0.7, rl), 0x5a3a22, 0, h + rl * 0.26, sd * rl * 0.42, { rx: sd * 0.56 }));
+      parts.push(P(G.box(w + 2.2, 0.8, rl * 0.92), 0xf6fbff, 0, h + rl * 0.26 + 0.55, sd * rl * 0.42, { rx: sd * 0.56 }));
+    }
+    parts.push(P(G.box(w + 2.3, 1.2, 1.6), 0xf6fbff, 0, h + rl * 0.52 + 0.4, 0));
+    return parts;
+  }
+  // a fir tree with snow on its tiers (h tall); bulbs: list of local bulb positions for fairy lights (see firLights)
+  function fir(h = 18, snow = true) {
+    const k = h / 18, parts = [P(G.cyl(0.9 * k, 1.2 * k, 3 * k, 8), 0x5a3a22, 0, 1.5 * k, 0)];
+    [[7, 7.5, 5.5], [5.6, 6.5, 9.5], [4.1, 5.5, 13], [2.6, 4.5, 16]].forEach(([r0, hh, y]) => {
+      parts.push(P(G.cone(r0 * k, hh * k, 12), 0x1f6a3a, 0, y * k, 0));
+      if (snow) parts.push(P(G.cone(r0 * k * 0.72, hh * k * 0.5, 12), 0xf4f9ff, 0, (y + hh * 0.3) * k, 0));
+    });
+    return parts;
+  }
+  // bulbs spiralling round a fir at (x, z): an InstancedMesh with twinkle(time), like fairyLights
+  function firLights(K, x, z, h = 18, n = 46, colors = [0xffd27a, 0xff6a4a, 0x7ad0ff, 0xffe9a8]) {
+    const pts = [];
+    for (let i = 0; i <= n; i++) { const t = i / n, y = (3.5 + 13.5 * t) * (h / 18), rr = (7.2 - 5.6 * t) * (h / 18), a = t * 15; pts.push([x + Math.cos(a) * rr, y, z + Math.sin(a) * rr]); }
+    const L = fairyLights(K, pts, 0.9 * (h / 18), colors);
+    if (L.wire) L.wire.visible = false;
+    const star = K.mesh(new T.OctahedronGeometry(1.5 * (h / 18)), K.std({ color: 0xffe07a, emissive: 0xffc23a, emissiveIntensity: 2.2, roughness: 0.3 }), x, h * 1.06, z, { cast: false });
+    return { ...L, star };
+  }
+  // the Gëlle Fra: the golden lady with her wreath on a tall stone obelisk (about h tall)
+  function gelleFra(h = 30) {
+    const k = h / 30, st = 0xcfc4b0, gold = 0xe8b93a;
+    return [
+      P(G.box(9 * k, 1.2 * k, 9 * k), 0xb8ad9a, 0, 0.6 * k, 0), P(G.box(7 * k, 1.2 * k, 7 * k), st, 0, 1.8 * k, 0), P(G.box(5 * k, 4 * k, 5 * k), st, 0, 4.4 * k, 0),
+      P(G.cyl(1.3 * k, 2.2 * k, 18 * k, 4), st, 0, 15.4 * k, 0, { ry: PI / 4 }), P(G.box(3 * k, 0.8 * k, 3 * k), st, 0, 24.6 * k, 0),
+      P(G.cyl(0.5 * k, 1.1 * k, 3.4 * k, 10), gold, 0, 26.7 * k, 0), P(G.sph(0.62 * k, 8), gold, 0, 28.9 * k, 0),
+      P(G.cap(0.24 * k, 2 * k, 6), gold, 0.9 * k, 28.4 * k, 0, { rz: -0.9 }), P(G.cap(0.24 * k, 2 * k, 6), gold, -0.9 * k, 28.4 * k, 0, { rz: 0.9 }),
+      P(G.tor(1.25 * k, 0.2 * k, TAU, 14), gold, 0, 29.9 * k, 0, { rx: PI / 2 }),
+    ];
+  }
+  // snow lying about a table: flat flakes and soft heaps as two instanced meshes, off the road and where `ok(x, z)` allows
+  function snowfall(K, box, { flakes = 500, heaps = 110, ok = null, y = 0.05, color = 0xfbfdff, margin = 2.4 } = {}) {
+    const r = K.r, fl = [], hp = [], mat = K.std({ color, roughness: 0.95 });
+    for (let i = 0; i < flakes * 3 && fl.length < flakes; i++) { const x = r.range(box[0], box[1]), z = r.range(box[2], box[3]); if (K.offRoad(x, z, margin) && (!ok || ok(x, z))) fl.push({ x, y, z, ry: r() * 6, s: r.range(0.5, 1.4) }); }
+    for (let i = 0; i < heaps * 4 && hp.length < heaps; i++) { const x = r.range(box[0], box[1]), z = r.range(box[2], box[3]); if (K.offRoad(x, z, margin + 1) && (!ok || ok(x, z))) hp.push({ x, y: y - 0.03, z, s: r.range(0.7, 2.0), sy: r.range(0.25, 0.45), ry: r() * 6 }); }
+    K.instances(new T.CircleGeometry(0.9, 7).rotateX(-PI / 2), mat, fl, { cast: false });
+    K.instances(new T.SphereGeometry(1, 14, 6, 0, PI * 2, 0, PI / 2), mat, hp, { cast: false });
+  }
+  // is a disc of radius rad at (x, z) clear of the road and of everything solid? first clear spot of a list, or null
+  function clear(K, x, z, rad = 6) {
+    if (!K.offRoad(x, z, rad)) return false;
+    const ph = K.physics;
+    if (!ph.insideBounds(x, z)) return false;
+    for (const c of ph.colliders) if (ph.circleVsCollider(x, z, rad, c)) return false;
+    return true;
+  }
+  const freeSpot = (K, list, rad = 6) => list.find(([x, z]) => clear(K, x, z, rad)) || null;
+  return { kleeschen, housecker, boxemann, clementine, walnut, chocKleeschen, present, flag, fairyLights, candle, chalet, fir, firLights, gelleFra, snowfall, clear, freeSpot };
 }

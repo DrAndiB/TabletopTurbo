@@ -7,8 +7,12 @@ import slippers from './slippers.js';
 import bakery from './bakery.js';
 import moselleX from './moselle-x.js';
 import himmelsland from './himmelsland.js';
+import wantermaart from './wantermaart.js';
+import kinnekswiss from './kinnekswiss.js';
+import viichten from './viichten.js';
+import barbara from './barbara.js';
 
-const ALL = [slippers, moselleX, bakery, himmelsland];
+const ALL = [slippers, moselleX, bakery, himmelsland, wantermaart, kinnekswiss, viichten, barbara];
 
 const DEFS = [
   { id: 'kleeschen', name: 'Kleeschen Cup', level: 1, color: '#c8283a', blurb: 'Saint Nicholas comes on 6 December', opens: '2026-12-06', worlds: ['slippers', 'moselle-x', 'bakery', 'himmelsland'] },

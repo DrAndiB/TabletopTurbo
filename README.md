@@ -31,15 +31,18 @@ up to four players on one keyboard, plus gamepads and computer drivers.
 - **Arcade touches:** adjustable catch-up, slipstream, crashes that shove and spin, turbo starts,
   moving hazards in every world, a mini map, and no shortcuts across the infield.
 
-## Christmas edition
+## Gudde Rutsch! (the Christmas racer)
 
-`christmas.html` (https://andreasbraun.lu/demos/tabletop-turbo/christmas.html) is a separate, Luxembourg-themed
-Christmas edition with its own cups, records, trophies and stars: sixteen tables in four cups that follow the season,
-from Kleeschen (6 December) to New Year. Ready so far:
-  - Kleeschen Cup: Slipper Sprint (monster trucks in the hall on Kleeschen morning, a tin tram crossing), Crémant
-    Curves in winter dress (icing-sugar snow, Kleeschen arriving by boat), Boxemännchen Bakery (round a giant raw-dough
-    brioche man, a rolling pin), Am Himmelsland (Kleeschen's letter office: conveyor belts and a date stamp)
-  - coming: Wantermaart Cup, Chrëschtdag Cup, Gudde Rutsch Cup (see `_dev/ROADMAP.md`)
+`gudde-rutsch.html` is a game of its own built on this one: **Gudde Rutsch!**, a Luxembourg Christmas racer
+(https://andreasbraun.lu/demos/gudde-rutsch/). Sixteen tables in four cups follow the season; a cup opens each Sunday
+in December (6, 13, 20, 27). It has its own title, menu theme, texts (`text/gudde-rutsch.json`, editable in the page
+with `#edit`), records and trophies, golden Boxemännercher to collect on every table, and early hazard warnings for
+solo drivers.
+  - Kleeschen Cup: Slipper Sprint, Crémant Curves (winter), Boxemännchen Bakery, Am Himmelsland
+  - Wantermaart Cup: Wantermaart Frenzy (the Fouer as the Christmas market), Kinnekswiss on Ice (hovercraft, skaters,
+    an ice machine), Viichten Advent (snowmobiles on an Advent calendar below Vianden castle, doors that drop open),
+    Barbara's Gallery (a Minett mine: ore tubs crossing, a timbered gallery, a blast)
+  - still to build: Chrëschtdag Cup, Silvester Cup (see `_dev/ROADMAP.md`)
 
 ## Controls
 

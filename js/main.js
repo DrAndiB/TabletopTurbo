@@ -851,6 +851,7 @@ function frame(now) {
     const b = game.def.bounds;
     R.placeCamera((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, (b.maxX - b.minX) * 1.08);
     game.updateCamera = () => {};
+    $('#loading').classList.remove('show');
     showScreen('none');
   } else if (params.get('autostart')) {
     if (params.get('p')) params.get('p').split(',').forEach((t, i) => { settings.slots[i] = { type: t }; });

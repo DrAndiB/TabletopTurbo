@@ -418,7 +418,7 @@ export const PIECES = {
   },
   // Gudde Rutsch!'s menu theme: a music-box sleigh ride (glockenspiel over harp, pizzicato bass, sleigh bells)
   menux: {
-    level: 1.3, bpm: 108, key: 'D', form: 'A B A C',
+    level: 1.1, bpm: 108, key: 'D', form: 'A B A C',
     sections: {
       A: ['D', 'G', 'D', 'A7', 'D', 'G', 'A7', 'D'],
       B: ['G', 'D', 'Em', 'A7', 'Bm', 'G', 'A7', 'D'],
@@ -980,6 +980,55 @@ export const PIECES = {
       { id: 'bass', play: 'bass', inst: 'upright', ...B.walk2, center: 38, gain: 1.4 },
       { id: 'drums', play: 'drums', ...DR.jazz, gain: 0.5 },
       { id: 'bells', play: 'drums', pat: { sl: 'x.o.x.o.' }, gain: 0.45, pan: -0.25, layer: 'final' },
+    ],
+  },
+  // Gudde Rutsch!, Wantermaart Cup: a skating tune on celesta for the ice rink, a flute reel over harp for the castle
+  // road, and a miners' brass band marching for Saint Barbara (Wantermaart Frenzy plays the Fouer's recording)
+  kinnekswiss: {
+    level: 0.646, bpm: 116, key: 'A', form: 'A B A C',
+    sections: {
+      A: ['A', 'E', 'F#m', 'D', 'A', 'E', 'D E', 'A'],
+      B: ['D', 'A', 'Bm', 'E', 'F#m', 'D', 'Bm', 'E7'],
+      C: ['F#m', 'C#m', 'D', 'A', 'Bm', 'A', 'E7', 'A'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'celesta', rh: 'pop', range: [69, 88], seed: 521, send: 0.3, gain: 1.0 },
+      { id: 'keys', play: 'comp', inst: 'epiano', r: 'x...x...x...x...', voice: 'full', center: 60, strum: 0.02, gain: 0.3, send: 0.3 },
+      { id: 'pad', play: 'comp', inst: 'strings', r: 'x...............', voice: 'full', center: 64, gain: 0.8, send: 0.35 },
+      { id: 'bass', play: 'bass', inst: 'popBass', ...B.pop8, center: 40, gain: 0.5 },
+      { id: 'drums', play: 'drums', ...DR.lofi, gain: 0.45 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x.o.x.o.x.o.x.o.' }, gain: 0.45, pan: 0.25, layer: 'final' },
+    ],
+  },
+  viichten: {
+    level: 0.861, bpm: 132, key: 'E', scale: 'dorian', form: 'A B A C',
+    sections: {
+      A: ['Em', 'D', 'Em', 'Bm', 'Em', 'D', 'G D', 'Em'],
+      B: ['G', 'D', 'Em', 'Bm', 'G', 'D', 'A', 'B'],
+      C: ['A', 'Em', 'D', 'Em', 'A', 'Em', 'D B', 'Em'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'flute', rh: 'reel', range: [64, 83], seed: 613, send: 0.3, gain: 0.9 },
+      { id: 'harp', play: 'comp', inst: 'harp', r: 'x.x.x.x.x.x.x.x.', arp: 'updown', span: 2, center: 59, gain: 1.0, pan: -0.3, send: 0.3 },
+      { id: 'bass', play: 'bass', inst: 'pizz', ...B.reel, center: 40, gain: 1.4 },
+      { id: 'drums', play: 'drums', ...DR.folk, gain: 0.5 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x...o...x...o...' }, gain: 0.5, pan: 0.2 },
+      { id: 'fiddle', play: 'double', of: 'lead', inst: 'fiddle', oct: 0, gain: 0.5, layer: 'final', pan: 0.3 },
+    ],
+  },
+  barbara: {
+    level: 1.109, bpm: 108, key: 'Bb', form: 'A B A C',
+    sections: {
+      A: ['Bb', 'F7', 'Bb', 'Eb', 'Bb', 'Gm', 'C7', 'F7'],
+      B: ['Eb', 'Bb', 'Cm', 'F7', 'Gm', 'Eb', 'F7', 'Bb'],
+      C: ['Gm', 'D7', 'Gm', 'Cm', 'Eb', 'Bb', 'F7', 'Bb'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'brass', rh: 'march', range: [58, 77], seed: 704, send: 0.25, gain: 0.8 },
+      { id: 'oom', play: 'comp', inst: 'squeeze', r: '..x...x...x...x.', voice: 'triad', center: 62, gain: 0.5, pan: 0.25 },
+      { id: 'bass', play: 'bass', inst: 'tuba', ...B.march, center: 38, gain: 1.0 },
+      { id: 'drums', play: 'drums', ...DR.march, gain: 0.55 },
+      { id: 'glock', play: 'double', of: 'lead', inst: 'glock', oct: 12, gain: 0.5, layer: 'final', pan: -0.3 },
     ],
   },
 };

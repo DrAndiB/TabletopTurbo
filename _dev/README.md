@@ -42,16 +42,26 @@ Useful URL parameters: `?world=<id>`, `?quality=low|medium|high`, `?view=top`,
 
 `app/` holds the Android app (Capacitor), built on GitHub by `.github/workflows/android.yml`. See `app/README.md`.
 
-## Editions (the Christmas edition)
+## Gudde Rutsch! (the second game in this repository)
 
-`js/edition.js` reads the edition from `<html data-edition="xmas">` (set by `christmas.html`) or `?edition=xmas`
-(handy with the test tools: add `&edition=xmas` to a `tt.py` query). `js/worlds/index.js` then exports the Christmas
-cups and tables instead of the main ones; a cup with `soon` and no tables yet shows as "coming soon". `storeKey()`
-gives the edition its own localStorage entries (settings, best laps, trophies, stars, Matched pace); mute and key
-bindings are shared. `christmas.html` is generated from `index.html`: after changing `index.html`, run
-`python _dev/tools/make_christmas.py`. Christmas props shared by its worlds (Kleeschen, the Housecker, Boxemännchen,
-clementines, presents, fairy lights) are in `js/worlds/xmas-kit.js`. A world can borrow another's music and background
-with `sound: '<id>'` (the winter Crémant Curves, `moselle-x.js`, wraps `moselle.js` and plays its recordings).
+`js/edition.js` decides which game the page plays: `<html data-edition="xmas">` (set by `gudde-rutsch.html`) or
+`?edition=xmas` (handy with the test tools: add `&edition=xmas` to a `tt.py` query; `?test=1` also opens every cup).
+- **Tables and cups:** `js/worlds/index-xmas.js` (the main game's `index.js` hands over to it). Each cup has an `opens`
+  date; a closed cup shows "Opens 13 December". Early access: `?early=1` (`?early=0` locks again) or five quick taps
+  on the title logo; it is only a check in the browser.
+- **Texts:** every menu text is in `text/gudde-rutsch.json`; `js/copy-edit.js` (shared with the website's explainers)
+  gives the in-page editor at `#edit`. Table and cup names in the world files are fallbacks.
+- **Collecting:** `js/collect.js` places twelve Boxemännercher along each table and saves what was found.
+- **Hazard warnings:** a world's `aiHazards()` entries with `warn: 'name'` are announced to a solo driver about
+  2.6 s ahead (`Game.warnHazards`).
+- **Snow:** `snow: true` on a world shows the falling-snow overlay during races.
+- **Storage:** `storeKey()` gives it its own localStorage entries (`gudde-rutsch.*`); mute and key bindings are shared.
+- **Build:** `python _dev/tools/make_gudde_rutsch.py` writes `gudde-rutsch.html` from `index.html` (run it after
+  changing `index.html`); with `--dist DIR` it also assembles the standalone game (its page as `index.html`, only its
+  own tables, thumbnails and sounds), which is what the website serves at `/demos/gudde-rutsch/`.
+- Shared Christmas props (Kleeschen, the Housecker, Boxemännchen, chalets, lit firs, the Gëlle Fra, snow) are in
+  `js/worlds/xmas-kit.js`. A world can borrow another's music and background with `sound: '<id>'` (the winter
+  Crémant Curves and Wantermaart Frenzy wrap `moselle.js` and `fouer.js`).
 
 ## Adding a world
 

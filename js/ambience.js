@@ -326,6 +326,10 @@ const AMBIENT = {
   slippers: { bed: [{ n: 'brown', f: ['lowpass', 320, 0.7], g: 0.035 }], ev: [['birds', 4, 10, 2, 0.016], ['clink', 9, 20, 5, 0.014], ['windup', 12, 24, 6, 0.025], ['churchbells', 45, 80, 20, 0.02]] },
   bakery: { bed: [{ n: 'brown', f: ['lowpass', 420, 0.7], g: 0.04 }, { hum: [50, 100, 150], g: 0.005 }], ev: [['clink', 4, 10, 2, 0.025], ['radio', 14, 28, 7, 0.012], ['ding', 30, 60, 15, 0.012]] },
   himmelsland: { bed: [{ n: 'pink', f: ['bandpass', 500, 0.8], g: 0.03, am: [0.21, 0.4] }, { hum: [60], g: 0.003 }], ev: [['typing', 5, 12, 2, 0.025], ['clacks', 7, 16, 3, 0.03], ['creak', 12, 26, 6, 0.015], ['radio', 20, 40, 10, 0.01]] },
+  // Wantermaart Cup: the rink (voices, a far bell), the castle road at night (wind, an owl, the church), the mine (a low rumble, tubs, timber)
+  kinnekswiss: { bed: [{ n: 'pink', f: ['bandpass', 800, 0.7], g: 0.035, am: [0.27, 0.5] }], ev: [['cheer', 12, 26, 6, 0.02], ['ding', 9, 20, 4, 0.01], ['churchbells', 50, 90, 25, 0.016]] },
+  viichten: { bed: [{ n: 'pink', f: ['lowpass', 500, 0.6], g: 0.045, am: [0.13, 0.7] }], ev: [['coo', 12, 26, 6, 0.014], ['churchbells', 40, 70, 15, 0.02], ['creak', 16, 34, 8, 0.01]] },
+  barbara: { bed: [{ n: 'brown', f: ['lowpass', 260, 0.7], g: 0.05, am: [0.17, 0.4] }, { hum: [50, 100], g: 0.005 }], ev: [['clacks', 6, 14, 3, 0.03], ['clink', 7, 16, 4, 0.02], ['creak', 10, 22, 5, 0.018]] },
 };
 export const ambientFor = (id) => AMBIENT[id] || null;
 

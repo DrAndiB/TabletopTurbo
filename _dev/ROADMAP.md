@@ -189,27 +189,32 @@ note on the plan agreed so far. Items 1–9 are fixes and polish; item 10 is new
        puzzle's edge (fall off); a jump between puzzle sections as the Adolphe Bridge; missing pieces are holes,
        loose pieces can be pushed. Formula racer.
 
-## Christmas edition (December 2026)
+## Gudde Rutsch! (December 2026)
 
-A separate page (`christmas.html`) with sixteen Luxembourg-themed tables in four cups that follow the season, easy to
-expert, one Grand Duchy Cup table reused in each cup in winter dress. Andreas liked the whole plan (3 December 2026).
+The Christmas edition became its own game, "Gudde Rutsch!" (`gudde-rutsch.html`, website `/demos/gudde-rutsch/`):
+sixteen Luxembourg tables in four cups that follow the season, easy to expert, one Grand Duchy Cup table reused in
+each cup in winter dress; a cup opens each Sunday (6, 13, 20, 27 December). Andreas's decisions (3 December 2026):
+the name, its own identity apart from Tabletop Turbo, no Advent-calendar menu (too late for this year), collecting
+Boxemännercher as its own mechanic, Christmas vehicles, a drift-oriented final cup, build everything and release
+gradually by date.
 
-1. **Kleeschen Cup** (easy, 6 December), **built**: Slipper Sprint (the hall on Kleeschen morning: slippers, his sack,
-   a tin tram crossing; monster trucks), Crémant Curves in winter dress (Kleeschen arrives by boat, as at Remich),
-   Boxemännchen Bakery (round a giant raw-dough brioche man; a rolling pin, egg wash, flour), Am Himmelsland
-   (Kleeschen's letter office at 1, Spillstrooss: conveyor belts, a date stamp, leaking ink; formula cars).
-2. **Wantermaart Cup** (medium, Advent): Fouer Frenzy as the Wantermaart (its Ferris wheel stands at Place de la
-   Constitution in winter), Kinnekswiss on Ice (the Wanterpark rink as a mirror tray, hovercraft), Viichten Advent
-   (Vianden castle on a giant Advent calendar, doors as trapdoors, the chairlift), Barbara's Gallery (a Minett mine
-   diorama for St Barbara's Day).
-3. **Chrëschtdag Cup** (hard, 24-25 December): Grund Prix with snow, Chrëschtbeemchen Circuit (under the tree, a
-   train round it), Midnight Träipen (the table after Metten: a spitting pan, mash, apple sauce, a Bûche de Noël
-   ramp), Findel Freight (a toy airport, a freighter taxiing across).
-4. **Gudde Rutsch Cup** (expert, New Year's Eve, everything slips): Old Town Jigsaw as the holiday jigsaw, Rout Bréck
-   Rush (Kirchberg's red bridge, the tram, the Pafendall lift), Mëllerdall Icefall (sandstone gorges with black
-   ice), Gudde Rutsch! (the party table at midnight).
-Spares: a Stolzembourg stollen, the Schengen three-border run, a frozen Upper Sûre lake, Gingerbread Village as a
-bonus. Release idea: a cup a Sunday (6, 13, 20, 27 December).
+1. **Kleeschen Cup** (easy, opens 6 December), **built**: Slipper Sprint, Crémant Curves in winter dress,
+   Boxemännchen Bakery, Am Himmelsland.
+2. **Wantermaart Cup** (medium, 13 December), **built**: Wantermaart Frenzy (Fouer as the Christmas market, the
+   Gëlle Fra by the big wheel), Kinnekswiss on Ice (hovercraft; skaters, an ice machine, the lit heart), Viichten
+   Advent (snowmobiles; calendar doors as trapdoors, the chairlift, pop-up castle), Barbara's Gallery (rally cars;
+   ore tubs, a timbered gallery, a blast, Saint Barbara's niche, Belval).
+3. **Chrëschtdag Cup** (hard, 20 December), to build: Grund Prix with snow, Chrëschtbeemchen Circuit (under the tree,
+   a train round it; a wooden toy train as vehicle?), Midnight Träipen (the table after Metten: a spitting pan,
+   mash, apple sauce, a Bûche de Noël ramp), Findel Freight (a toy airport, a freighter taxiing across; a yellow
+   mail van as vehicle?).
+4. **Silvester Cup** (expert, 27 December; all drift: brake-tap slides and boost), to build: Old Town Jigsaw as the
+   holiday jigsaw and Rout Bréck Rush (Kirchberg's red bridge, the tram, the Pafendall lift) with drift cars;
+   Mëllerdall Icefall (sandstone gorges with black ice) and the midnight party table (clock hands sweeping the
+   track, spilled crémant, table rockets) with a new drifting bobsleigh.
+Still open: the Luxembourgish on the props (letter, recipe card, signs, banners) needs a native speaker's eye;
+a present-delivery round was the alternative mechanic; spares: a Stolzembourg stollen, the Schengen three-border
+run, a frozen Upper Sûre lake.
 
 ## Idea bank (not for the next version)
 
