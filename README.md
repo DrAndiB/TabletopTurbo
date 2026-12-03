@@ -42,7 +42,11 @@ solo drivers.
   - Wantermaart Cup: Wantermaart Frenzy (the Fouer as the Christmas market), Kinnekswiss on Ice (hovercraft, skaters,
     an ice machine), Viichten Advent (snowmobiles on an Advent calendar below Vianden castle, doors that drop open),
     Barbara's Gallery (a Minett mine: ore tubs crossing, a timbered gallery, a blast)
-  - still to build: Chrëschtdag Cup, Silvester Cup (see `_dev/ROADMAP.md`)
+  - Chrëschtdag Cup: Grund Prix (in snow, lights on the bridges, black ice), Beemchen Circuit (under the Christmas
+    tree: a wrapping-paper road, a wooden toy train crossing twice), Midnight Träipen (the kitchen after midnight
+    mass: a spitting pan, mash, apple sauce), Findel Freight (the airport at night: freighters landing beside you
+    and taxiing across, jet blast)
+  - still to build: Silvester Cup (see `_dev/ROADMAP.md`)
 
 ## Controls
 

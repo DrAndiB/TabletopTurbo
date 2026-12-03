@@ -472,7 +472,9 @@ html:not(.in-app) .app-only { display: none !important; }
 #collect.all { background: var(--yellow); }
 #collect.below-tt { top: 132px; }
 #collect[hidden] { display: none; }
-@media (max-width: 620px) { #collect { top: 52px; font-size: 13px; } #collect.below-tt { top: 132px; } }
+/* on a phone the driver chips sit top left (sideways) or in two rows under the buttons (upright): keep clear of them */
+@media (orientation: portrait) and (max-width: 600px) { #collect { top: 14px; font-size: 13px; } }
+@media (orientation: landscape) and (max-height: 500px) { #collect { top: 46px; font-size: 13px; } }
 .wboxe { position: absolute; left: 3px; bottom: 3px; padding: 0 6px 0 4px; border-radius: 999px; background: rgba(27, 22, 18, .82); color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; }
 .wboxe.none { color: rgba(255, 255, 255, .6); } .wboxe.none .boxe-ico { fill: rgba(255, 255, 255, .45); stroke: none; }
 .wboxe.all { background: var(--yellow); color: var(--ink); }

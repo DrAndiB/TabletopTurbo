@@ -330,6 +330,9 @@ const AMBIENT = {
   kinnekswiss: { bed: [{ n: 'pink', f: ['bandpass', 800, 0.7], g: 0.035, am: [0.27, 0.5] }], ev: [['cheer', 12, 26, 6, 0.02], ['ding', 9, 20, 4, 0.01], ['churchbells', 50, 90, 25, 0.016]] },
   viichten: { bed: [{ n: 'pink', f: ['lowpass', 500, 0.6], g: 0.045, am: [0.13, 0.7] }], ev: [['coo', 12, 26, 6, 0.014], ['churchbells', 40, 70, 15, 0.02], ['creak', 16, 34, 8, 0.01]] },
   barbara: { bed: [{ n: 'brown', f: ['lowpass', 260, 0.7], g: 0.05, am: [0.17, 0.4] }, { hum: [50, 100], g: 0.005 }], ev: [['clacks', 6, 14, 3, 0.03], ['clink', 7, 16, 4, 0.02], ['creak', 10, 22, 5, 0.018]] },
+  beemchen: { bed: [{ n: 'brown', f: ['lowpass', 320, 0.7], g: 0.03 }, { n: 'crackle', f: ['highpass', 1200, 0.7], g: 0.02 }], ev: [['clacks', 9, 20, 4, 0.02], ['clink', 8, 18, 4, 0.016], ['churchbells', 45, 80, 20, 0.014]] },
+  traipen: { bed: [{ n: 'crackle', f: ['highpass', 2600, 0.7], g: 0.05 }, { hum: [50, 100], g: 0.004 }], ev: [['churchbells', 22, 44, 8, 0.022], ['clink', 9, 20, 5, 0.016], ['creak', 18, 36, 9, 0.01]] },
+  findel: { bed: [{ n: 'pink', f: ['bandpass', 420, 0.6], g: 0.05, am: [0.11, 0.6] }, { hum: [100, 200], g: 0.003 }], ev: [['creak', 20, 40, 10, 0.008], ['clacks', 14, 30, 6, 0.014]] },
 };
 export const ambientFor = (id) => AMBIENT[id] || null;
 

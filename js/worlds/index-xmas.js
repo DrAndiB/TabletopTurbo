@@ -11,8 +11,12 @@ import wantermaart from './wantermaart.js';
 import kinnekswiss from './kinnekswiss.js';
 import viichten from './viichten.js';
 import barbara from './barbara.js';
+import grundX from './grund-x.js';
+import beemchen from './beemchen.js';
+import traipen from './traipen.js';
+import findel from './findel.js';
 
-const ALL = [slippers, moselleX, bakery, himmelsland, wantermaart, kinnekswiss, viichten, barbara];
+const ALL = [slippers, moselleX, bakery, himmelsland, wantermaart, kinnekswiss, viichten, barbara, grundX, beemchen, traipen, findel];
 
 const DEFS = [
   { id: 'kleeschen', name: 'Kleeschen Cup', level: 1, color: '#c8283a', blurb: 'Saint Nicholas comes on 6 December', opens: '2026-12-06', worlds: ['slippers', 'moselle-x', 'bakery', 'himmelsland'] },

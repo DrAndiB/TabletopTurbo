@@ -282,7 +282,8 @@ export class Game {
         const d = (((h.s - e.trackS) % L) + L) % L;
         if (d < 6 || d > sp * 2.6) continue;
         const eta = d / sp;
-        if (h.busy(this.time + eta) || h.busy(this.time + eta * 0.75)) { text = h.warn; break; }
+        const busy = h.warnBusy || h.busy; // a hazard may warn you about more than it makes the computer drivers wait for
+        if (busy(this.time + eta) || busy(this.time + eta * 0.75)) { text = h.warn; break; }
       }
     }
     if (text !== this.hazWarn) { this.hazWarn = text; this.hud.status('hazard', text ? `⚠ ${text}` : null, '#ffd84a'); }

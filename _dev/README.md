@@ -61,7 +61,10 @@ Useful URL parameters: `?world=<id>`, `?quality=low|medium|high`, `?view=top`,
   own tables, thumbnails and sounds), which is what the website serves at `/demos/gudde-rutsch/`.
 - Shared Christmas props (Kleeschen, the Housecker, Boxemännchen, chalets, lit firs, the Gëlle Fra, snow) are in
   `js/worlds/xmas-kit.js`. A world can borrow another's music and background with `sound: '<id>'` (the winter
-  Crémant Curves and Wantermaart Frenzy wrap `moselle.js` and `fouer.js`).
+  Crémant Curves, Wantermaart Frenzy and the snowy Grund Prix wrap `moselle.js`, `fouer.js` and `grund.js`;
+  `grund.js` exports `grundInfo()` with its height field, road and river fields and roofs for the snow).
+- **Hazards:** an entry of `aiHazards()` with `warn: 'text'` is announced to a solo driver about 2.6 s ahead; it can
+  give `warnBusy(t)` when the warning should cover more than the moment the computer drivers wait for (a spool-up).
 
 ## Adding a world
 

@@ -204,10 +204,13 @@ gradually by date.
    Gëlle Fra by the big wheel), Kinnekswiss on Ice (hovercraft; skaters, an ice machine, the lit heart), Viichten
    Advent (snowmobiles; calendar doors as trapdoors, the chairlift, pop-up castle), Barbara's Gallery (rally cars;
    ore tubs, a timbered gallery, a blast, Saint Barbara's niche, Belval).
-3. **Chrëschtdag Cup** (hard, 20 December), to build: Grund Prix with snow, Chrëschtbeemchen Circuit (under the tree,
-   a train round it; a wooden toy train as vehicle?), Midnight Träipen (the table after Metten: a spitting pan,
-   mash, apple sauce, a Bûche de Noël ramp), Findel Freight (a toy airport, a freighter taxiing across; a yellow
-   mail van as vehicle?).
+3. **Chrëschtdag Cup** (hard, 20 December), **built**: Grund Prix in snow (a snow sheet over the terrain, snow on
+   every roof, fairy lights on the bridges and across the Rives, black ice), Beemchen Circuit (buggies under the
+   Christmas tree; a wooden toy train crosses the wrapping-paper road twice, baubles, tinsel, the crib), Midnight
+   Träipen (SUVs on a tea towel in the kitchen after Metten; the pan spits, mash, apple sauce, a Bûche de Noël
+   ramp, the Advent wreath), Findel Freight (lorries at night; a freighter lands in the lane beside the road and
+   taxis across to its hangar, jet blast from a second one, de-icing fluid). Still with stock vehicles: a wooden
+   toy train and a yellow mail van were the ideas for skins.
 4. **Silvester Cup** (expert, 27 December; all drift: brake-tap slides and boost), to build: Old Town Jigsaw as the
    holiday jigsaw and Rout Bréck Rush (Kirchberg's red bridge, the tram, the Pafendall lift) with drift cars;
    Mëllerdall Icefall (sandstone gorges with black ice) and the midnight party table (clock hands sweeping the
