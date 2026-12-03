@@ -8,6 +8,7 @@ import { Hud } from './hud.js';
 import { WORLDS, CUPS, worldById, cupById, cupWorlds } from './worlds/index.js';
 import { PLAYER_COLORS } from './util.js';
 import { formatTime, loadBest, loadTrophies, awardTrophy, MEDALS, loadStars } from './records.js';
+import { XMAS, storeKey } from './edition.js';
 
 // career stars as text: three places, filled for the ones won
 const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
@@ -20,10 +21,11 @@ const params = new URLSearchParams(location.search);
 // button drives the menus (see window.__ttBack below).
 const IN_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 document.documentElement.classList.toggle('in-app', IN_APP);
-const SETTINGS_KEY = 'tabletop-turbo.settings.v1';
+const SETTINGS_KEY = storeKey('tabletop-turbo.settings.v1');
 const MODES = ['h2h', 'race', 'tt', 'champ'];
 // championships are raced per cup; the "Grand Tour" visits every table, cup after cup
-const GRAND_TOUR = { id: 'all', name: 'Grand Tour', blurb: 'Every table, cup after cup', color: '#4a413a' };
+const GRAND_TOUR = XMAS ? { id: 'all', name: 'Advent Tour', blurb: 'Every Christmas table, cup after cup', color: '#4a413a' }
+  : { id: 'all', name: 'Grand Tour', blurb: 'Every table, cup after cup', color: '#4a413a' };
 const CUP_IDS = [...CUPS.map((c) => c.id), GRAND_TOUR.id];
 
 const defaults = {
@@ -223,6 +225,14 @@ function renderLobby() {
   if (champMode) {
     for (const cup of [...CUPS, GRAND_TOUR]) {
       const count = cup === GRAND_TOUR ? WORLDS.length : cupWorlds(cup).length;
+      if (!count && cup.soon) {
+        const b = document.createElement('button');
+        b.className = 'cup-card soon'; b.disabled = true; b.style.setProperty('--cc', cup.color);
+        b.innerHTML = `${trophySvg(null, cup.color)}<span class="cup-name">${cup.name}</span><span class="cup-count">${cup.soon}</span>`;
+        b.title = `${cup.name}: ${cup.blurb}. ${cup.soon}.`;
+        cl.appendChild(b);
+        continue;
+      }
       if (!count) continue;
       const medal = medalOf(trophies, cup.id);
       const b = document.createElement('button');
@@ -262,6 +272,13 @@ function renderLobby() {
     row.className = 'cup-row';
     for (const w of g.worlds) row.appendChild(worldTile(w, champMode ? ++n : 0));
     box.appendChild(row);
+    wl.appendChild(box);
+  }
+  const soon = !champMode ? CUPS.filter((c) => c.soon && !cupWorlds(c).length) : [];
+  if (soon.length) {
+    const box = document.createElement('div');
+    box.className = 'cup-group soon-group'; box.style.setProperty('--cc', '#6b5f55');
+    box.innerHTML = `<div class="cup-head"><span class="cup-tag">Coming soon</span><span class="cup-blurb">${soon.map((c) => `<b style="color:${c.color}">${c.name}</b> · ${c.blurb}`).join('<br>')}</span></div>`;
     wl.appendChild(box);
   }
   if (champMode) {

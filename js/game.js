@@ -88,7 +88,7 @@ export class Game {
   async loadWorld(def, settings = {}) {
     this.unloadWorld();
     this.def = def;
-    const sounds = this.sound.preload(def.id, def.vehicle || 'sports'); // recordings load while the world builds
+    const sounds = this.sound.preload(def.sound || def.id, def.vehicle || 'sports'); // recordings load while the world builds
     const track = new Track(def.track.points, { width: def.track.width ?? 14 });
     this.track = track;
     const physics = new PhysicsWorld(track, {
@@ -170,7 +170,7 @@ export class Game {
       return ent;
     });
     this.sound.createEngines(this.cars.length, vtype);
-    this.sound.prepareRace(this.def.id);
+    this.sound.prepareRace(this.def.sound || this.def.id);
     this.round = 0;
     this.raceTime = 0;
     this.finishOrder = [];

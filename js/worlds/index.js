@@ -35,12 +35,18 @@ import dino from './dino.js';
 import castle from './castle.js';
 import pirate from './pirate.js';
 import robot from './robot.js';
+// the Christmas edition (christmas.html)
+import { XMAS } from '../edition.js';
+import slippers from './slippers.js';
+import bakery from './bakery.js';
+import moselleX from './moselle-x.js';
+import himmelsland from './himmelsland.js';
 
 // Cups of four tables, easiest cup first and easiest table first within each cup (Mario Kart style).
 // `level` (1-4) is the difficulty shown in the menu, `color` the cup's accent. Worlds that are not in
 // WORLDS (still under construction) are skipped wherever cups are used, so a cup simply shows fewer
 // tables until they are done.
-export const CUPS = [
+const MAIN_CUPS = [
   { id: 'crumb', name: 'Crumb Cup', level: 1, color: '#2fae5a', blurb: 'Easy rides for warming up', worlds: ['breakfast', 'garden', 'gingerbread', 'toybox'] },
   { id: 'doodle', name: 'Doodle Cup', level: 2, color: '#2f6fe0', blurb: 'Slippery and splashy', worlds: ['desk', 'bathroom', 'pool', 'watertable'] },
   { id: 'turbo', name: 'Turbo Cup', level: 3, color: '#f07b1d', blurb: 'Jumps, trains and tight bends', worlds: ['workshop', 'boardroom', 'mars', 'railway'] },
@@ -57,8 +63,18 @@ export const CUPS = [
   { id: 'time', name: 'Time Machine Cup', level: 3, color: '#12b5a0', blurb: 'Dinosaurs, knights, pirates and robots', worlds: ['dino', 'castle', 'pirate', 'robot'] },
 ];
 
+// The Christmas edition: a season of Luxembourg tables, a cup for each stage of it. Cups without tables yet show as
+// "coming soon" (`soon`: when they open).
+const XMAS_CUPS = [
+  { id: 'kleeschen', name: 'Kleeschen Cup', level: 1, color: '#c8283a', blurb: 'Saint Nicholas comes on 6 December', worlds: ['slippers', 'moselle-x', 'bakery', 'himmelsland'] },
+  { id: 'wantermaart', name: 'Wantermaart Cup', level: 2, color: '#1f8a5b', blurb: 'Christmas markets, ice and lights', worlds: [], soon: 'Coming in Advent' },
+  { id: 'chreschtdag', name: 'Chrëschtdag Cup', level: 3, color: '#c9962b', blurb: 'Christmas Eve and Christmas Day', worlds: [], soon: 'Coming for Christmas' },
+  { id: 'guddeRutsch', name: 'Gudde Rutsch Cup', level: 4, color: '#3b4bb8', blurb: 'New Year\'s Eve: a good slide', worlds: [], soon: 'Coming for New Year' },
+];
+export const CUPS = XMAS ? XMAS_CUPS : MAIN_CUPS;
+
 // menu order = cup order (also the order of the "Grand Tour" championship)
-const ALL = [
+const ALL = XMAS ? [slippers, moselleX, bakery, himmelsland] : [
   breakfast, garden, gingerbread, toybox,
   desk, bathroom, pool, watertable,
   workshop, boardroom, mars, railway,

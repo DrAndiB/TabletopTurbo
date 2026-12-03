@@ -429,3 +429,26 @@ html:not(.in-app) .app-only { display: none !important; }
 .wstars.none { color: rgba(255, 255, 255, .55); }
 .star-total { float: right; font-family: var(--body); font-size: 14px; font-weight: 800; background: var(--ink); color: var(--yellow); border-radius: 999px; padding: 2px 10px; }
 .star-line { text-align: center; font-weight: 800; font-size: 18px; margin: 6px 0 0; color: var(--ink); letter-spacing: 1px; }
+
+/* ---------- Christmas edition (christmas.html: <html data-edition="xmas" class="xmas">) ---------- */
+.snow { display: none; }
+.xmas .snow { display: block; position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.xmas .snow::before, .xmas .snow::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -100%; height: 200%;
+  background-image:
+    radial-gradient(2.4px 2.4px at 18px 24px, #fff 60%, transparent 62%), radial-gradient(1.8px 1.8px at 92px 60px, #fff 60%, transparent 62%),
+    radial-gradient(3px 3px at 150px 120px, #fff 60%, transparent 62%), radial-gradient(2px 2px at 60px 170px, #fff 60%, transparent 62%),
+    radial-gradient(2.6px 2.6px at 200px 200px, #fff 60%, transparent 62%), radial-gradient(1.6px 1.6px at 120px 10px, #fff 60%, transparent 62%);
+  background-size: 230px 230px; opacity: .8; animation: tt-snow 22s linear infinite;
+}
+.xmas .snow::after { background-size: 340px 340px; opacity: .55; animation-duration: 34s; filter: blur(.6px); }
+@keyframes tt-snow { from { transform: translateY(0); } to { transform: translateY(50%); } }
+@media (prefers-reduced-motion: reduce) { .xmas .snow::before, .xmas .snow::after { animation: none; } }
+.xmas #screen-title .title-wrap { position: relative; z-index: 1; }
+.xmas #screen-title.active { background: linear-gradient(180deg, rgba(14, 24, 40, .62), rgba(14, 24, 40, .12) 45%, rgba(14, 24, 40, .7)); }
+.edition-tag { display: inline-block; margin: 2px 0 0; padding: 5px 18px 4px; font-family: var(--display); font-size: clamp(17px, 2.6vw, 26px); letter-spacing: .04em; text-transform: uppercase; color: #fff; background: #c8283a; border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 4px 0 var(--ink); transform: rotate(-3deg) translateY(-6px); }
+.edition-tag span { color: #ffd84a; }
+.cup-card.soon { opacity: .55; filter: grayscale(.35); cursor: default; box-shadow: none; }
+.cup-card.soon .cup-count { font-size: 9.5px; }
+.soon-group .cup-head { flex-wrap: wrap; row-gap: 4px; }
+.soon-group .cup-blurb { line-height: 1.55; }

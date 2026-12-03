@@ -1,0 +1,135 @@
+// Shared props for the Christmas edition (christmas.html): Kleeschen and the Housecker, Boxemännchen, clementines and
+// walnuts, foil chocolates, presents, fairy lights. Built from the Time Machine kit's painted parts (tmTools), so each
+// returns a list of parts to merge with toy() or geoOf(); sizes are real-world centimetres (1 unit = 1 cm).
+const PI = Math.PI, TAU = PI * 2;
+
+export const LUX = { red: 0xed2939, white: 0xffffff, blue: 0x00a1de };
+export const XCOL = { robe: 0xb8162b, robeDark: 0x8e0f20, gold: 0xe8b93a, skin: 0xf1c7a4, beard: 0xf7f4ee, alb: 0xf3efe6, brioche: 0xc98a3c, briocheTop: 0x9a5b22, raisin: 0x2a1610, pearl: 0xfbf7ee };
+
+export function xmasTools(TM) {
+  const { G, P, T } = TM;
+
+  // Kleeschen (Saint Nicholas): red cope over a white alb, white beard, a red mitre with gold bands and a gold
+  // crosier in his left hand. Stands at the origin facing +x, about h tall.
+  function kleeschen(h = 6, { staff = true } = {}) {
+    const k = h / 6, c = XCOL, parts = [];
+    parts.push(P(G.cyl(0.95 * k, 1.35 * k, 3.4 * k, 14), c.alb, 0, 1.7 * k, 0));                       // alb
+    parts.push(P(G.cyl(1.0 * k, 1.55 * k, 3.1 * k, 14, true), c.robe, -0.12 * k, 1.85 * k, 0));        // cope
+    parts.push(P(G.box(0.12 * k, 3.0 * k, 0.5 * k), c.gold, 1.02 * k, 1.85 * k, 0, { rz: -0.1 }));      // orphrey down the front
+    parts.push(P(G.cyl(1.04 * k, 1.04 * k, 0.32 * k, 14), c.gold, -0.06 * k, 3.25 * k, 0));             // collar
+    parts.push(P(G.sph(0.72 * k, 12), c.skin, 0.1 * k, 4.0 * k, 0));                                   // face
+    parts.push(P(G.cone(0.78 * k, 1.5 * k, 10), c.beard, 0.42 * k, 3.35 * k, 0, { rz: PI }));            // beard
+    parts.push(P(G.sph(0.5 * k, 8), c.beard, 0.55 * k, 3.75 * k, 0, { sy: 0.55, sx: 0.7 }));             // moustache
+    parts.push(P(G.sph(0.12 * k, 5), 0x2a1a12, 0.68 * k, 4.18 * k, 0.24 * k), P(G.sph(0.12 * k, 5), 0x2a1a12, 0.68 * k, 4.18 * k, -0.24 * k));
+    // mitre: two tall points, front and back, with a gold band round and up the middle
+    parts.push(P(G.cone(0.74 * k, 1.9 * k, 4), c.robe, 0.1 * k, 5.3 * k, 0, { ry: PI / 4, sz: 0.62 }));
+    parts.push(P(G.cyl(0.74 * k, 0.76 * k, 0.26 * k, 12), c.gold, 0.1 * k, 4.5 * k, 0));
+    parts.push(P(G.box(0.1 * k, 1.5 * k, 0.16 * k), c.gold, 0.56 * k, 5.15 * k, 0, { rz: 0.28 }));
+    parts.push(P(G.box(0.1 * k, 0.16 * k, 0.6 * k), c.gold, 0.44 * k, 5.45 * k, 0, { rz: 0.28 }));
+    // hands
+    parts.push(P(G.sph(0.3 * k, 6), c.skin, 0.6 * k, 2.5 * k, -1.05 * k), P(G.sph(0.3 * k, 6), c.skin, 0.9 * k, 2.6 * k, 0.75 * k));
+    if (staff) {
+      parts.push(P(G.cyl(0.11 * k, 0.11 * k, 6.2 * k, 6), c.gold, 0.6 * k, 3.0 * k, -1.08 * k));
+      parts.push(P(G.tor(0.55 * k, 0.12 * k, PI * 1.5, 12), c.gold, 0.6 * k, 6.4 * k, -1.08 * k + 0.55 * k, { ry: PI / 2 }));
+    }
+    return parts;
+  }
+  // the Housecker: Kleeschen's dark companion, a brown hooded robe and a bundle of twigs (for naughty children)
+  function housecker(h = 6) {
+    const k = h / 6, parts = [];
+    parts.push(P(G.cyl(0.9 * k, 1.45 * k, 4.0 * k, 12), 0x3b2a1e, 0, 2.0 * k, 0));
+    parts.push(P(G.sph(0.95 * k, 10), 0x2e2017, 0, 4.25 * k, 0, { sy: 1.15 }));
+    parts.push(P(G.sph(0.6 * k, 8), 0x5a3a28, 0.45 * k, 4.15 * k, 0, { sx: 0.6 }));
+    parts.push(P(G.sph(0.14 * k, 5), 0xf2e8d8, 0.8 * k, 4.3 * k, 0.22 * k), P(G.sph(0.14 * k, 5), 0xf2e8d8, 0.8 * k, 4.3 * k, -0.22 * k));
+    parts.push(P(G.cyl(0.95 * k, 0.95 * k, 0.25 * k, 12), 0x1d140e, 0, 2.6 * k, 0));
+    for (let i = 0; i < 7; i++) parts.push(P(G.cyl(0.05 * k, 0.08 * k, 4.6 * k, 4), 0x5b4026, 0.9 * k, 3.0 * k, (0.75 + (i - 3) * 0.08) * k, { rz: -0.35 + (i % 3) * 0.12, rx: (i - 3) * 0.05 }));
+    parts.push(P(G.cyl(0.24 * k, 0.24 * k, 0.3 * k, 8), 0x8a6a3a, 0.62 * k, 2.3 * k, 0.75 * k, { rz: -0.35 }));
+    return parts;
+  }
+  // a Boxemännchen: the glazed brioche man of Saint Nicholas' Day, lying on its back, head towards +x, ~len long
+  function boxemann(len = 15, { raisins = true, sugar = true, glaze = XCOL.brioche } = {}) {
+    const k = len / 15, top = XCOL.briocheTop, parts = [];
+    parts.push(P(G.sph(2.6 * k, 12), glaze, 5.0 * k, 1.1 * k, 0, { sy: 0.52 }));                     // head
+    parts.push(P(G.cap(2.4 * k, 3.4 * k, 10), glaze, 0.4 * k, 1.25 * k, 0, { rz: PI / 2, sy: 0.55 * 1, sx: 1 }));
+    parts.push(P(G.sph(2.5 * k, 12), top, 0.4 * k, 1.75 * k, 0, { sx: 1.55, sy: 0.3, sz: 0.98 }));    // browned back
+    for (const s of [-1, 1]) {
+      parts.push(P(G.cap(0.95 * k, 3.6 * k, 8), glaze, 1.8 * k, 1.0 * k, s * 3.2 * k, { rx: PI / 2 - s * 0.55, sy: 0.6 }));  // arms
+      parts.push(P(G.cap(1.15 * k, 4.4 * k, 8), glaze, -4.0 * k, 1.0 * k, s * 1.55 * k, { rz: PI / 2, ry: s * 0.18, sy: 0.62 })); // legs
+    }
+    if (raisins) {
+      parts.push(P(G.sph(0.32 * k, 6), XCOL.raisin, 5.6 * k, 2.25 * k, 0.75 * k), P(G.sph(0.32 * k, 6), XCOL.raisin, 5.6 * k, 2.25 * k, -0.75 * k));
+      for (const x of [2.2, 0.6, -1.0]) parts.push(P(G.sph(0.34 * k, 6), XCOL.raisin, x * k, 2.45 * k, 0));
+    }
+    if (sugar) for (let i = 0; i < 9; i++) parts.push(P(G.ico(0.22 * k), XCOL.pearl, (-2 + Math.cos(i * 2.3) * 3.2) * k, 2.35 * k, Math.sin(i * 1.7) * 1.6 * k));
+    return parts;
+  }
+  // a clementine with a stalk and a leaf (r ~ 2.8)
+  function clementine(r = 2.8) {
+    return [P(G.sph(r, 14), 0xf28a1c, 0, r * 0.94, 0, { sy: 0.88 }), P(G.cyl(0.18, 0.22, 0.5, 5), 0x4a5a22, 0, r * 1.8, 0), P(G.sph(0.9, 6), 0x2f7a32, 0.7, r * 1.8, 0, { sy: 0.18, sz: 0.5, ry: 0.4 })];
+  }
+  // a walnut (r ~ 1.6): two lumpy halves and a seam
+  function walnut(r = 1.6) {
+    return [P(G.ico(r), 0xa8814e, 0, r * 0.9, 0, { sx: 1.1, sy: 0.92 }), P(G.tor(r * 0.95, r * 0.12, TAU, 14), 0x7a5a32, 0, r * 0.9, 0, { rx: PI / 2 })];
+  }
+  // a chocolate Kleeschen wrapped in red and gold foil (h tall, standing)
+  function chocKleeschen(h = 8) {
+    const k = h / 8;
+    return [
+      P(G.cyl(1.4 * k, 1.9 * k, 4.6 * k, 12), 0xc0182c, 0, 2.3 * k, 0), P(G.cyl(1.92 * k, 1.92 * k, 0.4 * k, 12), 0xe8b93a, 0, 0.2 * k, 0),
+      P(G.sph(1.25 * k, 12), 0xf2d6b8, 0, 5.3 * k, 0), P(G.cone(1.2 * k, 2.0 * k, 10), 0xf7f2ea, 0.4 * k, 4.6 * k, 0, { rz: PI, sx: 0.8 }),
+      P(G.cone(1.15 * k, 2.6 * k, 4), 0xc0182c, 0, 7.0 * k, 0, { ry: PI / 4, sz: 0.65 }), P(G.cyl(1.17 * k, 1.17 * k, 0.32 * k, 12), 0xe8b93a, 0, 6.05 * k, 0),
+      P(G.box(0.14 * k, 2.2 * k, 0.2 * k), 0xe8b93a, 1.05 * k, 2.6 * k, 0),
+    ];
+  }
+  // a wrapped present: box w x h x d, ribbon cross and bow on top
+  function present(w, h, d, color, ribbon = 0xe8b93a) {
+    const rw = Math.min(w, d) * 0.12;
+    return [
+      P(G.rbox(w, h, d, Math.min(0.5, h * 0.08)), color, 0, h / 2, 0),
+      P(G.box(w + 0.08, h + 0.08, rw), ribbon, 0, h / 2, 0), P(G.box(rw, h + 0.08, d + 0.08), ribbon, 0, h / 2, 0),
+      P(G.tor(rw * 1.6, rw * 0.45, TAU, 10), ribbon, -rw * 1.4, h + rw * 0.9, 0, { ry: 0.3, rx: 0.4 }), P(G.tor(rw * 1.6, rw * 0.45, TAU, 10), ribbon, rw * 1.4, h + rw * 0.9, 0, { ry: -0.3, rx: -0.4 }),
+    ];
+  }
+  // a little Luxembourg flag on a stick (red, white, light blue), ~h tall, facing the camera
+  function flag(h = 7) {
+    const k = h / 7;
+    return [P(G.cyl(0.1 * k, 0.1 * k, h, 5), 0xd9c9a8, 0, h / 2, 0), P(G.box(2.8 * k, 0.6 * k, 0.06), LUX.red, 1.45 * k, h - 0.3 * k, 0), P(G.box(2.8 * k, 0.6 * k, 0.06), LUX.white, 1.45 * k, h - 0.9 * k, 0), P(G.box(2.8 * k, 0.6 * k, 0.06), LUX.blue, 1.45 * k, h - 1.5 * k, 0)];
+  }
+  // fairy lights: a thin dark wire through world points [[x, y, z], ...] with a bulb every `spacing`; returns
+  // { wire, bulbs } where bulbs is an InstancedMesh with emissive colours (twinkle it with twinkle(time))
+  function fairyLights(K, pts, spacing = 2.4, colors = [0xffd27a, 0xff6a4a, 0x7ad0ff, 0x9dff7a, 0xffa8e0]) {
+    const list = [], segs = [];
+    let carry = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, y0, z0] = pts[i], [x1, y1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
+      segs.push(P(G.cyl(0.06, 0.06, L, 4), 0x1f2a1f, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, { ry: -Math.atan2(z1 - z0, x1 - x0), rz: Math.atan2(y1 - y0, Math.hypot(x1 - x0, z1 - z0)) - PI / 2, order: 'YZX' }));
+      for (let d = spacing - carry; d < L; d += spacing) { const f = d / L; list.push({ x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f - 0.35, z: z0 + (z1 - z0) * f, color: colors[list.length % colors.length] }); }
+      carry = (carry + L) % spacing;
+    }
+    const wire = segs.length ? TM.toy(segs, K.std({ vertexColors: true, roughness: 0.8 }), 0, 0, 0, 0, { cast: false }) : null;
+    const mat = K.std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.6, roughness: 0.3, vertexColors: false });
+    const bulbs = K.instances(new T.SphereGeometry(0.42, 8, 6), mat, list, { colors: true, cast: false });
+    const base = list.map((b) => new T.Color(b.color));
+    const tmp = new T.Color();
+    return {
+      wire, bulbs, n: list.length,
+      twinkle(time) {
+        for (let i = 0; i < list.length; i++) {
+          const k = 0.55 + 0.45 * Math.max(0, Math.sin(time * 2.1 + i * 1.7)) ** 2;
+          bulbs.setColorAt(i, tmp.copy(base[i]).multiplyScalar(k));
+        }
+        bulbs.instanceColor.needsUpdate = true;
+      },
+    };
+  }
+  // a candle: wax column, wick, flame (the flame mesh is returned separately so it can flicker)
+  function candle(K, x, z, h = 9, r = 1.4, wax = 0xf2e6c8) {
+    const body = TM.toy([P(G.cyl(r, r, h, 14), wax, 0, h / 2, 0), P(G.cyl(0.06, 0.06, 0.6, 4), 0x222222, 0, h + 0.3, 0)], K.std({ vertexColors: true, roughness: 0.6 }), x, 0, z);
+    const flame = K.mesh(new T.SphereGeometry(0.42, 10, 8), K.std({ color: 0xffc46a, emissive: 0xffa53a, emissiveIntensity: 2.4, roughness: 1 }), x, h + 0.95, z, { cast: false });
+    flame.scale.set(1, 1.9, 1);
+    K.circle(x, z, r + 0.2, h);
+    K.contact(x, z, r * 1.8, r * 1.8, 0.35);
+    return { body, flame };
+  }
+  return { kleeschen, housecker, boxemann, clementine, walnut, chocKleeschen, present, flag, fairyLights, candle };
+}
