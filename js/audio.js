@@ -250,12 +250,19 @@ export class Sound {
     // the AI holds its speed by flicking the throttle (0 / 0.2 / 1 several times a second): a recording follows
     // that literally and warbles, so it hears a smoothed throttle (~0.2 s)
     if (e.smp) throttle = e.thr = (e.thr ?? throttle) + (throttle - (e.thr ?? throttle)) * (1 - Math.exp(-dt / 0.2));
+    // the revs follow the speed with a little inertia, quick up and slower down: the small dips that steering taps,
+    // kerbs and a CPU holding its pace put into the speed at the top end would otherwise wobble the pitch
+    const prevS = e.sps ?? sp;
+    const spR = (e.sps = prevS + (sp - prevS) * (1 - Math.exp(-dt / (sp > prevS ? 0.07 : 0.22))));
     // revs: fake gear steps, an electric motor straight up with speed, or a snowmobile's clutch
     let f, shiftK = 1;
-    if (V.electric) f = e.base + (V.top - V.base) * sp + throttle * 25;
-    else if (V.cvt) f = e.base * (1 + 0.55 * throttle + 0.75 * sp);
+    if (V.electric) f = e.base + (V.top - V.base) * spR + throttle * 25;
+    else if (V.cvt) f = e.base * (1 + 0.55 * throttle + 0.75 * spR);
     else {
-      const gpos = Math.min(0.999, sp) * V.gears, gear = Math.floor(gpos), inGear = gpos - gear;
+      // the top gear reaches on into slipstream and turbo speeds (to 1.12) and levels off towards the limiter
+      const G = V.gears, x = Math.min(G > 1 ? 1.12 : 0.999, spR), gpos = Math.min(G - 0.001, x * G), gear = Math.floor(gpos);
+      let inGear = gpos - gear;
+      if (G > 1 && gear === G - 1) inGear = 1 - Math.pow(1 - Math.min(1, (x - (G - 1) / G) / (1.12 - (G - 1) / G)), 2.2);
       f = e.base * (1 + gear * V.spread + inGear * V.range + throttle * 0.12);
       if (gear > e.gear && throttle > 0.3) e.shift = t + 0.09; // a short dip as the gear changes
       e.gear = gear;
@@ -265,8 +272,8 @@ export class Sound {
     if (e.smp) {
       const S = e.S;
       e.smp.playbackRate.setTargetAtTime(Math.pow(f / S.f0, S.bend), t, tc);
-      e.f.frequency.setTargetAtTime(S.lp[0] + S.lp[1] * sp + S.lp[2] * throttle, t, 0.05);
-      e.g.gain.setTargetAtTime(vol * S.gain * (0.45 + 0.55 * throttle) * (0.55 + 0.45 * Math.min(1, sp)) * shiftK, t, 0.06);
+      e.f.frequency.setTargetAtTime(S.lp[0] + S.lp[1] * spR + S.lp[2] * throttle, t, 0.05);
+      e.g.gain.setTargetAtTime(vol * S.gain * (0.45 + 0.55 * throttle) * (0.55 + 0.45 * Math.min(1, spR)) * shiftK, t, 0.06);
     } else {
       if (V.hum) e.o2.frequency.setTargetAtTime(f, t, tc);
       else { e.o1.frequency.setTargetAtTime(f, t, tc); e.o2.frequency.setTargetAtTime(f * V.bRatio, t, tc); }
