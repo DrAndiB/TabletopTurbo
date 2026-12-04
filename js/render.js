@@ -188,6 +188,53 @@ export class GameRenderer {
       if (r.compileAsync && r.extensions.has('KHR_parallel_shader_compile')) await r.compileAsync(scene, this.camera);
       else r.compile(scene, this.camera);
     } finally { r.setRenderTarget(prev); }
+    // After a world has loaded: one frame with EVERYTHING drawn (nothing culled, hidden props shown), so that all
+    // geometry is on the GPU and every program has been used once. Without it only what the start camera sees is
+    // ready, and the rest (half the table, typically 4 MB of vertex data) is uploaded during the first lap.
+    if (this.fullWarm) {
+      this.fullWarm = false;
+      const saved = [];
+      const holdsLight = (o) => { let h = false; o.traverse((c) => { if (c.isLight) h = true; }); return h; };
+      scene.traverse((o) => { saved.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; });
+      // (a hidden light stays hidden: showing it would change the number of lights and build every shader twice)
+      for (const [o, vis] of saved) if (!vis && !holdsLight(o)) o.visible = true;
+      try {
+        this.composer.render();
+        // The shadow pass draws with one shared depth material, and three.js builds a variant of it for each kind
+        // of caster it meets (instanced or not, with instance colours, the material's side, map, alpha test).
+        // Draw one caster of each kind next to one of the other sort, so no variant is left for the race.
+        const mk = (inst) => {
+          const geo = new THREE.BoxGeometry(0.01, 0.01, 0.01), mat = new THREE.MeshBasicMaterial();
+          const m = inst ? new THREE.InstancedMesh(geo, mat, 1) : new THREE.Mesh(geo, mat);
+          m.castShadow = true; m.frustumCulled = false; m.position.set(this.target.x, 0.5, this.target.z);
+          scene.add(m); scene.children.splice(scene.children.indexOf(m), 1); scene.children.unshift(m);
+          return m;
+        };
+        const dM = mk(false), dI = mk(true), kinds = new Map(), drawn = [];
+        scene.traverse((o) => {
+          if (o.isMesh || o.isPoints || o.isLine || o.isSprite) drawn.push(o);
+          if (!o.isMesh || !o.castShadow || o === dM || o === dI) return;
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+            if (!m) continue;
+            const k = `${o.isInstancedMesh ? (o.instanceColor ? 'IC' : 'I') : 'M'}|${m.shadowSide ?? m.side}|${!!m.map}|${!!m.alphaMap}|${m.alphaTest > 0}|${!!m.alphaToCoverage}`;
+            if (!kinds.has(k)) kinds.set(k, o);
+          }
+        });
+        const vis = drawn.map((o) => o.visible);
+        for (const o of drawn) o.visible = false;
+        for (const [k, o] of kinds) {
+          const other = k[0] === 'M' ? dI : dM;
+          other.visible = o.visible = true;
+          this.composer.render();
+          other.visible = o.visible = false;
+        }
+        drawn.forEach((o, i) => { o.visible = vis[i]; });
+        scene.remove(dM, dI);
+        for (const d of [dM, dI]) { d.geometry.dispose(); d.material.dispose(); }
+      } finally {
+        for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
+      }
+    }
     // shadow-pass and post-processing programs are built by real frames
     this.composer.render();
     this.composer.render();
@@ -220,6 +267,7 @@ export class GameRenderer {
   }
 
   setLighting(cfg = {}) {
+    this.fullWarm = true; // a new world: the next warmUp() draws everything once
     if (cfg.sunColor != null) this.sun.color.set(cfg.sunColor);
     if (cfg.sunIntensity != null) this.sun.intensity = cfg.sunIntensity;
     if (cfg.sunDir) this.sunDir.set(...cfg.sunDir).normalize();

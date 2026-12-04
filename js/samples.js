@@ -371,6 +371,10 @@ export class SampleLib {
       for (const b of W.beds || []) list.push(b.src);
       if (W.fx) list.push(W.fx.src);
     }
+    // decoded music is big (50 to 60 MB a table): keep this table's, the menu theme and the engine loops, drop the rest
+    const keep = new Set(list.filter(Boolean)); keep.add(MENU.src);
+    for (const k in ENGINES) keep.add(ENGINES[k].src);
+    for (const src of [...this.bufs.keys()]) if (!keep.has(src)) this.bufs.delete(src);
     const all = Promise.all(list.filter(Boolean).map((s) => this.load(s)));
     return Promise.race([all, new Promise((r) => setTimeout(r, wait * 1000))]);
   }

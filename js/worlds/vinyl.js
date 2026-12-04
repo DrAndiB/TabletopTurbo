@@ -115,6 +115,9 @@ export default {
     fog: { color: 0x07050d, near: 300, far: 900 },
   },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     const BU = K.BufferGeometryUtils;
@@ -857,7 +860,7 @@ export default {
         g.fillStyle = '#b8e070'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(64, 64); g.arc(64, 64, 52, i * TAU / 9 + 0.06, (i + 1) * TAU / 9 - 0.06); g.fill(); }
       }), [1, 1], false), roughness: 0.4 }));
       lime.position.set(x + 9, 0.4, z + 6); lime.rotation.z = 0.12; K.add(lime);
-      const ice = K.phys({ color: 0xe8f8ff, roughness: 0.08, transmission: 0.6, thickness: 1.2, transparent: true, opacity: 0.75, clearcoat: 1, envMap: ENV, envMapIntensity: 1.6 });
+      const ice = K.phys({ color: 0xe8f8ff, roughness: 0.08, transmission: 0, transparent: true, opacity: 0.6, /* no transmission: it adds a whole extra render pass, here alone of all tables */ clearcoat: 1, envMap: ENV, envMapIntensity: 1.6 });
       const cubes = [[x + 8, z - 4, 0.4], [x - 7, z - 6, 1.1], [x + 13, z + 1, 0.2], [x - 4, z + 11, 0.8]].map(([ix, iz, ia]) => rbox(2.4, 2.2, 2.4, 0.5).applyMatrix4(mtx({ x: ix, y: 1.1, z: iz, rx: 0.1, ry: ia, rz: 0.08 })));
       K.add(new T.Mesh(BU.mergeGeometries(cubes, false), ice));
       warnRoad('cup', x, z, 8);

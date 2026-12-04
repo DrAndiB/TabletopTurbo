@@ -17,6 +17,9 @@ export default {
   snow: true,
   seed: base.seed + 100,
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; if (base.unload) base.unload(); },
+
   async build(K, settings) {
     await base.build(K, settings);
     const TM = tmTools(K), X = xmasTools(TM);

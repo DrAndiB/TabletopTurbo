@@ -95,6 +95,9 @@ export default {
     fog: { color: 0x080a14, near: 320, far: 820 },
   },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track, physics } = K;
     const BU = K.BufferGeometryUtils;

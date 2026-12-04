@@ -50,6 +50,9 @@ export default {
   },
   noGrid(track) { return [-65, 65].map((x) => { const s = track.nearest(x, 52).s; return [s - 24, s + 12]; }); },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     const TM = tmTools(K);

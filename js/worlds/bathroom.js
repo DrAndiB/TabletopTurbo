@@ -95,6 +95,9 @@ export default {
     fog: { color: 0xe6eef3, near: 240, far: 1100 },
   },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     const PI = Math.PI, L = track.length;

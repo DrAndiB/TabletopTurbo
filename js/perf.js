@@ -4,7 +4,7 @@
 
 const AUTO_KEY = 'tabletop-turbo.auto.v1';     // remembered Auto tier for this device
 const HINT_KEY = 'tabletop-turbo.gpu-hint.v1'; // the integrated-GPU hint was dismissed
-const AUTO_TTL = 7 * 24 * 3600 * 1000;         // re-test the device after a week
+const AUTO_TTL = 24 * 3600 * 1000;             // re-test the device after a day (a week left one hot or heavy table holding every table on Low)
 
 export class Perf {
   constructor(R, { onScaleChange, onTierChange } = {}) {

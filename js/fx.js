@@ -41,12 +41,16 @@ export class SkidMarks {
     const nx = -dz / l * w / 2, nz = dx / l * w / 2;
     const i = this.n % this.max;
     const p = this.pos, yy = y + 0.045;
-    p.set([prev.x + nx, prev.y + 0.045, prev.z + nz, prev.x - nx, prev.y + 0.045, prev.z - nz, x + nx, yy, z + nz, x - nx, yy, z - nz], i * 12);
-    const a = Math.min(0.55, strength * 0.55);
-    this.alpha.set([a, a, a, a], i * 4);
+    const o = i * 12, py = prev.y + 0.045;
+    p[o] = prev.x + nx; p[o + 1] = py; p[o + 2] = prev.z + nz; p[o + 3] = prev.x - nx; p[o + 4] = py; p[o + 5] = prev.z - nz;
+    p[o + 6] = x + nx; p[o + 7] = yy; p[o + 8] = z + nz; p[o + 9] = x - nx; p[o + 10] = yy; p[o + 11] = z - nz;
+    const a = Math.min(0.55, strength * 0.55), al = this.alpha;
+    al[i * 4] = al[i * 4 + 1] = al[i * 4 + 2] = al[i * 4 + 3] = a;
     this.n++;
-    this.mesh.geometry.attributes.position.needsUpdate = true;
-    this.mesh.geometry.attributes.alpha.needsUpdate = true;
+    // send only the quad that changed, not the whole buffer (153 KB on every frame a car skids)
+    const at = this.mesh.geometry.attributes;
+    at.position.addUpdateRange(o, 12); at.position.needsUpdate = true;
+    at.alpha.addUpdateRange(i * 4, 4); at.alpha.needsUpdate = true;
   }
   break(key) { this.last.delete(key); }
 }
@@ -114,8 +118,10 @@ export class Particles {
     }
   }
   update(dt) {
+    let live = 0;
     for (let i = 0; i < this.max; i++) {
       if (this.life[i] <= 0) { if (this.alpha[i] !== 0) this.alpha[i] = 0; continue; }
+      live++;
       this.life[i] -= dt;
       const t = Math.max(0, this.life[i] / this.maxLife[i]);
       this.v[i * 3 + 1] -= this.grav[i] * dt;
@@ -127,6 +133,9 @@ export class Particles {
       this.size[i] *= 1 + (this.grow[i] - 1) * dt;
       this.alpha[i] = Math.min(this.alpha[i], t * 0.9 + 0.0001);
     }
+    // nothing alive now or a frame ago: nothing to send (47 KB a frame otherwise)
+    if (!live && !this.wasLive) return;
+    this.wasLive = live > 0;
     const g = this.points.geometry;
     g.attributes.position.needsUpdate = true; g.attributes.size.needsUpdate = true; g.attributes.alpha.needsUpdate = true; g.attributes.color.needsUpdate = true;
   }

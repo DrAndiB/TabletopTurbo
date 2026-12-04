@@ -10,6 +10,7 @@ import { SkidMarks, Particles } from './fx.js';
 import { PLAYER_COLORS, clamp, damp, smoothstep } from './util.js';
 import { XMAS } from './edition.js';
 import { Collect } from './collect.js';
+import { Snowfall } from './snow.js';
 import { loadBest, saveBest, clearBest, encodeGhost, decodeGhost, GHOST_HZ, formatTime, loadPace, savePace, awardStars } from './records.js';
 
 const STEP = 1 / 120;
@@ -109,6 +110,7 @@ export class Game {
     this.startS = def.track.startS ?? 0;
     // Gudde Rutsch!: golden Boxemännercher to collect on every table
     if (XMAS) { this.collect = this.collect || new Collect(this, this.collectLabels); this.collect.build(); }
+    if (def.snow) this.snow = new Snowfall(this.R);
     this.camX = track.x[0]; this.camZ = track.z[0];
     await sounds;
   }
@@ -119,7 +121,9 @@ export class Game {
     this.removeGhostModel();
     this.tt = null;
     if (this.collect) this.collect.clear();
+    if (this.snow) { this.snow.dispose(); this.snow = null; }
     if (this.kit) this.kit.dispose();
+    if (this.def && this.def.unload) this.def.unload(); // the world drops its own references (see kit.dispose)
     this.kit = null; this.world = null;
   }
 
@@ -249,7 +253,7 @@ export class Game {
     const dt = Math.min(dtReal, 0.05);
     this.acc += dt;
     let steps = 0;
-    while (this.acc >= STEP && steps < 8) {
+    while (this.acc >= STEP - 1e-9 && steps < 8) { // (the margin: whole numbers of steps arrive as sums of floats)
       this.fixedStep(STEP);
       this.acc -= STEP; steps++;
     }
@@ -261,6 +265,7 @@ export class Game {
     this.hud.update(this);
     if (this.world.animate) this.world.animate(this.time, dt, this);
     if (this.collect) this.collect.animate(this.time);
+    if (this.snow) this.snow.update(this.time);
     this.warnHazards();
     this.shake *= Math.exp(-8 * dt);
     this.R.shake = this.reduceMotion ? 0 : this.shake;
@@ -302,6 +307,7 @@ export class Game {
   fixedStep(dt) {
     this.time += dt;
     const P = this.physics;
+    P.refreshColliderCache(); // boxes and heights of the colliders as they stand now, for the cars and the AI's probes
     const racing = this.state === 'race' || this.state === 'roundEnd' || this.state === 'attract';
     if (this.state === 'countdown') {
       const before = this.countT;

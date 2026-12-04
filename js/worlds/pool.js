@@ -60,6 +60,9 @@ export default {
     envIntensity: 0.26, exposure: 1.08, background: 0x050403, shadowRadius: 4,
   },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     const PI = Math.PI, L = track.length;

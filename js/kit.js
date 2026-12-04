@@ -138,21 +138,30 @@ export function makeKit({ scene, track, physics, quality, seed = 7 }) {
       return n.dist > track.w[n.i] / 2 + margin;
     },
 
+    // Free the world: its GPU objects, and the CPU side too. A visited table used to stay in memory whole (vertex
+    // arrays, the canvases behind its textures), because the meshes stayed reachable; twelve tables in a row took
+    // the page from 30 to 291 MB. So every object also lets go of its geometry and material here.
     dispose() {
-      group.traverse((o) => {
+      const keep = TX.blobShadowTexture(), objs = [];
+      const freeTex = (t) => { if (t && t.isTexture && t !== keep && !t.isRenderTargetTexture) t.dispose(); };
+      group.traverse((o) => { objs.push(o); });
+      for (const o of objs) {
         if (o.geometry) o.geometry.dispose();
         if (o.material) {
-          const ms = Array.isArray(o.material) ? o.material : [o.material];
-          for (const m of ms) {
-            for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'metalnessMap', 'bumpMap', 'emissiveMap', 'clearcoatNormalMap']) {
-              if (m[k] && m[k] !== TX.blobShadowTexture()) m[k].dispose();
-            }
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+            if (!m) continue;
+            for (const k in m) freeTex(m[k]); // every map, the environment map included
+            if (m.uniforms) for (const k in m.uniforms) freeTex(m.uniforms[k] && m.uniforms[k].value);
             m.dispose();
           }
         }
-      });
+        if (o.isInstancedMesh || o.isSkinnedMesh) o.dispose?.();
+      }
       scene.remove(group);
+      for (const o of objs) { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry = null; o.material = null; } o.parent = null; o.children.length = 0; }
       for (const d of disposables) d.dispose?.();
+      disposables.length = 0;
+      TX.clearFieldCache();
     },
   };
   return kit;

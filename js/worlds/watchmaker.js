@@ -77,6 +77,9 @@ export default {
     fog: { color: 0x090706, near: 210, far: 600 },
   },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     const L = track.length, H = MV.H;

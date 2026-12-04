@@ -119,6 +119,9 @@ export default {
     envIntensity: 0.3, exposure: 1.14, background: 0x050407, shadowRadius: 2.4,
   },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     const BU = K.BufferGeometryUtils;

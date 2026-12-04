@@ -53,6 +53,9 @@ export default {
   },
   noGrid(track) { return DOORS.map(([x, z]) => { const s = track.nearest(x, z).s; return [s - 24, s + 10]; }); },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     const TM = tmTools(K);

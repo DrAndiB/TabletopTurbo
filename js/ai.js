@@ -33,10 +33,14 @@ export class AIDriver {
   }
 
   blocked(x, z, rad) {
-    const P = this.physics;
-    for (const c of P.colliders) {
-      if (c.h < 1.2 || (c.bb && (x + rad < c.bb[0] || x - rad > c.bb[2] || z + rad < c.bb[1] || z - rad > c.bb[3]))) continue;
-      if (P.circleVsCollider(x, z, rad, c)) return true;
+    const P = this.physics, cols = P.colliders, n = cols.length;
+    if (!P.cH || P.cH.length !== n) P.refreshColliderCache();
+    const BB = P.cBB, H = P.cH; // boxes and heights as flat arrays (physics.js refreshColliderCache)
+    for (let i = 0; i < n; i++) {
+      if (H[i] < 1.2) continue;
+      const o = i * 4;
+      if (x + rad < BB[o] || x - rad > BB[o + 2] || z + rad < BB[o + 1] || z - rad > BB[o + 3]) continue;
+      if (P.circleVsCollider(x, z, rad, cols[i])) return true;
     }
     for (const d of P.dynamics) {
       if (d.state === 'live' && (x - d.x) ** 2 + (z - d.z) ** 2 < (rad + d.r) ** 2) return true;

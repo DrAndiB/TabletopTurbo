@@ -63,6 +63,26 @@ Useful URL parameters: `?world=<id>`, `?quality=low|medium|high`, `?view=top`,
   `js/worlds/xmas-kit.js`. A world can borrow another's music and background with `sound: '<id>'` (the winter
   Crémant Curves, Wantermaart Frenzy and the snowy Grund Prix wrap `moselle.js`, `fouer.js` and `grund.js`;
   `grund.js` exports `grundInfo()` with its height field, road and river fields and roofs for the snow).
+- **Performance rules (from the audit of 4 December 2026; scripts and data in the session's scratch/perf):**
+  - *Nothing new on the GPU during a race.* `GameRenderer.warmUp()` draws one frame with everything shown and
+    nothing culled after a world has loaded, plus one frame per kind of shadow caster, so every geometry is
+    uploaded and every program (shadow-depth variants included) exists before the countdown. Keep it that way:
+    create run-time effects during `build()`, hidden, not on first use.
+  - *The number of lights never changes while racing* (`showCar()` in cars.js keeps a hidden car's headlight).
+  - *A table that is left is freed.* `kit.dispose()` releases GPU objects and makes every object let go of its
+    geometry and material; each world file has `unload() { A = null; }` (wrappers also call `base.unload()`),
+    called from `Game.unloadWorld()`. A new world needs that hook, or its whole scene stays in memory. The
+    noise-field cache in textures.js is emptied too, and `SampleLib.preload()` drops other tables' decoded
+    recordings (50 to 60 MB each). Measured over 12 tables: heap 30 → 291 MB before, 40 → 49 MB after.
+  - *No expensive layers over the canvas*: no `backdrop-filter` or `filter` on anything shown during a race;
+    hidden cards are `visibility: hidden`; snow is drawn by the game (js/snow.js), not as CSS layers.
+  - *Even pacing*: main.js `evenDt()` gives an on-time frame exactly one refresh period, so 60 and 120 Hz
+    screens get the same number of physics steps every frame. 90 and 144 Hz still alternate (would need
+    interpolation between steps).
+  - *Collisions*: `Physics.refreshColliderCache()` (once per step) holds the colliders' boxes and heights in
+    flat arrays for `collideCarStatic` and the AI's `blocked`. Worlds may still write collider fields freely.
+  - Not done, by choice: real headlights only on human cars, the shadow map every second frame, a depth
+    material of their own for instanced shadow casters (three.js re-keys the shared one every frame).
 - **Per-table tuning:** `def.spec` overrides fields of the table's vehicle (the Old Town's drift cars have more
   grip), `def.aiDrift` scales how often computer drivers slide (0.2 there).
 - **Dark tables:** never hide a car's whole model: `showCar()` in `cars.js` keeps its headlight in the scene,

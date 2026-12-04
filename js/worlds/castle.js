@@ -58,6 +58,9 @@ export default {
     envIntensity: 0.45, exposure: 1.0, background: 0x2a2420, shadowRadius: 1.6,
   },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     const TM = tmTools(K);

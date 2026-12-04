@@ -26,6 +26,9 @@ export default {
   },
   dust: { ...base.dust, slick: { color: 0xdaf0ff, size: 0.6, life: 0.45, up: 3, grav: 26, alpha: 0.6, grow: 1, rate: 1.6 } },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; if (base.unload) base.unload(); },
+
   async build(K, settings) {
     await base.build(K, settings);
     const { THREE: T, TX, r, track } = K;

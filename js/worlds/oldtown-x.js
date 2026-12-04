@@ -27,6 +27,9 @@ export default {
     envIntensity: 0.3, exposure: 0.92, background: 0x0a0c16,
   },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; if (base.unload) base.unload(); },
+
   async build(K, settings) {
     await base.build(K, settings);
     const { THREE: T, r } = K;

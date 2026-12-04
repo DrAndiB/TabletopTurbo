@@ -821,15 +821,28 @@ window.__ttBack = () => {
 };
 
 // ---------- main loop ----------
+// Even pacing. The physics runs in fixed steps of 1/120 s and a frame shows the last step, so a frame that gets one
+// step more or fewer than its neighbours shows as a small jerk. Frame times from the browser wobble by a fraction of
+// a millisecond, which near 60 Hz made that happen 30 to 45 times a minute. So a frame that arrives on time (or one,
+// two refreshes late) is given exactly that many refresh periods, and a period within 3 % of a whole number of steps
+// (60 Hz: 2, 120 Hz: 1) counts as exactly that. Screens at 90 or 144 Hz still alternate (1-1-2, 2-2-1).
+const STEP_MS = 1000 / 120;
+function evenDt(dtMs) {
+  let T = perf.targetMs;
+  const m = Math.round(dtMs / T);
+  if (m < 1 || m > 3 || Math.abs(dtMs - m * T) > 0.15 * T) return dtMs;
+  const n = Math.round(T / STEP_MS);
+  if (n >= 1 && Math.abs(T - n * STEP_MS) < 0.03 * T) T = n * STEP_MS;
+  return m * T;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   // on 120–240 Hz screens render every k-th refresh (evenly paced, ~60–80 fps) unless "Max" is chosen
   if (!perf.frameStart(now) || warming) return;
   const dtMs = now - lastT;
-  const dt = Math.min(0.1, dtMs / 1000);
   lastT = now;
   pollPads();
-  game.update(dt);
+  game.update(Math.min(0.1, evenDt(dtMs) / 1000));
   perf.frameDone(dtMs, screen === 'none' && game.state === 'race');
 }
 
