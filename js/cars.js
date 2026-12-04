@@ -1108,5 +1108,29 @@ export function syncCar(model, car, t) {
   const k = Math.max(0, 1 - hgt / 25);
   shadow.material.opacity = 0.45 * k;
   shadow.visible = car.state !== 'hidden' && car.state !== 'out' && k > 0.02 && !(car.state === 'falling' && car.y < groundY - 1);
-  root.visible = car.state !== 'hidden' && car.state !== 'out';
+  showCar(model, car.state !== 'hidden' && car.state !== 'out');
+}
+
+// Show or hide a car. In a dark world every car carries a headlight (game.js, addHeadlights), and three.js builds
+// each lit shader for the number of lights in the scene: hiding the whole model took the light out with it, so a car
+// that dropped out, waited for its respawn or blinked after one made every material in view compile again (a stall
+// of half a second and more, once for each number of lights). There the light stays where it is, switched off, and
+// only the rest of the model is hidden.
+export function showCar(model, show) {
+  const L = model.headlight;
+  if (!L) { model.root.visible = show; return; }
+  model.root.visible = true;
+  if (model.shown === show) return;
+  model.shown = show;
+  L.intensity = show ? model.headlightOn : 0;
+  const walk = (node) => {
+    for (const ch of node.children) {
+      if (ch === L || ch === L.target) continue;
+      let p = L.parent, holds = false;
+      while (p) { if (p === ch) { holds = true; break; } p = p.parent; }
+      if (holds) walk(ch);
+      else if (show) { ch.visible = ch.userData.shownAs ?? true; } else { ch.userData.shownAs = ch.visible; ch.visible = false; }
+    }
+  };
+  walk(model.root);
 }
