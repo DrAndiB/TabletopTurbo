@@ -1080,6 +1080,56 @@ export const PIECES = {
       { id: 'bells', play: 'drums', pat: { sl: 'x.o.x.o.x.o.x.o.' }, gain: 0.4, pan: 0.25, layer: 'final' },
     ],
   },
+  // Gudde Rutsch!, Silvester Cup: night-drive synths over Kirchberg, an alpine polka in the gorges and a brass
+  // countdown for the party table (the Old Town plays its own recording)
+  routbreck: {
+    level: 0.543, bpm: 120, key: 'D', scale: 'minor', form: 'A B A C',
+    sections: {
+      A: ['Dm', 'Bb', 'F', 'C', 'Dm', 'Bb', 'C', 'Dm'],
+      B: ['Gm', 'Dm', 'Bb', 'A', 'Gm', 'Dm', 'A', 'A7'],
+      C: ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'A', 'Dm'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'softLead', rh: 'pop', range: [62, 81], seed: 3112, send: 0.3, gain: 0.8 },
+      { id: 'arp', play: 'comp', inst: 'synpluck', r: 'x.x.x.x.x.x.x.x.', arp: 'up', span: 2, center: 62, gain: 0.6, pan: 0.3, send: 0.3 },
+      { id: 'pad', play: 'comp', inst: 'pad', r: 'x...............', voice: 'full', center: 60, gain: 0.7, send: 0.35 },
+      { id: 'bass', play: 'bass', inst: 'popBass', ...B.pop8, center: 38, gain: 0.9 },
+      { id: 'drums', play: 'drums', ...DR.euro, gain: 0.5 },
+      { id: 'glock', play: 'double', of: 'lead', inst: 'glock', oct: 12, gain: 0.4, layer: 'final', pan: -0.3 },
+    ],
+  },
+  mellerdall: {
+    level: 0.977, bpm: 126, key: 'G', form: 'A B A C',
+    sections: {
+      A: ['G', 'D7', 'G', 'C', 'G', 'D7', 'D7', 'G'],
+      B: ['C', 'G', 'D7', 'G', 'C', 'G', 'A7', 'D7'],
+      C: ['Em', 'Am', 'D7', 'G', 'C', 'G', 'D7', 'G'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'accordion', rh: 'folk', range: [62, 81], seed: 3012, send: 0.25, gain: 0.8 },
+      { id: 'comp', play: 'comp', inst: 'guitar', r: '..x...x...x...x.', voice: 'full', center: 60, strum: 0.02, gain: 0.5, pan: -0.3, send: 0.2 },
+      { id: 'bass', play: 'bass', inst: 'tuba', ...B.march, center: 38, gain: 1.2 },
+      { id: 'drums', play: 'drums', ...DR.folk, gain: 0.5 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x.o.x.o.x.o.x.o.' }, gain: 0.5, pan: 0.2 },
+      { id: 'flute', play: 'double', of: 'lead', inst: 'flute', oct: 12, gain: 0.5, layer: 'final', pan: 0.3 },
+    ],
+  },
+  midnight: {
+    level: 0.966, bpm: 132, key: 'Bb', form: 'A B A C',
+    sections: {
+      A: ['Bb', 'Gm', 'Eb', 'F7', 'Bb', 'Gm', 'Cm F7', 'Bb'],
+      B: ['Eb', 'Bb', 'Cm', 'F7', 'Gm', 'Eb', 'C7', 'F7'],
+      C: ['Gm', 'D7', 'Gm', 'Eb', 'Bb', 'F7', 'Eb F7', 'Bb'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'brass', rh: 'funk', range: [62, 82], seed: 2359, send: 0.25, gain: 0.7 },
+      { id: 'keys', play: 'comp', inst: 'epiano', r: '..x..x..x..x..x.', voice: 'full', center: 62, strum: 0.01, gain: 0.35, pan: -0.3, send: 0.25 },
+      { id: 'bass', play: 'bass', inst: 'slapBass', ...B.funk, center: 38, gain: 0.9 },
+      { id: 'drums', play: 'drums', ...DR.funk, gain: 0.5 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x...o...x...o...' }, gain: 0.4, pan: 0.25 },
+      { id: 'glock', play: 'double', of: 'lead', inst: 'glock', oct: 12, gain: 0.4, layer: 'final', pan: 0.3 },
+    ],
+  },
 };
 // worlds without a piece of their own (new or renamed worlds) borrow one
 export const pieceFor = (id) => PIECES[id] ? id : 'breakfast';

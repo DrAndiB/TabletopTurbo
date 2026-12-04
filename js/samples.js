@@ -27,6 +27,7 @@ export const ENGINES = {
   suv: { src: 'eng/suv.mp3', loop: 2.688027, f0: 97, bend: 0.7, gain: 0.352, lp: [1200, 3500, 3000] }, // sedan engine
   boat: { src: 'eng/boat.mp3', loop: 2.532766, f0: 104, bend: 0.7, gain: 0.487, lp: [1600, 5000, 4000] }, // outboard at speed
   hover: { src: 'eng/hover.mp3', loop: 2.631066, f0: 62, bend: 0.7, gain: 0.414, lp: [1000, 3000, 3000] }, // air-cushion hovercraft
+  bob: { src: 'eng/hover.mp3', loop: 2.631066, f0: 62, bend: 0.8, gain: 0.3, lp: [1400, 3600, 3000] }, // bobsleigh: the hovercraft's rush, quieter and brighter
   snowmobile: { src: 'eng/snowmobile.mp3', loop: 2.580181, f0: 124, bend: 0.75, gain: 0.487, lp: [1600, 5000, 4000] },
   rover: { src: 'eng/rover.mp3', loop: 2.61517, f0: 688, bend: 0.5, gain: 0.578, lp: [3000, 5000, 3000] }, // electric motor whine
   bumper: { src: 'eng/bumper.mp3', loop: 2.323583, f0: 285, bend: 0.6, gain: 0.533, lp: [1500, 3000, 2000] }, // electric motor hum

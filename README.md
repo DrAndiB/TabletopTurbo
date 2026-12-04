@@ -46,7 +46,10 @@ solo drivers.
     tree: a wrapping-paper road, a wooden toy train crossing twice), Midnight Träipen (the kitchen after midnight
     mass: a spitting pan, mash, apple sauce), Findel Freight (the airport at night: freighters landing beside you
     and taxiing across, jet blast)
-  - still to build: Silvester Cup (see `_dev/ROADMAP.md`)
+  - Silvester Cup (all drift): Old Town Jigsaw (the jigsaw on New Year's Eve, in drift cars), Rout Bréck Rush
+    (Kirchberg at midnight: the frozen red bridge, the roundabout, the tram), Mëllerdall Icefall (a bobsleigh run
+    through the sandstone gorges, falling ice), Stroke of Midnight (the party table: round the clock against its
+    second hand, a table bomb). The bobsleigh is a vehicle of its own (`bob`: drift handling on runners).
 
 ## Controls
 

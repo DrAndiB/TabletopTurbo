@@ -211,10 +211,13 @@ gradually by date.
    ramp, the Advent wreath), Findel Freight (lorries at night; a freighter lands in the lane beside the road and
    taxis across to its hangar, jet blast from a second one, de-icing fluid). Still with stock vehicles: a wooden
    toy train and a yellow mail van were the ideas for skins.
-4. **Silvester Cup** (expert, 27 December; all drift: brake-tap slides and boost), to build: Old Town Jigsaw as the
-   holiday jigsaw and Rout Bréck Rush (Kirchberg's red bridge, the tram, the Pafendall lift) with drift cars;
-   Mëllerdall Icefall (sandstone gorges with black ice) and the midnight party table (clock hands sweeping the
-   track, spilled crémant, table rockets) with a new drifting bobsleigh.
+4. **Silvester Cup** (expert, 27 December; all drift), **built**: Old Town Jigsaw on New Year's Eve (drift cars
+   with more grip, rockets, confetti, the year in gold), Rout Bréck Rush (drift cars; the red bridge with black
+   ice over the printed Pafendall valley, the roundabout, a tram shuttle crossing, Philharmonie, MUDAM, the
+   court's towers, the lift), Mëllerdall Icefall (bobsleighs in an ice channel between snow banks; sandstone
+   towers, the frozen Schiessentümpel, blocks of ice that fall on half the run), Stroke of Midnight (bobsleighs
+   on the party table; the bend runs round a clock face whose second hand sweeps its inside against the
+   traffic, a table bomb, spilt crémant, streamers, corks). New vehicle `bob`.
 Still open: the Luxembourgish on the props (letter, recipe card, signs, banners) needs a native speaker's eye;
 a present-delivery round was the alternative mechanic; spares: a Stolzembourg stollen, the Schengen three-border
 run, a frozen Upper Sûre lake.

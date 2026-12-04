@@ -3,8 +3,16 @@
 // returns a list of parts to merge with toy() or geoOf(); sizes are real-world centimetres (1 unit = 1 cm).
 const PI = Math.PI, TAU = PI * 2;
 
+// the year the Silvester Cup rings in (it opens on 27 December 2026)
+export const NEW_YEAR = '2027';
 export const LUX = { red: 0xed2939, white: 0xffffff, blue: 0x00a1de };
 export const XCOL = { robe: 0xb8162b, robeDark: 0x8e0f20, gold: 0xe8b93a, skin: 0xf1c7a4, beard: 0xf7f4ee, alb: 0xf3efe6, brioche: 0xc98a3c, briocheTop: 0x9a5b22, raisin: 0x2a1610, pearl: 0xfbf7ee };
+
+// the bang of a rocket bursting at [x, y, z]
+export function bang(game, spot, vol = 0.22) {
+  game.sound.noiseBurst(0.5, { freq: 240, vol, pan: game.panOf(spot[0], spot[2]) });
+  game.sound.noiseBurst(0.9, { freq: 3800, q: 0.7, type: 'highpass', vol: vol * 0.35, pan: game.panOf(spot[0], spot[2]) });
+}
 
 export function xmasTools(TM) {
   const { G, P, T } = TM;
@@ -190,6 +198,54 @@ export function xmasTools(TM) {
     for (const c of ph.colliders) if (ph.circleVsCollider(x, z, rad, c)) return false;
     return true;
   }
+  // Fireworks over a table: rockets burst one after another at the given spots [x, y, z]. Returns { animate(time),
+  // due(time) }: due() is true once for each new burst, for the bang (call it from the world's tick()).
+  const fireworks = (K, spots, { every = 1.7, life = 2.2, sparks = 46, size = 0.9, spread = 22 } = {}) => {
+    const T = K.THREE, r = K.rng(404), n = spots.length * sparks, list = [], dir = [];
+    const cols = [0xffd27a, 0xff5a4a, 0x7ad0ff, 0x9dff7a, 0xff9ae0, 0xffffff, 0xffb84a];
+    for (let i = 0; i < n; i++) {
+      list.push({ x: 0, y: -50, z: 0, s: 1, color: 0xffffff });
+      const u = r() * 2 - 1, a = r() * Math.PI * 2, q = Math.sqrt(1 - u * u), v = 0.55 + 0.45 * r();
+      dir.push([q * Math.cos(a) * v, u * v, q * Math.sin(a) * v]);
+    }
+    const mesh = K.instances(new T.SphereGeometry(0.5, 6, 4), new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), list, { colors: true, cast: false });
+    mesh.frustumCulled = false;
+    const c = new T.Color();
+    let last = -1;
+    const burstOf = (k) => ({ spot: spots[((k * 7) % spots.length + spots.length) % spots.length], col: cols[((k * 5) % cols.length + cols.length) % cols.length], col2: cols[((k * 3 + 2) % cols.length + cols.length) % cols.length] });
+    return {
+      mesh,
+      due(time) { const k = Math.floor(time / every); if (k !== last) { last = k; return burstOf(k).spot; } return null; },
+      animate(time) {
+        const e = mesh.instanceMatrix.array, now = Math.floor(time / every);
+        for (let sl = 0; sl < spots.length; sl++) {
+          // slot sl shows the newest burst k with k % spots.length === sl that is still alive
+          let k = now - (((now - sl) % spots.length) + spots.length) % spots.length;
+          const age = time - k * every, B = burstOf(k), alive = age >= 0 && age < life, f = age / life;
+          const rad = spread * (1 - Math.exp(-age * 3.2)), drop = 5 * age * age, sc = alive ? size * (1 - f * f) * (1 + 0.6 * Math.sin(time * 40 + sl)) : 0.0001;
+          for (let j = 0; j < sparks; j++) {
+            const i = sl * sparks + j, o = i * 16, d = dir[i];
+            e[o] = e[o + 5] = e[o + 10] = Math.max(0.0001, sc); e[o + 15] = 1;
+            e[o + 12] = B.spot[0] + d[0] * rad; e[o + 13] = alive ? B.spot[1] + d[1] * rad - drop : -80; e[o + 14] = B.spot[2] + d[2] * rad;
+            e[o + 1] = e[o + 2] = e[o + 3] = e[o + 4] = e[o + 6] = e[o + 7] = e[o + 8] = e[o + 9] = e[o + 11] = 0;
+            mesh.setColorAt(i, c.set(j % 3 ? B.col : B.col2));
+          }
+        }
+        mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
+      },
+    };
+  };
+  // the new year in gold foil on two sticks, facing the front of the table (26 wide, solid)
+  const yearSign = (K, x, z, text = NEW_YEAR) => {
+    const T = K.THREE, c = K.TX.makeCanvas(512, 200), g = c.getContext('2d');
+    g.font = '190px "Lilita One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.strokeStyle = '#7a5a12'; g.lineWidth = 16; g.strokeText(text, 256, 108);
+    const gr = g.createLinearGradient(0, 20, 0, 190); gr.addColorStop(0, '#fff2b0'); gr.addColorStop(0.5, '#e8b93a'); gr.addColorStop(1, '#b8861a');
+    g.fillStyle = gr; g.fillText(text, 256, 108);
+    K.mesh(new T.PlaneGeometry(24, 9.4), new T.MeshBasicMaterial({ map: K.TX.toTexture(c, { wrap: false }), transparent: true, alphaTest: 0.4, side: T.DoubleSide, toneMapped: false }), x, 10, z, { rx: -0.2, cast: false });
+    TM.toy([P(G.cyl(0.2, 0.2, 9, 6), 0xd8dee6, -8, 4, 0.4), P(G.cyl(0.2, 0.2, 9, 6), 0xd8dee6, 8, 4, 0.4), P(G.cyl(2.2, 2.6, 0.8, 12), 0x2a2a30, -8, 0.4, 0.4), P(G.cyl(2.2, 2.6, 0.8, 12), 0x2a2a30, 8, 0.4, 0.4)], K.plastic(0xffffff, 0.4, { vertexColors: true }), x, 0, z);
+    K.box(x, z + 0.4, 11, 2.4, 0, 14); K.contact(x, z, 13, 4, 0.4);
+  };
   const freeSpot = (K, list, rad = 6) => list.find(([x, z]) => clear(K, x, z, rad)) || null;
-  return { kleeschen, housecker, boxemann, clementine, walnut, chocKleeschen, present, flag, fairyLights, candle, chalet, fir, firLights, gelleFra, snowfall, clear, freeSpot };
+  return { kleeschen, housecker, boxemann, clementine, walnut, chocKleeschen, present, flag, fairyLights, candle, chalet, fir, firLights, gelleFra, snowfall, clear, freeSpot, fireworks, yearSign };
 }

@@ -63,6 +63,10 @@ Useful URL parameters: `?world=<id>`, `?quality=low|medium|high`, `?view=top`,
   `js/worlds/xmas-kit.js`. A world can borrow another's music and background with `sound: '<id>'` (the winter
   Crémant Curves, Wantermaart Frenzy and the snowy Grund Prix wrap `moselle.js`, `fouer.js` and `grund.js`;
   `grund.js` exports `grundInfo()` with its height field, road and river fields and roofs for the snow).
+- **Per-table tuning:** `def.spec` overrides fields of the table's vehicle (the Old Town's drift cars have more
+  grip), `def.aiDrift` scales how often computer drivers slide (0.2 there).
+- **Dark tables:** never hide a car's whole model: `showCar()` in `cars.js` keeps its headlight in the scene,
+  switched off. three.js compiles lit shaders per number of lights, so a vanishing light stalls the game.
 - **Hazards:** an entry of `aiHazards()` with `warn: 'text'` is announced to a solo driver about 2.6 s ahead; it can
   give `warnBusy(t)` when the warning should cover more than the moment the computer drivers wait for (a spool-up).
 

@@ -187,7 +187,7 @@ export class AIDriver {
     if (Math.abs(turn) < 0.75 || Math.abs(near) < 0.12 || Math.sign(near) !== Math.sign(turn)) return false;
     if (car.brakePrev > 0.3) { car.brake = 0; car.throttle = 0.6; car.steer = Math.sign(turn); return true; } // let go first
     this.driftCool = 1.2;
-    if (this.r() > this.skill.drift) return false;
+    if (this.r() > this.skill.drift * (this.driftMul ?? 1)) return false; // a world may make its computer drivers slide less (def.aiDrift)
     car.steer = Math.sign(turn); car.throttle = 1; car.brake = 1; car.noDriftTap = false; // the tap (the next step lets go)
     return true;
   }

@@ -333,6 +333,9 @@ const AMBIENT = {
   beemchen: { bed: [{ n: 'brown', f: ['lowpass', 320, 0.7], g: 0.03 }, { n: 'crackle', f: ['highpass', 1200, 0.7], g: 0.02 }], ev: [['clacks', 9, 20, 4, 0.02], ['clink', 8, 18, 4, 0.016], ['churchbells', 45, 80, 20, 0.014]] },
   traipen: { bed: [{ n: 'crackle', f: ['highpass', 2600, 0.7], g: 0.05 }, { hum: [50, 100], g: 0.004 }], ev: [['churchbells', 22, 44, 8, 0.022], ['clink', 9, 20, 5, 0.016], ['creak', 18, 36, 9, 0.01]] },
   findel: { bed: [{ n: 'pink', f: ['bandpass', 420, 0.6], g: 0.05, am: [0.11, 0.6] }, { hum: [100, 200], g: 0.003 }], ev: [['creak', 20, 40, 10, 0.008], ['clacks', 14, 30, 6, 0.014]] },
+  routbreck: { bed: [{ n: 'pink', f: ['bandpass', 380, 0.6], g: 0.045, am: [0.1, 0.5] }, { hum: [100, 200], g: 0.003 }], ev: [['churchbells', 40, 80, 20, 0.012], ['clacks', 14, 30, 6, 0.012]] },
+  mellerdall: { bed: [{ n: 'pink', f: ['bandpass', 520, 0.5], g: 0.05, am: [0.13, 0.6] }], ev: [['creak', 16, 34, 9, 0.012], ['clacks', 18, 36, 6, 0.012]] },
+  midnight: { bed: [{ n: 'brown', f: ['lowpass', 320, 0.7], g: 0.03 }, { n: 'crackle', f: ['highpass', 2200, 0.7], g: 0.03 }], ev: [['clink', 6, 14, 5, 0.02], ['churchbells', 30, 60, 12, 0.016]] },
 };
 export const ambientFor = (id) => AMBIENT[id] || null;
 

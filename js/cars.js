@@ -1,5 +1,5 @@
 // Toy car models built from simple geometry: sports coupé, rally hatch, formula racer, 4x4 truck, Mars rover, boats,
-// hovercraft, snowmobiles, monster trucks, SUVs, bumper cars, drift coupés and dune buggies.
+// hovercraft, snowmobiles, monster trucks, SUVs, bumper cars, drift coupés, dune buggies and bobsleighs.
 import * as THREE from '../vendor/three.bundle.js';
 import { RoundedBoxGeometry, BufferGeometryUtils } from '../vendor/three.bundle.js';
 import { blobShadowTexture, makeCanvas, toTexture } from './textures.js';
@@ -907,6 +907,49 @@ export function buildCar(type, colorDef, num) {
       pivot.add(ski); tilt.add(pivot);
       wheels.push({ pivot, spinner: ski, front: true, r: 1, noSpin: true });
     }
+  } else if (type === 'bob') {
+    // bobsleigh: a sleek cowl in the player's colour, a crew of four in white helmets, push bars at the back and
+    // four steel runners (the front pair steers)
+    add(new THREE.Mesh(profileExtrude(smoothProfile([[2.5, 0.5], [2.25, 0.34], [-2.15, 0.34], [-2.3, 0.6], [-2.15, 0.98], [0.2, 1.0], [0.85, 1.24], [1.6, 1.14], [2.25, 0.84]], 2), 1.3, 0.2), body));
+    const tub = add(new THREE.Mesh(new RoundedBoxGeometry(2.25, 0.3, 0.92, 2, 0.1), M.black));
+    tub.position.set(-0.95, 0.95, 0);
+    for (let i = 0; i < 4; i++) {
+      const hx = 0.05 - i * 0.6;
+      const torso = add(new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.4, 0.66, 2, 0.16), dark));
+      torso.position.set(hx - 0.05, 1.12, 0);
+      const helmet = add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 12), M.white));
+      helmet.position.set(hx, 1.46 + i * 0.03, 0);
+      const visor = add(new THREE.Mesh(new THREE.SphereGeometry(0.305, 18, 10, -0.9, 1.8, 1.0, 0.7), M.helmetVisor));
+      visor.position.copy(helmet.position);
+    }
+    for (const sz of [-0.5, 0.5]) {
+      const bar = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 8), M.chrome));
+      bar.position.set(-2.2, 1.2, sz); bar.rotation.z = 0.5;
+    }
+    const dec = new THREE.Mesh(new THREE.CircleGeometry(0.4, 24), numberDecal(num, colorDef));
+    dec.rotation.x = -Math.PI / 2; dec.rotation.z = -Math.PI / 2; dec.rotation.order = 'YXZ';
+    dec.position.set(1.3, 1.27, 0);
+    tilt.add(dec);
+    const runner = () => {
+      const g = new THREE.Group();
+      const blade = new THREE.Mesh(new RoundedBoxGeometry(1.5, 0.08, 0.1, 2, 0.03), M.chrome);
+      const tip = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.08, 0.1, 2, 0.03), M.chrome);
+      tip.position.set(0.9, 0.1, 0); tip.rotation.z = 0.55;
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 0.07), M.darkRim);
+      strut.position.set(0, 0.18, 0);
+      g.add(blade, tip, strut);
+      g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      return g;
+    };
+    for (const sz of [-0.62, 0.62]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(1.4, 0.06, sz);
+      const r = runner();
+      pivot.add(r); tilt.add(pivot);
+      wheels.push({ pivot, spinner: r, front: true, r: 1, noSpin: true, gain: 0.3 });
+      const rear = runner();
+      rear.position.set(-1.35, 0.06, sz); tilt.add(rear);
+    }
   } else if (type === 'monster') {
     // monster truck: pickup body in the player's colour high on a chassis with springs, roll bar and lights
     const frame = add(new THREE.Mesh(new RoundedBoxGeometry(3.6, 0.32, 1.3, 2, 0.08), M.black));
@@ -985,7 +1028,7 @@ export function buildCar(type, colorDef, num) {
   // wheels
   const rimMat = type === 'truck' ? M.darkRim : type === 'monster' ? dark : type === 'suv' ? M.chrome : type === 'drifter' ? M.gold : type === 'buggy' ? M.white : M.rim;
   // [x, front, half track (default wz)]; the buggy's rear axle sits further back and wider, on bigger, fatter tyres
-  const axles = type === 'rover' ? [[wx, true], [0.0, false], [-1.45, false]] : (type === 'boat' || type === 'hover' || type === 'snowmobile' || type === 'bumper') ? []
+  const axles = type === 'rover' ? [[wx, true], [0.0, false], [-1.45, false]] : (type === 'boat' || type === 'hover' || type === 'snowmobile' || type === 'bumper' || type === 'bob') ? []
     : type === 'buggy' ? [[wx, true], [-1.32, false, 1.08]] : [[wx, true], [-wx, false]];
   for (const [sx, front, az = wz] of axles) {
     for (const sz of [-az, az]) {
@@ -1017,6 +1060,7 @@ export function buildCar(type, colorDef, num) {
   if (type === 'suv') shadow.scale.set(6.4, 4.0, 1);
   if (type === 'drifter') shadow.scale.set(6.4, 4.2, 1);
   if (type === 'buggy') shadow.scale.set(6.0, 4.2, 1);
+  if (type === 'bob') shadow.scale.set(6.6, 3.2, 1);
   return { root, tilt, wheels, shadow, body, boat: type === 'boat', hover: type === 'hover', monster: type === 'monster', buggy: type === 'buggy', fans, fan: fans ? fans[0] : null, ...extra };
 }
 
