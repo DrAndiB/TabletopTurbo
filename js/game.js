@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.bundle.js';
 import { Track } from './track.js';
 import { PhysicsWorld, Car, VEHICLES, DRIFT } from './physics.js';
-import { buildCar, syncCar, disposeCar } from './cars.js';
+import { buildCar, syncCar, disposeCar, showCar } from './cars.js';
 import { AIDriver } from './ai.js';
 import { makeKit } from './kit.js';
 import { SkidMarks, Particles } from './fx.js';
@@ -1029,7 +1029,7 @@ export class Game {
       if (c.bog > 0 && c.state === 'drive') c.wheelSpin += dt * 70; // wheels spinning on the spot
       syncCar(m, c, this.time);
       // ghost blink after respawn
-      if (c.ghost > 0 && c.state === 'drive') m.root.visible = Math.floor(this.time * 14) % 2 === 0;
+      if (c.ghost > 0 && c.state === 'drive') showCar(m, Math.floor(this.time * 14) % 2 === 0);
       if (c.state !== 'drive' || c.airborne) { this.skids.break(c.index + 'l'); this.skids.break(c.index + 'r'); continue; }
       const sp = c.speed;
       const cs = Math.cos(c.angle), sn = Math.sin(c.angle);
@@ -1157,5 +1157,5 @@ function addHeadlights(model, cfg) {
   L.target.position.set(16, -1.5, 0);
   L.castShadow = false;
   model.tilt.add(L); model.tilt.add(L.target);
-  model.headlight = L;
+  model.headlight = L; model.headlightOn = L.intensity; // cars.js showCar() switches it off rather than hiding it
 }
