@@ -17,6 +17,8 @@ const TB = { w: 372, d: 256 };
 // north and taxis across the road into its hangar. A pure function of time.
 const LAND = { period: 28, phase: 7, zLane: 58, x0: -110, x1: 64, rad: 30, xTaxi: 94, zEnd: -104, vApp: 70, vTaxi: 18, fly: 3, brakeD: 150 };
 const LA = (LAND.vApp ** 2 - LAND.vTaxi ** 2) / (2 * LAND.brakeD), LT = (LAND.vApp - LAND.vTaxi) / LA;
+// the freighters' engines on each side: [x, distance out from the centre line, height of the pylon's middle, pylon height]
+const ENG = [[1.2, 8, 4.9, 1.2], [-2.4, 15, 5.2, 1.4]];
 const SEG = [LAND.x1 - LAND.x0, (PI / 2) * LAND.rad, LAND.zLane - LAND.rad - LAND.zEnd];
 const DTOT = SEG[0] + SEG[1] + SEG[2];
 function landPose(t) {
@@ -121,15 +123,28 @@ export default {
       K.instances(new T.SphereGeometry(0.55, 8, 6), K.std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.6, roughness: 0.4 }), ends.filter((q) => K.offRoad(q.x, q.z, 1)), { colors: true, cast: false });
     }
 
-    // a toy freighter: white with the red, white and blue of the flag along its side, four engines. Nose towards +x.
+    // a toy jumbo freighter: white with the red, white and blue of the flag along its side, the hump over the nose,
+    // swept wings that taper to the tips, four engines on pylons ahead of them. Nose towards +x.
+    // a flat plate cut to an outline [[a, b], ...], `t` thick (centred), its edges eased
+    const plate = (pts, t) => {
+      const sh = new T.Shape(pts.map(([a, b]) => new T.Vector2(a, b)));
+      const g = new T.ExtrudeGeometry(sh, { depth: t - 0.2, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelSegments: 1 });
+      return g.translate(0, 0, -(t - 0.2) / 2);
+    };
+    // a wing: outline as [x, distance out from the centre line], lying flat, for the side sd
+    const wing = (pts, t, sd) => plate(pts.map(([x, o]) => [x, sd * o]), t).rotateX(PI / 2);
+    const WING = [[4.5, 2.6], [-8.5, 23], [-11.5, 23], [-6.5, 9.5], [-6.5, 2.6]], STAB = [[-12.5, 1.5], [-18.6, 9.5], [-20.6, 9.5], [-19, 1.5]];
+    const FIN = [[-10.5, 8.2], [-18.5, 18.8], [-21.5, 18.8], [-19.6, 8.2]];
     const freighter = (tail = LUX.red) => {
-      const parts = [P(G.cap(3.5, 34, 14), 0xf4f6fa, 0, 6.2, 0, { rz: PI / 2 }), P(G.sph(3.5, 12), 0x2a3140, 17.6, 6.6, 0, { sx: 0.9, sy: 0.55, sz: 0.8 }),
+      const parts = [P(G.cap(3.5, 34, 14), 0xf4f6fa, 0, 6.2, 0, { rz: PI / 2 }),
+        P(G.cap(2.7, 9, 14), 0xf4f6fa, 9, 8.3, 0, { rz: PI / 2, sz: 0.88 }), P(new T.SphereGeometry(2.76, 14, 3, PI - 1.15, 2.3, 0.95, 0.42), 0x2a3140, 13.5, 8.3, 0, { sz: 0.88 }),
         P(G.box(30, 0.5, 0.2), LUX.red, 0, 6.9, 3.42), P(G.box(30, 0.5, 0.2), LUX.blue, 0, 5.9, 3.42), P(G.box(30, 0.5, 0.2), LUX.red, 0, 6.9, -3.42), P(G.box(30, 0.5, 0.2), LUX.blue, 0, 5.9, -3.42),
-        P(G.box(8, 9.5, 0.7), tail, -16.5, 13, 0, { rz: 0.5 }), P(G.box(6.4, 0.5, 15), 0xe4e8ee, -18, 8.2, 0),
+        P(plate(FIN, 0.7), tail),
         P(G.box(1.2, 1.6, 1.2), 0x1d1d1d, 12, 2, 0), P(G.cyl(0.9, 0.9, 1, 10), 0x1d1d1d, 12, 0.9, 0, { rx: PI / 2 })];
       for (const sd of [-1, 1]) {
-        parts.push(P(G.box(9.5, 0.7, 20), 0xe4e8ee, -2 - 3, 5.2, sd * 12.5, { ry: sd * 0.36, rx: -sd * 0.07 }));
-        for (const [dx, dz] of [[1.2, 8], [-2.4, 15]]) parts.push(P(G.cyl(1.35, 1.2, 5, 12), 0xc8ccd4, dx, 3.6, sd * dz, { rz: PI / 2 }), P(G.cyl(1.05, 1.05, 0.3, 12), 0x1d1d1d, dx + 2.5, 3.6, sd * dz, { rz: PI / 2 }));
+        parts.push(P(wing(WING, 0.7, sd), 0xe4e8ee, 0, 4.7, 0, { rx: -sd * 0.07 }), P(wing(STAB, 0.5, sd), 0xe4e8ee, 0, 7.4, 0, { rx: -sd * 0.1 }));
+        for (const [dx, dz, py, ph] of ENG) parts.push(P(G.cyl(1.15, 1.4, 5, 12), 0xc8ccd4, dx, 3.6, sd * dz, { rz: PI / 2 }), P(G.cyl(1.1, 1.1, 0.3, 12), 0x1d1d1d, dx + 2.5, 3.6, sd * dz, { rz: PI / 2 }),
+          P(G.cyl(0.55, 0.85, 1.2, 10), 0x8a8f99, dx - 3, 3.6, sd * dz, { rz: PI / 2 }), P(G.box(3.4, ph, 0.5), 0xc8ccd4, dx - 1.3, py, sd * dz));
         parts.push(P(G.box(1.4, 2.2, 1.2), 0x1d1d1d, -3, 2.2, sd * 3.4), P(G.cyl(1, 1, 1.6, 10), 0x1d1d1d, -3, 1, sd * 3.6, { rx: PI / 2 }));
       }
       return parts;
@@ -141,7 +156,7 @@ export default {
       m.rotation.order = 'YZX';
       const sh = K.contact(0, 0, 24, 14, 0.4);
       const bcn = new T.Mesh(new T.SphereGeometry(0.6, 8, 6), lamp(0xff2a1a, 0)); bcn.position.set(0, 10.2, 0); m.add(bcn);
-      for (const sd of [-1, 1]) { const l = new T.Mesh(new T.SphereGeometry(0.55, 8, 6), lamp(0xfff6e0, 3)); l.position.set(2.6, 4.9, sd * 6); m.add(l); }
+      for (const sd of [-1, 1]) { const l = new T.Mesh(new T.SphereGeometry(0.55, 8, 6), lamp(0xfff6e0, 3)); l.position.set(2.5, 5.05, sd * 6); m.add(l); }
       A.land = { m, sh, bcn };
       K.mover({ type: 'box', hw: 21, hd: 3.5, h: 9 }, (t) => { const p = landPose(t); return p.vis && p.y < 2 ? { x: p.x, z: p.z, angle: p.a } : { x: 9999, z: 9999, angle: 0 }; });
       // the hangar: open to the south, the freighter rolls in under its roof
@@ -167,7 +182,7 @@ export default {
       K.box(x, z, 21, 3.6, 0, 9); K.contact(x, z, 26, 16, 0.45);
       for (const sd of [-1, 1]) K.box(x - 4, z + sd * 13, 4.5, 10, 0, 4.2);
       const glow = [];
-      for (const sd of [-1, 1]) for (const [dx, dz] of [[1.2, 8], [-2.4, 15]]) glow.push(K.mesh(new T.SphereGeometry(1.05, 10, 8), lamp(0xffa040, 0), x + dx - 2.8, 3.6, z + sd * dz, { cast: false }));
+      for (const sd of [-1, 1]) for (const [dx, dz] of ENG) glow.push(K.mesh(new T.SphereGeometry(1.05, 10, 8), lamp(0xffa040, 0), x + dx - 2.8, 3.6, z + sd * dz, { cast: false }));
       const s = sAt(-160, z);
       A.jet = { glow, s, x: x - 22, z };
       A.haz.push({ s, lo: -W / 2, hi: W / 2, warn: 'Jet blast', busy: (t) => jetOn(t), warnBusy: (t) => jetOn(t) || jetU(t) > JET.period - 1.4 });
