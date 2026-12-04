@@ -5,6 +5,11 @@
 Andreas plays mostly alone, on a phone, mostly championships (12 November 2026). His two complaints: hazards that
 come into view too late to avoid (worst in portrait), and computer drivers that are hard to beat on some tables and
 far behind on others.
+- **Done (1.8.1, 4 December): two fixes brought over from Gudde Rutsch!** The engine loops no longer swell and
+  dip at top speed (loops re-cut at a clean seam and levelled, revs with a little inertia, level eased). On the dark
+  tables a car that drops out, waits for a respawn or blinks after one no longer stalls the game: its headlight
+  stays in the scene, switched off (`showCar` in cars.js), because three.js rebuilds every lit shader when the
+  number of lights changes (measured: a 0.5 s frame and 14 to 16 shaders at each new count, now none).
 - **Done: solo camera** (`soloFocus`, `SOLO_CAM` in game.js). With one human driver the view frames the car and the
   road about a second ahead, compensates the camera's trailing lag, and widens by up to 1.5x upright (1.3x flat).
   Measured with a CPU at the wheel on four tables: the road 0.9 s ahead is on screen 95-100 % of the time (before:
