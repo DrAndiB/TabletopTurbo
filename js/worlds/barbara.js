@@ -222,12 +222,27 @@ export default {
     {
       const hx = -104, hz = -46;
       if (X.clear(K, hx, hz, 12)) {
-        const parts = [];
-        for (const [x, z] of [[-6, -5], [6, -5], [-6, 5], [6, 5]]) parts.push(P(G.box(0.9, 30, 0.9), 0x5a6068, x * 0.75, 15, z * 0.75, { rz: -x * 0.012, rx: z * 0.012 }));
-        for (const y of [8, 16, 24]) parts.push(P(G.box(10, 0.6, 0.6), 0x5a6068, 0, y, -3.7), P(G.box(10, 0.6, 0.6), 0x5a6068, 0, y, 3.7), P(G.box(0.6, 0.6, 8), 0x5a6068, -4.4, y, 0), P(G.box(0.6, 0.6, 8), 0x5a6068, 4.4, y, 0));
-        parts.push(P(G.box(1, 34, 1), 0x5a6068, 12, 14, 0, { rz: 0.42 }), P(G.box(12, 1, 9), 0x3a3e46, 0, 30.4, 0), P(G.box(12, 6, 10), 0x8a3a2a, 0, 3, 0));
-        toy(parts, iron, hx, 0, hz);
-        for (const dz of [-2.2, 2.2]) { const wh = K.mesh(new T.TorusGeometry(4, 0.45, 8, 24), K.metal(0x2a2e36, 0.4), hx, 34, hz + dz); A.wheels.push(wh); const sp = K.mesh(new T.BoxGeometry(7.6, 0.4, 0.3), K.metal(0x2a2e36, 0.4), hx, 34, hz + dz); A.wheels.push(sp); }
+        // a riveted steel tower over the shaft: four legs, cross-braced, two back-stays towards the winding house,
+        // and on top the two sheave wheels (spoked, turning) in their bearings
+        const parts = [], st = 0x7a8694, dk = 0x4a525e;
+        for (const [x, z] of [[-6, -5], [6, -5], [-6, 5], [6, 5]]) parts.push(P(G.box(0.9, 30, 0.9), st, x * 0.75, 15, z * 0.75, { rz: -x * 0.012, rx: z * 0.012 }));
+        for (const y of [8, 16, 24]) parts.push(P(G.box(10, 0.6, 0.6), st, 0, y, -3.7), P(G.box(10, 0.6, 0.6), st, 0, y, 3.7), P(G.box(0.6, 0.6, 8), st, -4.4, y, 0), P(G.box(0.6, 0.6, 8), st, 4.4, y, 0));
+        for (const y of [4, 12, 20]) for (const z of [-3.7, 3.7]) for (const sd of [-1, 1]) parts.push(P(G.box(12, 0.35, 0.35), dk, 0, y, z, { rz: sd * 0.73 }));
+        for (const y of [12, 20]) for (const x of [-4.4, 4.4]) for (const sd of [-1, 1]) parts.push(P(G.box(0.35, 0.35, 10.6), dk, x, y, 0, { rx: sd * 0.82 }));
+        for (const z of [-3, 3]) parts.push(P(G.box(1, 35, 1), st, 12.6, 14.6, z, { rz: 0.44 }));
+        for (const [x, y] of [[9.6, 21], [14.4, 11]]) parts.push(P(G.box(0.5, 0.5, 6.4), dk, x, y, 0));
+        parts.push(P(G.box(13, 0.8, 9.4), dk, 0, 30.3, 0), P(G.box(13.6, 0.25, 0.25), st, 0, 32.2, 4.6), P(G.box(13.6, 0.25, 0.25), st, 0, 32.2, -4.6));
+        for (const x of [-6.6, 6.6]) for (const z of [-4.6, 4.6]) parts.push(P(G.box(0.25, 2, 0.25), st, x, 31.4, z));
+        for (const z of [-3.9, -0.9, 0.9, 3.9]) for (const sd of [-1, 1]) parts.push(P(G.box(0.5, 6.2, 0.5), st, sd * 1.9, 33.2, z, { rz: sd * 0.34 }));
+        parts.push(P(G.cyl(0.45, 0.45, 9, 10), dk, 0, 35.9, 0, { rx: PI / 2 }));
+        // the ropes: down the shaft from one side of the wheels, away along the back-stays from the other
+        for (const z of [-2.4, 2.4]) parts.push(P(G.cyl(0.12, 0.12, 30, 6), 0x1d1d1d, -4.3, 21, z), P(G.cyl(0.12, 0.12, 40, 6), 0x1d1d1d, 12.4, 19.6, z, { rz: 0.46 }));
+        parts.push(P(G.box(12, 6, 10), 0x8a3a2a, 0, 3, 0), P(G.box(12.6, 0.5, 10.6), 0x5a2a20, 0, 6.2, 0), P(G.box(3, 4, 0.3), 0x1d1d1d, 0, 2, 5.05));
+        toy(parts, K.std({ color: 0xffffff, roughness: 0.55, metalness: 0.35, vertexColors: true }), hx, 0, hz);
+        const wheel = [P(G.tor(4.3, 0.42, TAU, 28), 0xb8483a, 0, 0, 0), P(G.tor(3.7, 0.16, TAU, 28), 0x5a2a20, 0, 0, 0), P(G.cyl(0.9, 0.9, 1, 12), 0x3a3e46, 0, 0, 0, { rx: PI / 2 })];
+        for (let i = 0; i < 4; i++) wheel.push(P(G.box(8.2, 0.34, 0.3), 0xd8dee6, 0, 0, 0, { rz: (i * PI) / 4 }));
+        const wg = TM.geoOf(wheel), wm = K.std({ color: 0xffffff, roughness: 0.5, metalness: 0.3, vertexColors: true });
+        for (const dz of [-2.4, 2.4]) A.wheels.push(K.mesh(wg, wm, hx, 35.9, hz + dz));
         K.box(hx, hz, 6, 5, 0, 30); K.contact(hx, hz, 12, 9, 0.45);
       }
       // Belval: two blast furnaces with their stoves and a gas main

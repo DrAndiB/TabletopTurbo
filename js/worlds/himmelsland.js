@@ -226,7 +226,17 @@ export default {
 
     // ---------------- the desk lamps: warm pools of light on the leather ----------------
     for (const [lx, lz, a] of [[-150, -104, 0.7], [152, 104, -2.4]]) {
-      toy([P(G.cyl(7, 8, 2, 20), 0x2c3a2c, 0, 1, 0), P(G.cyl(0.8, 0.8, 26, 8), 0xc9a24a, 2, 13, 0, { rz: -0.3 }), P(G.cyl(0.8, 0.8, 20, 8), 0xc9a24a, 10, 30, 0, { rz: 1.1 }), P(G.cone(7, 9, 20, true), 0x2c5a3a, 19, 32, 0, { rz: 2.2 })], K.metal(0xffffff, 0.35, { vertexColors: true }), lx, 0, lz, a);
+      // a banker's lamp: a heavy brass foot, a stem with a yoke, the long green glass shade lit from inside, a pull chain
+      const brass = 0xc9a24a, half = (rad, len) => new T.CylinderGeometry(rad, rad, len, 20, 1, true, PI / 2, PI);
+      const sx0 = 7, sy0 = 24, sl = 26;
+      toy([P(G.cyl(6.4, 7.6, 1.4, 28), brass, 0, 0.7, 0), P(G.cyl(4.2, 6, 1.2, 28), brass, 0, 2, 0), P(G.sph(2.2, 12), brass, 0, 3.4, 0, { sy: 0.8 }),
+        P(G.cyl(0.9, 0.9, 16.5, 12), brass, 0, 11.6, 0), P(G.sph(1.4, 10), brass, 0, 20, 0), P(G.cyl(0.7, 0.7, 8.4, 10), brass, 3.4, 22.2, 0, { rz: -1.0 }),
+        P(G.cyl(0.55, 0.55, sl + 1.6, 10), brass, sx0, sy0 + 0.4, 0, { rx: PI / 2 }),
+        P(G.cyl(0.12, 0.12, 5.5, 6), brass, sx0 + 3, sy0 - 4.2, sl * 0.3), P(G.sph(0.5, 8), brass, sx0 + 3, sy0 - 7.2, sl * 0.3)],
+      K.metal(0xffffff, 0.3, { vertexColors: true }), lx, 0, lz, a);
+      const caps = [-1, 1].map((sd) => P(new T.CircleGeometry(7, 20, 0, PI), 0x1f8a52, sx0, sy0 - 3.4, sd * (sl / 2), { ry: sd > 0 ? 0 : PI }));
+      toy([P(half(7, sl), 0x1f8a52, sx0, sy0 - 3.4, 0, { rx: PI / 2 }), ...caps], K.phys({ color: 0xffffff, vertexColors: true, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08, emissive: 0x1a8a4a, emissiveIntensity: 0.55, side: T.DoubleSide }), lx, 0, lz, a);
+      toy([P(half(6.6, sl - 0.6), 0xfff2cc, sx0, sy0 - 3.4, 0, { rx: PI / 2 }), P(G.cyl(1.3, 1.3, sl * 0.7, 10), 0xfff6dc, sx0, sy0 - 1.2, 0, { rx: PI / 2 })], K.std({ color: 0xffffff, vertexColors: true, emissive: 0xffe2a8, emissiveIntensity: 1.5, roughness: 0.5, side: T.BackSide }), lx, 0, lz, a, { cast: false });
       K.circle(lx, lz, 8, 30); K.contact(lx, lz, 10, 10, 0.4);
       const c = TX.makeCanvas(256), g = c.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
       gr.addColorStop(0, 'rgba(255,214,150,0.5)'); gr.addColorStop(0.6, 'rgba(255,196,120,0.18)'); gr.addColorStop(1, 'rgba(255,196,120,0)');

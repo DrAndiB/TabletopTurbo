@@ -98,12 +98,29 @@ export default {
     {
       const sx = 18, sz = 26;
       K.mesh(new T.CircleGeometry(1, 40), K.phys({ color: 0x8fc0de, roughness: 0.1, clearcoat: 1 }), sx, 0.05, sz + 16, { rx: -PI / 2, cast: false }).scale.set(24, 13, 1);
-      const parts = [P(G.box(46, 3, 7), 0xb8a078, 0, 15, 0), P(G.box(48, 1.4, 1), 0x9a8462, 0, 17.2, 3.4), P(G.box(48, 1.4, 1), 0x9a8462, 0, 17.2, -3.4)];
-      for (const px of [-23, -8, 8, 23]) parts.push(P(G.box(4, 14, 7), 0xa89068, px, 7, 0));
-      toy(parts, rock, sx, 0, sz);
-      for (const px of [-15.5, 0, 15.5]) {
-        toy([P(G.box(8.5, 12, 2.4), 0xcfe8f6, 0, 6, 3, { rx: 0.22 }), P(G.cone(1.1, 6, 6), 0xdff2fb, -3, 9.5, 5.2, { rx: PI }), P(G.cone(0.9, 5, 6), 0xdff2fb, 2.6, 9, 5.4, { rx: PI }), P(G.sph(4.6, 10), 0xeaf6fd, 0, 0.6, 6.5, { sy: 0.3 })], ice, sx + px, 0, sz);
+      // the bridge: one wall of sandstone with three round arches cut through it, rings of lighter stone round
+      // each arch, a parapet, snow on top
+      const AR = [-15.5, 0, 15.5], ar = 5.5, sp = 6, top = 15.5, arcPts = (cx, rad, n = 12) => Array.from({ length: n + 1 }, (_, i) => [cx - Math.cos((i / n) * PI) * rad, sp + Math.sin((i / n) * PI) * rad]);
+      const out = [[-25, 0]];
+      for (const cx of AR) out.push([cx - ar, 0], ...arcPts(cx, ar), [cx + ar, 0]);
+      out.push([25, 0], [25, top], [-25, top]);
+      const ext = (pts, d) => new T.ExtrudeGeometry(new T.Shape(pts.map(([x, y]) => new T.Vector2(x, y))), { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2);
+      const parts = [P(ext(out, 7), 0xb8a078), P(G.box(50.8, 0.7, 7.5), 0x9a8462, 0, 13.4, 0), P(G.box(50, 0.4, 5.4), 0xf6f9ff, 0, top + 0.2, 0)];
+      for (const z of [-3.4, 3.4]) parts.push(P(G.box(50.6, 1.6, 0.9), 0x9a8462, 0, top + 0.8, z), P(G.box(50.9, 0.35, 1.2), 0xf6f9ff, 0, top + 1.75, z));
+      for (const cx of AR) {
+        parts.push(P(ext([...arcPts(cx, ar + 1), ...arcPts(cx, ar).reverse()], 7.6), 0xd2bd92), P(G.box(1.5, 2, 7.9), 0xdcc8a0, cx, sp + ar + 0.7, 0));
+        for (const sd of [-1, 1]) parts.push(P(G.box(1.3, 0.7, 7.7), 0xd2bd92, cx + sd * (ar + 0.45), sp, 0));
       }
+      for (const px of [-7.75, 7.75]) parts.push(P(G.cyl(1.6, 2.4, 9, 3), 0xa89068, px, 4.5, 3.6, { ry: PI / 2 }));
+      toy(parts, rock, sx, 0, sz);
+      // the three falls, frozen: columns of ice coming out under each arch, icicles from the crowns, a mound at the foot
+      const rr = K.rng(12), fall = [];
+      for (const px of AR) {
+        for (let i = 0; i < 6; i++) { const h = 9.6 + rr() * 1.8, x = px + (i - 2.5) * 1.5 + (rr() - 0.5) * 0.5; fall.push(P(G.cyl(0.55 + rr() * 0.35, 0.95 + rr() * 0.5, h, 7), 0xcfe8f6, x, h / 2 - 0.3, 3.4 + (i % 2) * 0.5, { rx: -0.3 })); }
+        for (const [dx, len] of [[-3.6, 2.6], [-1.4, 3.6], [0.9, 2.2], [3.1, 3.2]]) fall.push(P(G.cone(0.45, len, 6), 0xdff2fb, px + dx, sp + Math.sqrt(ar * ar - dx * dx) - len / 2, 3.2, { rx: PI }));
+        fall.push(P(G.sph(4.8, 12), 0xeaf6fd, px, 0.5, 6.6, { sy: 0.32 }), P(G.sph(2.4, 10), 0xeaf6fd, px - 2.5, 0.6, 8.6, { sy: 0.4 }), P(G.sph(2, 10), 0xeaf6fd, px + 3, 0.5, 8.9, { sy: 0.4 }));
+      }
+      toy(fall, ice, sx, 0, sz);
       // the rock shelf it falls from, behind the bridge
       toy([P(G.ico(1, 1), 0xb8905a, 0, 7, -12, { sx: 30, sy: 8, sz: 9 }), P(G.sph(1, 10), 0xf6f9ff, 0, 14.4, -12, { sx: 27, sy: 2, sz: 7 })], rock, sx, 0, sz);
       K.box(sx, sz - 6, 27, 10, 0, 18); K.contact(sx, sz - 4, 32, 14, 0.5);

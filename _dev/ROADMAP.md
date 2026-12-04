@@ -201,7 +201,7 @@ gradually by date.
 1. **Kleeschen Cup** (easy, opens 6 December), **built**: Slipper Sprint, Crémant Curves in winter dress,
    Boxemännchen Bakery, Am Himmelsland.
 2. **Wantermaart Cup** (medium, 13 December), **built**: Wantermaart Frenzy (Fouer as the Christmas market, the
-   Gëlle Fra by the big wheel), Kinnekswiss on Ice (hovercraft; skaters, an ice machine, the lit heart), Viichten
+   Gëlle Fra by the big wheel), Kinnekswiss on Ice (hovercraft; skaters, an ice machine, the lit heart, the fountain, Villa Vauban, the pirate ship), Viichten
    Advent (snowmobiles; calendar doors as trapdoors, the chairlift, pop-up castle), Barbara's Gallery (rally cars;
    ore tubs, a timbered gallery, a blast, Saint Barbara's niche, Belval).
 3. **Chrëschtdag Cup** (hard, 20 December), **built**: Grund Prix in snow (a snow sheet over the terrain, snow on
@@ -213,8 +213,9 @@ gradually by date.
    toy train and a yellow mail van were the ideas for skins.
 4. **Silvester Cup** (expert, 27 December; all drift), **built**: Old Town Jigsaw on New Year's Eve (drift cars
    with more grip, rockets, confetti, the year in gold), Rout Bréck Rush (drift cars; the red bridge with black
-   ice over the printed Pafendall valley, the roundabout, a tram shuttle crossing, Philharmonie, MUDAM, the
-   court's towers, the lift), Mëllerdall Icefall (bobsleighs in an ice channel between snow banks; sandstone
+   ice over the Pafendall valley (cut into the table: `table({ slab: false })`, a parapet round the rim), the
+   roundabout, a tram shuttle crossing, Philharmonie, MUDAM with the Dräi Eechelen, the court's towers, d'Coque,
+   the lift), Mëllerdall Icefall (bobsleighs in an ice channel between snow banks; sandstone
    towers, the frozen Schiessentümpel, blocks of ice that fall on half the run), Stroke of Midnight (bobsleighs
    on the party table; the bend runs round a clock face whose second hand sweeps its inside against the
    traffic, a table bomb, spilt crémant, streamers, corks). New vehicle `bob`.

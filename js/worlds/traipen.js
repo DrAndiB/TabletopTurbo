@@ -154,7 +154,8 @@ export default {
       const px = -108, pz = -44;
       K.mesh(K.lathe([[0, 0.4], [20, 0.4], [21, 1.2], [21, 22], [22, 22.6], [20.2, 22.6], [20.2, 3], [0, 3]], 48), K.metal(0xc8ccd4, 0.3), px, 0, pz);
       K.mesh(new T.CircleGeometry(20, 40), K.std({ color: 0xf2e6b8, roughness: 0.9 }), px, 17, pz, { rx: -PI / 2, cast: false });
-      toy([P(G.sph(6, 12), 0xf6ecc0, -5, 17, 2, { sy: 0.5 }), P(G.sph(5, 12), 0xf2e2a8, 6, 17, -4, { sy: 0.5 }), P(G.cyl(0.7, 0.7, 26, 8), 0xd8dee6, 4, 28, 4, { rz: 0.35 }), P(G.rbox(3, 8, 3, 1), 0x8a5a32, 8.6, 42, 4, { rz: 0.35 }), P(G.cyl(5, 5, 0.6, 12), 0xd8dee6, -0.4, 17.4, 4)], steel, px, 0, pz);
+      toy([P(G.sph(6, 14), 0xf3e3a4, -6, 17, 3, { sy: 0.55, sz: 0.85 }), P(G.sph(5, 14), 0xecd890, 7, 17, -5, { sy: 0.55, sx: 1.15 }), P(G.sph(4.4, 14), 0xf0dc98, -3, 17, -9, { sy: 0.5, sx: 1.2 }), P(G.sph(3.8, 12), 0xeedd9c, 11, 17, 6, { sy: 0.5 })], matte, px, 0, pz);
+      toy([P(G.cyl(0.7, 0.7, 26, 8), 0xd8dee6, 4, 28, 4, { rz: 0.35 }), P(G.rbox(3, 8, 3, 1), 0x8a5a32, 8.6, 42, 4, { rz: 0.35 }), P(G.cyl(5, 5, 0.6, 12), 0xd8dee6, -0.4, 17.4, 4)], steel, px, 0, pz);
       for (const sd of [-1, 1]) toy([P(G.tor(3, 0.7, PI, 10), 0x1d1d1d, 0, 19, 0, { rx: PI / 2 })], matte, px + sd * 23, 0, pz, sd > 0 ? 0 : PI);
       K.circle(px, pz, 22.5, 24); K.contact(px, pz, 27, 27, 0.5);
       const peel = [];

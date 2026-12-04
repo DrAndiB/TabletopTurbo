@@ -40,14 +40,14 @@ with `#edit`), records and trophies, golden Boxemännercher to collect on every 
 solo drivers.
   - Kleeschen Cup: Slipper Sprint, Crémant Curves (winter), Boxemännchen Bakery, Am Himmelsland
   - Wantermaart Cup: Wantermaart Frenzy (the Fouer as the Christmas market), Kinnekswiss on Ice (hovercraft, skaters,
-    an ice machine), Viichten Advent (snowmobiles on an Advent calendar below Vianden castle, doors that drop open),
+    an ice machine; the park's fountain, Villa Vauban and the pirate ship stand about), Viichten Advent (snowmobiles on an Advent calendar below Vianden castle, doors that drop open),
     Barbara's Gallery (a Minett mine: ore tubs crossing, a timbered gallery, a blast)
   - Chrëschtdag Cup: Grund Prix (in snow, lights on the bridges, black ice), Beemchen Circuit (under the Christmas
     tree: a wrapping-paper road, a wooden toy train crossing twice), Midnight Träipen (the kitchen after midnight
     mass: a spitting pan, mash, apple sauce), Findel Freight (the airport at night: freighters landing beside you
     and taxiing across, jet blast)
   - Silvester Cup (all drift): Old Town Jigsaw (the jigsaw on New Year's Eve, in drift cars), Rout Bréck Rush
-    (Kirchberg at midnight: the frozen red bridge, the roundabout, the tram), Mëllerdall Icefall (a bobsleigh run
+    (Kirchberg at midnight: the frozen red bridge over a valley cut into the table, the roundabout, the tram), Mëllerdall Icefall (a bobsleigh run
     through the sandstone gorges, falling ice), Stroke of Midnight (the party table: round the clock against its
     second hand, a table bomb). The bobsleigh is a vehicle of its own (`bob`: drift handling on runners).
 
