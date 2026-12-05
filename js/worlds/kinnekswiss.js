@@ -203,7 +203,7 @@ export default {
       }
       // Villa Vauban: the cream villa with its slate mansard roof and lit windows, the copper-clad museum wing beside it
       {
-        const vx = -42, vz = -76, cream = 0xf0e6d0, white = 0xfbf8f0, slate = 0x4a5262, parts = [], win = [];
+        const vx = -66, vz = 56, cream = 0xf0e6d0, white = 0xfbf8f0, slate = 0x4a5262, parts = [], win = [];
         const frustum = (w0, d0, w1, d1, h) => { const g = new T.BoxGeometry(1, 1, 1), ps = g.attributes.position; for (let i = 0; i < ps.count; i++) { const up = ps.getY(i) > 0; ps.setXYZ(i, ps.getX(i) * (up ? w1 : w0), up ? h : 0, ps.getZ(i) * (up ? d1 : d0)); } g.computeVertexNormals(); return g; };
         parts.push(P(G.box(31.4, 1, 13.4), 0xb8b0a0, 0, 0.5, 0), P(G.box(30, 10, 12), cream, 0, 6, 0), P(G.box(9, 11.6, 2), cream, 0, 6.8, 6.6), P(frustum(9.8, 2.2, 0.3, 2.2, 2.7), cream, 0, 12.6, 6.6),
           P(G.box(30.8, 0.5, 12.8), white, 0, 11.2, 0), P(G.box(30.3, 0.3, 12.3), white, 0, 6.1, 0), P(G.box(9.6, 0.5, 2.5), white, 0, 12.5, 6.6),
