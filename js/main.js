@@ -8,7 +8,7 @@ import { Hud } from './hud.js';
 import { WORLDS, CUPS, SHOW_WORLD, worldById, cupById, cupWorlds } from './worlds/index.js';
 import { PLAYER_COLORS } from './util.js';
 import { formatTime, loadBest, loadTrophies, awardTrophy, MEDALS, loadStars } from './records.js';
-import { XMAS, EARLY, setEarly, storeKey } from './edition.js';
+import { XMAS, EARLY, EARLY_TAP, setEarly, storeKey } from './edition.js';
 import { setupCopy } from './copy-edit.js';
 import { COLLECT_N, BOXE_SVG, loadCollected, collectedCount } from './collect.js';
 
@@ -675,9 +675,10 @@ $('#btn-play').onclick = () => { if (!WORLDS.length) return; sound.ensure(); sou
 if (XMAS) {
   // before the first cup opens: nothing to play yet
   if (!WORLDS.length) { const b = $('#btn-play'); b.disabled = true; b.textContent = T('title.locked', { date: CUPS[0].opensText }); }
-  // early access for Andreas: five quick taps on the logo open (or lock) every cup, then the page reloads
+  // early access for Andreas: five quick taps on the logo open (or lock) every cup, then the page reloads.
+  // Not on the public website (see EARLY_TAP in edition.js).
   let taps = 0, tapT = 0;
-  $('.logo').addEventListener('click', () => {
+  if (EARLY_TAP) $('.logo').addEventListener('click', () => {
     const now = performance.now();
     taps = now - tapT < 600 ? taps + 1 : 1; tapT = now;
     if (taps >= 5) { setEarly(!EARLY); location.reload(); }

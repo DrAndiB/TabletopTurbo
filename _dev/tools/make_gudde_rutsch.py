@@ -5,6 +5,8 @@
   python _dev/tools/make_gudde_rutsch.py --dist DIR   also assembles the standalone game in DIR: its page as
                                                       index.html, only its own tables (js/worlds/index-xmas.js
                                                       becomes js/worlds/index.js), thumbnails and sound files
+  ... --dist DIR --public                             the same for the public website: without the five taps on
+                                                      the logo that open every cup early
 """
 import os, re, shutil, subprocess, sys
 root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
@@ -21,7 +23,7 @@ def attr(start, value):
     global s
     a = s.index(start); b = s.index('">', a)
     s = s[:a] + start + value + s[b:]
-rep('<html lang="en">', '<html lang="en" data-edition="xmas">')
+rep('<html lang="en">', '<html lang="en" data-edition="xmas" data-early-tap>')
 rep('<title>Tabletop Turbo: Andreas Braun</title>', '<title>Gudde Rutsch! The Luxembourg Christmas racer</title>')
 attr('<meta name="description" content="', DESC)
 rep('<link rel="canonical" href="https://andreasbraun.lu/demos/tabletop-turbo/">', f'<link rel="canonical" href="{URL}">')
@@ -61,6 +63,11 @@ if '--dist' in sys.argv:
     def copy(rel, to=None):
         d = os.path.join(dist, to or rel); os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copyfile(os.path.join(root, rel), d)
     copy('gudde-rutsch.html', 'index.html')
+    if '--public' in sys.argv:
+        # the public site: no hidden gesture that opens the cups before their dates
+        ip = os.path.join(dist, 'index.html'); h = open(ip, encoding='utf-8').read()
+        assert h.count(' data-early-tap') == 1
+        open(ip, 'w', encoding='utf-8').write(h.replace(' data-early-tap', ''))
     tracked = subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], cwd=root, capture_output=True, text=True).stdout.split()
     extra = [f for f in os.listdir(os.path.join(root, 'img')) if f.endswith('.jpg')]
     for f in tracked + ['img/' + f for f in extra]:

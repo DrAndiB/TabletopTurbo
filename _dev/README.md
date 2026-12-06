@@ -48,7 +48,8 @@ Useful URL parameters: `?world=<id>`, `?quality=low|medium|high`, `?view=top`,
 `?edition=xmas` (handy with the test tools: add `&edition=xmas` to a `tt.py` query; `?test=1` also opens every cup).
 - **Tables and cups:** `js/worlds/index-xmas.js` (the main game's `index.js` hands over to it). Each cup has an `opens`
   date; a closed cup shows "Opens 13 December". Early access: `?early=1` (`?early=0` locks again) or five quick taps
-  on the title logo; it is only a check in the browser.
+  on the title logo; it is only a check in the browser. The taps work on the development page and in the private
+  preview only: the public website is built with `--public`, which leaves them out.
 - **Texts:** every menu text is in `text/gudde-rutsch.json`; `js/copy-edit.js` (shared with the website's explainers)
   gives the in-page editor at `#edit`. Table and cup names in the world files are fallbacks.
 - **Collecting:** `js/collect.js` places twelve Boxemännercher along each table and saves what was found.
