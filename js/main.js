@@ -11,8 +11,8 @@ import { formatTime, loadBest, loadTrophies, awardTrophy, MEDALS, loadStars } fr
 
 // career stars as text: three places, filled for the ones won
 const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
-const starTotal = () => { const s = loadStars(); return WORLDS.reduce((a, w) => a + (s[w.id] || 0), 0); };
-const starNote = (st) => (st ? `${starStr(st.n)}${st.improved ? ' new best' : st.best > st.n ? ` (your best: ${starStr(st.best)})` : ''}` : '');
+const starTotal = (pro = false) => { const s = loadStars(pro); return WORLDS.reduce((a, w) => a + (s[w.id] || 0), 0); };
+const starNote = (st) => (st ? `${st.pro ? 'Pro ' : ''}${starStr(st.n)}${st.improved ? ' new best' : st.best > st.n ? ` (your best: ${starStr(st.best)})` : ''}` : '');
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -33,6 +33,7 @@ const defaults = {
   points: 5,
   laps: 3,
   skill: 'auto', // easy | normal | hard | auto (Matched: pace per table follows the player's results)
+  pro: false, // championships: the Pro version of the cup (unlocked by winning it; one human driver)
   catchup: 'mild',
   quality: 'auto',
   fps: 60, // 60: at most ~60 fps, evenly paced on high-refresh screens; 'max': every refresh
@@ -56,6 +57,7 @@ function loadSettings() {
       if (!['auto', 'on', 'off'].includes(out.minimap)) out.minimap = defaults.minimap;
       if (out.music !== 'off') out.music = 'on';
       if (out.sfx !== 'off') out.sfx = 'on';
+      out.pro = out.pro === true;
       if (!['landscape', 'portrait', 'auto'].includes(out.orient)) out.orient = defaults.orient;
       return out;
     }
@@ -196,6 +198,12 @@ function menuGroups() {
   return groups;
 }
 function medalOf(trophies, cupId) { return trophies[cupId] ? MEDALS[trophies[cupId].place] : null; }
+// Pro championships: a cup's Pro version opens once the cup is won (gold); its trophies are kept as '<cup>:pro'
+const proKey = (cupId) => `${cupId}:pro`;
+const proUnlocked = (cupId, trophies = loadTrophies()) => !!(trophies[cupId] && trophies[cupId].place === 1);
+function humanCount() { return settings.slots.filter((s) => s.type !== 'off' && s.type !== 'cpu').length; }
+// the Pro version is on for this championship: chosen, unlocked, and one human driver
+const proOn = (cupId = settings.cup) => settings.mode === 'champ' && settings.pro && proUnlocked(cupId) && humanCount() === 1;
 // little trophy drawn in the medal's colours (null: not won yet, a pale outline) on a base in the cup's colour
 function trophySvg(medal, color, cls = '') {
   return `<svg class="trophy-ico m-${medal || 'none'}${cls ? ' ' + cls : ''}" viewBox="0 0 64 64" aria-hidden="true" style="--base:${color || 'var(--red)'}">`
@@ -223,14 +231,31 @@ function worldTile(w, num) {
   const b = document.createElement('button');
   b.className = 'world-card' + (settings.world === w.id && !champMode ? ' selected' : '');
   const best = loadBest(w.id);
-  const stars = loadStars()[w.id] || 0;
-  const starTag = `<span class="wstars${stars ? '' : ' none'}" title="Your best race result here: 3 stars for a win, 2 for second, 1 for third">${starStr(stars)}</span>`;
+  const pro = champMode && proOn();
+  const stars = loadStars(pro)[w.id] || 0;
+  const starTag = `<span class="wstars${stars ? '' : ' none'}${pro ? ' pro' : ''}" title="Your best${pro ? ' Pro' : ''} race result here: 3 stars for a win, 2 for second, 1 for third">${pro ? '<b>PRO</b> ' : ''}${starStr(stars)}</span>`;
   const bestTag = best ? `<span class="wbest" title="Your best time-trial lap"><span class="wbl">Best </span>${formatTime(best.t)}</span>` : '';
   b.innerHTML = `<span class="thumb" style="background-image:url(img/${w.id}.jpg)">${num ? `<span class="wnum">${num}</span>` : ''}${starTag}</span><span class="wname">${w.name}${bestTag}</span><span class="wblurb">${w.blurb}</span>`;
   if (champMode) b.setAttribute('aria-disabled', 'true');
   b.title = `${w.name}: ${w.blurb}`;
   b.onclick = () => { if (settings.mode === 'champ') return; sound.click(); settings.world = w.id; saveSettings(); renderLobby(); };
   return b;
+}
+
+// Championships: Standard or Pro. Pro opens per cup once it is won, for one human driver against the CPUs.
+function renderProRow(cup, trophies) {
+  const open = proUnlocked(cup.id, trophies), solo = humanCount() === 1, on = settings.pro && open && solo;
+  for (const b of document.querySelectorAll('#pro-row [data-pro]')) {
+    const isPro = b.dataset.pro === '1';
+    b.classList.toggle('on', isPro === on);
+    b.classList.toggle('locked', isPro && !(open && solo));
+    b.setAttribute('aria-pressed', String(isPro === on));
+  }
+  $('#pro-row .pro-lock').hidden = open;
+  $('#pro-note').textContent = !open ? `Win the ${cup.name} to open its Pro version.`
+    : !solo ? 'Pro is for one driver against the CPUs.'
+    : on ? 'Faster rivals who race you, the close camera of old, no catch-up, drifting on every table (tap the brake while steering), walls that cost you. Its own trophies and stars.'
+    : 'Pro is open for this cup.';
 }
 
 function renderLobby() {
@@ -242,17 +267,19 @@ function renderLobby() {
   const cl = $('#cup-list');
   cl.innerHTML = '';
   cl.hidden = !champMode;
+  $('#pro-row').hidden = !champMode;
   if (champMode) {
     for (const cup of [...CUPS, GRAND_TOUR]) {
       const count = cup === GRAND_TOUR ? WORLDS.length : cupWorlds(cup).length;
       if (!count) continue;
-      const medal = medalOf(trophies, cup.id);
+      const pro = settings.pro && proUnlocked(cup.id, trophies) && humanCount() === 1;
+      const medal = medalOf(trophies, pro ? proKey(cup.id) : cup.id);
       const b = document.createElement('button');
-      b.className = 'cup-card' + (cup.id === cupId ? ' selected' : '') + (medal ? ' won' : '');
+      b.className = 'cup-card' + (cup.id === cupId ? ' selected' : '') + (medal ? ' won' : '') + (pro ? ' pro' : '');
       b.style.setProperty('--cc', cup.color);
       b.setAttribute('aria-pressed', String(cup.id === cupId));
-      b.innerHTML = `${trophySvg(medal, cup.color)}<span class="cup-name">${cup.name}</span>${cup.level ? chilis(cup.level) : `<span class="cup-count">all ${count}</span>`}`;
-      b.title = `${cup.name}: ${cup.blurb}${medal ? ` · your best: ${MEDAL_NAME[medal]}` : ''}`;
+      b.innerHTML = `${trophySvg(medal, cup.color)}<span class="cup-name">${cup.name}</span>${pro ? '<span class="pro-tag">PRO</span>' : cup.level ? chilis(cup.level) : `<span class="cup-count">all ${count}</span>`}`;
+      b.title = `${cup.name}${pro ? ' (Pro)' : ''}: ${cup.blurb}${medal ? ` · your best: ${MEDAL_NAME[medal]}` : ''}`;
       b.onclick = () => { sound.click(); settings.cup = cup.id; saveSettings(); renderLobby(); };
       cl.appendChild(b);
     }
@@ -289,11 +316,13 @@ function renderLobby() {
   if (champMode) {
     const cup = cupInfo(cupId);
     const count = champIds(cup.id).length;
-    const medal = medalOf(trophies, cup.id);
+    const pro = proOn(cup.id);
+    const medal = medalOf(trophies, pro ? proKey(cup.id) : cup.id);
     const soon = cup.worlds && count < cup.worlds.length ? ' More tables coming soon.' : '';
-    $('#worlds-h').innerHTML = `1 · Pick a cup <span class="sub">top three wins a trophy</span><span class="star-total">★ ${starTotal()}/${WORLDS.length * 3}</span>`;
-    $('#world-blurb').innerHTML = `<b>${cup.name}</b> · ${cup.blurb}. ${count === 1 ? '1 race.' : `${count} races, in this order.`}${soon}`
-      + (medal ? ` Your best: <span class="medal-word m-${medal}">${MEDAL_NAME[medal]}</span>` : '');
+    $('#worlds-h').innerHTML = `1 · Pick a cup <span class="sub">top three wins a trophy</span><span class="star-total">${pro ? 'PRO ' : ''}★ ${starTotal(pro)}/${WORLDS.length * 3}</span>`;
+    $('#world-blurb').innerHTML = `<b>${cup.name}${pro ? ' · Pro' : ''}</b> · ${cup.blurb}. ${count === 1 ? '1 race.' : `${count} races, in this order.`}${soon}`
+      + (medal ? ` Your best${pro ? ' in Pro' : ''}: <span class="medal-word m-${medal}">${MEDAL_NAME[medal]}</span>` : '');
+    renderProRow(cup, trophies);
   } else {
     // the tiles only show names: describe the selected table underneath
     const sel = WORLDS.find((w) => w.id === settings.world) || WORLDS[0];
@@ -335,13 +364,23 @@ function renderLobby() {
   $('[data-mode-help]').textContent = MODE_HELP[mode] || '';
   $('#opt-points').hidden = mode !== 'h2h';
   $('#opt-laps').hidden = mode !== 'race' && mode !== 'champ';
-  $('#opt-catchup').hidden = mode === 'tt';
-  $('#opt-skill').hidden = mode === 'tt';
+  // (Pro championships set their own rivals and have no catch-up)
+  $('#opt-catchup').hidden = mode === 'tt' || proOn();
+  $('#opt-skill').hidden = mode === 'tt' || proOn();
   const warn = $('#kbd-warn');
   const keyPlayers = settings.slots.filter((s) => s.type === 'keys').length;
   warn.hidden = keyPlayers < 3 || mode === 'tt';
 }
 function activeCount() { return settings.slots.filter((s) => s.type !== 'off').length; }
+
+for (const el of document.querySelectorAll('#pro-row [data-pro]')) {
+  el.addEventListener('click', () => {
+    if (el.classList.contains('locked')) return;
+    sound.click();
+    settings.pro = el.dataset.pro === '1';
+    saveSettings(); renderLobby();
+  });
+}
 
 for (const el of document.querySelectorAll('[data-opt]')) {
   el.addEventListener('click', () => {
@@ -467,7 +506,7 @@ function startChampionship() {
   const drivers = buildDrivers();
   const cup = cupInfo(settings.cup).id;
   champ = {
-    cup, ids: champIds(cup), index: 0, drivers,
+    cup, ids: champIds(cup), index: 0, drivers, pro: proOn(cup),
     totals: Object.fromEntries(drivers.map((d) => [d.color, 0])),
     wins: Object.fromEntries(drivers.map((d) => [d.color, 0])),
     names: {}, last: [], award: undefined,
@@ -481,9 +520,9 @@ async function runChampRace() {
   showScreen('none');
   const id = champ.ids[champ.index];
   await ensureWorld(id);
-  game.startMatch({ drivers: champ.drivers, mode: 'race', laps: settings.laps, skill: settings.skill, catchup: settings.catchup });
+  game.startMatch({ drivers: champ.drivers, mode: 'race', laps: settings.laps, skill: settings.skill, catchup: settings.catchup, pro: champ.pro });
   await afterStart();
-  hud.flash(`${cupInfo(champ.cup).name} · race ${champ.index + 1} of ${champ.ids.length}`, '#ffc93c');
+  hud.flash(`${cupInfo(champ.cup).name}${champ.pro ? ' Pro' : ''} · race ${champ.index + 1} of ${champ.ids.length}`, '#ffc93c');
 }
 
 function scoreChampRace(standings) {
@@ -510,7 +549,7 @@ function showStandings() {
   if (champ.index >= champ.ids.length - 1) return showPodium();
   const w = worldById(champ.ids[champ.index]);
   const next = worldById(champ.ids[champ.index + 1]);
-  $('#standings-kicker').textContent = `${cupInfo(champ.cup).name} · race ${champ.index + 1} of ${champ.ids.length}`;
+  $('#standings-kicker').textContent = `${cupInfo(champ.cup).name}${champ.pro ? ' Pro' : ''} · race ${champ.index + 1} of ${champ.ids.length}`;
   $('#standings-sub').textContent = `after ${w.name}${game.stars ? ' · ' + starNote(game.stars) : ''}`;
   const list = $('#standings-list');
   list.innerHTML = '';
@@ -540,7 +579,7 @@ function champAward(rows) {
   const humans = new Set(champ.drivers.filter((d) => d.type !== 'cpu').map((d) => d.color));
   const i = rows.findIndex((r) => humans.has(r.color));
   if (i < 0) return null;
-  return { ...awardTrophy(champ.cup, i + 1, champ.ids.length), who: rows[i], solo: humans.size === 1 };
+  return { ...awardTrophy(champ.pro ? proKey(champ.cup) : champ.cup, i + 1, champ.ids.length), who: rows[i], solo: humans.size === 1 };
 }
 
 function showPodium() {
@@ -549,7 +588,7 @@ function showPodium() {
   const cup = cupInfo(champ.cup);
   if (champ.award === undefined) champ.award = champAward(rows);
   const a = champ.award;
-  $('#podium-kicker').textContent = `${cup.name} final`;
+  $('#podium-kicker').textContent = `${cup.name}${champ.pro ? ' Pro' : ''} final`;
   $('#podium-trophy').innerHTML = trophySvg(a && a.medal ? a.medal : 'gold', cup.color, 'trophy');
   $('#podium-title').textContent = `${champion.name} wins!`;
   $('#podium-title').style.setProperty('--pc', champion.hex);
@@ -560,7 +599,9 @@ function showPodium() {
     const prev = a.prev ? MEDAL_NAME[MEDALS[a.prev]].toLowerCase() : '';
     const note = a.improved ? (prev ? `New best: up from ${prev}.` : 'A new trophy for the shelf.') : `Your best here: ${prev}.`;
     aw.className = 'podium-award m-' + a.medal;
-    aw.innerHTML = `<b>${a.solo ? `${M} in the ${cup.name}!` : `${a.who.name} takes ${a.medal} in the ${cup.name}!`}</b><small>${note}</small>`;
+    const cn = `${cup.name}${champ.pro ? ' Pro' : ''}`;
+    const opened = !champ.pro && a.place === 1 && a.improved ? ' The Pro version of this cup is now open.' : '';
+    aw.innerHTML = `<b>${a.solo ? `${M} in the ${cn}!` : `${a.who.name} takes ${a.medal} in the ${cn}!`}</b><small>${note}${opened}</small>`;
   } else if (a) {
     aw.className = 'podium-award m-none';
     const best = a.prev ? ` Your best here: ${MEDAL_NAME[MEDALS[a.prev]].toLowerCase()}.` : '';

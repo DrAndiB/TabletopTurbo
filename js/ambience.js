@@ -427,6 +427,24 @@ export const CUES = {
     c.start(t); m.start(t); finish([c, m], [c, m, mg, ...nodes], t + 0.55);
     hitBuf(A, t + 0.12, 'ratchet', v * 0.05, pan, 1.4);
   },
+  // a toy boat's horn: two low, reedy blasts (a felucca about to cross the river)
+  horn(A, t, pan, v) {
+    const ctx = A.ctx;
+    [[0, 0.32], [0.42, 0.55]].forEach(([a, d]) => {
+      const { g, nodes } = out(A, pan), o1 = osc(ctx, 'sawtooth', 196), o2 = osc(ctx, 'sawtooth', 247), lp = filt(ctx, 'lowpass', 900, 1.2);
+      o1.connect(lp); o2.connect(lp); lp.connect(g);
+      g.gain.setValueAtTime(0, t + a); g.gain.linearRampToValueAtTime(v * 0.07, t + a + 0.05); g.gain.setValueAtTime(v * 0.07, t + a + d - 0.08); g.gain.linearRampToValueAtTime(0, t + a + d);
+      o1.start(t + a); o2.start(t + a); finish([o1, o2], [o1, o2, lp, ...nodes], t + a + d + 0.02);
+    });
+  },
+  // a toy hippo surfaces: a deep rubbery grunt that falls in pitch, with a gurgle
+  grunt(A, t, pan, v) {
+    const ctx = A.ctx, { g, nodes } = out(A, pan), o = osc(ctx, 'sawtooth', 110), lp = filt(ctx, 'lowpass', 520, 2), s = src(A, 'brown', true), bp = filt(ctx, 'bandpass', 300, 1.4);
+    o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.7);
+    o.connect(lp); s.connect(bp); bp.connect(lp); lp.connect(g);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * 0.2, t + 0.06); g.gain.setTargetAtTime(0, t + 0.45, 0.12);
+    o.start(t); s.start(t, Math.random()); finish([o, s], [o, s, lp, bp, ...nodes], t + 1);
+  },
   // a toy crocodile lunges: a splash, then its plastic jaws clap shut twice
   snap(A, t, pan, v) {
     const ctx = A.ctx, { g, nodes } = out(A, pan), s = src(A, 'white', true), bp = filt(ctx, 'bandpass', 600, 0.8);

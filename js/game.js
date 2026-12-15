@@ -18,13 +18,21 @@ const CAM_LEAD = 0.22;
 // min..max track units), the share of the screen the car and that stretch must fit in, and how far the view may
 // widen for it (phone held flat, held upright).
 const SOLO_CAM = { secs: 1.05, min: 16, max: 48, inner: 0.64, widen: 1.3, widenUp: 1.5, trail: 0.8 };
-// "Matched" computer drivers (one human, races and championships): drivers that corner like Hard ones and whose
-// pace on each table follows the player's results there. Level 0 has a Normal driver's top speed, a level is `step`
-// of it. After a race the level moves by how far from winning by `aim` seconds the player finished (`perSec` levels
-// per second, at most `maxMove`, `place` more per place lost). A table never raced starts at `seed` of the average
-// level of the tables that have been. During a race, drivers behind the player get up to `push` more speed, growing
-// with the gap (full at `pushFull` track units), so a lead has to be defended.
-export const MATCH = { step: 0.015, min: -10, max: 14, aim: 1, perSec: 0.6, maxMove: 4, place: 0.3, seed: 0.8, base: 0.9 / 0.985, push: 0.1, pushFull: 70 };
+// "Matched" computer drivers (one human, races and championships): Hard drivers whose pace on each table follows
+// the player's results. Level 0 is a Hard driver's pace, a level is `step` of it, on the straights and (a `corner`
+// share of it, at most `cornerMax`) through the corners. After a race the level moves by how far from a dead heat
+// (`aim` seconds) the player finished (`perSec` levels per second, at most `maxMove`, `place` more per place lost),
+// and every other table the player has raced moves by `share` of that, so the drivers keep up with the player
+// everywhere. A table never raced starts at the average of the others. During a race, drivers behind the player
+// get up to `push` more speed, growing with the gap (full at `pushFull` track units), so a lead has to be defended.
+// Catch-up is off with Matched drivers: they already adjust to the player.
+export const MATCH = { step: 0.015, min: -8, max: 16, aim: 0, perSec: 0.9, maxMove: 4, place: 0.4, share: 0.35, base: 1, corner: 0.6, cornerMax: 1.08, push: 0.1, pushFull: 70 };
+// Pro championships (unlocked per cup by winning it): Pro drivers (ai.js) `extra` Matched levels above the player's
+// level on each table (at least `floor`), racing the player hard; the close camera of old (no look-ahead), no
+// catch-up; on these vehicles a brake tap while steering kicks the car into a slide (steer out of it to boost, as in
+// the Drift Cup); each wall hit scrubs `wallScrub` of the speed along the wall instead of 0.12. Pro results don't move
+// the Matched levels.
+export const PRO = { extra: 3, floor: 2, wallScrub: 0.22, drift: ['sports', 'formula', 'rally', 'buggy', 'truck', 'monster', 'suv', 'rover', 'snowmobile', 'drifter'] };
 
 // Catch-up (rubber-banding). Humans behind the leader get more top speed (and a bit more pull),
 // growing with the gap; CPU cars ahead of the best-placed human ease off (straights and corners);
@@ -46,7 +54,7 @@ export const DRAFT = { range: 14, minBehind: 3, halfWidth: 1.4, spread: 0.08, mi
 // cpu: [turbo chance, bog chance] per skill.
 export const TURBO = {
   window: 0.3, grace: 0.06, early: 1.0, dur: 1.2, top: 0.15, accel: 1.0, bogDur: 0.9, bogAccel: 0.25,
-  cpu: { easy: [0.15, 0.12], normal: [0.35, 0.06], hard: [0.6, 0.02] },
+  cpu: { easy: [0.15, 0.12], normal: [0.35, 0.06], hard: [0.6, 0.02], pro: [0.75, 0.01] },
 };
 
 // Stuck cars: less than `dist` units of progress along the track in `time` s puts the car back on the road
@@ -58,6 +66,9 @@ export const FINISH = { wait: 8, party: 1.5 };
 // No gains across the infield: progress made while a car is entirely off the road (`margin` past its edge) has to
 // be paid for in distance driven (`slack` allows the inside of ordinary curves). More than `gain` units ahead of
 // that is a cut; the tally fades by `decay` units/s near the road. A world can set `maxCutGain` (Infinity: off).
+// Warning markers for hazards off screen (Game.updateHazardMarks): how far down the road, how many at once, and how
+// many seconds ahead aiHazards() are checked
+const HAZ = { ahead: 80, max: 3, soon: 1.2, merge: 30 };
 export const CUT = { margin: 2.5, slack: 0, gain: 12, decay: 6 };
 
 // touch and Easy-keys drivers accelerate by themselves; they time a turbo start with a separate launch press
@@ -131,7 +142,7 @@ export class Game {
   // ---------- match setup ----------
   // drivers: [{type:'keys'|'simple'|'pad'|'touch'|'cpu', slot, pad, color}]
   // mode: 'h2h' | 'race' | 'tt' (time trial, one driver)
-  startMatch({ drivers, mode = 'h2h', pointsToWin = 5, laps = 3, skill = 'normal', catchup = 'mild' }) {
+  startMatch({ drivers, mode = 'h2h', pointsToWin = 5, laps = 3, skill = 'normal', catchup = 'mild', pro = false }) {
     this.driftHintAt = 0;
     for (const c of this.cars) { this.R.scene.remove(c.model.root); this.R.scene.remove(c.model.shadow); disposeCar(c.model); }
     this.launchHintShown = false;
@@ -140,17 +151,27 @@ export class Game {
     this.laps = laps;
     this.skillSetting = skill;
     this.stars = null;
-    // 'auto' = Matched: Normal drivers, their pace on this table set from the player's results here
-    this.matched = skill === 'auto' && mode === 'race' && drivers.filter((d) => d.type !== 'cpu').length === 1;
-    if (skill === 'auto') skill = this.matched ? 'hard' : 'normal';
+    const solo = mode === 'race' && drivers.filter((d) => d.type !== 'cpu').length === 1;
+    // Pro (championships with one human, see PRO): Pro drivers a few levels above the player's Matched level here,
+    // the close camera, no catch-up, drifting on every table, walls that cost more
+    this.pro = !!pro && solo;
+    // 'auto' = Matched: Hard drivers, their pace on this table set from the player's results (see MATCH)
+    this.matched = !this.pro && skill === 'auto' && solo;
+    if (this.pro) skill = 'pro';
+    else if (skill === 'auto') skill = this.matched ? 'hard' : 'normal';
     this.skill = skill;
-    this.paceLevel = this.matched ? loadPace(this.def.id, MATCH.seed) : 0;
-    this.paceMul = this.matched ? MATCH.base * (1 + MATCH.step * this.paceLevel) : 1;
-    this.catchup = CATCHUP[catchup] ? catchup : 'off';
+    this.paced = this.matched || this.pro;
+    this.paceLevel = this.matched ? loadPace(this.def.id)
+      : this.pro ? clamp(loadPace(this.def.id) + PRO.extra, PRO.floor, MATCH.max + PRO.extra) : 0;
+    this.paceMul = this.paced ? MATCH.base * (1 + MATCH.step * this.paceLevel) : 1;
+    this.catchup = this.paced ? 'off' : CATCHUP[catchup] ? catchup : 'off';
+    this.noSoloCam = this.pro;
+    this.physics.wallScrub = this.pro ? PRO.wallScrub : null;
     if (mode === 'tt') drivers = drivers.slice(0, 1);
     const vtype = this.def.vehicle || 'sports';
     this.cars = drivers.map((d, i) => {
       const spec = { ...VEHICLES[vtype] };
+      if (this.pro && PRO.drift.includes(vtype) && !spec.drift) { spec.drift = true; spec.proDrift = true; }
       const car = new Car(spec, i);
       const colorDef = PLAYER_COLORS[d.color];
       const model = buildCar(vtype, colorDef, d.color + 1);
@@ -251,6 +272,7 @@ export class Game {
     this.particles.update(dt);
     this.updateCamera(dt);
     this.updateVisuals(dt);
+    this.updateHazardMarks();
     this.updateAudio();
     this.hud.update(this);
     if (this.world.animate) this.world.animate(this.time, dt, this);
@@ -310,7 +332,9 @@ export class Game {
         if (!e.cooldown) e.cooldown = e.ai || new AIDriver(c, this.track, this.physics, 'easy', 90 + e.colorIndex);
         e.cooldown.update(dt, allCars, { speedMul: 0.7 });
       } else if (e.ai) {
-        e.ai.update(dt, allCars, { speedMul: e.cu * this.boostTop(c), paceMul: e.cu, ...this.aiDodge(e) });
+        // Matched and Pro drivers above a Hard driver's pace also corner faster (MATCH.corner, up to cornerMax)
+        const cornerMul = this.paced ? Math.min(MATCH.cornerMax, 1 + Math.max(0, e.cu - 1) * MATCH.corner) : 1;
+        e.ai.update(dt, allCars, { speedMul: e.cu * this.boostTop(c), paceMul: e.cu, cornerMul, ...this.aiDodge(e) });
       } else {
         const ctl = this.input.read(e.driver);
         c.throttle = ctl.throttle; c.brake = ctl.brake; c.steer = ctl.steer;
@@ -451,7 +475,7 @@ export class Game {
       }
       if (!e.human) {
         t *= this.paceMul || 1;
-        if (this.matched && humans && !e.out && !e.finished && this.state !== 'countdown') t *= 1 + MATCH.push * smoothstep(8, MATCH.pushFull, bestH - e.progress);
+        if (this.paced && humans && !e.out && !e.finished && this.state !== 'countdown') t *= 1 + MATCH.push * smoothstep(8, MATCH.pushFull, bestH - e.progress);
       }
       e.cuTarget = t;
       e.cu += (t - e.cu) * k;
@@ -736,6 +760,64 @@ export class Game {
     return best;
   }
 
+  // Timed hazards about to act on the road ahead, for the warning markers: a world's hazardMarks(time, game) list
+  // ({x, z, s, k}: position, arc length, k 0.5..1 = about to act .. acting now), or else its aiHazards() list (those
+  // busy now, or within HAZ.soon s).
+  hazardMarks() {
+    const d = this.def, t = this.time;
+    if (d.hazardMarks) return d.hazardMarks(t, this) || [];
+    const list = d.aiHazards && d.aiHazards();
+    const out = this.hazOut || (this.hazOut = []);
+    out.length = 0;
+    if (!list) return out;
+    for (const h of list) {
+      const now = h.busy(t);
+      if (!now && !h.busy(t + HAZ.soon * 0.5) && !h.busy(t + HAZ.soon)) continue;
+      const p = this.track.place(h.s, (h.lo + h.hi) / 2);
+      out.push({ x: p.x, z: p.z, s: h.s, k: now ? 1 : 0.6 });
+    }
+    return out;
+  }
+
+  // Warning markers at the screen edge for hazards on the road ahead of a human driver (up to HAZ.ahead units) that
+  // are off screen: a pulsing "!" pointing at them, brighter while the hazard acts.
+  updateHazardMarks() {
+    const box = this.hazBox || (this.hazBox = typeof document !== 'undefined' && document.getElementById('hazmarks'));
+    if (!box) return;
+    const els = this.hazEls || (this.hazEls = []);
+    let n = 0;
+    if ((this.state === 'race' || this.state === 'roundEnd') && this.world) {
+      const humans = this.cars.filter((e) => e.human && !e.out && !e.finished);
+      const marks = humans.length ? this.hazardMarks() : [];
+      const L = this.track.length, v = this.tmpV;
+      for (const m of marks) {
+        if (n >= HAZ.max) break;
+        let near = Infinity;
+        for (const e of humans) near = Math.min(near, (((m.s - e.trackS) % L) + L) % L);
+        if (near > HAZ.ahead || this.onScreen(m.x, 0, m.z, -0.05)) continue;
+        // one marker for a cluster (the six traps of a trap room): the most urgent within HAZ.merge units
+        let dup = false;
+        for (let i = 0; i < n; i++) if (Math.hypot(m.x - this.hazShown[i].x, m.z - this.hazShown[i].z) < HAZ.merge) { dup = true; if (m.k >= 1) els[i].classList.add('now'); break; }
+        if (dup) continue;
+        (this.hazShown || (this.hazShown = []))[n] = m;
+        this.R.project(m.x, 0, m.z, v);
+        let px = v.x, py = v.y;
+        if (v.z > 1) { px = -px; py = -py; } // behind the camera
+        const f = Math.max(Math.abs(px) / 0.8, Math.abs(py) / 0.8, 1e-3);
+        px /= f; py /= f;
+        let el = els[n];
+        if (!el) { el = els[n] = document.createElement('div'); el.className = 'hazmark'; el.innerHTML = '<span>!</span>'; box.appendChild(el); }
+        el.style.left = `${(px + 1) * 50}%`; el.style.top = `${(1 - py) * 50}%`;
+        el.style.setProperty('--a', `${Math.atan2(-py, px)}rad`);
+        el.classList.toggle('now', m.k >= 1);
+        el.style.opacity = String(0.55 + 0.45 * m.k);
+        el.hidden = false;
+        n++;
+      }
+    }
+    for (let i = n; i < els.length; i++) els[i].hidden = true;
+  }
+
   onScreen(x, y, z, margin = 0) {
     const p = this.R.project(x, y, z, this.tmpV);
     return p.z < 1 && Math.abs(p.x) <= 1 + margin && Math.abs(p.y) <= 1 + margin;
@@ -865,7 +947,7 @@ export class Game {
     const m = i === 0 ? (other.finished ? other.finishTime - me.finishTime : 8) : -(me.finished ? me.finishTime - other.finishTime : 10);
     const move = clamp((m - MATCH.aim) * MATCH.perSec, -MATCH.maxMove, MATCH.maxMove) - MATCH.place * Math.max(0, i - 1);
     this.paceLevel = clamp(this.paceLevel + move, MATCH.min, MATCH.max);
-    savePace(this.def.id, this.paceLevel);
+    savePace(this.def.id, this.paceLevel, move * MATCH.share, MATCH.min, MATCH.max);
   }
 
   endMatch(winner) {
@@ -881,7 +963,7 @@ export class Game {
     // career stars for the one human driver of a race against at least two rivals
     if (this.mode === 'race' && standings.length >= 3 && standings.filter((e) => e.human).length === 1) {
       const i = standings.findIndex((e) => e.human), n = Math.max(0, 3 - i);
-      this.stars = awardStars(this.def.id, this.skillSetting === 'easy' ? Math.min(n, 1) : n);
+      this.stars = awardStars(this.def.id, this.pro ? n : this.skillSetting === 'easy' ? Math.min(n, 1) : n, this.pro);
     }
     if (this.onMatchEnd) this.onMatchEnd({ winner, standings, mode: this.mode });
   }

@@ -6,7 +6,9 @@
 // you, a little sideways wander and a choice of lines between the rocks. The south channel runs upstream, against a
 // gentle current through calm water, past the felucca harbour, where two feluccas tack slowly across the river. Toy
 // crocodiles lurk in two muddy inlets: their eyes surface first, then one lunges into the outer lane and sinks back.
-// A hippo yawns in a side pool by the west bend; a sandstone quarry with an unfinished obelisk fills the east bend.
+// A hippo lurks at the edge of its pool by the west bend: bubbles, it surfaces with a grunt, yawns, and shuts its jaws
+// with a splash that sends a wave across the river, pushing boats towards the inside of the bend (and the water
+// hyacinth there). A sandstone quarry with an unfinished obelisk fills the east bend.
 
 const TRACK = [
   [-120, 64, 18], [-80, 66, 18], [-40, 64, 17], [-8, 58, 16], [20, 50, 16], [46, 52, 17], [72, 62, 22], [102, 68, 26],
@@ -47,7 +49,10 @@ const CROC = { P: 8.5, rise: 1.6, out: 0.36, hold: 0.36, back: 0.6, sink: 0.9, r
 // feluccas tacking across the wide water by the harbour: centre s, phase; cycle: leg, turn, half-crossing, drift
 const FELS = [{ s: 208, ph: 0 }, { s: 247, ph: 11.5 }];
 const FEL = { P: 22, leg: 9, A: 6.4, ds: 5, hw: 4.4, hd: 1.45 };
-const HIPPO = { s: 800, P: 11, ph: 2 };
+// the hippo (cycle of P s): bubbles until `rise`, up by `up`, the yawn, the wave from `wave[0]` to `wave[1]` (pushing
+// boats within `reach` units along the river towards the inside at up to `push` units/s), under again from `down`
+const HIPPO = { s: 800, P: 8, ph: 2, rise: 1.6, up: 2.6, wave: [4.9, 5.7], down: 6.2, reach: 17, push: 20, lat: 1.2 };
+const hippoU = (t) => mod(raceT(t) + HIPPO.ph, HIPPO.P);
 const TEMPLE = { x: -88, z: -101 };
 const QUARRY = { x: 150, z: -2 };
 
@@ -834,14 +839,17 @@ export default {
     {
       const floats = [];
       let n = 0;
+      const tube = (pts) => { if (pts.length > 3) K.mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), pts.length * 2, 0.08, 5, false), SM(0xe8e2d0, 0.8), 0, 0, 0, { cast: false }); };
       for (const run of buoyRuns) {
-        const pts = [];
+        let pts = [];
         for (let s = run.s0 - 2; s <= run.s1 + 2; s += 1.8) {
+          // the hippo breaks the cork line where it surfaces (the line is still there under the water)
+          if (run.side === 1 && Math.abs(s - HIPPO.s) < 5.5) { tube(pts); pts = []; continue; }
           const p = track.at(s), q = track.place(s, run.side * (p.w / 2 + 0.7));
           pts.push(new T.Vector3(q.x, 0.08, q.z));
           floats.push({ x: q.x, y: 0.12, z: q.z, ry: -p.angle, sx: 1.2, sy: 0.85, sz: 0.85, color: (n++ % 6 < 3) ? 0xd8402c : 0xf2ede0 });
         }
-        if (pts.length > 3) K.mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), pts.length * 2, 0.08, 5, false), SM(0xe8e2d0, 0.8), 0, 0, 0, { cast: false });
+        tube(pts);
       }
       const fmat = K.phys({ color: 0xffffff, roughness: 0.4, clearcoat: 0.4 });
       fmat.onBeforeCompile = (sh) => {
@@ -1309,7 +1317,7 @@ export default {
     }
     {
       // the hippo in its side pool
-      const hp = track.at(HIPPO.s), side = 1, lat = hp.w / 2 + 0.2 + OPEN[1].depth * 0.55;
+      const hp = track.at(HIPPO.s), side = 1, lat = hp.w / 2 + HIPPO.lat;
       const q = track.place(HIPPO.s, side * lat);
       const g = new T.Group(), jawG = new T.Group();
       const hm = K.phys({ color: 0x8a7684, roughness: 0.45, clearcoat: 0.35 }), pk = PL(0xe08a96, 0.5), wh = PL(0xf6f2e6, 0.4), bk = PL(0x111111, 0.2);
@@ -1325,9 +1333,17 @@ export default {
       const body = mergeGroup(g), jaw = mergeGroup(jawG);
       const root = new T.Group(), pivot = new T.Group(); pivot.position.set(0.7, 0.1, 0); jaw.position.set(-0.7, -0.1, 0); pivot.add(jaw);
       root.add(body, pivot);
-      root.position.set(q.x, -3, q.z); root.rotation.y = -(hp.angle + PI * 0.75);
+      // at the pool's edge, facing the road and the boats coming down it
+      const face = hp.angle + PI * 1.25;
+      root.position.set(q.x, -3, q.z); root.rotation.set(0, -face, 0, 'YXZ');
       K.add(root); keep.push(root);
-      A.hippo = { root, jaw: pivot, x: q.x, z: q.z };
+      A.hippo = { root, jaw: pivot, x: q.x, z: q.z, nx: hp.nx, nz: hp.nz, pu: null, face };
+      // its head is solid while it is up
+      const hx = q.x + Math.cos(face) * 1.6, hz = q.z + Math.sin(face) * 1.6, hx2 = q.x + Math.cos(face) * 3.2, hz2 = q.z + Math.sin(face) * 3.2;
+      K.mover({ type: 'capsule', r: 1.3, h: 0 }, (t) => {
+        const u = hippoU(t), up = ss(HIPPO.rise, HIPPO.up, u) * (1 - ss(HIPPO.down, HIPPO.down + 1.2, u));
+        return { x1: hx, z1: hz, x2: hx2, z2: hz2, h: up > 0.5 ? 2.4 : 0 };
+      });
     }
     // floating water jars to bump around
     {
@@ -1458,6 +1474,27 @@ export default {
     }
   },
 
+  // warning markers (Game.updateHazardMarks): crocodiles surfacing or lunging, the feluccas while they cross, the
+  // hippo from its bubbles to its wave
+  hazardMarks(time) {
+    if (!A) return null;
+    const out = A.marks || (A.marks = []);
+    out.length = 0;
+    for (const cr of A.crocs) {
+      const q = crocAt(cr, time);
+      if (q.u < CROC.rise + CROC.out + CROC.hold) out.push({ x: cr.x0 + cr.nx * cr.hw, z: cr.z0 + cr.nz * cr.hw, s: cr.s, k: q.u > CROC.rise - 0.2 ? 1 : 0.6 });
+    }
+    for (const f of A.fels) {
+      const u = mod(time + f.ph, FEL.P), moving = u < FEL.leg || (u > FEL.P / 2 && u < FEL.P / 2 + FEL.leg);
+      out.push({ x: f.root.position.x, z: f.root.position.z, s: f.s, k: moving ? 0.9 : 0.6 });
+    }
+    if (A.hippo) {
+      const u = hippoU(time);
+      if (u < HIPPO.down) out.push({ x: A.hippo.x, z: A.hippo.z, s: HIPPO.s, k: u > HIPPO.wave[0] - 0.4 && u < HIPPO.wave[1] ? 1 : 0.6 });
+    }
+    return out;
+  },
+
   // fixed rate: the croc clock, the river currents, CPU drivers through the rapids and round the crocodiles
   tick(dt, time, game) {
     if (!A || !A.CUR) return;
@@ -1467,6 +1504,32 @@ export default {
     A.prevState = game.state; A.prevCountT = game.countT;
     if (game.state === 'countdown') return; // held on the grid: the water doesn't carry anyone back
     const tr = game.track, Lr = tr.length;
+    // the hippo: a grunt as it surfaces, a splash when its jaws shut, then the wave pushes boats near it inwards
+    if (A.hippo) {
+      const H = A.hippo, u = hippoU(time), pu = H.pu;
+      if (pu != null && game.sound) {
+        if (pu < HIPPO.rise && u >= HIPPO.rise) game.sound.cue('grunt', { x: H.x, z: H.z, game });
+        if (pu < HIPPO.wave[0] && u >= HIPPO.wave[0]) game.sound.splash(40, game.panOf(H.x, H.z));
+      }
+      H.pu = u;
+      if (u > HIPPO.wave[0] && u < HIPPO.wave[1]) {
+        const f = (u - HIPPO.wave[0]) / (HIPPO.wave[1] - HIPPO.wave[0]), a = HIPPO.push * Math.sin(Math.PI * f); // about 10 units/s in all
+        for (const e of game.cars) {
+          const c = e.car;
+          if (e.out || c.state !== 'drive' || c.airborne) continue;
+          const ds = mod(e.trackS - HIPPO.s + Lr / 2, Lr) - Lr / 2;
+          if (Math.abs(ds) > HIPPO.reach) continue;
+          const k = a * (1 - Math.abs(ds) / HIPPO.reach) * dt;
+          c.vx -= H.nx * k; c.vz -= H.nz * k;
+        }
+      }
+    }
+    // the feluccas sound their horns as they set off across the river
+    for (const f of A.fels) {
+      const u = mod(time + f.ph, FEL.P), legB = FEL.P / 2;
+      if (f.hu != null && game.sound && ((f.hu > u) || (f.hu < legB && u >= legB))) game.sound.cue('horn', { x: f.root.position.x, z: f.root.position.z, game });
+      f.hu = u;
+    }
     for (const e of game.cars) {
       const c = e.car;
       if (e.out || c.state !== 'drive' || c.airborne) continue;
@@ -1541,11 +1604,25 @@ export default {
     }
     // the hippo: bubbles, up, a big yawn, down again
     if (A.hippo) {
-      const H = A.hippo, u = mod(time + HIPPO.ph, HIPPO.P);
-      const up = ss(1.6, 2.6, u) * (1 - ss(6.2, 7.4, u));
+      const H = A.hippo, u = hippoU(time);
+      const up = ss(HIPPO.rise, HIPPO.up, u) * (1 - ss(HIPPO.down, HIPPO.down + 1.2, u));
       H.root.position.y = lerp(-3.4, -0.9, up) + Math.sin(time * 1.8) * 0.08 * up;
-      H.jaw.rotation.z = -ss(3.2, 3.9, u) * (1 - ss(4.8, 5.4, u)) * 0.75;
-      if (P && live && u < 1.8 && Math.random() < dt * 18 && game.onScreen(H.x, 0, H.z, 0.1)) P.emit(H.x + (Math.random() - 0.5) * 4, 0.1, H.z + (Math.random() - 0.5) * 3, { color: 0xffffff, size: 0.5, life: 0.55, spread: 0.5, up: 1.5, grav: 0, grow: 1.5, alpha: 0.7 });
+      // the yawn: the head tips back and the jaw drops, so the pink mouth shows from above; it snaps shut at the wave
+      const yawn = ss(3.0, 3.9, u) * (1 - ss(HIPPO.wave[0] - 0.25, HIPPO.wave[0] + 0.05, u));
+      H.jaw.rotation.z = -yawn * 0.95;
+      H.root.rotation.z = yawn * 0.42;
+      if (P && live && game.onScreen(H.x, 0, H.z, 0.3)) {
+        // bubbles first (big ones: the warning), then the wave rolling across the river
+        if (u < HIPPO.rise + 0.2 && Math.random() < dt * 30) P.emit(H.x + (Math.random() - 0.5) * 6, 0.1, H.z + (Math.random() - 0.5) * 5, { color: 0xffffff, size: 0.8, life: 0.6, spread: 0.6, up: 2, grav: 0, grow: 1.8, alpha: 0.8 });
+        if (u > HIPPO.wave[0] && u < HIPPO.wave[1]) {
+          const f = (u - HIPPO.wave[0]) / (HIPPO.wave[1] - HIPPO.wave[0]), tr = A.track, sp = A.waveSpeed || 0;
+          for (let i = 0; i < 6; i++) {
+            if (Math.random() > dt * 60) continue;
+            const ds = (Math.random() * 2 - 1) * HIPPO.reach, p = tr.place(HIPPO.s + ds, tr.at(HIPPO.s).w / 2 + 1 - f * (tr.at(HIPPO.s).w + 2));
+            P.emit(p.x, 0.3, p.z, { color: 0xf4fcf8, size: 1.1, life: 0.45, spread: 3, up: 6, grav: 26, grow: 1.4, alpha: 0.85, vx: -H.nx * (18 + sp), vz: -H.nz * (18 + sp) });
+          }
+        }
+      }
     }
     // floating jars bob
     for (const j of A.jars) if (j.d.state === 'live') { j.mesh.position.y += Math.sin(time * 2 + j.ph) * 0.12; j.mesh.rotation.x = Math.sin(time * 1.6 + j.ph) * 0.08; }

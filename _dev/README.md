@@ -169,6 +169,10 @@ somewhere other than http://localhost:8123/.
     (in the menu or not) in the query: `python tt.py "quality=low&ids=moselle,fouer" "js:$(cat checks/cuts.js | tr '\n' ' ')"`.
     Options: `gain=15`, `top=4` (candidates per world), `confirm=0` (scan only, no test drives).
   - `checks/h2h.js`, `checks/race.js`: full matches through to the results screen.
+  - `checks/rivals.js`: full races with a computer driver in the human seat against three CPUs: place, gap, the
+    Matched level before and after, stuck resets and respawns. Query: `ids=`, `skill=auto|easy|normal|hard`, `pro=1`,
+    `bot=hard|pro`, `races=`, `laps=`, `fresh=1`, `nodrift=1`. It starts with comment lines, so pass it without them:
+    `python tt.py "quality=low&ids=desk&races=5&fresh=1" "js:$(grep -v '^//' checks/rivals.js | tr '\n' ' ')"`.
 - Stuck cars: a car with less than 3 units of progress along the track in 6 s is put back on the road (CPUs too).
   A world whose cars legitimately wait (a closed level crossing, a gate) sets `e.holdT = <seconds>` from `tick`
   for every car queuing there; the stuck timer pauses while it is above zero (the engine counts it down). See

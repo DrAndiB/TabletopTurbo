@@ -704,7 +704,8 @@ export class PhysicsWorld {
     // tangential scrub
     const tx = -hit.nz, tz = hit.nx;
     const vt = car.vx * tx + car.vz * tz;
-    car.vx -= tx * vt * 0.12; car.vz -= tz * vt * 0.12;
+    const scrub = this.wallScrub ?? 0.12; // Pro: walls cost more (PRO.wallScrub in game.js)
+    car.vx -= tx * vt * scrub; car.vz -= tz * vt * scrub;
     // spin from off-centre impact
     const rx = px - car.x, rz = pz - car.z;
     const torque = rx * hit.nz * j - rz * hit.nx * j;

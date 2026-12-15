@@ -1,5 +1,40 @@
 # Tabletop Turbo: roadmap and idea bank
 
+## Version 1.9 (December 2026): a challenge again
+
+Andreas (15 December 2026): with the look-ahead camera the game became mostly too easy on the phone; the challenge
+had been seeing the road, not the rivals or the driving. Matched drivers always seemed slower than Hard ones. The Nile
+hippo didn't do anything. He chose: rivals that race you, driving rewards (hard to balance, but worth a try), tougher
+opponents once a cup is won, the old camera back for those, and fair warnings for hazards that otherwise come down
+to luck (the stage's trap doors, the Nile's boats).
+- **Matched reworked** (`MATCH` in game.js, records.js): level 0 is now a Hard driver's pace (it was a Normal driver's,
+  so the drivers started at about 92 % of Hard on every table), above Hard they also corner faster (a share of the
+  extra pace, at most 8 %), they aim for a dead heat instead of the player winning by a second, a result moves every
+  other table the player has raced by a third as much, and catch-up is off with them. New storage key (pace.v2):
+  the old levels meant something else. Measured with a stand-in driver: five races in a row on two tables all
+  finished within 2 s (wins and losses).
+- **Racecraft** (`CRAFT`, `SKILLS.craft` in ai.js): drivers defend against a human close behind (they move across to
+  cover that side, deciding again every 0.75 s / craft, so a quick switch gets past), tuck into the slipstream of a
+  car ahead on straights (the old overtaking then takes them past), and Pro drivers lean on a human alongside.
+  Normal 0.4, Hard and Matched 0.8, Pro 1. Measured: CPU respawns up from about 0.3 to 0.5 a race (more contact).
+- **Pro championships** (`PRO` in game.js, main.js): a Standard / Pro switch under the cups; Pro opens per cup once it
+  is won (gold), for one human driver. Pro drivers (a new skill: a little faster and sharper than Hard, craft 1) run
+  three Matched levels above the player's level on each table (at least 2), no catch-up, the close camera without the
+  look-ahead (`noSoloCam`), drifting on every table but the boats, hovercraft and bumper cars (a brake tap while
+  steering, steer out to boost; CPU drivers only start a slide where the road is at least 15.5 wide, or they went
+  off narrow tables), and each wall hit scrubs 0.22 of the speed along the wall instead of 0.12. Own trophies
+  (`<cup>:pro`) and stars (stars-pro.v1); Catch-up and Rivals are hidden in the lobby. Measured with a stand-in at
+  Matched level 0: mostly 3rd and 4th, 1-5 s behind.
+- **Hazard warnings** (`Game.updateHazardMarks`, `HAZ`): a pulsing "!" at the screen edge points at a hazard on the
+  road ahead (up to 80 units) that is about to act and still off screen; red while it acts. Worlds list them with
+  `hazardMarks(time)`, else the Time Machine tables' `aiHazards()`. Opening Night: the traps, whose cracks now glow and
+  creak for 1.3 s (0.95 s) and are heard a little before they come into view. Nile Cruise: the crocodiles, the
+  feluccas (which now sound a horn as they set off across the river) and the hippo.
+- **The hippo** (nile.js `HIPPO`): at the edge of its pool, its head in the river (solid while up). Every 8 s:
+  bubbles, it surfaces with a grunt, yawns (head back, jaw down), shuts its jaws with a splash and a wave rolls
+  across the river, pushing boats within 17 units inwards by about 10 units/s, towards the water hyacinth.
+- Tools: `checks/rivals.js` (full races with a computer driver in the human seat: place, gap, Matched level).
+
 ## Version 1.8 (in progress, November 2026): playing alone on a phone
 
 Andreas plays mostly alone, on a phone, mostly championships (12 November 2026). His two complaints: hazards that

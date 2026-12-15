@@ -52,10 +52,10 @@ const SET = [
 ];
 
 // ---- the trap room: two rows of three traps across the road in front of the proscenium. In each row the traps
-// open in turn (row B the other way round and later), one or two at a time; the cracks glow and creak before one
-// drops. The schedule always leaves a way through at 30-46 units/s, straight or with one lane change between the
+// open in turn (row B the other way round and later), one or two at a time; the cracks glow and creak for 1.3 s before
+// one drops (0.95 s before 1.9). The schedule always leaves a way through at 30-46 units/s, straight or with one lane change between the
 // rows (checked offline); about half the time you need that lane change.
-const TRAP = { P: 4.8, slot: 1.6, open: 2.4, warn: 0.95, off: 2.8, lanes: [-5.3, 0, 5.3], hd: [2.7, 2.5, 2.7], hw: 3.5, depth: 11 };
+const TRAP = { P: 4.8, slot: 1.6, open: 2.4, warn: 1.3, off: 2.8, lanes: [-5.3, 0, 5.3], hd: [2.7, 2.5, 2.7], hw: 3.5, depth: 11 };
 const trapU = (T, t) => mod(t - T.t0, TRAP.P);
 const trapOpenU = (u) => u > 0.05 && u < TRAP.open - 0.14;
 const trapFrac = (u) => (u < TRAP.open ? Math.min(1, u / 0.16) * Math.min(1, (TRAP.open - u) / 0.32) : 0);
@@ -1541,6 +1541,19 @@ export default {
 
   // fixed rate: the traps open and close; CPU drivers read the moving scenery ahead; a car that dropped through a
   // trap comes back up with a run-up before the trap room
+  // warning markers (Game.updateHazardMarks): traps whose cracks glow (about to drop) or that are open
+  hazardMarks(time) {
+    if (!A || !A.traps.length) return null;
+    const out = A.marks || (A.marks = []);
+    out.length = 0;
+    for (const T of A.traps) {
+      if (T.held) continue;
+      const u = trapU(T, time), open = trapOpenU(u);
+      if (open || trapWarn(u) > 0) out.push({ x: T.x, z: T.z, s: T.s0, k: open ? 1 : 0.6 });
+    }
+    return out;
+  },
+
   tick(dt, time, game) {
     if (!A) return;
     const L = A.L, tr = A.track;
@@ -1657,7 +1670,8 @@ export default {
         if (fr > 0) A.trapGlow.setColorAt(i, col.setRGB(fr * 1.1, fr * 0.12, fr * 0.06)); else A.trapGlow.setColorAt(i, col.setRGB(g * 1.0, g * 0.45, g * 0.1));
         const phase = wn > 0 ? 1 : fr > 0 ? 2 : 0;
         if (phase !== Tq.phase) {
-          if (live && game.onScreen(Tq.x, 0, Tq.z, 0.1)) {
+          // (heard a little before they come into view: the creak warns, 1.9)
+          if (live && game.onScreen(Tq.x, 0, Tq.z, phase === 1 ? 0.6 : 0.1)) {
             if (phase === 1 && snd.ctx) snd.tone(110 + Tq.lane * 18, 0.6, { type: 'sawtooth', vol: 0.03, slideTo: 200, attack: 0.1 });
             if (phase === 2) {
               if (snd.cue) snd.cue('clank', { x: Tq.x, z: Tq.z, game, vol: 0.7 });

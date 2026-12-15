@@ -3,11 +3,20 @@ import { clamp, wrapAngle, rng } from './util.js';
 import { DRIFT } from './physics.js';
 
 export const SKILLS = {
-  // drift: chance of sliding through a corner where a drift car can (Drift Cup)
-  easy: { speed: 0.8, corner: 0.8, wobble: 0.35, mistakes: 0.06, drift: 0.35 },
-  normal: { speed: 0.9, corner: 0.9, wobble: 0.15, mistakes: 0.03, drift: 0.75 },
-  hard: { speed: 0.985, corner: 1.0, wobble: 0.04, mistakes: 0.008, drift: 0.95 },
+  // drift: chance of sliding through a corner where a drift car can (Drift Cup, Pro)
+  // craft: how much they race a human driver (see CRAFT): defend, tuck into a slipstream, lean on a car alongside
+  easy: { speed: 0.8, corner: 0.8, wobble: 0.35, mistakes: 0.06, drift: 0.35, craft: 0 },
+  normal: { speed: 0.9, corner: 0.9, wobble: 0.15, mistakes: 0.03, drift: 0.75, craft: 0.4 },
+  hard: { speed: 0.985, corner: 1.0, wobble: 0.04, mistakes: 0.008, drift: 0.95, craft: 0.8 },
+  pro: { speed: 1.0, corner: 1.02, wobble: 0.02, mistakes: 0.004, drift: 1.0, craft: 1 },
 };
+
+// Racecraft against human drivers. Defend: a human up to `behind` units behind and within `width` sideways makes the
+// driver move across to cover that side (up to `cover` units, scaled by craft), re-deciding every `react` s (divided
+// by craft), so a quick switch still gets past. Tuck in: a car `tuck` units ahead on a straight pulls the driver
+// into its slipstream (the existing overtaking then takes it past). Lean: a human right alongside gets a nudge of
+// `lean` steering towards it (Pro drivers only: craft 1).
+const CRAFT = { behind: 15, width: 7, cover: 3.4, react: 0.75, tuck: [9, 24], tuckW: 4.5, lean: 0.11 };
 
 export class AIDriver {
   constructor(car, track, physics, skillName = 'normal', seed = 1) {
@@ -19,6 +28,7 @@ export class AIDriver {
     this.stuckT = 0; this.reverseT = 0; this.reverseSteer = 0;
     this.mistakeT = 0; this.mistakeSteer = 0;
     this.avoid = 0;
+    this.defT = 0; this.defend = 0;
   }
 
   lineOffset(s) {
@@ -91,6 +101,26 @@ export class AIDriver {
         shift += side > 0 ? -2.6 : 2.6;
       }
     }
+    // racecraft (see CRAFT): defend against a human close behind, tuck into a slipstream, lean on a human alongside
+    let lean = 0;
+    if (sk.craft > 0 && opts.lat == null) {
+      const ca = Math.cos(car.angle), sa = Math.sin(car.angle);
+      let chaser = null, straight = true;
+      for (let d = 0; d <= 30; d += 6) if (Math.abs(tr.curv[tr.idx(s + d)]) > 0.012) { straight = false; break; }
+      for (const o of cars) {
+        if (o === car || o.state !== 'drive') continue;
+        const dx = o.x - car.x, dz = o.z - car.z;
+        const ahead = dx * ca + dz * sa, side = -dx * sa + dz * ca;
+        const human = o.ent && o.ent.human;
+        if (human && ahead < -2 && ahead > -CRAFT.behind && Math.abs(side) < CRAFT.width) { if (!chaser || ahead > chaser.ahead) chaser = { ahead, side }; }
+        else if (human && sk.craft >= 1 && Math.abs(ahead) < 2.6 && Math.abs(side) < 4.2 && speed > 15) lean = Math.sign(side);
+        else if (straight && shift === 0 && ahead > CRAFT.tuck[0] && ahead < CRAFT.tuck[1] && Math.abs(side) < CRAFT.tuckW) shift += side * 0.6 * sk.craft;
+      }
+      this.defT -= dt;
+      if (this.defT <= 0) { this.defT = CRAFT.react / sk.craft; this.defend = chaser ? clamp(chaser.side, -CRAFT.cover, CRAFT.cover) * sk.craft : 0; }
+      if (!chaser) this.defend *= Math.exp(-2 * dt);
+      if (this.defend && shift === 0) shift = this.defend;
+    }
     this.avoid += (shift - this.avoid) * (1 - Math.exp(-(shift !== 0 ? 6 : 1.5) * dt));
     off = clamp(off + this.avoid, -half - 1.5, half + 1.5);
     if (opts.lat != null) off = opts.lat; // the game steers it past a timed hazard (Game.aiDodge)
@@ -117,6 +147,7 @@ export class AIDriver {
     if (this.mistakeT <= 0 && this.r() < sk.mistakes * dt * 10) { this.mistakeT = 0.25 + this.r() * 0.35; this.mistakeSteer = this.r() < 0.5 ? -1 : 1; }
     if (this.mistakeT > 0) steer = clamp(steer + this.mistakeSteer * 0.7, -1, 1);
     steer += Math.sin(performance.now() / 300 + this.phase) * sk.wobble * 0.15;
+    if (lean) steer += lean * CRAFT.lean;
 
     // target speed from the tightest curve ahead
     let kmax = 0;
@@ -125,7 +156,7 @@ export class AIDriver {
     const sp = car.spec;
     // speedMul: straight-line pace (catch-up, slipstream, turbo); paceMul < 1 also eases off in corners
     const pace = Math.min(1, opts.paceMul ?? 1);
-    const vCurve = kmax > 1e-4 ? pace * Math.min(Math.sqrt((sp.latGrip * 0.82 * sk.corner) / kmax), (sp.turnRate * 0.78 * sk.corner) / kmax) : 999;
+    const vCurve = kmax > 1e-4 ? pace * (opts.cornerMul ?? 1) * Math.min(Math.sqrt((sp.latGrip * 0.82 * sk.corner) / kmax), (sp.turnRate * 0.78 * sk.corner) / kmax) : 999;
     let vTarget = Math.min(sp.maxSpeed * sk.speed * (opts.speedMul ?? 1), vCurve);
     if (opts.vCap != null) vTarget = Math.min(vTarget, opts.vCap);
     if (Math.abs(diff) > 0.9) vTarget = Math.min(vTarget, 14);
@@ -185,6 +216,8 @@ export class AIDriver {
     let turn = 0, near = 0;
     for (let x = 4; x <= 34; x += 2) { const k = tr.curv[tr.idx(s + x)] * 2; turn += k; if (x <= 12) near += k; }
     if (Math.abs(turn) < 0.75 || Math.abs(near) < 0.12 || Math.sign(near) !== Math.sign(turn)) return false;
+    // cars that only drift in Pro (spec.proDrift): only where the road is wide enough to slide without going over
+    if (sp.proDrift) { for (let x = 0; x <= 34; x += 4) if (tr.w[tr.idx(s + x)] < 15.5) return false; }
     if (car.brakePrev > 0.3) { car.brake = 0; car.throttle = 0.6; car.steer = Math.sign(turn); return true; } // let go first
     this.driftCool = 1.2;
     if (this.r() > this.skill.drift) return false;

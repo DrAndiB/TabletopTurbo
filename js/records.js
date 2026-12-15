@@ -113,32 +113,38 @@ export function decodeGhost(g) {
 }
 
 // "Matched" computer drivers: the pace level they have reached on each table (see MATCH in game.js), kept in one
-// localStorage entry { <worldId>: level }.
-const PACE_KEY = 'tabletop-turbo.pace.v1';
+// localStorage entry { <worldId>: level }. Version 2 (1.9): level 0 is a Hard driver's pace (in version 1 it was a
+// Normal driver's), so the old levels are not carried over.
+const PACE_KEY = 'tabletop-turbo.pace.v2';
 function paces() {
   try { const r = JSON.parse(localStorage.getItem(PACE_KEY) || 'null'); return r && typeof r === 'object' ? r : {}; } catch (e) { return {}; }
 }
-export function loadPace(worldId, seed = 0) {
+export function loadPace(worldId) {
   const all = paces(), v = all[worldId];
   if (typeof v === 'number' && isFinite(v)) return v;
-  // a table never raced: start from a share of the average level reached on the others
+  // a table never raced: start from the average level reached on the others
   const known = Object.values(all).filter((x) => typeof x === 'number' && isFinite(x));
-  return known.length ? Math.round(seed * known.reduce((a, b) => a + b, 0) / known.length * 100) / 100 : 0;
+  return known.length ? Math.round(known.reduce((a, b) => a + b, 0) / known.length * 100) / 100 : 0;
 }
-export function savePace(worldId, level) {
-  const all = paces(); all[worldId] = Math.round(level * 100) / 100;
+// level: this table's new level; others: how far every other table already raced moves with it (within lo..hi)
+export function savePace(worldId, level, others = 0, lo = -Infinity, hi = Infinity) {
+  const all = paces();
+  if (others) for (const k of Object.keys(all)) if (k !== worldId && typeof all[k] === 'number') all[k] = Math.round(Math.min(hi, Math.max(lo, all[k] + others)) * 100) / 100;
+  all[worldId] = Math.round(level * 100) / 100;
   try { localStorage.setItem(PACE_KEY, JSON.stringify(all)); return true; } catch (e) { return false; }
 }
 
 // Career stars: the best result per table in a race or championship race with one human driver and at least two
 // rivals (3 = won, 2 = second, 1 = third; against Easy drivers at most 1), in one localStorage entry { <worldId>: n }.
+// Pro championship races keep their own stars (PRO_STAR_KEY).
 const STAR_KEY = 'tabletop-turbo.stars.v1';
-export function loadStars() {
-  try { const r = JSON.parse(localStorage.getItem(STAR_KEY) || 'null'); return r && typeof r === 'object' ? r : {}; } catch (e) { return {}; }
+const PRO_STAR_KEY = 'tabletop-turbo.stars-pro.v1';
+export function loadStars(pro = false) {
+  try { const r = JSON.parse(localStorage.getItem(pro ? PRO_STAR_KEY : STAR_KEY) || 'null'); return r && typeof r === 'object' ? r : {}; } catch (e) { return {}; }
 }
-// returns { n, best, improved }
-export function awardStars(worldId, n) {
-  const all = loadStars(), before = all[worldId] || 0;
-  if (n > before) { all[worldId] = n; try { localStorage.setItem(STAR_KEY, JSON.stringify(all)); } catch (e) { /* storage unavailable */ } }
-  return { n, best: Math.max(before, n), improved: n > before };
+// returns { n, best, improved, pro }
+export function awardStars(worldId, n, pro = false) {
+  const all = loadStars(pro), before = all[worldId] || 0;
+  if (n > before) { all[worldId] = n; try { localStorage.setItem(pro ? PRO_STAR_KEY : STAR_KEY, JSON.stringify(all)); } catch (e) { /* storage unavailable */ } }
+  return { n, best: Math.max(before, n), improved: n > before, pro };
 }
