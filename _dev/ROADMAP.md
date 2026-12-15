@@ -5,6 +5,9 @@
 Andreas plays mostly alone, on a phone, mostly championships (12 November 2026). His two complaints: hazards that
 come into view too late to avoid (worst in portrait), and computer drivers that are hard to beat on some tables and
 far behind on others.
+- **Done (1.8.2, 15 December): a clear message when 3D graphics can't start.** If the browser has no WebGL
+  (hardware acceleration off, a blocked or crashed graphics driver, remote desktop), the loading screen now says so,
+  with what to try and a Try again button, instead of spinning forever with an uncaught error in the console.
 - **Done (1.8.1, 4 December): two fixes brought over from Gudde Rutsch!** The engine loops no longer swell and
   dip at top speed (loops re-cut at a clean seam and levelled, revs with a little inertia, level eased). On the dark
   tables a car that drops out, waits for a respawn or blinks after one no longer stalls the game: its headlight

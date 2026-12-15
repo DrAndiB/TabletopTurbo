@@ -35,6 +35,8 @@ a { color: inherit; }
 #loading.show { opacity: 1; pointer-events: auto; }
 #boot p, #loading p { margin: 0; }
 #boot small { font-family: var(--body); font-size: 13px; opacity: .7; }
+#boot.failed { padding: 24px; }
+#boot .boot-help { max-width: 30em; font-family: var(--body); font-size: 15px; line-height: 1.45; opacity: .85; }
 .boot-car { width: 70px; height: 30px; border-radius: 14px 18px 8px 8px; background: var(--red); position: relative; box-shadow: inset 0 -6px 0 rgba(0,0,0,.18); animation: bob .5s ease-in-out infinite alternate; }
 .boot-car::before, .boot-car::after { content: ""; position: absolute; bottom: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); border: 4px solid #d9dce1; }
 .boot-car::before { left: 8px; } .boot-car::after { right: 8px; }

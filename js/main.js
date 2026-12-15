@@ -69,7 +69,29 @@ function saveSettings() {
 // ---------- engine objects ----------
 const canvas = $('#game');
 let quality = params.get('quality') || settings.quality;
-const R = new GameRenderer(canvas, quality === 'auto' ? Perf.rememberedTier() : quality);
+let R;
+try {
+  R = new GameRenderer(canvas, quality === 'auto' ? Perf.rememberedTier() : quality);
+} catch (err) {
+  // No WebGL (hardware acceleration off, a blocked or crashed graphics driver, remote desktop): say so on the
+  // loading screen instead of leaving it spinning, and stop here.
+  showNoWebGL();
+  throw err;
+}
+
+function showNoWebGL() {
+  const boot = $('#boot');
+  boot.classList.add('failed');
+  boot.innerHTML = IN_APP
+    ? '<p>3D graphics could not start on this device.</p>'
+      + '<p class="boot-help">Close the app completely and open it again. If that does not help, restart the phone.</p>'
+      + '<button id="btn-retry" class="btn">Try again</button>'
+    : '<p>Your browser could not start 3D graphics (WebGL).</p>'
+      + '<p class="boot-help">Closing and reopening the browser usually fixes this. If not, check that hardware '
+      + 'acceleration is switched on in the browser settings, update the graphics driver, or try another browser.</p>'
+      + '<button id="btn-retry" class="btn">Try again</button>';
+  $('#btn-retry').addEventListener('click', () => location.reload());
+}
 const input = new Input();
 const sound = new Sound();
 sound.setMusic(settings.music !== 'off');
