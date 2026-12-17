@@ -34,7 +34,7 @@ up to four players on one keyboard, plus gamepads and computer drivers.
 ## Gudde Rutsch! (the Christmas racer)
 
 `gudde-rutsch.html` is a game of its own built on this one: **Gudde Rutsch!**, a Luxembourg Christmas racer
-(https://andreasbraun.lu/demos/gudde-rutsch/). Sixteen tables in four cups follow the season; a cup opens each Sunday
+(https://andreasbraun.lu/demos/gudde-rutsch/). Sixteen tables in four cups follow the season; a cup opens each week
 in December (6, 13, 20, 27). It has its own title, menu theme, texts (`text/gudde-rutsch.json`, editable in the page
 with `#edit`), records and trophies, golden Boxemännercher to collect on every table, and early hazard warnings for
 solo drivers.

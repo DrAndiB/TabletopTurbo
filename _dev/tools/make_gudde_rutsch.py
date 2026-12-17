@@ -13,7 +13,7 @@ root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 URL = 'https://andreasbraun.lu/demos/gudde-rutsch/'
 DESC = ('Gudde Rutsch! The Luxembourg Christmas racer: toy cars slide across Luxembourg tables through the festive '
         'season, from Kleeschen on 6 December to the Christmas markets, Christmas Eve and New Year. A new cup opens '
-        'every Sunday in December. Keyboard, gamepad and touch, up to four players.')
+        'each week in December. Keyboard, gamepad and touch, up to four players.')
 s = open(os.path.join(root, 'index.html'), encoding='utf-8').read()
 def rep(a, b, n=1):
     global s
@@ -28,7 +28,7 @@ rep('<title>Tabletop Turbo: Andreas Braun</title>', '<title>Gudde Rutsch! The Lu
 attr('<meta name="description" content="', DESC)
 rep('<link rel="canonical" href="https://andreasbraun.lu/demos/tabletop-turbo/">', f'<link rel="canonical" href="{URL}">')
 rep('<meta property="og:title" content="Tabletop Turbo">', '<meta property="og:title" content="Gudde Rutsch!">')
-attr('<meta property="og:description" content="', 'The Luxembourg Christmas racer: toy cars slide from Kleeschen to New Year. A new cup every Sunday in December.')
+attr('<meta property="og:description" content="', 'The Luxembourg Christmas racer: toy cars slide from Kleeschen to New Year. A new cup each week in December.')
 rep('<meta property="og:url" content="https://andreasbraun.lu/demos/tabletop-turbo/">', f'<meta property="og:url" content="{URL}">')
 s = s.replace('https://andreasbraun.lu/demos/tabletop-turbo/img/og.jpg', URL + 'img/og-xmas.jpg').replace('img/og.jpg', 'img/og-xmas.jpg')
 rep('<meta name="theme-color" content="#1f1a17">', '<meta name="theme-color" content="#14233a">')

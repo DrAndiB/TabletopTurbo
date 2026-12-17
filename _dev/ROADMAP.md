@@ -193,7 +193,7 @@ note on the plan agreed so far. Items 1–9 are fixes and polish; item 10 is new
 
 The Christmas edition became its own game, "Gudde Rutsch!" (`gudde-rutsch.html`, website `/demos/gudde-rutsch/`):
 sixteen Luxembourg tables in four cups that follow the season, easy to expert, one Grand Duchy Cup table reused in
-each cup in winter dress; a cup opens each Sunday (6, 13, 20, 27 December). Andreas's decisions (3 December 2026):
+each cup in winter dress; a cup opens each week (6, 13, 21, 28 December; the last two moved from Sunday to Monday on 17 December 2026 for the LinkedIn posts). Andreas's decisions (3 December 2026):
 the name, its own identity apart from Tabletop Turbo, no Advent-calendar menu (too late for this year), collecting
 Boxemännercher as its own mechanic, Christmas vehicles, a drift-oriented final cup, build everything and release
 gradually by date.

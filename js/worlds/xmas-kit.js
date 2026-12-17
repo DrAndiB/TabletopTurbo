@@ -3,7 +3,7 @@
 // returns a list of parts to merge with toy() or geoOf(); sizes are real-world centimetres (1 unit = 1 cm).
 const PI = Math.PI, TAU = PI * 2;
 
-// the year the Silvester Cup rings in (it opens on 27 December 2026)
+// the year the Silvester Cup rings in (it opens on 28 December 2026)
 export const NEW_YEAR = '2027';
 export const LUX = { red: 0xed2939, white: 0xffffff, blue: 0x00a1de };
 export const XCOL = { robe: 0xb8162b, robeDark: 0x8e0f20, gold: 0xe8b93a, skin: 0xf1c7a4, beard: 0xf7f4ee, alb: 0xf3efe6, brioche: 0xc98a3c, briocheTop: 0x9a5b22, raisin: 0x2a1610, pearl: 0xfbf7ee };
