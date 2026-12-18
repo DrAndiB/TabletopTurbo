@@ -25,8 +25,8 @@ const ALL = [slippers, moselleX, bakery, himmelsland, wantermaart, kinnekswiss, 
 const DEFS = [
   { id: 'kleeschen', name: 'Kleeschen Cup', level: 1, color: '#c8283a', blurb: 'Saint Nicholas comes on 6 December', opens: '2026-12-06', worlds: ['slippers', 'moselle-x', 'bakery', 'himmelsland'] },
   { id: 'wantermaart', name: 'Wantermaart Cup', level: 2, color: '#1f8a5b', blurb: 'Christmas markets, ice and lights', opens: '2026-12-13', worlds: ['wantermaart', 'kinnekswiss', 'viichten', 'barbara'] },
-  { id: 'chreschtdag', name: 'Chrëschtdag Cup', level: 3, color: '#c9962b', blurb: 'Christmas Eve and Christmas Day', opens: '2026-12-21', worlds: ['grund-x', 'beemchen', 'traipen', 'findel'] },
-  { id: 'silvester', name: 'Silvester Cup', level: 4, color: '#3b4bb8', blurb: 'New Year\'s Eve: everything slides', opens: '2026-12-28', worlds: ['oldtown-x', 'routbreck', 'mellerdall', 'midnight'] },
+  { id: 'chreschtdag', name: 'Chrëschtdag Cup', level: 3, color: '#c9962b', blurb: 'Christmas Eve and Christmas Day', opens: '2026-12-18', worlds: ['grund-x', 'beemchen', 'traipen', 'findel'] },
+  { id: 'silvester', name: 'Silvester Cup', level: 4, color: '#3b4bb8', blurb: 'New Year\'s Eve: everything slides', opens: '2026-12-25', worlds: ['oldtown-x', 'routbreck', 'mellerdall', 'midnight'] },
 ];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const dayName = (iso) => `${+iso.slice(8)} ${MONTHS[+iso.slice(5, 7) - 1]}`;
