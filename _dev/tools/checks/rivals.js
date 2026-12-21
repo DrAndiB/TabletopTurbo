@@ -1,7 +1,7 @@
 // Rivals balance (1.9): full races with a computer driver in the human seat (a stand-in for the player), against
 // three CPU drivers. Query: ids=<world,...> (default: every table), skill=auto|easy|normal|hard (the rivals),
 // pro=1 (Pro rivals, as in a Pro championship), bot=hard|pro|normal (the stand-in), races=<n per table>, laps=<n>,
-// fresh=1 (forget the Matched levels first). Prints per race: the stand-in's place, the gap to the car behind
+// fresh=1 (forget the Matched levels first), delay=<s> (the stand-in starts s seconds late). Prints per race: the stand-in's place, the gap to the car behind
 // (+, won) or to the winner (-, lost), the Matched level before and after, stuck resets and respawns.
 (async () => {
   const q = new URLSearchParams(location.search);
@@ -20,6 +20,12 @@
       const AI = g.cars.find((e) => e.ai).ai.constructor;
       const me = g.cars.find((e) => e.human);
       me.ai = new AI(me.car, g.track, g.physics, bot, 50 + r);
+      // delay=<s>: the stand-in stays on the grid for s seconds after GO (a bad start: can it win the race back?)
+      const delay = +(q.get('delay') || 0);
+      if (delay > 0) {
+        const drive = me.ai.update.bind(me.ai);
+        me.ai.update = (dt, cars, opts) => { if (g.state === 'race' && g.raceTime < delay) { const c = me.car; c.throttle = 0; c.brake = 1; c.steer = 0; return; } drive(dt, cars, opts); };
+      }
       if (q.get('nodrift') === '1') for (const e of g.cars) e.car.spec.drift = false;
       const lvl0 = g.paceLevel;
       let resp = 0, respMe = 0;

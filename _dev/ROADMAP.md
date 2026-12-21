@@ -1,5 +1,29 @@
 # Tabletop Turbo: roadmap and idea bank
 
+## Version 1.9.1 (December 2026): Pro rivals in the same cars
+
+Andreas (20 December 2026): in Pro, once the pack leads it seems much faster and catching up isn't really possible.
+Cause: the Pro pace (three Matched levels above the player's, 1.5 % each) also raised the rivals' top speed and pull
+beyond what their car can do (pull by 1.5 times as much), while the player's car stays at its own top speed and has no
+catch-up. Levels built up in Matched made it worse (Matched 6 meant Pro drivers 13.5 % faster on every straight).
+He chose: the same cars for everyone, and a smaller Pro margin.
+- **Same cars** (`PRO.topMax`, `Game.cpuTopMax`): in Pro, a computer driver's top speed and pull are at most 2.5 %
+  above its car's own, including the push for drivers behind the player. The rest of the pace still shows in the
+  corners (`MATCH.corner`, up to `PRO.cornerMax`, 8 %). Matched and the fixed skills are unchanged.
+- **Smaller margin**: Pro drivers are two Matched levels above the player's (was three), between 2 and 10.
+- **`delay=<s>` in `_dev/tools/checks/rivals.js`**: the stand-in starts s seconds late, to test a race won back.
+- Measured with a Pro driver in the player's seat, two Pro races on each of the 36 tables (72 races per row):
+
+  | Player's Matched level | Start | 1.9 wins / podiums | 1.9.1 wins / podiums | median gap 1.9 → 1.9.1 |
+  |---|---|---|---|---|
+  | 0 | clean | 2 / 23 | 8 / 30 | −2.3 s → −1.6 s |
+  | 0 | 2 s late | 1 / 6 | 0 / 14 | −5.8 s → −5.1 s |
+  | 6 | clean | 0 / 6 | 2 / 32 | −6.4 s → −2.0 s |
+  | 6 | 2 s late | 0 / 1 | 1 / 7 | −9.3 s → −6.0 s |
+
+  A lost lead can now be closed on the straights, but a bad start is still rarely won back over three laps. If it
+  still feels hopeless: a slight ease-off (under 3 %) for a Pro driver leading by a lot.
+
 ## Version 1.9 (December 2026): a challenge again
 
 Andreas (15 December 2026): with the look-ahead camera the game became mostly too easy on the phone; the challenge

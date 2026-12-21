@@ -28,11 +28,13 @@ const SOLO_CAM = { secs: 1.05, min: 16, max: 48, inner: 0.64, widen: 1.3, widenU
 // Catch-up is off with Matched drivers: they already adjust to the player.
 export const MATCH = { step: 0.015, min: -8, max: 16, aim: 0, perSec: 0.9, maxMove: 4, place: 0.4, share: 0.35, base: 1, corner: 0.6, cornerMax: 1.08, push: 0.1, pushFull: 70 };
 // Pro championships (unlocked per cup by winning it): Pro drivers (ai.js) `extra` Matched levels above the player's
-// level on each table (at least `floor`), racing the player hard; the close camera of old (no look-ahead), no
+// level on each table (`floor` to `max`), racing the player hard; the close camera of old (no look-ahead), no
 // catch-up; on these vehicles a brake tap while steering kicks the car into a slide (steer out of it to boost, as in
 // the Drift Cup); each wall hit scrubs `wallScrub` of the speed along the wall instead of 0.12. Pro results don't move
-// the Matched levels.
-export const PRO = { extra: 3, floor: 2, wallScrub: 0.22, drift: ['sports', 'formula', 'rally', 'buggy', 'truck', 'monster', 'suv', 'rover', 'snowmobile', 'drifter'] };
+// the Matched levels. Same cars for everyone (1.9.1): a Pro driver's top speed and pull are at most `topMax` of the
+// car's own (the player's car has none of it), so its pace shows in the corners (MATCH.corner, up to `cornerMax`) and
+// a car that got away can be caught on the straights, in its slipstream.
+export const PRO = { extra: 2, floor: 2, max: 10, topMax: 1.025, cornerMax: 1.08, wallScrub: 0.22, drift:['sports', 'formula', 'rally', 'buggy', 'truck', 'monster', 'suv', 'rover', 'snowmobile', 'drifter'] };
 
 // Catch-up (rubber-banding). Humans behind the leader get more top speed (and a bit more pull),
 // growing with the gap; CPU cars ahead of the best-placed human ease off (straights and corners);
@@ -89,6 +91,7 @@ export class Game {
     this.onMatchEnd = null;
     this.debug = { freeze: false };
     this.catchup = 'mild';
+    this.cpuTopMax = Infinity;
     this.shake = 0;
     this.tt = null;
     this.ghostModel = null;
@@ -162,7 +165,9 @@ export class Game {
     this.skill = skill;
     this.paced = this.matched || this.pro;
     this.paceLevel = this.matched ? loadPace(this.def.id)
-      : this.pro ? clamp(loadPace(this.def.id) + PRO.extra, PRO.floor, MATCH.max + PRO.extra) : 0;
+      : this.pro ? clamp(loadPace(this.def.id) + PRO.extra, PRO.floor, PRO.max) : 0;
+    // CPU top speed and pull: at most this share above the car's own (Pro: same cars for everyone)
+    this.cpuTopMax = this.pro ? PRO.topMax : Infinity;
     this.paceMul = this.paced ? MATCH.base * (1 + MATCH.step * this.paceLevel) : 1;
     this.catchup = this.paced ? 'off' : CATCHUP[catchup] ? catchup : 'off';
     this.noSoloCam = this.pro;
@@ -333,8 +338,8 @@ export class Game {
         e.cooldown.update(dt, allCars, { speedMul: 0.7 });
       } else if (e.ai) {
         // Matched and Pro drivers above a Hard driver's pace also corner faster (MATCH.corner, up to cornerMax)
-        const cornerMul = this.paced ? Math.min(MATCH.cornerMax, 1 + Math.max(0, e.cu - 1) * MATCH.corner) : 1;
-        e.ai.update(dt, allCars, { speedMul: e.cu * this.boostTop(c), paceMul: e.cu, cornerMul, ...this.aiDodge(e) });
+        const cornerMul = this.paced ? Math.min(this.pro ? PRO.cornerMax : MATCH.cornerMax, 1 + Math.max(0, e.cu - 1) * MATCH.corner) : 1;
+        e.ai.update(dt, allCars, { speedMul: Math.min(e.cu, this.cpuTopMax) * this.boostTop(c), paceMul: e.cu, cornerMul, ...this.aiDodge(e) });
       } else {
         const ctl = this.input.read(e.driver);
         c.throttle = ctl.throttle; c.brake = ctl.brake; c.steer = ctl.steer;
@@ -361,7 +366,7 @@ export class Game {
       const c = e.car;
       if (!racing && c.state === 'drive') { c.vx = c.vz = c.w = 0; c.drift = null; continue; } // held on the grid
       // humans get the catch-up bonus as more top speed and pull; CPU ease-off lives in the AI's pace
-      const cu = e.human ? e.cu : Math.max(1, e.cu);
+      const cu = e.human ? e.cu : Math.min(this.cpuTopMax, Math.max(1, e.cu));
       const top = this.boostTop(c) * cu;
       const acc = this.boostAcc(c) * (1 + (cu - 1) * 1.5);
       P.stepCar(c, dt, { lateral: e.lateral, trackW: this.track.w[e.trackI], speedMul: top, accelMul: acc });
