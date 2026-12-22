@@ -199,6 +199,20 @@ somewhere other than http://localhost:8123/.
 - `trk.py <points.json>`: checks a track layout (length, tightest radius, places where the track comes
   close to itself).
 
+## Vehicle models (Blender)
+
+The vehicles are modelled by script in Blender 5.3 (`_dev/vehicles/`) and shipped as `models/<type>.car`: one gzipped
+file per vehicle type with positions, normals, colour, roughness, metal, lacquer and ambient occlusion per vertex, no textures.
+`js/carmodels.js` loads the file of the table's vehicle with the world, and `buildCar()` in `js/cars.js` hangs wheels and
+moving parts on their pivots. If the file can't be loaded, the car built in code is used, so keep that code working.
+
+- Build (PowerShell; the last argument is a list of types, all if left out). `VH_LOD` is the share of the full
+  triangle count: the shipped files use 0.5, the rally car 0.8.
+  `$env:VH_LOD = '0.5'; & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python _dev/vehicles/build.py -- <work folder> sports,truck`
+- `compare.py` photographs old and new, `sidebyside.py` puts the pictures next to each other, `game_check.py` races both
+  on 13 tables and prints errors, draw calls, triangles and render time.
+- `?cars=old` races the cars built in code, `?cars=switch` adds a button that flips between both and shows the frame rate.
+
 ## Publishing to the website
 
 1. Run the checks and the lint, commit and push here. Tag or branch the release (`release/vX.Y`).
