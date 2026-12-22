@@ -412,6 +412,7 @@ export const WORLDS = {
   },
   bowling: {
     hits: { mat: 'wood', land: 'landWood', skid: 'smooth' },
+    music: song('bowling', 63.157891),
     // a bowling alley; strikes on other lanes, a cheer
     beds: [
       { src: 'amb/bowling-bed1.mp3', loop: 46, xf: 2, g: 0.363 },
@@ -649,7 +650,7 @@ export const WORLDS = {
 // Sound pilot: the tables whose new music or new effects can be compared with what they had before. With ?ab=1 a
 // button in the race flips between the two (main.js, Sound.setOld); without it the new sound simply plays.
 export const PILOT = {
-  music: new Set(['stage', 'butter', 'castle', 'dino', 'giza', 'nile', 'pass', 'pirate', 'robot', 'rooftop', 'sushi', 'tomb', 'valley', 'vinyl', 'volcano']),
+  music: new Set(['stage', 'bowling', 'butter', 'castle', 'dino', 'giza', 'nile', 'pass', 'pirate', 'robot', 'rooftop', 'sushi', 'tomb', 'valley', 'vinyl', 'volcano']),
   fx: new Set(Object.keys(WORLDS).filter((w) => WORLDS[w].hits)),
 };
 

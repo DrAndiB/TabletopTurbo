@@ -270,11 +270,31 @@ def fix_mscz(path):
     return n_tech
 
 
-def render(score, out_dir, stem, profile='Muse Sounds', audio=True):
+def choose(mscz, name):
+    """play the score's one part with a certain Muse Sounds instrument ('Electric SC - Clean'), where MuseScore would take another by itself:
+    the choice is written into the file the way the mixer saves it. The names and numbers come from the Muse Sounds folder."""
+    import json, sqlite3
+    root = open(os.path.expandvars(r'%LOCALAPPDATA%\MuseSampler\.config'), encoding='utf-8').read().strip()
+    db = sqlite3.connect('file:' + os.path.join(root, '.instruments').replace(os.sep, '/') + '?mode=ro', uri=True)
+    row = db.execute('select i.id, p.name from instruments i join packages p on p.key = i.package_key where i.name = ?', (name,)).fetchone(); db.close()
+    assert row, f'no Muse Sounds instrument called {name}'
+    z = zipfile.ZipFile(mscz); f = {n: z.read(n) for n in z.namelist()}; z.close()
+    iid = re.search(r'<Instrument id="([^"]+)"', f[next(n for n in f if n.endswith('.mscx'))].decode('utf-8'))[1]
+    a = json.loads(f['audiosettings.json']); uid, pack = row; cat = pack.split(' Vol')[0].replace('Muse ', '')
+    a['tracks'] = [{'instrumentId': iid, 'partId': '1', 'soloMuteState': {'mute': False, 'solo': False}, 'out': {'auxSends': [], 'balance': 0, 'fxChain': {}, 'volumeDb': 0},
+                    'in': {'unitConfiguration': {}, 'resourceMeta': {'id': f'{cat}\\{name}\\{uid}', 'type': 'muse_sampler_sound_pack', 'vendor': 'MuseSounds', 'hasNativeEditorSupport': False,
+                           'attributes': {'museCategory': cat, 'musePack': pack, 'museName': name, 'museUID': str(uid)}}}}]
+    f['audiosettings.json'] = json.dumps(a).encode('utf-8')
+    with zipfile.ZipFile(mscz, 'w', zipfile.ZIP_DEFLATED) as z:
+        for n, b in f.items(): z.writestr(n, b)
+
+
+def render(score, out_dir, stem, profile='Muse Sounds', audio=True, sound=None):
     os.makedirs(out_dir, exist_ok=True)
     xml = os.path.join(out_dir, stem + '.musicxml'); write(score, xml)
     mscz = os.path.join(out_dir, stem + '.mscz'); ms('-o', mscz, xml)
     n = fix_mscz(mscz)
     ms('-o', os.path.join(out_dir, stem + '.mid'), mscz)
-    if audio: ms('-o', os.path.join(out_dir, stem + '-raw.wav'), '--sound-profile', profile, mscz)
+    if audio and sound: choose(mscz, sound); ms('-o', os.path.join(out_dir, stem + '-raw.wav'), mscz)   # (a profile on the command line would undo it)
+    elif audio: ms('-o', os.path.join(out_dir, stem + '-raw.wav'), '--sound-profile', profile, mscz)
     return n

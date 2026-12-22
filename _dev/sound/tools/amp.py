@@ -46,3 +46,41 @@ def crunch(drive=1.0, bright=0.0):
         m = x.mean(1); L = amp(warp(m, sr, 1, 0, 2), sr, drive, 1, bright); R = amp(warp(m, sr, 2, 11, 4), sr, drive * 1.08, 2, bright + .8)
         return np.stack([L * .95 + R * .3, R * .95 + L * .3], 1)
     return f
+
+
+_springs = {}
+
+
+def spring(sr=44100, seed=0, decay=.55, ms=38, n=9):
+    """the impulse response of a spring tank: echoes that each smear into a downward chirp, because the spring carries low notes slower"""
+    k = (sr, seed, decay, ms, n)
+    if k in _springs: return _springs[k]
+    L = int(sr * 2.2); out = np.zeros(L); rng = np.random.default_rng(seed); a = .62; e = np.zeros(L); e[0] = 1
+    chirp = e
+    for i in range(n):
+        for _ in range(26 if i else 14): chirp = lfilter([a, 0, 1], [1, 0, a], chirp)      # stretched all-passes
+        d = int(sr * (ms * (i + 1) + rng.uniform(-1.5, 1.5)) / 1000); out[d:] += chirp[:L - d] * decay ** i * (1 if i % 2 else -1)
+    out = sosfilt(butter(2, [180, 4600], 'bandpass', fs=sr, output='sos'), out); out /= np.sqrt((out ** 2).sum()); _springs[k] = out
+    return out
+
+
+def surf(bright=8.0, drive=.8, wet=.35, trem=None, decay=.55):
+    """fx for band.py: a clean, bright combo amp with a spring reverb; trem=(Hz, depth) is the amp's own tremolo. The loop repeats exactly if
+    Hz fits the loop."""
+    from scipy.signal import fftconvolve
+    def f(x, sr=44100):
+        m = sosfilt(butter(2, 95, 'highpass', fs=sr, output='sos'), x.mean(1)); m = peq(m, sr, 2600, bright, .55); m = peq(m, sr, 420, -3, .8)
+        m = m / (np.percentile(np.abs(m), 99.5) + 1e-9) * drive; up = resample_poly(m, 4, 1); up = np.tanh(up + .12) - np.tanh(.12)   # the valves round off the pick
+        y = resample_poly(up, 1, 4); y = sosfilt(butter(2, 90, 'highpass', fs=sr, output='sos'), y); y = peq(y, sr, 3200, 3, 1.2); y = sosfilt(butter(2, 6800, fs=sr, output='sos'), y)
+        if trem: y = y * (1 - trem[1] * (.5 - .5 * np.cos(2 * np.pi * trem[0] * np.arange(len(y)) / sr)))
+        w = [fftconvolve(y, spring(sr, s, decay, q))[:len(y)] for s, q in ((1, 37), (2, 43))]
+        return np.stack([y + wet * w[0], y + wet * w[1]], 1)
+    return f
+
+
+def bassamp(mix=.5, drive=2.2):
+    """fx for band.py: the clean bass plus a driven copy of its middle, so that a phone speaker has something to play"""
+    def f(x, sr=44100):
+        m = x.mean(1); n = m / (np.percentile(np.abs(m), 99.5) + 1e-9); d = resample_poly(np.tanh(drive * resample_poly(n, 4, 1) + .3), 1, 4)
+        d = sosfilt(butter(2, [350, 2600], 'bandpass', fs=sr, output='sos'), d); y = n + mix * d * (np.sqrt((n ** 2).mean()) / (np.sqrt((d ** 2).mean()) + 1e-9)); return np.stack([y, y], 1)
+    return f

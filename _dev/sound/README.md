@@ -46,7 +46,9 @@ speaker, the seam, notes out of key, notes missing. Add `--encode ../..` for the
 
 - Surge XT 1.3.4 portable in `~/tools/surge-xt`, played through `pip install --user pedalboard` (`tools/surge.py`)
 - VCSL (CC0 samples, https://github.com/sgossner/VCSL) in `~/tools/vcsl` (`tools/vcsl.py`; leave out the `_rel_` files)
-- MuseScore 4 with Muse Sounds; its basic set has the accordion and the clean guitar (`tools/amp.py` is the amplifier)
+- MuseScore 4 with Muse Sounds; its basic set has the accordion and a clean guitar. Ten-Pin Drift (`bowling`) uses Muse Guitars
+  Vol. 1: `muse:egtr#Electric SC - Clean` names the instrument. `tools/amp.py` has the amplifiers: `crunch`, `surf` (clean, bright,
+  spring reverb) and `bassamp`
 - Levels in the game, against the previous version: `_dev/tools/level_table.py`, `_dev/tools/jingle_levels.py`
 
 ## Recordings

@@ -257,7 +257,7 @@ All music is original, composed for Tabletop Turbo: the menu theme, the jingles 
 - Played by MuseScore 4 (https://musescore.org) with Muse Sounds (https://www.musehub.com) and its basic sound set, by
   Surge XT (https://surge-synthesizer.github.io, its own patches) and with instruments of the Versilian Community Sample
   Library (CC0 1.0, https://github.com/sgossner/VCSL):
-  the menu theme, the jingles, Opening Night, Robo Rumble, Switchback Pass, Neon Rooftop, Vinyl Frenzy, Sushi Express, Butter Slide, Giza Sandpit, Nile Cruise, Pharaoh's Tomb, Sandstorm Valley, Dino Dash, Castle Siege, Pirate Cove, Eruption!.
+  the menu theme, the jingles, Opening Night, Ten-Pin Drift, Robo Rumble, Switchback Pass, Neon Rooftop, Vinyl Frenzy, Sushi Express, Butter Slide, Giza Sandpit, Nile Cruise, Pharaoh's Tomb, Sandstorm Valley, Dino Dash, Castle Siege, Pirate Cove, Eruption!.
 - Played by FluidSynth with the GeneralUser GS SoundFont v2.0.3 by S. Christian Collins
   (https://www.schristiancollins.com), whose licence allows its use in music production, including commercial use:
-  the other tables (Ten-Pin Drift is synthesised by the game itself).
+  the other tables.

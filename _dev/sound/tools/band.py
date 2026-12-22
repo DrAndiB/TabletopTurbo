@@ -5,7 +5,7 @@
   B.finish()                       (python scores/robot.py [--encode ../..])
 
 Players: 'surge:<patch>' (surge.py), 'vcsl:<folder>[|regex]' (vcsl.py; + '~' lets notes ring), 'muse:<kind>[:tech]' and
-'basic:<kind>[:tech]' (MuseScore 4 with Muse Sounds or its basic set, rx.py), 'kit:<name>' (KITS: one-shots by GM number).
+'basic:<kind>[:tech]' (MuseScore 4 with Muse Sounds or its basic set, rx.py; 'muse:egtr#Electric SC - Clean' names the instrument), 'kit:<name>' (KITS: one-shots by GM number).
 Tunes are 'pitch:beats' per bar, r = rest, + = chord, a trailing ' = short, a trailing ! = accent.
 Everything else (arp, block, pad, bassline, pattern ...) comes from song.py. level = LUFS of the part before the bus.
 """
@@ -149,7 +149,7 @@ class Band(Song):
         return x[:n]
 
     def muse(s, P, kind, arg, notes, n):
-        k, _, tech = arg.partition(':'); LEAD = 2; g = {}; perc = k in rx.PERC; q = lambda v: round(v * 12) / 12
+        arg, _, sound = arg.partition('#'); k, _, tech = arg.partition(':'); LEAD = 2; g = {}; perc = k in rx.PERC; q = lambda v: round(v * 12) / 12
         for a, l, m, v in notes: g.setdefault(round(a * 12), []).append((l, m, v))
         ts = sorted(g); part = rx.Part(k); cur = None
         for i, t in enumerate(ts):
@@ -162,7 +162,7 @@ class Band(Song):
             if art: a['art'] = art
             ps = sorted({x[1] for x in L}); ps = [60] if perc else [GM2KIT[p] for p in ps] if k == 'kit' else ps
             part.add(rx.F(t, 12) + LEAD * s.meter, rx.F(max(1, min(l, nx)), 12), ps, **a)
-        sc = rx.Score(s.name, [(s.meter, 4)] * (LEAD + s.bars + 2), [(0, s.bpm)], [part], flats=getattr(s, 'flats', False)); d = os.path.join(s.out, 'ms'); rx.render(sc, d, P.name, 'Muse Sounds' if kind == 'muse' else 'MuseScore Basic')
+        sc = rx.Score(s.name, [(s.meter, 4)] * (LEAD + s.bars + 2), [(0, s.bpm)], [part], flats=getattr(s, 'flats', False)); d = os.path.join(s.out, 'ms'); rx.render(sc, d, P.name, 'Muse Sounds' if kind == 'muse' else 'MuseScore Basic', sound=sound or None)
         import mido
         got = []; t = 0
         for m in mido.MidiFile(os.path.join(d, P.name + '.mid')):

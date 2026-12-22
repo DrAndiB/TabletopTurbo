@@ -17,7 +17,7 @@ for f in glob.glob(os.path.join(LAB, 'raw', '*', '*.json')):
 ENG = {'sports': [669623], 'formula': [481726], 'rally': [141459], 'truck': [487152], 'monster': [213977], 'suv': [748027],
        'boat': [637744], 'hover': [162251], 'snowmobile': [560870], 'rover': [824119], 'bumper': [846905],
        'drifter': [496171], 'buggy': [331707]}
-NEW_MUSIC = ['the menu theme', 'the jingles', 'Opening Night', 'Robo Rumble', 'Switchback Pass', 'Neon Rooftop', 'Vinyl Frenzy', 'Sushi Express', 'Butter Slide',
+NEW_MUSIC = ['the menu theme', 'the jingles', 'Opening Night', 'Ten-Pin Drift', 'Robo Rumble', 'Switchback Pass', 'Neon Rooftop', 'Vinyl Frenzy', 'Sushi Express', 'Butter Slide',
              'Giza Sandpit', 'Nile Cruise', "Pharaoh's Tomb", 'Sandstorm Valley', 'Dino Dash', 'Castle Siege', 'Pirate Cove', 'Eruption!']
 files = {f'eng/{k}.mp3': v for k, v in ENG.items()}
 files.update({'amb/breakfast-room.mp3': [413852], 'amb/breakfast-window.mp3': [608154], 'amb/breakfast-fx.mp3': [565723, 848942, 665189, 181718]})
@@ -54,6 +54,6 @@ out += ['', '# Music credits', '', 'All music is original, composed for Tabletop
         '  Library (CC0 1.0, https://github.com/sgossner/VCSL):', '  ' + ', '.join(NEW_MUSIC) + '.',
         '- Played by FluidSynth with the GeneralUser GS SoundFont v2.0.3 by S. Christian Collins',
         '  (https://www.schristiancollins.com), whose licence allows its use in music production, including commercial use:',
-        '  the other tables (Ten-Pin Drift is synthesised by the game itself).', '']
+        '  the other tables.', '']
 open(os.path.join(game, 'audio', 'CREDITS.md'), 'w', encoding='utf-8').write('\n'.join(out))
 print(len(files), 'files credited')

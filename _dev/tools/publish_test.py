@@ -10,8 +10,10 @@ site = os.path.abspath(sys.argv[1]); out = os.path.join(site, *(sys.argv[2] if l
 live = os.path.join(site, 'demos', 'tabletop-turbo')
 assert os.path.isdir(os.path.join(live, 'audio')), 'no live game in ' + site
 assert os.path.abspath(out) != os.path.abspath(live) and os.path.basename(out).startswith('tabletop-turbo-')
-if os.path.isdir(out): shutil.rmtree(out)
-os.makedirs(out)
+for d in os.listdir(out) if os.path.isdir(out) else []:  # (the listening page in samples/ stays)
+    p = os.path.join(out, d)
+    if d != 'samples': shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+os.makedirs(out, exist_ok=True)
 for d in ('js', 'css', 'fonts', 'img', 'vendor'): shutil.copytree(os.path.join(GAME, d), os.path.join(out, d))
 own = []
 for r, _, fs in os.walk(os.path.join(GAME, 'audio')):
