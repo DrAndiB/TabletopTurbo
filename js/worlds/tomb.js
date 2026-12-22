@@ -917,13 +917,13 @@ export default {
           const g = new T.Group(); const u = new T.Mesh(urnGeo, urnMat); u.position.y = -1.4; u.castShadow = true; g.add(u);
           const b = new T.Mesh(new T.TorusGeometry(1.12, 0.08, 6, 20).rotateX(PI / 2), bandMat); b.position.y = 0.1; g.add(b);
           g.position.set(q.x, yy + 1.4, q.z); K.add(g); b.castShadow = false;
-          K.physics.addDynamic({ x: q.x, z: q.z, r: 1.15, m: 1.3, h: 2.8, mesh: g, friction: 8, baseY: yy + 1.4 });
+          K.physics.addDynamic({ x: q.x, z: q.z, r: 1.15, m: 1.3, h: 2.8, mesh: g, friction: 8, baseY: yy + 1.4, mat: 'ceramic' });
         } else {
           const g = new T.Group();
           const heap = new T.Mesh(K.lathe([[0.001, 0.8], [0.8, 0.6], [1.4, 0.2], [1.5, 0]], 16), M.gold); heap.castShadow = true; g.add(heap);
           heap.geometry = heap.geometry.clone(); const cc = new Float32Array(heap.geometry.attributes.position.count * 3).fill(1); cc.forEach((_, i) => { cc[i] = [0.95, 0.75, 0.3][i % 3]; }); heap.geometry.setAttribute('color', new T.BufferAttribute(cc, 3));
           g.position.set(q.x, yy, q.z); K.add(g);
-          K.physics.addDynamic({ x: q.x, z: q.z, r: 1.5, m: 0.8, h: 1.0, mesh: g, friction: 24, slide: true, baseY: yy });
+          K.physics.addDynamic({ x: q.x, z: q.z, r: 1.5, m: 0.8, h: 1.0, mesh: g, friction: 24, slide: true, baseY: yy, mat: 'metal' });
         }
       }
     }

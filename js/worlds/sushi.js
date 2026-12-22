@@ -400,7 +400,7 @@ export default {
             caps.push(run[0], run[run.length - 1]);
             for (let k = 0; k + 1 < run.length; k += 3) {
               const a = run[k], b = run[Math.min(run.length - 1, k + 3)];
-              A.rails.push(K.capsule(a.x, a.z, b.x, b.z, RAIL.r, RAIL.h));
+              A.rails.push(K.capsule(a.x, a.z, b.x, b.z, RAIL.r, RAIL.h, { mat: 'metal' }));
             }
           }
           run = [];
@@ -473,7 +473,7 @@ export default {
       K.mesh(box(hx1 - hx0, 9, 2), K.std({ color: 0x0c0806, roughness: 1 }), EX.x, 4.5, wz - 5, { cast: false });
       for (const s of [-1, 1]) K.mesh(box(1, 9, 12), K.std({ color: 0x1a120c, roughness: 1 }), EX.x + s * 6, 4.5, wz, { cast: false });
       K.mesh(box(W1 - W0, 1.6, 16), K.std({ color: 0x5a3520, roughness: 0.45 }), (W0 + W1) / 2, wh + 0.8, wz + 1);
-      K.box((W0 + W1) / 2, wz + 1, (W1 - W0) / 2, 7, 0, 30);
+      K.box((W0 + W1) / 2, wz + 1, (W1 - W0) / 2, 7, 0, 30, { mat: 'wood' });
       // noren over the hatch: indigo cloth panels with a white wave
       const nc = canvas(256, 192, (g, w, h) => {
         g.fillStyle = '#1e2f66'; g.fillRect(0, 0, w, h);
@@ -625,7 +625,7 @@ export default {
       const sg = canvas(256, 96, (g, w, h) => { g.fillStyle = '#1f5fd0'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '44px "Lilita One", sans-serif'; g.textAlign = 'center'; g.fillText('EXPRESS', w / 2, 62); g.fillStyle = '#ffd23a'; g.fillRect(0, h - 10, w, 10); });
       K.mesh(new T.PlaneGeometry(7, 2.6), K.std({ map: tex(sg, [1, 1], false), roughness: 0.5, side: T.DoubleSide }), EX.x + 5.2, 6.6, EX.zs + EX.hw + 2.8, { rx: -0.5, cast: true });
       AO(EX.x, EX.zs + EX.hw + 2.6, 5.5, 2.2, 0.4);
-      K.box(EX.x, EX.zs + EX.hw + 2.6, 4.6, 1.2, 0, 10);
+      K.box(EX.x, EX.zs + EX.hw + 2.6, 4.6, 1.2, 0, 10, { mat: 'wood' });
       // crossing lamps on short posts, either side of the road
       A.lampMat = K.phys({ color: 0x4a0806, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.2, clearcoat: 1 });
       const lamps = [[EX.x + 5.5, -109.5], [EX.x - 5.5, -80]];
@@ -640,7 +640,7 @@ export default {
         for (const sx of [-1, 1]) f(box(1.2, 1.2, 0.42), 0xd8342c, { x: sx * 1.4, y: 5.2, z: 0.31 }, M.paint);
         K.mesh(sph(1.0, 16, 10).scale(1, 1, 0.55), A.lampMat, x, 7.6, z + 0.65, { cast: false });
         AO(x, z, 1.8, 1.8, 0.45);
-        K.circle(x, z, 1.4, 9);
+        K.circle(x, z, 1.4, 9, { mat: 'metal' });
       }
       // the bullet tray: white nose-cone body, blue stripe, dark windows, a small plate of sushi on its back
       const tray = new T.Group();
@@ -670,7 +670,7 @@ export default {
       A.tray = tray;
       A.trayAO = K.contact(EX.x, EX.zk, 3.6, 8, 0.4);
       // (bounce 0: the tray shoves a car out of its way, it doesn't fire it across the counter)
-      A.exMover = K.mover({ type: 'box', hw: EX.hw, hd: EX.hd, h: EX.h, bounce: 0 }, (t) => ({ x: EX.x, z: exZ(t), angle: PI / 2 }));
+      A.exMover = K.mover({ type: 'box', hw: EX.hw, hd: EX.hd, h: EX.h, bounce: 0, mat: 'plastic' }, (t) => ({ x: EX.x, z: exZ(t), angle: PI / 2 }));
     }
 
     // ============================================================ precomputed track data for tick (ride stretches, crossings)
@@ -757,7 +757,7 @@ export default {
       f(cyl(0.5, 0.5, 1.4, 10), 0xd9dde2, { y: 6.6, z: 3.4 }, M.metal);
       f(cyl(0.9, 0.9, 0.6, 14), 0xd8342c, { y: 8.6, z: 0.4 }, M.paint);
       AO(x, z, 3, 3, 0.45);
-      K.circle(x, z, 2.6, 9);
+      K.circle(x, z, 2.6, 9, { mat: 'metal' });
     };
     // ---- plate stacks (a customer's tally)
     const stack = (x, z, n) => {
@@ -799,7 +799,7 @@ export default {
       tl.position.set(x - Math.sin(ry) * 0.3, 10.2, z - Math.cos(ry) * 0.3); tl.rotation.order = 'YXZ'; tl.rotation.y = ry; tl.rotation.x = -0.45;
       K.add(tl);
       AO(x, z, 8, 5, 0.4, -ry);
-      K.circle(x, z, 4.5, 14);
+      K.circle(x, z, 4.5, 14, { mat: 'plastic' });
     };
     // ---- call button box
     const callButton = (x, z, ry) => {
@@ -808,7 +808,7 @@ export default {
       f(cyl(1.4, 1.5, 0.8, 20), 0xd8342c, { y: 2.6, x: -1 }, M.paint);
       f(cyl(0.6, 0.6, 0.6, 12), 0x2fae5a, { y: 2.5, x: 1.8 }, M.glow, false);
       AO(x, z, 4, 3, 0.4, -ry);
-      K.circle(x, z, 3, 2.6);
+      K.circle(x, z, 3, 2.6, { mat: 'plastic' });
     };
     // ---- condiment caddy: soy bottles, a gari box, a tea tin, chopstick box
     const caddy = (x, z, ry) => {
@@ -823,7 +823,7 @@ export default {
       f(rbox(5.2, 0.6, 5.2, 0.25), 0x8a5a2e, { x: 3, y: 2 + 4.7 }, M.paint);
       f(cyl(2, 2, 6.5, 20), 0x3f6a3a, { x: 7.5, y: 2 + 3.25 }, M.metal);
       AO(x, z, 10.5, 5.5, 0.5, -ry);
-      K.box(x, z, 9.4, 4.2, -ry, 12);
+      K.box(x, z, 9.4, 4.2, -ry, 12, { mat: 'wood' });
     };
     // ---- gari (pickled ginger) dish
     const gari = (x, z) => {
@@ -871,7 +871,7 @@ export default {
       f(lathe([[2.6, 0], [3.2, 0.5], [3.6, 3], [3.4, 6], [1.6, 8.6], [1.0, 10.4], [1.4, 11], [1.2, 11.2], [0.01, 11.2]], 28), 0xe8e2d4, { x: -4, y: 1.0 }, M.ceramic);
       for (const dx of [2.5, 6]) { f(lathe([[1.0, 0], [1.3, 0.3], [1.9, 2.3], [1.7, 2.4], [0.01, 0.6]], 20), 0xe8e2d4, { x: dx, y: 1.0, z: dx > 4 ? 2 : -2 }, M.ceramic); f(cyl(1.6, 1.6, 0.05, 16), 0xf2ead0, { x: dx, y: 2.9, z: dx > 4 ? 2 : -2 }, M.liquid, false); }
       AO(x, z, 9, 6, 0.4, -ry);
-      K.box(x, z, 8, 5, -ry, 11);
+      K.box(x, z, 8, 5, -ry, 11, { mat: 'wood' });
     };
     const towel = (x, z, ry) => {
       const f = frame(x, 0, z, ry);
@@ -879,7 +879,7 @@ export default {
       f(cyl(2.0, 2.0, 11, 18).rotateZ(PI / 2), 0xf6f4ee, { y: 3.1 }, M.matte);
       f(cyl(2.02, 2.02, 1.2, 18).rotateZ(PI / 2), 0x2a3a66, { y: 3.1, x: 3.5 }, M.matte);
       AO(x, z, 7.5, 4, 0.35, -ry);
-      K.box(x, z, 6.5, 3, -ry, 5);
+      K.box(x, z, 6.5, 3, -ry, 5, { mat: 'soft' });
     };
     tryPut(sake, 108, -44, 10, 0.25);
     tryPut(towel, 106, -22, 8, -0.4);
@@ -891,12 +891,12 @@ export default {
       K.mesh(cyl(5.45, 5.45, 9, 32, true), K.std({ map: tex(lab, [1, 1], false), roughness: 0.7 }), bx, 12, bz, { ry: PI - 0.35 }); // label to the player (it faced the wall)
       K.mesh(cyl(2.05, 2.05, 2, 16), K.std({ color: 0xd8b27a, roughness: 0.6 }), bx, 38.6, bz);
       AO(bx, bz, 6.5, 6.5, 0.5);
-      K.circle(bx, bz, 5.5, 39);
+      K.circle(bx, bz, 5.5, 39, { mat: 'glass' });
       const mf = frame(70, 0, -100, 0.3);
       mf(box(7, 6.5, 7), 0xe2c99a, { y: 3.25 }, M.paint);
       mf(box(6, 0.2, 6), 0xf2ead0, { y: 5.6 }, M.liquid, false);
       AO(70, -100, 4.6, 4.6, 0.4, -0.3);
-      K.box(70, -100, 3.5, 3.5, -0.3, 6.5);
+      K.box(70, -100, 3.5, 3.5, -0.3, 6.5, { mat: 'wood' });
       stack(36, -100, 6); stack(24, -104, 4);
       gari(84, -104);
     }
@@ -917,7 +917,7 @@ export default {
       const bx = -118, bz = -92, bry = 0.06;
       K.mesh(rbox(46, 2.6, 27, 0.6), K.std({ map: hn.map, normalMap: hn.normalMap, normalScale: V2(0.3), roughness: 0.55 }), bx, 1.3, bz, { ry: bry });
       AO(bx, bz, 25, 15, 0.45, -bry);
-      K.box(bx, bz, 23, 13.5, -bry, 2.6);
+      K.box(bx, bz, 23, 13.5, -bry, 2.6, { mat: 'wood' });
       const f = frame(bx, 2.6, bz, bry);
       // yanagiba: long single-bevel blade, magnolia handle with a dark ferrule
       const blade = new T.Shape(); blade.moveTo(0, 0); blade.lineTo(25, 0.0); blade.quadraticCurveTo(28, 0.4, 29.5, 2.4); blade.lineTo(0, 3.1); blade.closePath();
@@ -943,7 +943,7 @@ export default {
       gf(sph(1.4, 12, 8).scale(1, 0.5, 1.3), 0x8cbf3c, { x: 11, y: 4.2, z: 3 }, M.food);
       for (let i = 0; i < 6; i++) gf(cyl(1.1, 1.1, 0.12, 10).scale(1, 1, 0.7), 0xf5b8b0, { x: 11 + r.range(-1, 1), y: 4 + i * 0.14, z: -3 + r.range(-1, 1), rx: r.range(-0.3, 0.3) }, M.food, false);
       AO(gx, gz, 15, 8, 0.45, 0.08);
-      K.box(gx, gz, 14, 6.8, 0.08, 6);
+      K.box(gx, gz, 14, 6.8, 0.08, 6, { mat: 'wood' });
       // the rice tub (hangiri) with copper bands and a paddle
       const tx = -157, tz = -62;
       const tf = frame(tx, 0, tz, 0.3);
@@ -953,7 +953,7 @@ export default {
       tf(rbox(4.5, 0.5, 8, 0.25), 0xe2c99a, { x: 4, y: 7.6, z: 4, ry: 0.6, rx: 0.1 }, M.paint);
       tf(cyl(0.6, 0.6, 12, 8).rotateX(PI / 2), 0xe2c99a, { x: 8.5, y: 9.2, z: 10, ry: 0.6, rx: -0.3 }, M.paint);
       AO(tx, tz, 17, 17, 0.5);
-      K.circle(tx, tz, 15.3, 9);
+      K.circle(tx, tz, 15.3, 9, { mat: 'wood' });
       // bamboo rolling mat with a half-rolled maki
       const mc = canvas(128, 128, (g, w, h) => { for (let y = 0; y < h; y += 6) { const k = 190 + hash(y) * 30; g.fillStyle = `rgb(${k | 0},${k * 0.9 | 0},${k * 0.55 | 0})`; g.fillRect(0, y, w, 5); g.fillStyle = 'rgba(90,70,40,0.7)'; g.fillRect(0, y + 5, w, 1); } for (const x of [12, 40, 64, 88, 116]) { g.fillStyle = 'rgba(70,50,30,0.6)'; g.fillRect(x, 0, 2, h); } });
       K.mesh(box(22, 0.5, 22), K.std({ map: tex(mc, [1, 1], false), roughness: 0.75 }), -88, 0.25, -84, { ry: 0.25 });
@@ -976,13 +976,13 @@ export default {
       mb(lathe([[2.4, 0], [3.0, 0.4], [4.6, 2.6], [5.0, 4.4], [4.7, 4.5], [0.01, 4.5]], 32), 0x5a0e0a, {}, M.paint);
       mb(lathe([[0.01, 4.4], [4.9, 4.4], [4.4, 6.0], [2.0, 6.9], [1.4, 7.0], [1.4, 7.6], [0.01, 7.6]], 32), 0x1a0a08, {}, M.paint);
       AO(-64, -76, 5.6, 5.6, 0.45);
-      K.circle(-64, -76, 5, 7.5);
+      K.circle(-64, -76, 5, 7.5, { mat: 'wood' });
       const tb = frame(-80, 0, -64, -0.2);
       tb(rbox(16, 1.2, 8, 0.3), 0xd9b27a, { y: 0.6 }, M.paint);
       for (let i = 0; i < 4; i++) tb(rbox(3.2, 2.4, 5.2, 0.5), 0xf6cf3a, { x: -5.4 + i * 3.6, y: 2.4 }, M.food);
       tb(cyl(0.25, 0.25, 15, 6).rotateZ(PI / 2), 0xe2c99a, { y: 1.5, z: 3.2 }, M.paint);
       AO(-80, -64, 9, 5, 0.4, 0.2);
-      K.box(-80, -64, 8, 4, 0.2, 4);
+      K.box(-80, -64, 8, 4, 0.2, 4, { mat: 'wood' });
       const tw = frame(-166, 0, -102, 0.1);
       tw(rbox(14, 1.6, 9, 0.7), 0xf2efe8, { y: 0.8 }, M.matte);
       tw(box(14.1, 1.62, 1.2), 0x2a3a66, { y: 0.8, z: 2.5 }, M.matte);
@@ -1011,7 +1011,7 @@ export default {
         }
       }
       AO(bx, bz, 9, 9, 0.5, 0.3);
-      K.box(bx, bz, 6.6, 6.6, 0.3, 40);
+      K.box(bx, bz, 6.6, 6.6, 0.3, 40, { mat: 'stone' });
       stack(-104, -14, 8);
       stack(-108, 12, 5);
       // a big teapot (kyusu) with two cups
@@ -1030,7 +1030,7 @@ export default {
       const mm = K.std({ map: tex(mcv, [1, 1], false), roughness: 0.8, side: T.DoubleSide });
       for (const s of [-1, 1]) { const m = K.mesh(new T.PlaneGeometry(10, 7.5), mm, -14 , 3.6, 6 + s * 1.2, { cast: true }); m.rotation.order = 'YXZ'; m.rotation.y = s > 0 ? 0 : PI; m.rotation.x = -0.32; } // both panels lean in to the ridge (the far one leaned out and showed its back, lettering mirrored)
       AO(-14, 6, 6, 3, 0.35);
-      K.box(-14, 6, 5, 2, 0, 7.5);
+      K.box(-14, 6, 5, 2, 0, 7.5, { mat: 'paper' });
       gari(42, -16); soyDish(54, -24); teacup(40, -2, 0.85);
       // a stack of clean plates on the inside of the island road's last bend (it also closes a cut across the stone)
       stack(34.5, 13, 9);

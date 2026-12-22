@@ -645,7 +645,7 @@ export default {
       const mball = new T.Mesh(sph(BALL_R, 24, 16), new T.MeshBasicMaterial({ map: ballTex, color: 0x6a5a70 }));
       mball.renderOrder = -3; K.group.add(mball);
       const shadow = K.contact(XB, BALL.z0, BALL_R * 0.9, BALL_R * 0.9, 0.55);
-      K.mover({ type: 'circle', r: BALL_R, h: 22 }, (t) => { const b = ballPose(t); return b.live ? { x: b.x, z: b.z, angle: 0, h: 22 } : { x: b.x, z: b.z, angle: 0, h: 0 }; });
+      K.mover({ type: 'circle', r: BALL_R, h: 22, mat: 'ball' }, (t) => { const b = ballPose(t); return b.live ? { x: b.x, z: b.z, angle: 0, h: 22 } : { x: b.x, z: b.z, angle: 0, h: 0 }; });
       A.ball = ball; A.mball = mball; A.ballShadow = shadow; A.ballQ = new T.Quaternion(); A.ballLastD = null;
     }
 
@@ -810,7 +810,7 @@ export default {
       szM.position.set(-16.05, 5.6, 0); szM.rotation.y = -PI / 2; grp.add(szM);
       grp.position.set(sx, 0, sz); grp.rotation.y = -ang;
       K.add(grp);
-      K.box(sx, sz, 15.2, 5.4, ang, 10);
+      K.box(sx, sz, 15.2, 5.4, ang, 10, { mat: 'soft' });
       AO(sx, sz, 18, 8, 0.55, ang);
       // the lace that came out, trailing over the lane
       const lp = [];
@@ -861,7 +861,7 @@ export default {
         g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = '700 26px Rubik, sans-serif'; g.fillText('12', w * 0.3, h * 0.6);
       });
       K.mesh(sph(BALL_R, 32, 20), K.phys({ map: tex(sbC, [1, 1], false), roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, envMap: envTex, envMapIntensity: 1 }), -48, BALL_R, 72, { ry: 1.2, rx: 0.4 });
-      K.circle(-48, 72, BALL_R, 22);
+      K.circle(-48, 72, BALL_R, 22, { mat: 'ball' });
       AO(-48, 72, 9, 9, 0.6);
       const sbm = new T.Mesh(sph(BALL_R, 20, 12), new T.MeshBasicMaterial({ map: tex(sbC, [1, 1], false), color: 0x506068 }));
       sbm.position.set(-48, -BALL_R, 72); sbm.rotation.set(-0.4, 1.2, 0); sbm.renderOrder = -3; K.group.add(sbm);
@@ -888,7 +888,7 @@ export default {
       const bagC = canvas(256, 128, (g, w, h) => { g.fillStyle = '#f3f1ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2c4f9a'; g.lineWidth = 6; g.strokeRect(10, 10, w - 20, h - 20); g.fillStyle = '#2c4f9a'; g.font = '700 50px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ROSIN', w / 2, h / 2 + 2); });
       K.mesh(rbox(6.6, 2.6, 4.8, 1.1, 3), K.std({ map: tex(bagC, [1, 1], false), roughness: 0.95 }), rx, 1.25, rz, { ry: 0.5 });
       AO(rx, rz, 5, 4, 0.4, -0.5);
-      K.box(rx, rz, 3.4, 2.5, -0.5, 2.6);
+      K.box(rx, rz, 3.4, 2.5, -0.5, 2.6, { mat: 'sugar' });
     }
 
     // ============================================================ the ball return behind the foul line (between lanes 12 and 13)
@@ -905,7 +905,7 @@ export default {
         const z = z0 + 20 + i * 11.2;
         put(sph(BALL_R * 0.98, 24, 16), c1, { x: 0, y: 12.6 + BALL_R * 0.72, z }, K.phys({ vertexColors: true, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.03, envMap: envTex, envMapIntensity: 1 }), true);
       });
-      K.box(0, z0 + 32, 15, 32, 0, 30);
+      K.box(0, z0 + 32, 15, 32, 0, 30, { mat: 'plastic' });
     }
 
     // ============================================================ scuffs and the odd dropped thing
@@ -949,7 +949,7 @@ export default {
         cg.computeVertexNormals();
         K.mesh(cg, tMat, tx, 0, tz, { ry: -0.35 });
         AO(tx, tz, 11, 8, 0.4, -0.35);
-        K.box(tx, tz, 8.5, 6, -0.35, 3);
+        K.box(tx, tz, 8.5, 6, -0.35, 3, { mat: 'soft' });
       }
       // a bowling glove (wrist support) dropped beside lane 13's S-bend
       {
@@ -966,7 +966,7 @@ export default {
         glove.position.set(gx, 0, gz); glove.rotation.y = -ga;
         K.add(glove);
         AO(gx, gz, 11, 7, 0.45, ga);
-        K.box(gx, gz, 9, 5.5, ga, 2.6);
+        K.box(gx, gz, 9, 5.5, ga, 2.6, { mat: 'soft' });
       }
       // an orange house ball parked on a rubber ball cup beside lane 12's way down
       {
@@ -983,7 +983,7 @@ export default {
         const om = new T.Mesh(sph(BALL_R, 20, 12), new T.MeshBasicMaterial({ map: oMat.map, color: 0x6a5a50 }));
         om.position.set(bx, -BALL_R - 1.2, bz); om.renderOrder = -3; K.group.add(om);
         AO(bx, bz, 9, 9, 0.55);
-        K.circle(bx, bz, BALL_R, 24);
+        K.circle(bx, bz, BALL_R, 24, { mat: 'ball' });
       }
     }
 

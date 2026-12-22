@@ -202,7 +202,7 @@ export default {
         K.physics.addDynamic({ x, z, r: 1.4, m: 0.5, h: 2.8, mesh: m, slide: true, friction: 14, baseY: 1.4 });
       }
       const hay = [];
-      for (const [x, z, a] of [[-28, -8, 0.2], [-27, -3, -0.1], [28, 28, 0.3], [-4, -40, 1.5], [3, -40, 1.6], [28, -40, 0.4]]) { hay.push({ x, y: 1.1, z, ry: a }); K.box(x, z, 2, 1.3, -a, 2.4, { bounce: 0.6 }); }
+      for (const [x, z, a] of [[-28, -8, 0.2], [-27, -3, -0.1], [28, 28, 0.3], [-4, -40, 1.5], [3, -40, 1.6], [28, -40, 0.4]]) { hay.push({ x, y: 1.1, z, ry: a }); K.box(x, z, 2, 1.3, -a, 2.4, { bounce: 0.6, mat: 'soft' }); }
       K.instances(G.rbox(4, 2.2, 2.6, 0.35), K.std({ color: 0xe6c35a, roughness: 1 }), hay);
     }
 
@@ -229,7 +229,7 @@ export default {
         K.mover({ type: 'box', hw: 3.3, hd: 1.4, h: 8 }, (t) => knightAt(k, t, o));
       }
       // tents and a stand at the west end
-      const tent = (x, z, c) => { toy([P(G.cone(5, 6.5, 8), c, 0, 3.25, 0), P(G.cone(5.05, 6.5, 8), 0xfaf5ea, 0, 3.2, 0, { sx: 1, sz: 0.38 }), P(G.cyl(0.12, 0.12, 2.4, 4), 0x4a4a4a, 0, 7.4, 0), P(G.box(1.6, 0.9, 0.06), c, 0.8, 8.1, 0)], paint, x, 0, z, r() * 6); K.circle(x, z, 4.6, 7); K.contact(x, z, 6, 6, 0.4); };
+      const tent = (x, z, c) => { toy([P(G.cone(5, 6.5, 8), c, 0, 3.25, 0), P(G.cone(5.05, 6.5, 8), 0xfaf5ea, 0, 3.2, 0, { sx: 1, sz: 0.38 }), P(G.cyl(0.12, 0.12, 2.4, 4), 0x4a4a4a, 0, 7.4, 0), P(G.box(1.6, 0.9, 0.06), c, 0.8, 8.1, 0)], paint, x, 0, z, r() * 6); K.circle(x, z, 4.6, 7, { mat: 'soft' }); K.contact(x, z, 6, 6, 0.4); };
       tent(-96, -14, 0xd8423a); tent(-88, 12, 0x2f62b8); tent(-74, -6, 0xf2c230);
       // archery targets
       for (const [x, z] of [[-70, 22], [-62, 26]]) { toy([P(G.cyl(2.2, 2.2, 0.5, 14), 0xe6c35a, 0, 3, 0, { rx: PI / 2 - 0.25 }), P(G.cyl(1.5, 1.5, 0.56, 14), 0xd8423a, 0, 3, 0, { rx: PI / 2 - 0.25 }), P(G.cyl(0.7, 0.7, 0.62, 10), 0xfaf5ea, 0, 3, 0, { rx: PI / 2 - 0.25 }), P(G.cyl(0.2, 0.2, 3.4, 5), 0x7a5230, -1, 1.6, -1, { rz: 0.3 }), P(G.cyl(0.2, 0.2, 3.4, 5), 0x7a5230, 1, 1.6, -1, { rz: -0.3 })], paint, x, 0, z); K.circle(x, z, 2, 5); }
@@ -296,7 +296,7 @@ export default {
       const dx = 120, dz = 86, g1 = 0x3f9a4a, g2 = 0x2c7a3a;
       toy([P(G.ico(1), 0x8a8478, 0, 2.4, 0, { sx: 9, sy: 3.4, sz: 7 }), P(G.sph(1, 12), g1, 0, 7, 0, { sx: 4.6, sy: 2.6, sz: 2.6 }), P(G.cone(1.6, 8, 8), g1, -6.5, 6.4, 0, { rz: PI / 2 + 0.25 }), P(G.cap(1, 3), g1, 4.2, 9, 0, { rz: -0.7 }), P(G.rbox(3.4, 1.8, 2, 0.5), g1, 6.4, 10.6, 0), P(G.cone(0.35, 1.4, 5), 0xf2c230, 5.4, 12, 0.6), P(G.cone(0.35, 1.4, 5), 0xf2c230, 5.4, 12, -0.6), P(G.sph(0.25, 5), 0xd8423a, 7.2, 11.1, 0.8), P(G.sph(0.25, 5), 0xd8423a, 7.2, 11.1, -0.8),
         ...[-2, 0, 2].map((x) => P(G.cone(0.6, 1.5, 4), g2, x, 9.8, 0)), P(G.cap(0.7, 1.6), g2, 2, 4.6, 1.6), P(G.cap(0.7, 1.6), g2, 2, 4.6, -1.6), P(G.cap(0.7, 1.6), g2, -2.4, 4.6, 1.6), P(G.cap(0.7, 1.6), g2, -2.4, 4.6, -1.6)], paint, dx, 0, dz, -2.5);
-      K.circle(dx, dz, 7.5, 12); K.contact(dx, dz, 10, 8, 0.4);
+      K.circle(dx, dz, 7.5, 12, { mat: 'stone' }); K.contact(dx, dz, 10, 8, 0.4);
       A.wings = [1, -1].map((sg) => { const m = toy([P(G.cone(4, 9, 3), 0xd8423a, 0, 0, sg * 4.5, { rx: sg * PI / 2, sz: 0.1 })], paint, dx, 9, dz, -2.5); m.userData.sg = sg; return m; });
     }
 

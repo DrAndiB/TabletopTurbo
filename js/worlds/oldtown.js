@@ -1367,7 +1367,7 @@ export default {
         part(pfr(new T.ConeGeometry(0.13, 0.4, 6), { rz: -PI / 2, x: 8.45 }), paperMat, {}, 0x3a3a3a);
         part(pfr(cyl(0.44, 0.44, 1.2, 10), { rz: PI / 2, x: -7.6 }), paperMat, {}, 0xe88a8a);
         part(pfr(cyl(0.45, 0.45, 0.6, 10), { rz: PI / 2, x: -6.8 }), ironMat, {}, 0xc8c8c0);
-        K.capsule(12.6, 84.6, 12.6, 96, 0.5, 1.1);
+        K.capsule(12.6, 84.6, 12.6, 96, 0.5, 1.1, { mat: 'wood' });
         AO(12.6, 89.5, 1.1, 5, 0.35);
       }
       // Krautmaart island: a bronze grand duchess on a low plinth
@@ -1515,7 +1515,7 @@ export default {
       const steel = K.metal(0xdde0e4, 0.15);
       const spoon = BU.mergeGeometries([tidy(xf(new T.SphereGeometry(1, 16, 8, 0, TAU, PI / 2, PI / 2), { y: 0.3, sx: 0.9, sy: 0.3, sz: 0.6 }), 0xffffff), tidy(xf(box(4.6, 0.12, 0.36), { x: 2.9, y: 0.36 }), 0xffffff)], false);
       K.mesh(spoon, steel, cx - 2.2, y0 + 0.75, cz + 4.9, { ry: 0.35, rz: 0.06 });
-      K.circle(cx, cz, 6.9, 1.0); K.circle(cx, cz, 4.05, 6.2); K.circle(cx + 5.2, cz, 1.3, 4.6);
+      K.circle(cx, cz, 6.9, 1.0, { mat: 'ceramic' }); K.circle(cx, cz, 4.05, 6.2, { mat: 'ceramic' }); K.circle(cx + 5.2, cz, 1.3, 4.6, { mat: 'ceramic' });
       AO(cx, cz, 8, 8, 0.5, 0, TOP + 0.03);
       // the spill: on the outside of the corner onto the Corniche, run wide and you skate off the table
       const coffee = K.phys({ color: 0x3a1c0c, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.9 });

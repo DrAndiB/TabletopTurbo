@@ -668,7 +668,7 @@ export default {
       put(box(2 * ARCH.xi, 4, 3), 0x8a0c18, { x: 0, y: ARCH.open - 1.5, z: Z + 1.5 }, M.velvet);
       // the curtains and the pillars stop the cars (and keep them out of the inner stage)
       K.box(0, Z - 4, ARCH.xo + 4, 5, 0, 30);
-      K.box(0, -96, ARCH.xi, 4, 0, 30);
+      K.box(0, -96, ARCH.xi, 4, 0, 30, { mat: 'soft' });
       AO(0, Z + 3, ARCH.xo, 3.5, 0.5);
     }
 
@@ -1010,7 +1010,7 @@ export default {
             put(rod([lerp(a.x, b.x, t0), y0, lerp(a.z, b.z, t0)], [lerp(a.x, b.x, t1), y1, lerp(a.z, b.z, t1)], 0.26, 6), 0xa80c1c, {}, M.velvet);
           }
         }
-        K.capsule(pts[0].x, pts[0].z, pts[nP - 1].x, pts[nP - 1].z, 0.6, 3.6);
+        K.capsule(pts[0].x, pts[0].z, pts[nP - 1].x, pts[nP - 1].z, 0.6, 3.6, { mat: 'metal' });
       }
       // the trap room sign
       {
@@ -1094,7 +1094,7 @@ export default {
     {
       const pB = track.at(hz.bag);
       A.bag = { x: pB.x, z: pB.z, o: { x1: pB.x - 0.6, z1: pB.z, x2: pB.x + 0.6, z2: pB.z } };
-      K.mover({ type: 'capsule', r: 1.5, h: 6 }, (t) => { const bx = A.bag.x + BAG.len * Math.sin(bagAngle(t)); A.bag.o.x1 = bx - 0.6; A.bag.o.x2 = bx + 0.6; return A.bag.o; });
+      K.mover({ type: 'capsule', r: 1.5, h: 6, mat: 'soft' }, (t) => { const bx = A.bag.x + BAG.len * Math.sin(bagAngle(t)); A.bag.o.x1 = bx - 0.6; A.bag.o.x2 = bx + 0.6; return A.bag.o; });
       const piv = new T.Group(); piv.position.set(pB.x, BAG.piv, pB.z); K.group.add(piv);
       const rope = new T.Mesh(cyl(0.16, 0.16, BAG.len - 1.4, 5), K.std({ color: 0xd8c8a0, roughness: 0.9 })); rope.position.y = -(BAG.len - 1.4) / 2; rope.castShadow = true; piv.add(rope);
       const sack = new T.Mesh(K.lathe([[0.01, -1.9], [1.1, -1.7], [1.55, -0.8], [1.5, 0.6], [1.0, 1.3], [0.45, 1.7], [0.6, 1.95], [0.01, 2.0]], 16), K.std({ color: 0xc8aa78, roughness: 0.95, map: ptex.map }));
@@ -1175,7 +1175,7 @@ export default {
       hm.position.set(-82, 2.6, -2); hm.castShadow = true; K.group.add(hm);
       put(box(40, 0.6, 4), 0x2a2a30, { x: -82, y: 0.3, z: -2 }, M.matte);
       put(box(40, 2.2, 0.4), 0x3a2a1c, { x: -82, y: 1.1, z: -1.4 }, M.wood);
-      K.box(-82, -2, 20, 2.6, 0, 3.5);
+      K.box(-82, -2, 20, 2.6, 0, 3.5, { mat: 'soft' });
       AO(-82, -2, 21, 3.5, 0.4);
       // the king's throne on a rostrum, upstage
       {
@@ -1219,7 +1219,7 @@ export default {
         put(sph(0.8, 12, 10), [2.4, 2.1, 1.5], { x, y: 10.2, z }, M.glow);
         for (let k = 0; k < 6; k++) put(new T.TorusGeometry(1.15, 0.05, 4, 16), 0x3a3a40, { x, y: 10.2, z, ry: (k / 6) * PI, rx: PI / 2, order: 'YXZ' }, M.metal);
         BULB(x, 10.2, z, 0xffd8a0, 0.01, 7);
-        K.circle(x, z, 2.2, 10);
+        K.circle(x, z, 2.2, 10, { mat: 'metal' });
         AO(x, z, 2.6, 2.6, 0.5);
         POOL(x, z + 2, 12, 10, 0xffc888, 0.35);
       }
@@ -1443,7 +1443,7 @@ export default {
     // ============================================================ more cardboard actors waiting in the wings and on their marks
     {
       const spots = [[154, 20, -PI / 2, 5], [152, -46, -PI / 2, 6], [-146, -30, PI / 2, 7], [-147, 50, PI / 2, 0], [122, -86, 0.3, 4], [-114, -86, -0.2, 2], [100, 46, -0.2, 6], [-44, 38, 0.2, 1], [18, 40, -0.1, 5], [136, 72, -0.6, 3], [-120, 76, 0.5, 9]];
-      for (const [x, z, ry, k] of spots) { actor(x, z, ry, k, 1); K.circle(x, z, 1.4, 7); }
+      for (const [x, z, ry, k] of spots) { actor(x, z, ry, k, 1); K.circle(x, z, 1.4, 7, { mat: 'paper' }); }
     }
 
     // ============================================================ spike marks, cable runs, petals, sawdust

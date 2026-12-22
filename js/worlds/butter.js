@@ -302,10 +302,10 @@ export default {
     {
       const { x: cx, z: cz, hl, hw, fl, crest, ramp, gap } = TRAY;
       K.platform(cx, cz, hl - 0.7, hw - 0.7, 0, fl);
-      K.ramp(cx - hl - ramp / 2, cz, 0, ramp, gap * 2, crest, 0); // up the outer board to the west rim
-      K.ramp(cx - hl + ramp / 2, cz, PI, ramp, gap * 2, crest - fl, fl); // down the inner board into the pan
-      K.ramp(cx + hl - ramp / 2, cz, 0, ramp, gap * 2, crest - fl, fl); // up to the east rim
-      K.ramp(cx + hl + ramp / 2, cz, PI, ramp, gap * 2, crest, 0); // down onto the worktop
+      K.ramp(cx - hl - ramp / 2, cz, 0, ramp, gap * 2, crest, 0).mat = 'wood'; // up the outer board to the west rim
+      K.ramp(cx - hl + ramp / 2, cz, PI, ramp, gap * 2, crest - fl, fl).mat = 'wood'; // down the inner board into the pan
+      K.ramp(cx + hl - ramp / 2, cz, 0, ramp, gap * 2, crest - fl, fl).mat = 'wood'; // up to the east rim
+      K.ramp(cx + hl + ramp / 2, cz, PI, ramp, gap * 2, crest, 0).mat = 'wood'; // down onto the worktop
       const rh = TRAY.rim + 0.1;
       K.box(cx, cz - hw + 0.4, hl, 0.5, 0, rh); K.box(cx, cz + hw - 0.4, hl, 0.5, 0, rh);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -316,8 +316,8 @@ export default {
       K.ramp(JUMP.x, (JUMP.zLow + JUMP.zHigh) / 2, -PI / 2, JUMP.zLow - JUMP.zHigh, JUMP.wid, JUMP.h, 0);
       // rolling-pin handles sticking out beside the sheet
       const hx = JUMP.wid / 2;
-      K.capsule(JUMP.x - hx - 7.5, JUMP.zHigh, JUMP.x - hx + 0.5, JUMP.zHigh, 1.5, 4.2);
-      K.capsule(JUMP.x + hx - 0.5, JUMP.zHigh, JUMP.x + hx + 7.5, JUMP.zHigh, 1.5, 4.2);
+      K.capsule(JUMP.x - hx - 7.5, JUMP.zHigh, JUMP.x - hx + 0.5, JUMP.zHigh, 1.5, 4.2, { mat: 'wood' });
+      K.capsule(JUMP.x + hx - 0.5, JUMP.zHigh, JUMP.x + hx + 7.5, JUMP.zHigh, 1.5, 4.2, { mat: 'wood' });
     }
 
     // ================================================================== worktop, island, kitchen floor
@@ -632,7 +632,7 @@ export default {
       for (const sz of [-1, 1]) for (let i = 0; i < 6; i++) {
         const x = cx - hl + 7 + i * 8.4, z = cz + sz * (hw - 4.6);
         dough.push({ x, y: fl + 1.5, z, ry: r() * TAU, sx: 2.3, sy: 1.85, sz: 2.3 });
-        K.circle(x, z, 2.2, fl + 2.6);
+        K.circle(x, z, 2.2, fl + 2.6, { mat: 'soft' });
         for (let k = 0; k < 4; k++) { const a = r() * TAU, d = r() * 1.5; dchips.push({ x: x + Math.cos(a) * d, y: fl + 1.5 + 1.85 * Math.sqrt(Math.max(0, 1 - (d / 2.3) ** 2)) - 0.4, z: z + Math.sin(a) * d, ry: r() * TAU, rx: r.range(-0.6, 0.6), s: 0.8 }); }
         AO(x, z, 2.6, 2.6, 0.35, 0, fl + 0.06);
       }
@@ -798,7 +798,7 @@ export default {
       dip.position.set(jx + 5.5, 1.6, jz + 2.5); dip.rotation.set(0.1, 0.5, 1.35);
       B(dip);
       AO(jx, jz, 5.2, 5.2, 0.45); AO(jx - 7, jz - 3, 4.4, 4.4, 0.35);
-      K.circle(jx, jz, 4.4, 9.5); K.circle(jx - 7, jz - 3, 4, 1.2);
+      K.circle(jx, jz, 4.4, 9.5, { mat: 'glass' }); K.circle(jx - 7, jz - 3, 4, 1.2, { mat: 'glass' });
     }
 
     // ================================================================== landmarks
@@ -888,7 +888,7 @@ export default {
       sp.position.set(bx + 4, 10.4, bz + 3); sp.rotation.set(0, -0.55, 0.42);
       B(sp);
       AO(bx, bz, 13, 13, 0.56);
-      K.circle(bx, bz, 15.2, 13);
+      K.circle(bx, bz, 15.2, 13, { mat: 'ceramic' });
       // drips of batter on the worktop
       const batMat = K.phys({ color: 0x5a321b, roughness: 0.2, clearcoat: 1 });
       for (let i = 0; i < 5; i++) { const a = r.range(0.2, 1.4), d = r.range(16.5, 20); SP(bx + Math.cos(a) * d, bz + Math.sin(a) * d, r.range(0.5, 1.2), batMat, { y: 0.1, thick: 0.12, n: 16 }); }
@@ -958,7 +958,7 @@ export default {
       knife.position.set(bx + 6, 0.5, bz + 9); knife.rotation.y = 0.5;
       B(knife);
       AO(bx, bz, 9.5, 6.5, 0.45, -ba);
-      K.box(bx, bz, 9.6, 4.8, -ba, 6.5);
+      K.box(bx, bz, 9.6, 4.8, -ba, 6.5, { mat: 'soft' });
     }
 
     // ---- cooling rack of chocolate-chip cookies (west infield)
@@ -1062,7 +1062,7 @@ export default {
       grp.position.set(ex, 0, ez); grp.rotation.y = 0.08;
       B(grp);
       AO(ex - 0.5, ez - 7, 12, 14, 0.4, -0.08);
-      K.box(ex, ez, 10.6, 7.2, -0.08, 8); K.box(ex - 1.1, ez - 14.1, 10.6, 6.8, -0.08, 2.7);
+      K.box(ex, ez, 10.6, 7.2, -0.08, 8, { mat: 'paper' }); K.box(ex - 1.1, ez - 14.1, 10.6, 6.8, -0.08, 2.7, { mat: 'paper' });
       A.shellSpots = [[ex + 16, ez + 4], [ex - 15, ez + 8], [11 + 18, -27 + 10]];
     }
 
@@ -1094,7 +1094,7 @@ export default {
       bag.position.set(fx, 0, fz); bag.rotation.y = -fa;
       B(bag);
       AO(fx, fz, 11.5, 8.5, 0.5, fa);
-      K.box(fx, fz, 10.5, 7.5, fa, 9);
+      K.box(fx, fz, 10.5, 7.5, fa, 9, { mat: 'paper' });
       // flour pouring out towards the corner
       const dx = Math.cos(fa), dz = Math.sin(fa);
       for (let i = 0; i < 7; i++) {
@@ -1127,7 +1127,7 @@ export default {
       A.timerDial = dial;
       M(new T.ConeGeometry(0.5, 1.2, 3), K.std({ color: 0x222222 }), tx, 4.8, tz + 4.3, { rx: PI / 2 });
       AO(tx, tz, 5.2, 5.2, 0.5);
-      K.circle(tx, tz, 4.7, 5);
+      K.circle(tx, tz, 4.7, 5, { mat: 'plastic' });
     }
 
     // ---- measuring cups (one tipped over, sugar spilling) and measuring spoons on a ring
@@ -1167,7 +1167,7 @@ export default {
       for (let i = 0; i < 40; i++) { const a = r() * TAU, d = 7 + r() * 9; list.push({ x: bx + Math.cos(a) * d, y: 0.18, z: bz + Math.sin(a) * d * 0.7, ry: r() * TAU, s: r.range(0.9, 1.1), color: r.pick(sprinkleCols) }); }
       sprinkles.push(...list);
       AO(bx, bz, 6, 6, 0.4);
-      K.circle(bx, bz, 6, 4.3);
+      K.circle(bx, bz, 6, 4.3, { mat: 'glass' });
     }
 
     // ---- a rolled-up silicone baking mat and a wooden spoon (west infield, north)
@@ -1198,7 +1198,7 @@ export default {
       const rg = new T.Group(); rg.add(roll); roll.position.x = 17; rg.position.set(mx, 2.6, mz); rg.rotation.y = -ma;
       B(rg);
       AO(mx, mz, 17.5, 3.6, 0.4, ma);
-      K.capsule(mx - dx * 15.5, mz - dz * 15.5, mx + dx * 17, mz + dz * 17, 2.8, 5.4);
+      K.capsule(mx - dx * 15.5, mz - dz * 15.5, mx + dx * 17, mz + dz * 17, 2.8, 5.4, { mat: 'paper' });
     }
 
     // ---- glass measuring jug of milk (east infield, south)
@@ -1210,7 +1210,7 @@ export default {
       const marks = cv(256, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(200,40,40,0.9)'; g.font = '700 16px Rubik, sans-serif'; for (let i = 0; i < 5; i++) { g.fillRect(20, 20 + i * 20, i % 2 ? 14 : 26, 3); if (!(i % 2)) g.fillText(String(500 - i * 100), 52, 27 + i * 20); } });
       M(new T.CylinderGeometry(5.9, 5.9, 9, 36, 1, true, -0.6, 1.2), K.std({ map: tex(marks), transparent: true, depthWrite: false, roughness: 0.4 }), jx, 7.5, jz, { cast: false });
       AO(jx, jz, 6.6, 6.6, 0.45);
-      K.circle(jx, jz, 6.2, 14);
+      K.circle(jx, jz, 6.2, 14, { mat: 'glass' });
     }
 
     // ---- paper cupcake cases, a pastry brush (south strip, east of the pan)
@@ -1226,7 +1226,7 @@ export default {
       for (let i = 0; i < 5; i++) stack.push({ x: 78, y: i * 0.35, z: 49, s: 1, ry: i, color: caseCols[1] });
       stack.push({ x: 88.5, y: 0, z: 54, s: 1, color: caseCols[0] }, { x: 84.5, y: 0, z: 44, s: 1, ry: 1, color: caseCols[2] }, { x: 71.5, y: 0, z: 55, s: 0.95, color: caseCols[3] });
       K.instances(caseG, caseMat, stack, { colors: true });
-      for (const [x, z] of [[78, 49], [88.5, 54], [84.5, 44], [71.5, 55]]) { AO(x, z, 3.6, 3.6, 0.35); K.circle(x, z, 3.2, 3); }
+      for (const [x, z] of [[78, 49], [88.5, 54], [84.5, 44], [71.5, 55]]) { AO(x, z, 3.6, 3.6, 0.35); K.circle(x, z, 3.2, 3, { mat: 'soft' }); }
       // pastry brush
       const br = new T.Group();
       const hnd = new T.Mesh(new T.CylinderGeometry(0.55, 0.7, 14, 12), woodMat); hnd.rotation.z = PI / 2; hnd.position.x = -7; br.add(hnd);
@@ -1263,7 +1263,7 @@ export default {
       const cut = cv(256, 256, (g) => { g.fillStyle = '#f7f0b8'; g.beginPath(); g.arc(128, 128, 126, 0, TAU); g.fill(); g.fillStyle = '#f4dc5a'; for (let i = 0; i < 9; i++) { g.save(); g.translate(128, 128); g.rotate((i / 9) * TAU); g.beginPath(); g.moveTo(10, -4); g.lineTo(100, -26); g.quadraticCurveTo(112, 0, 100, 26); g.lineTo(10, 4); g.fill(); g.restore(); } });
       M(new T.CircleGeometry(3.15, 28), K.phys({ map: tex(cut), roughness: 0.3, clearcoat: 0.6 }), -141, 3.2, -2, { rx: -PI / 2 });
       AO(-144, -14, 5, 3.6, 0.4, -0.6); AO(-141, -2, 3.8, 3.8, 0.4);
-      K.circle(-144, -14, 4, 5); K.circle(-141, -2, 3.4, 3.4);
+      K.circle(-144, -14, 4, 5, { mat: 'soft' }); K.circle(-141, -2, 3.4, 3.4, { mat: 'soft' });
     }
 
     // ---- striped linen tea towel draped over the south edge
@@ -1336,7 +1336,7 @@ export default {
       for (const [s, off] of chunkSpots) {
         const q = track.place(s, off);
         const m = K.mesh(chunkGeo, chunkMat, q.x, 0.65, q.z, { ry: r() * 6 });
-        K.physics.addDynamic({ x: q.x, z: q.z, r: 2.0, m: 0.4, h: 1.3, mesh: m, slide: true, friction: 24, baseY: 0.65 });
+        K.physics.addDynamic({ x: q.x, z: q.z, r: 2.0, m: 0.4, h: 1.3, mesh: m, slide: true, friction: 24, baseY: 0.65, mat: 'sugar' });
       }
       // a broken bar lying in the west infield
       for (let i = 0; i < 3; i++) M(chunkGeo, chunkMat, -92 + i * 3.6, 0.65, 52 + (i % 2) * 0.4, { ry: 0.1 });

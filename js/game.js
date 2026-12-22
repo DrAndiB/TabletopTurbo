@@ -721,7 +721,7 @@ export class Game {
       case 'hit': S.bump(ev.strength, pan, null, ev.mat); this.sparks(ev.car, ev.strength); this.crashJuice(ev, pan); break;
       case 'bump':
         S.bump(ev.strength * 0.8, pan, ev.other ? (ev.car.spec.carBounce ? 'bounce' : 'car') : null, ev.mat);
-        if (ev.obj && this.def.clackOnBump) S.clack(ev.strength, pan);
+        if (ev.obj && this.def.clackOnBump) S.clack(ev.strength, pan, ev.mat);
         if (!ev.obj && ev.strength >= 14) this.sparksAt(ev.x, ev.car.y + 0.8, ev.z, ev.strength);
         this.crashJuice(ev, pan);
         break;

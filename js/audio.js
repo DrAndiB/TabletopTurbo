@@ -9,7 +9,7 @@
 // Muted or in the background, the AudioContext is suspended: nothing runs.
 import { MusicKit, Player, compileSong, pieceFor, mulberry } from './music.js';
 import { Ambience, CUES, EV, makeNoises } from './ambience.js';
-import { SampleLib, SampledPlayer, SampledAmbience, MENU, PILOT, HITS, SKIDS, WORLDS, prefetch } from './samples.js';
+import { SampleLib, SampledPlayer, SampledAmbience, MENU, ENGINES, PILOT, JINGLES, HITS, SKIDS, WORLDS, prefetch } from './samples.js';
 
 const LOOKAHEAD = 0.3;
 const MUSIC_LEVEL = 0.084; // race music sits ~8 dB under one engine at full throttle (see _dev/README.md, Audio)
@@ -126,7 +126,7 @@ export class Sound {
     this.noise = this.N.white;
     this.kit = new MusicKit(ctx, this.revIn);
     this.fxA = { ctx, N: this.N, bus: this.sfx };
-    this.lib = new SampleLib(ctx); this.lib.old = this.old;
+    this.lib = new SampleLib(ctx); this.lib.old = this.old; this.lib.ab = this.ab;
     this.menuLoad = this.lib.load(MENU.src);
     if (this.want) this.lib.preload(...this.want);
     this.shapers = new Map();
@@ -386,6 +386,9 @@ export class Sound {
     this.old = on;
     if (!this.ctx) return;
     this.lib.old = on;
+    if (this.engines.length && ENGINES[this.vtype] && ENGINES[this.vtype].was) { // a car with a new engine: change it over
+      const held = this.held; this.createEngines(this.engines.length, this.vtype); this.held = held;
+    }
     const R = this.race;
     if (!R || !R.player || !PILOT.music.has(R.id)) return;
     if (this.held) R.swap = true; // paused: on resume
@@ -438,8 +441,9 @@ export class Sound {
     if (this.menu || this.menuWait || !this.musicOn || !this.ensure()) return;
     this.raceStop(0.4);
     if (!this.lib.menu() && this.menuLoad) {
-      this.menuWait = Promise.race([this.menuLoad, new Promise((r) => setTimeout(r, 1000))]).then(() => {
-        this.menuWait = null;
+      // (wait once, 4 s at most, then the synthesised theme: asking again after a failed load would spin forever)
+      this.menuWait = Promise.race([this.menuLoad, new Promise((r) => setTimeout(r, 4000))]).then(() => {
+        this.menuWait = null; this.menuLoad = null;
         if (this.wantMenu && !this.race) this.startMusic();
       });
       return;
@@ -505,6 +509,8 @@ export class Sound {
     s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
     s.onended = () => { f.disconnect(); g.disconnect(); if (p) p.disconnect(); };
   }
+  // what most things on this table are made of (samples.js, hits.mat), null without recorded hits
+  tableMat() { const H = this.ctx && this.lib.hits(this.want && this.want[0]); return (H && H.mat) || null; }
   // A recorded hit (samples.js HITS) on tables that have them. key: the material that was hit, 'car' or the table's
   // landing. Returns false when there is no recording for it, and the caller makes today's synthesised sound.
   strike(key, strength, pan = 0) {
@@ -518,13 +524,15 @@ export class Sound {
     // one knock is often several physics contacts in a row: only a clearly harder one sounds again
     const L = this.lastStrike[key];
     if (L && t - L.t < HITS.again && v < L.v * 1.4) return true;
+    // a car grinding along something hits it many times a second: from the fourth on they fade to a rattle
+    const run = L && t - L.t < 0.3 ? L.run + 1 : 0, level = v * Math.max(0.3, Math.pow(0.8, Math.max(0, run - 2)));
     // a pile-up: at most HITS.voices at once, the quietest one makes room
     if (this.strikes.length >= HITS.voices) {
       const q = this.strikes.reduce((a, b) => (b.now(t) < a.now(t) ? b : a));
-      if (q.now(t) >= v) return true;
+      if (q.now(t) >= level) return true;
       q.g.gain.setTargetAtTime(0, t, 0.006); q.s.stop(t + 0.04); this.strikes.splice(this.strikes.indexOf(q), 1);
     }
-    this.lastStrike[key] = { t, v };
+    this.lastStrike[key] = { t, v, run };
     // a random take, never the same one twice running
     const tier = set.hard && strength >= set.split ? 'hard' : 'soft', takes = set[tier], id = key + tier;
     let k = Math.floor(Math.random() * (takes.length - (id in this.lastTake ? 1 : 0)));
@@ -532,20 +540,21 @@ export class Sound {
     this.lastTake[id] = k;
     const [at, dur] = takes[k], rate = 0.96 + Math.random() * 0.08;
     const s = ctx.createBufferSource(), g = ctx.createGain();
-    s.buffer = this.lib.get(HITS.src); s.playbackRate.value = rate; g.gain.value = v;
+    s.buffer = this.lib.get(HITS.src); s.playbackRate.value = rate; g.gain.value = level;
     let node = s.connect(g), p = null;
     if (ctx.createStereoPanner) { p = ctx.createStereoPanner(); p.pan.value = Math.max(-0.9, Math.min(0.9, pan)); node = node.connect(p); }
     node.connect(this.sfx);
     s.start(t, this.lib.onset(HITS.src, at), dur);
     s.onended = () => { g.disconnect(); if (p) p.disconnect(); };
     const end = t + dur / rate;
-    this.strikes.push({ s, g, end, now: (x) => v * Math.exp(-6 * (x - t) / (end - t)) });
+    this.strikes.push({ s, g, end, now: (x) => level * Math.exp(-6 * (x - t) / (end - t)) });
     return true;
   }
   // car hits a wall or another car (other: 'car', or 'bounce' for bouncy cars, spec.carBounce: bumper cars);
   // the sound follows the vehicle type, or on tables with recorded hits what was hit (mat, from the collider)
+  // or by default the table's own material
   bump(strength, pan = 0, other = null, mat = null) {
-    if (other !== 'bounce' && this.strike(other || mat, strength, pan)) return;
+    if (other !== 'bounce' && this.strike(other || mat || this.tableMat(), strength, pan)) return;
     const v = Math.min(0.5, 0.06 + strength * 0.012), T = this.vtype;
     if (other === 'bounce' || (T === 'bumper' && other === 'car')) { this.boing(strength, pan); return; }
     if (T === 'boat') { this.tone(170 + Math.random() * 30, 0.14, { type: 'triangle', vol: v * 0.7, slideTo: 110, pan }); this.noiseBurst(0.18, { freq: 1600, q: 0.7, type: 'bandpass', vol: v * 0.35, pan }); return; }
@@ -554,7 +563,7 @@ export class Sound {
     this.tone((90 + Math.random() * 30) * low, 0.12, { type: 'sine', vol: v * 0.8, pan });
   }
   clack(strength, pan = 0, mat = null) {
-    if (this.strike(mat, strength * 0.6, pan)) return;
+    if (this.strike(mat || this.tableMat(), strength * 0.6, pan)) return;
     const v = Math.min(0.35, 0.05 + strength * 0.01);
     this.tone(1900 + Math.random() * 600, 0.06, { type: 'sine', vol: v });
     this.noiseBurst(0.03, { freq: 4000, type: 'highpass', vol: v * 0.6, pan });
@@ -607,10 +616,24 @@ export class Sound {
   jump() { this.tone(300, 0.25, { type: 'triangle', vol: 0.1, slideTo: 700 }); }
   beep(go = false) { this.tone(go ? 880 : 440, go ? 0.5 : 0.22, { type: 'square', vol: 0.14 }); }
   out() { this.tone(330, 0.16, { type: 'square', vol: 0.12 }); this.tone(220, 0.3, { type: 'square', vol: 0.12, when: 0.15 }); }
+  // a recorded jingle (samples.js JINGLES); false when it isn't loaded, then the bleeps below play
+  jingle(name) {
+    const b = this.ctx && !this.old && this.lib.get(JINGLES.src);
+    if (!b) return false;
+    if (!this.fx()) return true;
+    const [at, dur] = JINGLES.cuts[name], s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    // a new one takes over from one still playing (the last car home, then the end of the race)
+    if (this.jing) { const J = this.jing, t = this.ctx.currentTime; J.g.gain.setTargetAtTime(0, t, 0.05); J.s.stop(t + 0.3); }
+    s.buffer = b; g.gain.value = JINGLES.gain; s.connect(g); g.connect(this.sfx); s.start(0, at, dur);
+    const J = this.jing = { s, g }; s.onended = () => { g.disconnect(); if (this.jing === J) this.jing = null; };
+    return true;
+  }
   roundWin() {
+    if (this.jingle('finish')) return;
     [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, { type: 'square', vol: 0.11, when: i * 0.09 }));
   }
-  matchWin() {
+  matchWin(podium = false) {
+    if (this.jingle(podium ? 'podium' : 'win')) return;
     const seq = [523, 523, 523, 659, 784, 659, 784, 1047];
     const dur = [0.12, 0.12, 0.12, 0.25, 0.12, 0.12, 0.12, 0.6];
     let t = 0;
@@ -655,8 +678,8 @@ export class Sound {
   // hard crash: a crunch on top of the bump (bumper cars bounce, boats crack and splash)
   // (a recorded hit has its hard takes for this)
   crunch(strength, pan = 0, key = null) {
-    if (key && this.ctx && this.lib.hits(this.want && this.want[0]) && HITS.sets[key]) return;
     const v = Math.min(0.32, 0.08 + strength * 0.004), T = this.vtype;
+    if (T !== 'bumper' && this.ctx && this.lib.hits(this.want && this.want[0]) && HITS.sets[key || this.tableMat()]) return;
     if (T === 'bumper') { this.boing(strength * 1.2, pan); this.noiseBurst(0.15, { freq: 3500, type: 'highpass', vol: v * 0.5, pan, buf: 'crackle' }); return; }
     if (T === 'boat') { this.noiseBurst(0.1, { freq: 2200, q: 1, type: 'bandpass', vol: v * 0.7, pan }); this.splash(strength * 0.6, pan); return; }
     const low = T === 'monster' ? 0.65 : 1;

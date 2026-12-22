@@ -348,7 +348,7 @@ export default {
     for (let k = 0; k < ROCK.runs.length; k++) {
       const th = ROCK.runs[k].th, ca = Math.cos(th), sa = Math.sin(th);
       const out = { x: 0, z: 0, angle: 0, h: 0 }, tmp = { r: 0 };
-      const mv = K.mover({ type: 'circle', r: ROCK.R, h: 0, solid: true }, (t) => {
+      const mv = K.mover({ type: 'circle', r: ROCK.R, h: 0, solid: true, mat: 'stone' }, (t) => {
         const q = rockPose(k, t, tmp);
         out.x = C.x + ca * q.r; out.z = C.z + sa * q.r; out.h = q.live ? 40 : 0;
         return out;
@@ -368,7 +368,7 @@ export default {
       }
       for (let i = 0; i < BOMB.n; i++) {
         const out = { x: 0, z: 0, angle: 0, h: 0, r: 1.4 }, tmp = {};
-        const mv = K.mover({ type: 'circle', r: 2.4, h: 0, kick: 22, solid: true }, (t) => {
+        const mv = K.mover({ type: 'circle', r: 2.4, h: 0, kick: 22, solid: true, mat: 'soft' }, (t) => {
           const b = bombOf(i, t, tmp), live = b.u >= b.tI && b.u < b.tI + 0.45;
           out.x = b.spot.x; out.z = b.spot.z; out.h = live ? b.spot.y + 3.2 : 0; out.r = live ? 1.4 + 1.2 * ss(b.tI, b.tI + 0.12, b.u) : 1.4;
           return out;
@@ -1014,7 +1014,7 @@ export default {
         if (liq > 0) K.mesh(cyl(rad - 0.2, rad - 0.2, liq, 30), K.liquid(liqCol, { transparent: true, opacity: 0.85 }), x, 0.3 + liq / 2, z);
         // white graduation marks
         K.mesh(cyl(rad + 0.02, rad + 0.02, h * 0.8, 30, true), gradMat, x, h * 0.45, z, { ry: -1.3, cast: false }); // scale towards the player
-        K.circle(x, z, rad + 0.1, h + 0.3, { solid: true });
+        K.circle(x, z, rad + 0.1, h + 0.3, { solid: true, mat: 'glass' });
         AO(x, z, rad * 1.4, rad * 1.4, 0.3);
       };
       beaker(-104, -36, 3.6, 9.5, 5.2, 0xd01a10);
@@ -1031,7 +1031,7 @@ export default {
         // scale towards the player, printed on the outside of the wall (its top half sat inside the plastic) and drawn after it
         K.mesh(cyl(6.62, 5.9, 13, 40, true), K.std({ map: sc, transparent: true, depthWrite: false, side: T.DoubleSide }), x, 7.6, z, { ry: 2.75, cast: false }).renderOrder = 3;
         K.mesh(cyl(5.9, 5.65, 5.5, 32), K.liquid(0xe63a12, { transparent: true, opacity: 0.9 }), x, 3.2, z);
-        K.circle(x, z, 6.7, 17, { solid: true });
+        K.circle(x, z, 6.7, 17, { solid: true, mat: 'plastic' });
         AO(x, z, 9, 9, 0.35);
       }
       // food colouring: little dropper bottles and red drops on the cloth
@@ -1060,7 +1060,7 @@ export default {
       const cap = K.mesh(cyl(1.9, 1.9, 1.6, 20), K.plastic(0x2a8a3a, 0.4), cq.x, 0.8, cq.z);
       const mq = track.place(197, 11.2); K.spill(mq.x, mq.z, 3.2, vin, { lump: 0.3, stretch: 1.4, angle: mq.angle, y: 0.1, thick: 0.08 });
       cap.rotation.x = PI / 2 * 0.95;
-      K.capsule(q.x + c * 1, q.z + s * 1, q.x + c * 22, q.z + s * 22, 4.4, 8.8, { solid: true });
+      K.capsule(q.x + c * 1, q.z + s * 1, q.x + c * 22, q.z + s * 22, 4.4, 8.8, { solid: true, mat: 'plastic' });
       AO(q.x + c * 12, q.z + s * 12, 15, 5.5, 0.4, ang);
     }
     // ---- the baking-soda box, opened, in the north-east pocket
@@ -1098,7 +1098,7 @@ export default {
       const strap = new T.Mesh(new T.TorusGeometry(8.6, 0.6, 6, 40, PI * 1.1), K.std({ color: 0x1a1a22, roughness: 0.8 })); strap.rotation.x = -PI / 2; strap.position.set(0, 0.5, -5); strap.rotation.z = -0.05; grp.add(strap);
       grp.rotation.x = -1.25; grp.position.set(x, 1.2, z); grp.rotation.order = 'YXZ'; grp.rotation.y = ang;
       K.add(grp);
-      K.box(x, z, 9, 3.5, -ang, 3, { solid: true });
+      K.box(x, z, 9, 3.5, -ang, 3, { solid: true, mat: 'plastic' });
       AO(x, z, 10, 5, 0.35, -ang);
       // magnifying glass
       const mx = 30, mz = 46, ma = 0.9;
@@ -1107,7 +1107,7 @@ export default {
       const gl = new T.Mesh(new T.CircleGeometry(4.5, 40), K.glass(0xffffff, 0.16, { side: T.DoubleSide })); gl.rotation.x = -PI / 2; mg.add(gl);
       const hd = new T.Mesh(cyl(0.7, 0.85, 11, 14), K.plastic(0x1a1a1e, 0.35)); hd.rotation.z = PI / 2; hd.position.x = 10.4; mg.add(hd);
       mg.position.set(mx, 0.55, mz); mg.rotation.y = -ma; K.add(mg);
-      K.circle(mx, mz, 4.6, 1.2);
+      K.circle(mx, mz, 4.6, 1.2, { mat: 'glass' });
       AO(mx + Math.cos(ma) * 5, mz + Math.sin(ma) * 5, 11, 5, 0.25, ma);
     }
     // ---- the potato clock (two potatoes, copper and zinc, wires to a little LCD clock) south of the west river
@@ -1117,7 +1117,7 @@ export default {
       const potMat = K.std({ vertexColors: true, roughness: 0.85, normalMap: rockMat.normalMap, normalScale: V2(0.4) });
       for (const [dx, ry] of [[-5, 0.3], [5, -0.4]]) {
         const m = K.mesh(potGeo, potMat, x + dx, 2.7, z, { ry }); m.scale.set(4.8, 2.9, 3.0);
-        K.circle(x + dx, z, 3.6, 5.6, { solid: true });
+        K.circle(x + dx, z, 3.6, 5.6, { solid: true, mat: 'soft' });
         AO(x + dx, z, 4.8, 3.4, 0.4, ry);
         put(box(0.25, 3.6, 1.6), 0xd8763a, { x: x + dx - 1.4, y: 5.4, z: z + 0.2 }, metalV, true);
         put(cyl(0.22, 0.22, 4.2, 8), 0xc8ccd0, { x: x + dx + 1.4, y: 5.3, z: z - 0.2 }, metalV, true);
@@ -1126,7 +1126,7 @@ export default {
       const lcd = tex(canvas(256, 128, (g, w, h) => { g.fillStyle = '#9fb09a'; g.fillRect(0, 0, w, h); g.fillStyle = '#1e2a1e'; g.font = '700 84px "Courier New", monospace'; g.textAlign = 'center'; g.fillText('12:00', w / 2, 96); }), [1, 1], false);
       const cm = K.mesh(rbox(6.4, 1.8, 4.4, 0.5, 2), [K.plastic(0x3a3e46, 0.4)], x, 0.9, z + 9);
       K.mesh(new T.PlaneGeometry(4.6, 2.4), K.std({ map: lcd, roughness: 0.3, emissive: 0x223322, emissiveIntensity: 0.2 }), x, 1.82, z + 9, { rx: -PI / 2, cast: false });
-      K.box(x, z + 9, 3.2, 2.2, 0, 1.8);
+      K.box(x, z + 9, 3.2, 2.2, 0, 1.8, { mat: 'plastic' });
       void cm;
       // wires with crocodile clips (tubes)
       const wire = (pts, col) => { const cv = new T.CatmullRomCurve3(pts.map(([a, b, c]) => new T.Vector3(a, b, c))); put(new T.TubeGeometry(cv, 30, 0.22, 6, false), col, null, plasticV, true); };
@@ -1159,8 +1159,8 @@ export default {
       grp.add(new T.Mesh(BU.mergeGeometries(dino, false), green));
       grp.position.set(x, 0, z); grp.rotation.y = -ang; grp.scale.setScalar(sc);
       K.add(grp);
-      K.circle(x, z, 4.2, 12, { solid: true });
-      K.circle(x - Math.cos(ang) * 9, z - Math.sin(ang) * 9, 2.6, 8, { solid: true });
+      K.circle(x, z, 4.2, 12, { solid: true, mat: 'plastic' });
+      K.circle(x - Math.cos(ang) * 9, z - Math.sin(ang) * 9, 2.6, 8, { solid: true, mat: 'plastic' });
       AO(x, z, 9, 6, 0.4, ang);
     }
     // ---- the judge's clipboard with the score sheet, outside the south-west corner
@@ -1187,7 +1187,7 @@ export default {
       put(new T.ConeGeometry(0.9, 2.6, 14), 0xe8701c, { x, y: 12.6, z }, plasticV, true);
       const gl = tex(canvas(256, 128, (g, w, h) => { g.fillStyle = '#faf8f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8701c'; g.fillRect(0, 30, w, 68); g.font = `52px ${hand}`; g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.fillText('STICKY', w / 2, 84); }), [1, 1], false);
       K.mesh(cyl(3.04, 3.04, 4.2, 28, true), K.std({ map: gl, roughness: 0.5 }), x, 5, z, { ry: 2.2 });
-      K.circle(x, z, 3.1, 12, { solid: true });
+      K.circle(x, z, 3.1, 12, { solid: true, mat: 'plastic' });
       AO(x, z, 3.8, 3.8, 0.45);
       // water jar with two brushes
       const jx = 124, jz = 40;
@@ -1199,7 +1199,7 @@ export default {
         const fer = new T.Mesh(cyl(0.36, 0.36, 1.6, 8), K.metal(0xc8ccd0, 0.3)); fer.position.y = -0.6; b.add(fer);
         b.position.set(jx + a * 2, 1.5, jz); b.rotation.z = a; K.add(b);
       }
-      K.circle(jx, jz, 3.9, 10, { solid: true });
+      K.circle(jx, jz, 3.9, 10, { solid: true, mat: 'glass' });
       AO(jx, jz, 4.6, 4.6, 0.4);
       // paint palette with blobs of colour
       const px = 112, pz = 24;

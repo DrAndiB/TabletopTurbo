@@ -330,7 +330,7 @@ export default {
       const sMid = 127, off = 3.4;
       const p = track.place(sMid, off);
       const ang = p.angle, len = 30, H = 4.6;
-      K.ramp(p.x, p.z, ang, len, 5, H, 0);
+      K.ramp(p.x, p.z, ang, len, 5, H, 0).mat = 'wood';
       const slope = Math.atan2(H, len);
       const grp = new T.Group();
       const ru = makeRuler();
@@ -360,7 +360,7 @@ export default {
       for (const sd of [-1, 1]) {
         const a0 = -len / 2 + 5.5, a1 = len / 2 + 0.4, b = sd * 2.75;
         const mx = p.x + Math.cos(ang) * (a0 + a1) / 2 - Math.sin(ang) * b, mz = p.z + Math.sin(ang) * (a0 + a1) / 2 + Math.cos(ang) * b;
-        K.box(mx, mz, (a1 - a0) / 2, 0.25, ang, 1.1);
+        K.box(mx, mz, (a1 - a0) / 2, 0.25, ang, 1.1, { mat: 'wood' });
       }
       // Workaround for two engine limits (see report), wrapping only this world's physics instance:
       //  1. CPU drivers don't know a ramp's side is a wall: beside the ruler they hold a parallel line.
@@ -408,7 +408,7 @@ export default {
       holder.position.set(bp.x, 0, bp.z); holder.rotation.y = -ang;
       K.add(holder);
       glass.castShadow = false;
-      K.capsule(bp.x, bp.z, bp.x + Math.cos(ang) * 4.6, bp.z + Math.sin(ang) * 4.6, 3.2, 6.4);
+      K.capsule(bp.x, bp.z, bp.x + Math.cos(ang) * 4.6, bp.z + Math.sin(ang) * 4.6, 3.2, 6.4, { mat: 'glass' });
       AO(bp.x + Math.cos(ang) * 2.5, bp.z + Math.sin(ang) * 2.5, 4.5, 3.4, 0.5, ang);
       warnRoad('ink bottle', bp.x + Math.cos(ang) * 6.5, bp.z + Math.sin(ang) * 6.5, 1);
       // cap rolled away
@@ -536,7 +536,7 @@ export default {
       grp.scale.setScalar(1.25);
       grp.position.set(sp.x, 0, sp.z); grp.rotation.y = -ang;
       K.add(grp);
-      K.circle(sp.x, sp.z, 1.9, 2.2);
+      K.circle(sp.x, sp.z, 1.9, 2.2, { mat: 'metal' });
       AO(sp.x, sp.z, 2.4, 1.6, 0.5, ang);
       // the pencil that was being sharpened
       const pp = track.place(392, 15.5);
@@ -590,7 +590,7 @@ export default {
       const mugMat = K.ceramic(0xffffff, { vertexColors: true, map: TX.toTexture(sc, { repeat: [3, 1] }), roughness: 0.3 });
       K.mesh(g, mugMat, cx, 0, cz);
       K.mesh(new T.TorusGeometry(2.4, 0.55, 12, 24, PI * 1.25), mugMat, cx + 4.6, 5.2, cz - 0.6, { rz: -PI * 0.62, ry: 0.15 });
-      K.circle(cx, cz, 4.5, 10); K.circle(cx + 6, cz - 0.7, 1.4, 8);
+      K.circle(cx, cz, 4.5, 10, { mat: 'ceramic' }); K.circle(cx + 6, cz - 0.7, 1.4, 8, { mat: 'ceramic' });
       AO(cx, cz, 5.4, 5.4, 0.55);
       // pens and pencils standing in it, leaning on the rim
       const penBody = new T.CylinderGeometry(0.42, 0.42, 14, 14); penBody.translate(0, 7, 0);
@@ -642,7 +642,7 @@ export default {
       // power cable over the back edge
       const curve = new T.CatmullRomCurve3([new T.Vector3(cx - 8, 0.35, cz - 3), new T.Vector3(cx - 14, 0.35, cz - 7), new T.Vector3(cx - 17, 0.35, BOUNDS.minZ + 0.3), new T.Vector3(cx - 18, -2, BOUNDS.minZ - 0.6), new T.Vector3(cx - 18, -40, BOUNDS.minZ - 1)]);
       K.mesh(new T.TubeGeometry(curve, 48, 0.32, 8), K.plastic(0x141416, 0.5), 0, 0, 0);
-      K.circle(cx, cz, 9.9, 4.5);
+      K.circle(cx, cz, 9.9, 4.5, { mat: 'metal' });
       AO(cx, cz, 11, 11, 0.55);
     }
 
@@ -724,7 +724,7 @@ export default {
         K.add(b);
         y += t;
       });
-      K.box(cx, cz, 13, 9.5, 0, y);
+      K.box(cx, cz, 13, 9.5, 0, y, { mat: 'paper' });
       AO(cx, cz, 14.5, 10.5, 0.45);
       AO(cx, cz, 12, 8, 0.58);
       warnRoad('books', cx, cz, 14);
@@ -925,7 +925,7 @@ export default {
       spots.forEach((p, i) => {
         const rad = 2.6 + (i % 3) * 0.25;
         const m = K.mesh(crumple(rad, 100 + i), mat, p.x, rad * 0.9, p.z, { ry: r() * 6 });
-        K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.35, h: rad * 2, mesh: m, friction: 7, baseY: rad * 0.9 });
+        K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.35, h: rad * 2, mesh: m, friction: 7, baseY: rad * 0.9, mat: 'paper' });
       });
     }
 
@@ -941,7 +941,7 @@ export default {
       // zip along the top
       const zip = K.mesh(new T.BoxGeometry(17, 0.25, 0.5), K.std({ color: 0x1b1c1f, roughness: 0.6 }), cx, 4.45, cz, { ry: -ang });
       const pull = K.mesh(new K.RoundedBoxGeometry(0.8, 0.25, 1.8, 2, 0.1), K.metal(0xc0c4ca, 0.3), cx + 6 * Math.cos(ang), 4.6, cz + 6 * Math.sin(ang), { ry: -ang + 0.5 });
-      K.capsule(cx - 8.5 * Math.cos(ang), cz - 8.5 * Math.sin(ang), cx + 8.5 * Math.cos(ang), cz + 8.5 * Math.sin(ang), 3.2, 4.4);
+      K.capsule(cx - 8.5 * Math.cos(ang), cz - 8.5 * Math.sin(ang), cx + 8.5 * Math.cos(ang), cz + 8.5 * Math.sin(ang), 3.2, 4.4, { mat: 'soft' });
       AO(cx, cz, 12.5, 4.5, 0.55, ang);
       // coloured pencils spilling out of the open end
       const cols = [[0xd7262e, 0xc01d26], [0x1f58c9, 0x1a4cb0], [0x2b9b47, 0x23853b], [0xf08a1c, 0xe0780e], [0x8b3fc2, 0x7731ad], [0xf5d22a, 0xe6c010], [0x6b3b1f, 0x5a3018]];
@@ -1007,7 +1007,7 @@ export default {
       const pivot = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 0.7, 12), darkSteel); pivot.position.set(0, 0.35, 0.15); grp.add(pivot);
       grp.position.set(cx, 0, cz); grp.rotation.y = -ang;
       K.add(grp);
-      K.box(cx, cz, 6, 2.5, ang, 0.8);
+      K.box(cx, cz, 6, 2.5, ang, 0.8, { mat: 'metal' });
       AO(cx, cz, 7.5, 3, 0.35, ang);
       warnRoad('scissors', cx, cz, 8);
     }
@@ -1038,7 +1038,7 @@ export default {
     {
       const cx = -62, cz = 42, ang = 0.4;
       K.mesh(new K.RoundedBoxGeometry(6, 1.3, 2.3, 2, 0.32), K.std({ color: 0xf29aac, roughness: 0.8 }), cx, 0.65, cz, { ry: -ang });
-      K.box(cx, cz, 3, 1.15, ang, 1.3);
+      K.box(cx, cz, 3, 1.15, ang, 1.3, { mat: 'rubber' });
       AO(cx, cz, 3.8, 1.8, 0.45, ang);
       const crumbs = [];
       for (let i = 0; i < 26; i++) crumbs.push({ x: cx + r.gauss() * 4, y: 0.12, z: cz + 3 + r.gauss() * 2.5, ry: r() * 6, s: r.range(0.12, 0.3), sx: r.range(0.3, 0.8), color: r() < 0.6 ? 0xc8a2a8 : 0x8a8488 });

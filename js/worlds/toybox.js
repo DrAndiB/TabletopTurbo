@@ -468,7 +468,7 @@ export default {
       const pl = new T.PointLight(0xffa050, 1500, 0, 2); pl.position.set(NL.x, 13, NL.z + 3); K.group.add(pl);
       A.nightLight = pl;
       ao(NL.x, NL.z, 7, 7, 0.4);
-      K.circle(NL.x, NL.z, 6, 20, { solid: true });
+      K.circle(NL.x, NL.z, 6, 20, { solid: true, mat: 'soft' });
       // warm pool on the floor (a soft additive decal so it reads even on low quality)
       glowDecal(NL.x, NL.z + 6, 70, 46, 0xff9a40, 0.22);
     }
@@ -649,10 +649,10 @@ export default {
     {
       const pa = track.at((S.rampA + S.rampB) / 2), ang = pa.angle;
       const len = S.rampB - S.rampA, hgt = 3.8, base = 0.9, bw = 19;
-      K.ramp(pa.x, pa.z, ang, len, 17, hgt, base);
+      K.ramp(pa.x, pa.z, ang, len, 17, hgt, base).mat = 'paper';
       // the flat first half of the open book (rideable, a little bump)
       const pf = track.at(S.rampA - len / 2);
-      K.box(pf.x, pf.z, len / 2, bw / 2, ang, base);
+      K.box(pf.x, pf.z, len / 2, bw / 2, ang, base, { mat: 'paper' });
       const pagesC = label(1024, 512, (g) => {
         g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, 1024, 512);
         // left page: night sky with moon over hills; right page: big monster truck leaping
@@ -701,7 +701,7 @@ export default {
       // landing: a thick closed board book beyond the river
       const pl = track.at((S.landA + S.landB) / 2);
       const llen = S.landB - S.landA;
-      K.box(pl.x, pl.z, llen / 2, 9, pl.angle, 1.1);
+      K.box(pl.x, pl.z, llen / 2, 9, pl.angle, 1.1, { mat: 'paper' });
       const lb = new T.Group();
       const lc = label(512, 512, (g) => { g.fillStyle = '#3d9a4a'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#ffd34a'; g.beginPath(); g.arc(256, 230, 120, 0, PI * 2); g.fill(); g.fillStyle = '#1d1d1d'; g.font = '70px "Lilita One", sans-serif'; g.textAlign = 'center'; g.fillText('ABC', 256, 250); g.font = '40px Rubik, sans-serif'; g.fillStyle = '#fff'; g.fillText('my first book', 256, 440); });
       const lcm = K.phys({ map: TX.toTexture(lc, { wrap: false }), roughness: 0.4, clearcoat: 0.5 });
@@ -801,7 +801,7 @@ export default {
       }
       const im = K.instances(g, mat, list, { colors: true });
       keep.add(im);
-      A.micro = { im, list: list.map((l) => ({ ...l, crushed: false, col: K.capsule(l.x - Math.cos(p.angle) * 0.1, l.z, l.x, l.z, 1.1, 1.0) })), dirty: false };
+      A.micro = { im, list: list.map((l) => ({ ...l, crushed: false, col: K.capsule(l.x - Math.cos(p.angle) * 0.1, l.z, l.x, l.z, 1.1, 1.0, { mat: 'metal' }) })), dirty: false };
       for (const l of list) ao(l.x, l.z, 2, 1.2, 0.3, p.angle + PI / 2);
     }
 
@@ -826,7 +826,7 @@ export default {
       for (let i = 0; i < 3; i++) {
         const m = new T.Mesh(A.marbleGeo, mmats[i]); m.scale.setScalar(1.0); m.castShadow = true; K.group.add(m); keep.add(m);
         const hx = MR.exitX + 1 + i * 0.4, hz = MR.exitZ + 1.5 + i * 0.3;
-        const d = K.physics.addDynamic({ x: hx, z: hz, r: 1.0, m: 0.25, h: 2, mesh: m, friction: 2.6, baseY: 1.0 + gy(hx, hz) });
+        const d = K.physics.addDynamic({ x: hx, z: hz, r: 1.0, m: 0.25, h: 2, mesh: m, friction: 2.6, baseY: 1.0 + gy(hx, hz), mat: 'ball' });
         A.marbles.push({ d, next: 2 + i * 3.1 });
       }
     }
@@ -845,7 +845,7 @@ export default {
       const holder = new T.Group(); holder.add(tub); holder.rotation.y = -Math.atan2(p.z - q.z, p.x - q.x); holder.position.set(0, 0, 0);
       tub.position.set(0, 4.8, 0); holder.position.set(q.x, 0, q.z); K.add(holder);
       K.add(M(K.lathe([[0, 0], [5.0, 0], [5.0, 1.0], [0, 1.0]], 32), plas(0x9a4fd0, 0.3, 0.6), q.x + 7, 0.5, q.z - 6, { rz: 0.15 }));
-      K.circle(q.x, q.z, 5, 9, { solid: true });
+      K.circle(q.x, q.z, 5, 9, { solid: true, mat: 'plastic' });
       ao(q.x, q.z, 6, 5, 0.4);
       K.spill(q.x + (p.x - q.x) * 0.4, q.z + (p.z - q.z) * 0.4, 3, slime, { lump: 0.4, y: 0.2, thick: 0.25 });
     }
@@ -903,7 +903,7 @@ export default {
       const ballM = K.phys({ map: TX.toTexture(bc), roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.25 });
       for (const [x, z] of [[132, 40], [-90, 20]]) {
         const m = new T.Mesh(sph(4.6, 32, 20), ballM); m.castShadow = true; m.receiveShadow = true; K.group.add(m); keep.add(m);
-        K.physics.addDynamic({ x, z, r: 4.6, m: 1.0, h: 9.2, mesh: m, friction: 4.5, baseY: 4.6 + gy(x, z) });
+        K.physics.addDynamic({ x, z, r: 4.6, m: 1.0, h: 9.2, mesh: m, friction: 4.5, baseY: 4.6 + gy(x, z), mat: 'rubber' });
       }
       // the toppling tower: the bottom block is pushable, the four above it fall when it moves
       const sd = outsideSign(S.topple);
@@ -973,7 +973,7 @@ export default {
       for (const sd of [-1, 1]) g.add(M(new T.ConeGeometry(1.8, 3.6, 12), bow, sd * 2.2, 18.6, 7.4, { rz: sd * PI / 2 }));
       place(g, tx, RUG.y, tz, 0.15);
       ao(tx, tz + 2, 13, 12, 0.5);
-      K.circle(tx, tz, 11, 34, { solid: true });
+      K.circle(tx, tz, 11, 34, { solid: true, mat: 'soft' });
     }
     // ---- the sleeping cat (east, on the floorboards), tail sweeps across the road
     {
@@ -1024,7 +1024,7 @@ export default {
       place(g, CAT.x, 0, CAT.z, 0);
       body.position.set(CAT.x, 0, CAT.z); K.add(body); keep.add(body);
       ao(CAT.x + 1, CAT.z + 2, CAT.R + 3, CAT.R + 2, 0.55);
-      K.circle(CAT.x, CAT.z, CAT.R - 1, 13, { solid: true });
+      K.circle(CAT.x, CAT.z, CAT.R - 1, 13, { solid: true, mat: 'soft' });
       // the tail: base segment + tip segment, both lathed tubes along +x, striped
       const tailGeo = (len, r0, r1, phase) => {
         const pr = [];
@@ -1043,7 +1043,7 @@ export default {
       K.add(tail); keep.add(tail);
       const tshadow = K.contact(TAIL.bx, TAIL.bz, 15, 2.6, 0.4); keep.add(tshadow);
       A.tail = { g: tail, tip: tipPivot, shadow: tshadow };
-      K.mover({ type: 'capsule', r: TAIL.r, h: 4.2 }, (t) => {
+      K.mover({ type: 'capsule', r: TAIL.r, h: 4.2, mat: 'soft' }, (t) => {
         const q = tailPose(t), c2 = Math.cos(q.a), s2 = Math.sin(q.a);
         return { x1: TAIL.bx + c2 * 1.5, z1: TAIL.bz + s2 * 1.5, x2: TAIL.bx + c2 * (TAIL.L - 1.2), z2: TAIL.bz + s2 * (TAIL.L - 1.2) };
       });
@@ -1088,8 +1088,8 @@ export default {
         }
         place(g, x, gy(x, z), z, rot);
         ao(x, z, kind === 0 ? 16 : 13, 8, 0.45, -rot);
-        K.circle(x, z, 7.5, 20, { solid: true });
-        if (kind === 0) K.circle(x + Math.cos(-rot) * -15, z + Math.sin(-rot) * -15, 3, 4, { solid: true });
+        K.circle(x, z, 7.5, 20, { solid: true, mat: 'plastic' });
+        if (kind === 0) K.circle(x + Math.cos(-rot) * -15, z + Math.sin(-rot) * -15, 3, 4, { solid: true, mat: 'plastic' });
       };
       dino(84, 34, 2.7, 0x58a84a, 0);
       dino(-98, 4, -0.5, 0xe0612e, 1);
@@ -1106,7 +1106,7 @@ export default {
       K.add(holder); keep.add(holder);
       A.top = { holder, top, x: 66, z: -18 };
       A.topShadow = K.contact(66, -18, 5.5, 5.5, 0.45); keep.add(A.topShadow);
-      K.circle(66, -18, 5.5, 8, { solid: true });
+      K.circle(66, -18, 5.5, 8, { solid: true, mat: 'metal' });
     }
     // ---- bunny slippers south of Main Street
     {

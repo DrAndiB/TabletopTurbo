@@ -392,7 +392,7 @@ export default {
         K.mesh(new T.BoxGeometry(1.2, 6, 360), K.phys({ color: 0x5aa9b0, roughness: 0.2, clearcoat: 0.6 }), sd * 159.4, 3, 5, { cast: false });
       }
       // colliders: the bath panel is the north wall of the course
-      K.box((x0 + x1) / 2, zf - 5, (x1 - x0) / 2, 5, 0, 60);
+      K.box((x0 + x1) / 2, zf - 5, (x1 - x0) / 2, 5, 0, 60, { mat: 'ceramic' });
     }
 
     // ---------------- the overflow: a sheet of water down the bath panel, trickles, splash ----------------
@@ -832,7 +832,7 @@ export default {
       const SH = 3.4, SL = 30, SW = 30, RL = 12;
       K.platform(p.x, p.z, SL / 2, SW / 2, ang, SH);
       const rp = track.at(SCALE_S - SL / 2 - RL / 2 + 0.3);
-      K.ramp(rp.x, rp.z, ang, RL, 24, SH, 0);
+      K.ramp(rp.x, rp.z, ang, RL, 24, SH, 0).mat = 'soft';
       const g = new T.Group();
       // white body with rounded corners, glass top, chrome trim, display
       part(g, new K.RoundedBoxGeometry(SL, SH - 0.6, SW, 4, 1.2), 0xf6f6f3, mGloss, 0, (SH - 0.6) / 2, 0);
@@ -932,7 +932,7 @@ export default {
       const hp = place(SCALE_S - SL / 2 - RL - 4, 15);
       heap.position.set(hp.x + 2, 0, hp.z); K.add(heap);
       AO(hp.x + 2, hp.z, 11, 10, 0.4);
-      K.circle(hp.x + 2, hp.z, 7.5, 6);
+      K.circle(hp.x + 2, hp.z, 7.5, 6, { mat: 'soft' });
       warnRoad('towel heap', hp.x + 2, hp.z, 7);
     }
 
@@ -980,7 +980,7 @@ export default {
     const addFloat = (mesh, x, z, rad, m, opts = {}) => {
       K.add(mesh);
       mesh.position.set(x, opts.baseY ?? 0.2, z); mesh.rotation.y = opts.ry ?? r() * 6.28;
-      const d = K.physics.addDynamic({ x, z, r: rad, m, h: opts.h ?? 4, mesh, friction: opts.friction ?? 3.2, baseY: opts.baseY ?? 0.2, slide: opts.slide ?? true, spin: opts.spin ?? 0.04 });
+      const d = K.physics.addDynamic({ x, z, r: rad, m, h: opts.h ?? 4, mesh, friction: opts.friction ?? 3.2, baseY: opts.baseY ?? 0.2, slide: opts.slide ?? true, spin: opts.spin ?? 0.04, mat: 'rubber' });
       d.respawn = 5;
       A.floats.push({ d, mesh, ph: r() * 6.28, amp: opts.amp ?? 1, ball: !!opts.ball, home: [x, z], tether: opts.tether ?? 0.35 });
       keep.push(mesh);
@@ -1058,7 +1058,7 @@ export default {
       const p0 = track.at(FROG.s);
       const ax = p0.x - p0.nx * FROG.lat, az = p0.z - p0.nz * FROG.lat, bx = p0.x + p0.nx * FROG.lat, bz = p0.z + p0.nz * FROG.lat;
       const pose = frogPose(ax, az, bx, bz);
-      K.mover({ type: 'circle', r: 3.0, h: 5 }, (t) => { const q = pose(t); return { x: q.x, z: q.z, angle: q.angle }; });
+      K.mover({ type: 'circle', r: 3.0, h: 5, mat: 'metal' }, (t) => { const q = pose(t); return { x: q.x, z: q.z, angle: q.angle }; });
       const G = 0x3fae3a, LG = 0xb9e27a;
       const root = new T.Group();
       const body = new T.Group(); root.add(body);
@@ -1152,7 +1152,7 @@ export default {
         const m = new T.Mesh(soapG, K.phys({ color: hex, roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.2, sheen: 0.5, sheenColor: new T.Color(0xffffff) }));
         m.position.set(x, 1.3, z); m.rotation.y = ry;
         K.add(m); keep.push(m);
-        const d = K.physics.addDynamic({ x, z, r: 3.2, m: 0.9, h: 2.6, mesh: m, slide: true, friction: 1.6, baseY: 1.3, spin: 0.12 });
+        const d = K.physics.addDynamic({ x, z, r: 3.2, m: 0.9, h: 2.6, mesh: m, slide: true, friction: 1.6, baseY: 1.3, spin: 0.12, mat: 'soft' });
         d.respawn = 6;
         return d;
       };
@@ -1168,7 +1168,7 @@ export default {
       dish.position.set(dp.x, 0, dp.z); dish.rotation.y = 0.3; K.add(dish);
       K.mesh(soapG, K.phys({ color: 0xffc3d6, roughness: 0.28, clearcoat: 0.6, sheen: 0.5, sheenColor: new T.Color(0xffffff) }), dp.x, 2.2, dp.z, { ry: 0.3, scale: 0.85 });
       AO(dp.x, dp.z, 8.5, 6.5, 0.4, 0.3);
-      K.circle(dp.x, dp.z, 6.6, 3);
+      K.circle(dp.x, dp.z, 6.6, 3, { mat: 'ceramic' });
     }
     K.instances(bubbleGeo, bubMat, bubbles, { cast: false }).renderOrder = 3;
 
@@ -1188,7 +1188,7 @@ export default {
       part(g, new T.CylinderGeometry(2.25, 2.25, 9.9, 28, 1, true), 0xb48a58, mMatte, 0, 5, 0);
       g.position.set(x, 0, z); K.add(g);
       AO(x, z, 6.6, 6.6, 0.45);
-      K.circle(x, z, 5.6, 10);
+      K.circle(x, z, 5.6, 10, { mat: 'paper' });
       // trailing sheet, gently wavy, lying on the floor
       const pts = [];
       for (let i = 0; i <= 40; i++) { const t = i / 40; pts.push([x - 5.4 - t * 30, z + 2 + Math.sin(t * 5) * 3.5 + t * 4]); }
@@ -1242,8 +1242,8 @@ export default {
       t.position.set(x + 6, 1.8, z + 5); t.rotation.y = -0.5;
       K.add(t);
       AO(x + 6, z + 5, 8.5, 3, 0.4, 0.5);
-      K.capsule(x - 8, z - 4, x + 8, z - 9, 1.2, 1.6);
-      K.capsule(x + 6 - 6.5, z + 5 - 3.2, x + 6 + 6.5, z + 5 + 3.2, 2.2, 4);
+      K.capsule(x - 8, z - 4, x + 8, z - 9, 1.2, 1.6, { mat: 'soft' });
+      K.capsule(x + 6 - 6.5, z + 5 - 3.2, x + 6 + 6.5, z + 5 + 3.2, 2.2, 4, { mat: 'soft' });
       // squeezed blob: striped swirl
       const blob = new T.Group();
       for (let i = 0; i < 9; i++) {
@@ -1271,7 +1271,7 @@ export default {
       g.computeVertexNormals();
       K.mesh(g, K.std({ map: TX.toTexture(poreC), roughness: 0.95, bumpMap: TX.toTexture(poreC, { srgb: false }), bumpScale: 3 }), x, 2.4, z, { ry: 0.5 });
       AO(x, z, 8, 6, 0.45, 0.5);
-      K.circle(x, z, 5.6, 5);
+      K.circle(x, z, 5.6, 5, { mat: 'soft' });
       warnRoad('sponge', x, z, 6.5);
     }
     // ---- loofah pouf with its cord (east infield north) ----
@@ -1296,7 +1296,7 @@ export default {
       const cord = new T.Mesh(new T.TorusGeometry(2.6, 0.25, 8, 24), K.std({ color: 0x5fbf8e, roughness: 0.7 }));
       cord.position.set(x + 5.5, 0.25, z + 1.5); cord.rotation.x = PI / 2; cord.scale.set(1.4, 1, 1); K.add(cord);
       AO(x, z, 6.5, 6.5, 0.5);
-      K.circle(x, z, 5.2, 8.5);
+      K.circle(x, z, 5.2, 8.5, { mat: 'soft' });
       warnRoad('loofah', x, z, 6);
     }
     // ---- stacking cups (toy) tipped in the south-east corner ----
@@ -1330,7 +1330,7 @@ export default {
         g.position.set(x, 0, z); g.rotation.y = ry + (flip ? 0.35 : 0);
         K.add(g);
         AO(x + Math.cos(-ry) * 6.5, z + Math.sin(-ry) * 6.5, 8.5, 4, 0.4, -ry);
-        K.capsule(x, z, x + Math.cos(-ry) * 12, z + Math.sin(-ry) * 12, 3.2, 4.5);
+        K.capsule(x, z, x + Math.cos(-ry) * 12, z + Math.sin(-ry) * 12, 3.2, 4.5, { mat: 'soft' });
       };
       slipper(-114, 44, 0.5, false);
       slipper(-108, 52, 0.25, true);

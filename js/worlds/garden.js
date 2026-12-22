@@ -485,7 +485,7 @@ export default {
     {
       const sH = 297.5;
       const hp = track.place(sH, 0);
-      K.ramp(track.place(sH - 2.1, 0).x, track.place(sH - 2.1, 0).z, hp.angle, 4.2, 22, 0.6, 0);
+      K.ramp(track.place(sH - 2.1, 0).x, track.place(sH - 2.1, 0).z, hp.angle, 4.2, 22, 0.6, 0).mat = 'rubber';
       skipEdge.push([sH - 2.5, sH + 2.5, 0]);
       // coil: flat spiral of hose lying on the lawn
       const cx = 106, cz = -6;
@@ -523,7 +523,7 @@ export default {
       noz.position.set(p0.x, 1.0, p0.z); noz.rotation.y = -dir; noz.rotation.z = -0.25;
       K.add(noz);
       contact(cx, cz, 13, 13, 0.3);
-      K.circle(cx, cz, 11.6, 1.6);
+      K.circle(cx, cz, 11.6, 1.6, { mat: 'rubber' });
       // drip puddle from the nozzle
       const np = { x: p0.x + Math.cos(dir) * 7, z: p0.z + Math.sin(dir) * 7 };
       K.spill(np.x, np.z, 1.8, waterMat, { lump: 0.4, y: 0.1, thick: 0.05, n: 20 });
@@ -547,7 +547,7 @@ export default {
       // sled base: two runners and a domed body
       for (const a of [0.35, 0.35 + Math.PI / 2]) K.mesh(new K.RoundedBoxGeometry(7.5, 0.6, 1.0, 2, 0.25), green, sx, 0.3, sz, { ry: a });
       K.mesh(K.lathe([[0.001, 0], [2.7, 0], [2.6, 0.7], [2.0, 1.5], [1.2, 1.9], [0.001, 2.0]], 32), green, sx, 0.3, sz);
-      K.circle(sx, sz, 2.6, 2.2);
+      K.circle(sx, sz, 2.6, 2.2, { mat: 'metal' });
       contact(sx, sz, 4.6, 4.6, 0.45);
       bareCircle(sx, sz, 4.2);
       // supply hose snaking off into the kidney bed
@@ -581,8 +581,8 @@ export default {
       keep.push(head);
       const armSeg = (t, r0, r1) => { const a = sprAngle(t), c = Math.cos(a), s = Math.sin(a); return { x1: sx + c * r0, z1: sz + s * r0, x2: sx + c * r1, z2: sz + s * r1 }; };
       // soft rubbery bounce: the arm shoves cars rather than bouncing them back hard
-      K.mover({ type: 'capsule', r: 0.75, h: 3.2 }, (t) => armSeg(t, 1.8, R)).bounce = 0.12;
-      K.mover({ type: 'capsule', r: 0.6, h: 3.2 }, (t) => armSeg(t + Math.PI / SPR.w, 1.8, stub)).bounce = 0.12;
+      K.mover({ type: 'capsule', r: 0.75, h: 3.2, mat: 'metal' }, (t) => armSeg(t, 1.8, R)).bounce = 0.12;
+      K.mover({ type: 'capsule', r: 0.6, h: 3.2, mat: 'metal' }, (t) => armSeg(t + Math.PI / SPR.w, 1.8, stub)).bounce = 0.12;
       // (the wet trail is only a look: a moving water surface right behind the arm trapped cars that had
       // just bumped into it, so the arm alone is the hazard)
       A.spr = { head, hiss: 0, splash: [] };
@@ -618,8 +618,8 @@ export default {
       const top = body.localToWorld(new T.Vector3(0, H, 0)), base = body.localToWorld(new T.Vector3(0, 0, 0));
       const roseW = rose.getWorldPosition(new T.Vector3());
       contact((top.x + base.x) / 2, (top.z + base.z) / 2, 8.5, 11, 0.5, Math.atan2(top.z - base.z, top.x - base.x) + Math.PI / 2);
-      K.capsule(base.x, base.z, top.x, top.z, R, 2 * R);
-      K.circle(roseW.x, roseW.z, 2.4, 3);
+      K.capsule(base.x, base.z, top.x, top.z, R, 2 * R, { mat: 'metal' });
+      K.circle(roseW.x, roseW.z, 2.4, 3, { mat: 'metal' });
       contact(roseW.x, roseW.z, 3, 3, 0.35);
       // water running from the rose to the path -> mud
       const mp = track.place(484, 1.5);
@@ -781,8 +781,8 @@ export default {
         if (r() < 0.55) tulip(x, z, r.range(14, 20), r.pick([0xe0242c, 0xfaf2e6, 0xf3c623]));
         else for (let k = 0; k < 3; k++) daisy(x + r.range(-1.5, 1.5), z + r.range(-1.5, 1.5));
       }
-      K.circle(-84, -30, 13, 30);
-      K.capsule(-102, -30, -66, -30, 9, 30);
+      K.circle(-84, -30, 13, 30, { mat: 'soft' });
+      K.capsule(-102, -30, -66, -30, 9, 30, { mat: 'soft' });
     }
 
     // instanced flower parts
@@ -875,7 +875,7 @@ export default {
       K.mesh(potGeo, terracotta, x, 0, z, { scale: s });
       K.mesh(new T.CircleGeometry(4.95 * s, 24), soilBed, x, 9.25 * s, z, { rx: -Math.PI / 2, cast: false });
       contact(x, z, 6.4 * s, 6.4 * s, 0.5);
-      K.circle(x, z, 5.6 * s, 11 * s);
+      K.circle(x, z, 5.6 * s, 11 * s, { mat: 'ceramic' });
       bareCircle(x, z, 6.2 * s);
       const top = 9.3 * s;
       if (plant === 'geranium') {
@@ -910,7 +910,7 @@ export default {
       g.position.set(96, 3.9, -30); g.rotation.set(0, 0.7, Math.PI / 2 - 0.04);
       K.add(g);
       contact(94, -30, 6, 4.5, 0.4, -0.7);
-      K.capsule(91, -27, 99, -33, 3.6, 7.5);
+      K.capsule(91, -27, 99, -33, 3.6, 7.5, { mat: 'ceramic' });
       bareCircle(95, -30, 5);
       // a spill of potting soil out of its mouth
       const s = K.spill(90, -24, 3.2, soilBed, { lump: 0.45, stretch: 1.3, angle: 0.8, y: 0.25, thick: 0.25, n: 24 });
@@ -977,7 +977,7 @@ export default {
         m.material.color.set(col);
         m.scale.set(rad, hh, rad * 0.8);
         contact(x, z, rad * 1.25, rad * 1.1, 0.55);
-        K.circle(x, z, rad * 0.85, hh * 1.2);
+        K.circle(x, z, rad * 0.85, hh * 1.2, { mat: 'stone' });
         bareCircle(x, z, rad * 0.9);
       });
       // alpine cushion plants: low mounds studded with tiny flowers
@@ -1000,7 +1000,7 @@ export default {
       K.mesh(bath, stepMat, bx, 0, bz);
       K.mesh(new T.CircleGeometry(7.7, 36), waterMat, bx, 13.1, bz, { rx: -Math.PI / 2, cast: false });
       contact(bx, bz, 7.5, 7.5, 0.5);
-      K.circle(bx, bz, 5.4, 14);
+      K.circle(bx, bz, 5.4, 14, { mat: 'stone' });
       bareCircle(bx, bz, 6);
       // a few petals floating on the water
       const pet = [];
@@ -1058,7 +1058,7 @@ export default {
         rocks.push({ x, y: s * 0.2, z, ry: r() * 6, s, sy: s * 0.6, color: r.pick(pebbleCols) });
       }
       chunked(pebbleGeo, stoneMat, rocks, { colors: true }, 110);
-      for (const k of rocks) if (k.s > 1.6) K.circle(k.x, k.z, k.s * 0.8, k.s);
+      for (const k of rocks) if (k.s > 1.6) K.circle(k.x, k.z, k.s * 0.8, k.s, { mat: 'stone' });
     }
 
     // ---------------- snail and ladybird (they move) ----------------

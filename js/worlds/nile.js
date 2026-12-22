@@ -565,7 +565,7 @@ export default {
         }
         for (let i = 0; i < pts.length; i++) {
           const p = pts[i], q = pts[(i + 1) % pts.length];
-          K.capsule(p.x, p.z, q.x, q.z, Math.min(p.r, q.r), p.buoy && q.buoy ? 2 : 6);
+          K.capsule(p.x, p.z, q.x, q.z, Math.min(p.r, q.r), p.buoy && q.buoy ? 2 : 6, { mat: 'soft' });
         }
       }
       for (const rk of rockSpots) K.circle(rk.x, rk.z, rk.r, 50);
@@ -1266,7 +1266,7 @@ export default {
       K.add(f.root); keep.push(f.root);
       const o = { ...fd, root: f.root, rig: f.rig };
       A.fels.push(o);
-      K.mover({ type: 'box', hw: FEL.hw, hd: FEL.hd, h: 3.2 }, (t) => { const q = felAt(o, t); return { x: q.x, z: q.z, angle: q.angle }; });
+      K.mover({ type: 'box', hw: FEL.hw, hd: FEL.hd, h: 3.2, mat: 'wood' }, (t) => { const q = felAt(o, t); return { x: q.x, z: q.z, angle: q.angle }; });
     }
     {
       const skin = K.phys({ color: 0x4f6b2c, roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.4 });
@@ -1298,7 +1298,7 @@ export default {
         K.add(root); keep.push(root);
         c.root = root; c.jaw = jawPivot;
         A.crocs.push(c);
-        K.mover({ type: 'capsule', r: CROC.r, h: 0 }, (t) => {
+        K.mover({ type: 'capsule', r: CROC.r, h: 0, mat: 'plastic' }, (t) => {
           const q = crocAt(c, t);
           const lat = hw + 1.4 - q.k * CROC.reach, hx = c.x0 + nx * lat, hz = c.z0 + nz * lat;
           return { x1: hx - nx * 0.6, z1: hz - nz * 0.6, x2: hx + nx * CROC.len, z2: hz + nz * CROC.len, h: q.k > 0.12 ? 2.6 : 0 };
@@ -1340,7 +1340,7 @@ export default {
       A.hippo = { root, jaw: pivot, x: q.x, z: q.z, nx: hp.nx, nz: hp.nz, pu: null, face };
       // its head is solid while it is up
       const hx = q.x + Math.cos(face) * 1.6, hz = q.z + Math.sin(face) * 1.6, hx2 = q.x + Math.cos(face) * 3.2, hz2 = q.z + Math.sin(face) * 3.2;
-      K.mover({ type: 'capsule', r: 1.3, h: 0 }, (t) => {
+      K.mover({ type: 'capsule', r: 1.3, h: 0, mat: 'plastic' }, (t) => {
         const u = hippoU(t), up = ss(HIPPO.rise, HIPPO.up, u) * (1 - ss(HIPPO.down, HIPPO.down + 1.2, u));
         return { x1: hx, z1: hz, x2: hx2, z2: hz2, h: up > 0.5 ? 2.4 : 0 };
       });
@@ -1352,7 +1352,7 @@ export default {
       for (const [s, lat] of [[40, 4], [262, -6], [700, 5], [880, -5]]) {
         const p = track.place(s, lat);
         const mesh = new T.Mesh(jg, jm); K.add(mesh); mesh.position.set(p.x, -0.6, p.z);
-        const d = K.physics.addDynamic({ x: p.x, z: p.z, r: 1.2, m: 0.7, h: 2.5, mesh, friction: 4.5, baseY: -0.6, slide: true, spin: 0.05 });
+        const d = K.physics.addDynamic({ x: p.x, z: p.z, r: 1.2, m: 0.7, h: 2.5, mesh, friction: 4.5, baseY: -0.6, slide: true, spin: 0.05, mat: 'ceramic' });
         d.respawn = 5;
         A.jars.push({ d, mesh, ph: r() * 6 }); keep.push(mesh);
       }

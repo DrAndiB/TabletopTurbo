@@ -634,7 +634,7 @@ function showPodium() {
   });
   list.hidden = rows.length <= 3;
   hud.visible(false);
-  sound.matchWin();
+  sound.matchWin(true);
   showScreen('podium');
 }
 

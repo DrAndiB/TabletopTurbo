@@ -773,7 +773,7 @@ export default {
       for (let k = 0; k < 48; k++) {
         const [x1, z1] = ring[k], [x2, z2] = ring[k + 1];
         if (roadD(x1, z1) < 4 || roadD(x2, z2) < 4) continue;
-        K.capsule(x1, z1, x2, z2, 1.3, 2.2);
+        K.capsule(x1, z1, x2, z2, 1.3, 2.2, { mat: 'soft' });
       }
       // a few chunky blocks on the crest either side of the ramp lip
       for (const side of [-1, 1]) {
@@ -793,7 +793,7 @@ export default {
         const a1 = (k / 56) * TAU, a2 = ((k + 1) / 56) * TAU;
         const x1 = c.x + Math.cos(a1) * c.R, z1 = c.z + Math.sin(a1) * c.R, x2 = c.x + Math.cos(a2) * c.R, z2 = c.z + Math.sin(a2) * c.R;
         if (roadD(x1, z1) < 3 || roadD(x2, z2) < 3) continue;
-        K.capsule(x1, z1, x2, z2, 1.2, 2.0);
+        K.capsule(x1, z1, x2, z2, 1.2, 2.0, { mat: 'soft' });
       }
       // frost patch: feathery rime on the road, mostly on the shaded (west) side
       const q = track.place(505, 2.2);
@@ -1020,7 +1020,7 @@ export default {
       K.add(grp);
       AO(cx, cz, 7, 7, 0.4);
       for (let i = 0; i < 4; i++) { const a = ((i + 0.5) / 4) * TAU - ry; AO(cx + Math.cos(a) * 6, cz + Math.sin(a) * 6, 1.4, 1.4, 0.55); }
-      K.circle(cx, cz, 6.6, 9);
+      K.circle(cx, cz, 6.6, 9, { mat: 'metal' });
       // flag on a slim pole
       const fx = 58, fz = 14;
       const fc = TX.makeCanvas(256, 160), g = fc.getContext('2d');
@@ -1037,7 +1037,7 @@ export default {
       K.mesh(new T.CylinderGeometry(0.08, 0.1, 7.2, 8), alu, fx, gy(fx, fz) + 3.6, fz);
       K.mesh(new T.SphereGeometry(0.18, 12, 8), shiny(K.metal(0xd9b25a, 0.2), 1.2), fx, gy(fx, fz) + 7.25, fz);
       AO(fx, fz, 0.5, 0.5, 0.5);
-      K.circle(fx, fz, 0.5, 7);
+      K.circle(fx, fz, 0.5, 7, { mat: 'metal' });
     }
 
     // ---------------------------------------------------------------- parachute + backshell lying on the sand
@@ -1078,7 +1078,7 @@ export default {
       bs.setAttribute('color', new T.BufferAttribute(bcol, 3));
       const shell = K.mesh(bs, K.plastic(0xe6e0d4, 0.6, { vertexColors: true, side: T.DoubleSide }), bx, gy(bx, bz) + 1.6, bz, { rz: PI / 2 - 0.25, ry: 0.5 });
       AO(bx, bz, 3.6, 3.0, 0.45, 0.5);
-      K.circle(bx, bz, 2.6, 3.5);
+      K.circle(bx, bz, 2.6, 3.5, { mat: 'metal' });
       // suspension lines from the canopy edge to the backshell
       const ax = bx + 2.2, az = bz - 1.0;
       const lp = [];
@@ -1133,7 +1133,7 @@ export default {
       grp.position.set(cx, gy(cx, cz), cz); grp.rotation.y = -ang;
       K.add(grp);
       AO(cx, cz, 4.2, 3.0, 0.5, ang);
-      K.box(cx, cz, 3.2, 2.6, ang, 5);
+      K.box(cx, cz, 3.2, 2.6, ang, 5, { mat: 'metal' });
     }
 
     // ---------------------------------------------------------------- coaxial helicopter drone on its little airfield
@@ -1168,7 +1168,7 @@ export default {
       grp.position.set(cx, gy(cx, cz), cz); grp.rotation.y = 0.5;
       K.add(grp);
       AO(cx, cz, 2.2, 2.2, 0.45);
-      K.circle(cx, cz, 1.7, 4.2);
+      K.circle(cx, cz, 1.7, 4.2, { mat: 'metal' });
     }
 
     // ---------------------------------------------------------------- habitat dome + module + solar array
@@ -1198,7 +1198,7 @@ export default {
       for (let k = -2; k <= 2; k++) K.mesh(new T.BoxGeometry(R * 1.5 - Math.abs(k) * 2.2, 0.5, 1.2), K.std({ color: 0x6a5a4a, roughness: 0.8 }), cx, gy(cx, cz) + 1.0, cz + k * 2.2 + 1.1, { cast: false });
       const lamp = K.mesh(new T.SphereGeometry(0.5, 16, 8), K.std({ color: 0xffe9c8, emissive: 0xffc070, emissiveIntensity: 1.6 }), cx, gy(cx, cz) + 5.4, cz, { cast: false });
       K.contact(cx, cz, R * 1.15, R * 1.15, 0.35);
-      K.circle(cx, cz, R + 0.4, 7);
+      K.circle(cx, cz, R + 0.4, 7, { mat: 'plastic' });
       // module: ribbed cylinder east of the dome, linked by a tunnel
       const mx = cx + 13.5, mz = cz + 1, my = gy(mx, mz) + 2.6;
       const mod = K.mesh(new T.CylinderGeometry(2.4, 2.4, 9, 28), white, mx, my, mz, { rz: PI / 2 });
@@ -1208,7 +1208,7 @@ export default {
       K.mesh(new T.CylinderGeometry(1.0, 1.0, 4.5, 16), offWhite, cx + R + 1.6, gy(cx, cz) + 1.5, cz + 0.5, { rz: PI / 2 });
       for (let k = 0; k < 4; k++) { const win = K.mesh(new T.CircleGeometry(0.4, 16), K.std({ color: 0x1a2030, emissive: 0xffb060, emissiveIntensity: 0.7, roughness: 0.2 }), mx - 3 + k * 2, my + 0.6, mz + 2.39, { cast: false }); }
       AO(mx, mz, 6, 3.4, 0.45);
-      K.capsule(mx - 4.5, mz, mx + 4.5, mz, 2.6, 6);
+      K.capsule(mx - 4.5, mz, mx + 4.5, mz, 2.6, 6, { mat: 'metal' });
       // solar array: three rows of panels tilted to the low western sun
       const sx0 = 112, sz0 = -22;
       const panelTop = new T.PlaneGeometry(4.0, 2.3); panelTop.rotateX(-PI / 2);
@@ -1222,7 +1222,7 @@ export default {
         for (const dx of [-1.5, 1.5]) rod(P3(x + dx * 0.3, gy(x, z), z + dx * 0.5), P3(x, y - 0.05, z + dx * 0.5), 0.07, alu, K.group);
         AO(x + 0.6, z, 2.4, 1.6, 0.3);
       }
-      K.box(sx0, sz0, 7.2, 6.4, 0, 2.6);
+      K.box(sx0, sz0, 7.2, 6.4, 0, 2.6, { mat: 'plastic' });
       // cable from the array to the habitat
       const cab = new T.CatmullRomCurve3([P3(sx0 - 8, 0.15, sz0 - 2), P3(105, 0.15, -30), P3(98, 0.15, -33.5), P3(mx + 4.6, 0.15, mz + 0.8)].map((v) => v.setY(gy(v.x, v.z) + 0.15)));
       K.mesh(new T.TubeGeometry(cab, 40, 0.12, 6), K.std({ color: 0x2a2624, roughness: 0.6 }), 0, 0, 0, { cast: false });
@@ -1237,7 +1237,7 @@ export default {
       g.computeVertexNormals();
       K.mesh(g, shiny(K.metal(0x4a4440, 0.55, { normalMap: rockNormal, normalScale: V2(0.6) }), 0.7), x, gy(x, z) + 0.9, z, { scale: 2.2, ry: 0.7 });
       AO(x, z, 2.8, 2.4, 0.5);
-      K.circle(x, z, 2.2, 3);
+      K.circle(x, z, 2.2, 3, { mat: 'metal' });
     }
 
     // ---------------------------------------------------------------- boulders, rocks, pebbles
@@ -1320,7 +1320,7 @@ export default {
           K.mesh(new T.CylinderGeometry(0.42, 0.42, 0.3, 12), K.plastic(0xff6a1c, 0.4), q.x, gy(q.x, q.z) + 1.1, q.z);
           caps.push(new T.SphereGeometry(0.3, 12, 8).translate(q.x, gy(q.x, q.z) + 1.85, q.z));
           AO(q.x, q.z, 0.7, 0.7, 0.5);
-          K.circle(q.x, q.z, 0.45, 2);
+          K.circle(q.x, q.z, 0.45, 2, { mat: 'metal' });
         }
       }
       const capMesh = K.mesh(K.BufferGeometryUtils.mergeGeometries(caps), beaconCap, 0, 0, 0, { cast: false });
@@ -1445,7 +1445,7 @@ export default {
       stand.position.set(104, FY, 92.4);
       K.add(stand);
       AO(104, 92.4, 6.5, 2.2, 0.35, 0, FY);
-      K.box(104, 92.4, 6, 1.8, 0, 4);
+      K.box(104, 92.4, 6, 1.8, 0, 4, { mat: 'plastic' });
       // paintbrush lying on the frame (rust paint on the tip)
       const br = new T.Group();
       const handle = new T.Mesh(K.lathe([[0.01, 0], [0.32, 0.3], [0.42, 4], [0.36, 9], [0.22, 12.5], [0.01, 12.8]], 16), K.plastic(0x1e3a6e, 0.25));
@@ -1476,7 +1476,7 @@ export default {
       K.mesh(new T.CylinderGeometry(1.45, 1.45, 1.6, 28), K.liquid(0x9c3e1c, { roughness: 0.2 }), ppx, FY + 1.2, ppz);
       K.mesh(new T.CylinderGeometry(1.75, 1.75, 0.5, 28), K.plastic(0x2a2a2a, 0.4), ppx + 3.4, FY + 0.25, ppz - 0.3);
       AO(ppx, ppz, 2.2, 2.2, 0.4, 0, FY); AO(ppx + 3.4, ppz - 0.3, 2.1, 2.1, 0.35, 0, FY);
-      K.circle(ppx, ppz, 1.7, 3); K.circle(ppx + 3.4, ppz - 0.3, 1.75, 1);
+      K.circle(ppx, ppz, 1.7, 3, { mat: 'plastic' }); K.circle(ppx + 3.4, ppz - 0.3, 1.75, 1, { mat: 'plastic' });
     }
 
     // ---------------------------------------------------------------- dust devil drifting through the west infield

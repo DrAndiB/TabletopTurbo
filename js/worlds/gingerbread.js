@@ -665,7 +665,7 @@ export default {
       A.trainShadow = TRAIN.lens.map((l) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.45, alphaMap: TX.blobShadowTexture(), depthWrite: false })); m.rotation.x = -PI / 2; m.scale.set(l + 1.4, 4.6, 1); m.renderOrder = 1; K.group.add(m); keep.push(m); return m; });
       A.lamp = (() => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0.35, alphaMap: TX.blobShadowTexture(), depthWrite: false, blending: T.AdditiveBlending })); m.rotation.x = -PI / 2; m.scale.set(12, 7, 1); m.renderOrder = 2; K.group.add(m); keep.push(m); return m; })();
       TRAIN.lens.forEach((len, i) => {
-        K.mover({ type: 'capsule', r: TRAIN.r, h: TRAIN.h }, (t) => {
+        K.mover({ type: 'capsule', r: TRAIN.r, h: TRAIN.h, mat: 'metal' }, (t) => {
           const hs = headS(t) - A.off[i];
           const p = rail.at(hs - 1.0), q = rail.at(hs - len + 1.0);
           return { x1: p.x, z1: p.z, x2: q.x, z2: q.z };
@@ -1029,7 +1029,7 @@ export default {
       mug.position.set(mx, 4.7, mz);
       mug.rotateY(PI / 2);
       K.add(mug);
-      K.capsule(mx - Math.cos(ang) * 4, mz - Math.sin(ang) * 4, mx + Math.cos(ang) * 4, mz + Math.sin(ang) * 4, 4.7, 9.4);
+      K.capsule(mx - Math.cos(ang) * 4, mz - Math.sin(ang) * 4, mx + Math.cos(ang) * 4, mz + Math.sin(ang) * 4, 4.7, 9.4, { mat: 'ceramic' });
       AO(mx, mz, 7, 5.5, 0.5, ang);
       block(mx, mz, 8);
       const cocoa = K.phys({ color: 0x4a2414, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
@@ -1077,7 +1077,7 @@ export default {
       for (const sd of [-1, 1]) { const tail = new T.Mesh(new T.BoxGeometry(0.9, 0.1, 4), ribbon); tail.position.set(sd * 1.2, 0.1, 2.2); tail.rotation.y = sd * 0.4; bow.add(tail); }
       K.add(grp);
       const [kx, kz] = local(bx, bz, ang, 4, -bw / 2 + 2.6);
-      K.circle(kx, kz, 2.6, bh + 3.2);
+      K.circle(kx, kz, 2.6, bh + 3.2, { mat: 'paper' });
       // the gingerbread slab ramp with an icing border and sugar pearls
       const slope = Math.atan2(rh, rl), Lb = Math.hypot(rl, rh) + 0.6;
       const rg = new T.Group(); rg.position.set(rx, rh / 2, rz); rg.rotation.order = 'YZX'; rg.rotation.y = -ang; rg.rotation.z = slope;
@@ -1122,11 +1122,11 @@ export default {
           GLOW(cx + x, 2.2 + hh + 1.4, cz + z, 5.5, 0xffb050, 0.55);
           GLOW(cx + x, 2.25 + hh, cz + z, 4.2, 0xff9030, 0.35);
         }
-        K.circle(cx + x, cz + z, 1.6, 2.2 + hh);
+        K.circle(cx + x, cz + z, 1.6, 2.2 + hh, { mat: 'soft' });
       }
       AO(cx, cz, R + 4.5, R + 4.5, 0.55);
       GLOW(cx, 4.4, cz, 60, 0xff8a30, 0.12);
-      K.circle(cx, cz, R + 3.2, 4.2);
+      K.circle(cx, cz, R + 3.2, 4.2, { mat: 'soft' });
       block(cx, cz, R + 5);
       const pl = new T.PointLight(0xffa050, 260, 110, 2); pl.position.set(cx, 16, cz); K.group.add(pl); A.wreathLight = pl;
     }
@@ -1167,7 +1167,7 @@ export default {
       const star = f(new T.OctahedronGeometry(1.6, 0), 0xffffff, { y: 34.6, sy: 1.25 }, mGlow, false); star.attributes.color.array.forEach((v, i, a) => { a[i] = [3, 2.4, 0.9][i % 3]; });
       AO(cx, cz, 14, 14, 0.5);
       GLOW(cx, 0.6, cz, 40, 0xffa050, 0.2);
-      K.circle(cx, cz, 9.5, 36);
+      K.circle(cx, cz, 9.5, 36, { mat: 'soft' });
       block(cx, cz, 15);
       const pl = new T.PointLight(0xffb468, 240, 110, 2); pl.position.set(cx + 2, 16, cz + 12); K.group.add(pl); A.treeLight = pl;
       // presents under the tree
@@ -1197,7 +1197,7 @@ export default {
       for (let k = 0; k < 3; k++) f(new T.SphereGeometry(0.55, 10, 8), 0xd8202e, { x: Math.cos(k * 2.1) * 0.5, y: 8.8, z: Math.sin(k * 2.1) * 0.5 }, mCandy);
       for (let k = 0; k < 16; k++) { const a = k * TAU / 16; f(new T.SphereGeometry(0.5, 8, 6), 0xffffff, { x: Math.cos(a) * (R - 1), y: 8.3, z: Math.sin(a) * (R - 1) }, mIcing, false); }
       AO(cx, cz, R + 4, R + 4, 0.5);
-      K.circle(cx, cz, R + 0.5, 9);
+      K.circle(cx, cz, R + 0.5, 9, { mat: 'soft' });
       block(cx, cz, R + 4);
       // a slice cut out, lying on a plate beside it
       const ff = frame(cx + 15.5, 0, cz - 9, 0.6);
@@ -1227,7 +1227,7 @@ export default {
       f(new T.SphereGeometry(0.7, 10, 8), 0xe8c45a, { x: 2.2, y: 22.4 }, mMetal);
       f(new T.ConeGeometry(0.6, 2.4, 8), 0xf6f0e6, { y: 25.6 }, mIcing);
       AO(cx, cz, 5, 5, 0.55);
-      K.circle(cx, cz, 4, 25);
+      K.circle(cx, cz, 4, 25, { mat: 'wood' });
       block(cx, cz, 6);
     }
 
@@ -1251,7 +1251,7 @@ export default {
       f(new T.CylinderGeometry(1.1, 1.1, 1.65, 12), 0xf6e6b0, { x: 10, y: 4.6, rx: PI / 2, rz: 0.2 }, mIcing);
       for (let k = 0; k < 10; k++) f(new T.SphereGeometry(0.3, 5, 4), r.pick([0x8a2a1a, 0x3a7a2a, 0xe8a030]), { x: 10 + r.range(-2.6, 2.6), y: 4.6 + r.range(-2.6, 2.6), z: 0.82 }, mCandy, false);
       AO(cx, cz, 9, 17, 0.45, 1.35);
-      K.box(cx, cz, 15, 6.5, -1.35 + PI, 7);
+      K.box(cx, cz, 15, 6.5, -1.35 + PI, 7, { mat: 'soft' });
       block(cx, cz, 16);
     }
     const starCookie = (x, z, ry, s = 1) => {
@@ -1290,7 +1290,7 @@ export default {
       f(new T.BoxGeometry(8.1, 0.3, 4.1), 0xe8c45a, { y: 3.3 }, mMetal);
       const gc = [[0x2a6ad0, 0xf2c21a], [0xf6f0e6, 0xc41a24], [0x23a33a, 0xf6f0e6], [0x9a3ac0, 0xf2c21a]];
       [[0.4, -0.8, 2.2], [2.4, 0.6, 1.8], [0.8, 1.1, 1.6], [2.2, -1.0, 1.4]].forEach(([x, z, w], i) => { f(new T.BoxGeometry(w, w, w), gc[i][0], { x, y: 3.4 + w / 2 + (i > 2 ? 0.6 : 0), z, ry: i }, mCandy); f(new T.BoxGeometry(w + 0.05, w + 0.05, 0.35), gc[i][1], { x, y: 3.4 + w / 2 + (i > 2 ? 0.6 : 0), z, ry: i }, mCandy); });
-      AO(cx, cz, 5.5, 3, 0.45, 0.35); K.box(cx, cz, 4.8, 2.4, -0.35, 6); block(cx, cz, 6);
+      AO(cx, cz, 5.5, 3, 0.45, 0.35); K.box(cx, cz, 4.8, 2.4, -0.35, 6, { mat: 'wood' }); block(cx, cz, 6);
     }
     snowman(-96, -34, 0.8, 1.05); snowman(-91, -31.5, 0.3, 0.75); snowman(-99.5, -30.5, -0.2, 0.6);
     gingerMan(-78, -61.5, 0.2, 0.75); tree(-118, -72, 1.1); tree(-76, -74, 0.9);
@@ -1335,7 +1335,7 @@ export default {
         ]), baubleMat);
         grp.position.set(p.x, 2.15, p.z);
         K.add(grp);
-        K.physics.addDynamic({ x: p.x, z: p.z, r: 2.1, m: 0.7, h: 4.3, mesh: grp, friction: 5, baseY: 2.15 });
+        K.physics.addDynamic({ x: p.x, z: p.z, r: 2.1, m: 0.7, h: 4.3, mesh: grp, friction: 5, baseY: 2.15, mat: 'glass' });
       });
       // chocolate coins in gold foil
       const coinTex = TX.labelTexture(128, 128, (g) => {
@@ -1352,7 +1352,7 @@ export default {
         const m = new T.Mesh(coinG, coinFace);
         m.position.set(p.x, 0.32, p.z); m.rotation.y = r() * 6;
         K.add(m, { cast: false });
-        K.physics.addDynamic({ x: p.x, z: p.z, r: 1.5, m: 0.25, h: 0.5, mesh: m, slide: true, friction: 18, baseY: 0.32 });
+        K.physics.addDynamic({ x: p.x, z: p.z, r: 1.5, m: 0.25, h: 0.5, mesh: m, slide: true, friction: 18, baseY: 0.32, mat: 'plastic' });
       }
       // gingerbread men lying on the road edges
       const gmMesh = (() => {

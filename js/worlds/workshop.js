@@ -652,7 +652,7 @@ export default {
       K.mesh(new T.BoxGeometry(pW, pH, 0.6), K.std({ map: pm, normalMap: pn, roughness: 0.8 }), (B.minX + B.maxX) / 2, 2 + pH / 2, WALLZ - 0.3, { cast: false });
       // a cleat along the bench / wall joint
       K.mesh(new T.BoxGeometry(BW, 2.6, 2.2), pineMat, (B.minX + B.maxX) / 2, 1.3, B.minZ + 1.1, { cast: false });
-      K.box(0, B.minZ - 1, 400, 3.2, 0, 120);
+      K.box(0, B.minZ - 1, 400, 3.2, 0, 120, { mat: 'wood' });
       // shelf higher up with jars
       K.mesh(new T.BoxGeometry(150, 1.8, 16), pineMat, -10, 52, WALLZ + 8, { cast: true });
       for (const x of [-70, 50]) K.mesh(new T.BoxGeometry(1.2, 10, 12), darkSteel, x, 46, WALLZ + 6);
@@ -703,7 +703,7 @@ export default {
       g.position.set(x, 1.38, z); g.rotation.order = 'YXZ'; g.rotation.y = -ang; g.rotation.x = r() * 3;
       const h = new T.Group(); h.add(g); K.add(h);
       AO(x + Math.cos(ang) * 8, z + Math.sin(ang) * 8, 10, 1.6, 0.4, ang);
-      K.capsule(x, z, x + Math.cos(ang) * 10, z + Math.sin(ang) * 10, 1.4, 2.8);
+      K.capsule(x, z, x + Math.cos(ang) * 10, z + Math.sin(ang) * 10, 1.4, 2.8, { mat: 'plastic' });
     };
 
     // ---------------------------------------------------------------- pegboard tools (only the lower part is usually in view)
@@ -978,7 +978,7 @@ export default {
       const lab = new T.Mesh(new T.CircleGeometry(2.9, 28), K.std({ map: TX.toTexture(lc, { wrap: false }), roughness: 0.5 })); lab.position.set(0.3, 3.9, 2.32); cg.add(lab);
       cg.position.set(cp.x, 0, cp.z); cg.rotation.y = -ang + PI; // blade comes out of the case's -x side towards the hook
       K.add(cg);
-      K.box(cp.x, cp.z, 3.9, 2.3, ang, 7.4);
+      K.box(cp.x, cp.z, 3.9, 2.3, ang, 7.4, { mat: 'plastic' });
       AO(cp.x, cp.z, 5, 3.4, 0.5, ang);
     }
 
@@ -996,7 +996,7 @@ export default {
       const sR = 518, len = 22, hgt = 5.6, wid = 16.4;
       const p = track.place(sR, 0);
       const ang = p.angle;
-      K.ramp(p.x, p.z, ang, len, wid, hgt, 0);
+      K.ramp(p.x, p.z, ang, len, wid, hgt, 0).mat = 'wood';
       const slope = Math.atan2(hgt, len);
       const Lb = Math.hypot(len, hgt) + 0.4;
       const grp = new T.Group();
@@ -1054,7 +1054,7 @@ export default {
       const back = new T.Mesh(new T.BoxGeometry(0.2, bH, bW), card); back.position.set(-bL / 2, bH / 2, 0); box.add(back);
       const flap = new T.Mesh(new T.BoxGeometry(5, 0.15, bW), card); flap.position.set(bL / 2 + 2.4, 0.08, 0); box.add(flap);
       box.position.set(bp.x, 0, bp.z); box.rotation.y = -ba; K.add(box);
-      K.box(bp.x, bp.z, bL / 2, bW / 2, ba, bH);
+      K.box(bp.x, bp.z, bL / 2, bW / 2, ba, bH, { mat: 'paper' });
       AO(bp.x, bp.z, 6.5, 6.5, 0.5, ba);
       // the spill: screws on the road and around the box
       const spill = [];
@@ -1223,7 +1223,7 @@ export default {
       K.mesh(new T.TorusGeometry(2.5, 0.65, 12, 24, PI * 1.2), mugMat, cx + 4.6, 5.3, cz, { rz: -PI * 0.6 });
       K.mesh(new T.CircleGeometry(3.95, 36), K.liquid(0x2a160a, { roughness: 0.04 }), cx, 8.3, cz, { rx: -PI / 2 });
       K.mesh(new T.RingGeometry(3.3, 3.95, 36), K.liquid(0x7a4a28, { roughness: 0.2 }), cx, 8.31, cz, { rx: -PI / 2 });
-      K.circle(cx, cz, 4.6, 10); K.circle(cx + 6.5, cz, 1.5, 8);
+      K.circle(cx, cz, 4.6, 10, { mat: 'ceramic' }); K.circle(cx + 6.5, cz, 1.5, 8, { mat: 'ceramic' });
       AO(cx, cz, 5.6, 5.6, 0.55);
       decal(0, cx + 10, cz - 9, 10, 10, 0.3); decal(0, cx - 7, cz + 11, 10, 10, 2.1, { alpha: 0.7 }); decal(0, cx + 3, cz + 15, 9.6, 9.6, 4, { alpha: 0.5 });
     }
@@ -1235,8 +1235,8 @@ export default {
       h.position.set(hx, 1.45, hz); h.rotation.y = -ha;
       K.add(h);
       const [ex, ez] = local(hx, hz, ha, 30, 0);
-      K.capsule(hx, hz, ex, ez, 1.6, 3);
-      K.capsule(...local(hx, hz, ha, 0, -6), ...local(hx, hz, ha, 0, 6), 1.9, 3);
+      K.capsule(hx, hz, ex, ez, 1.6, 3, { mat: 'wood' });
+      K.capsule(...local(hx, hz, ha, 0, -6), ...local(hx, hz, ha, 0, 6), 1.9, 3, 50, { mat: 'wood' });
       AO((hx + ex) / 2, (hz + ez) / 2, 16, 2.2, 0.4, ha);
       AO(hx, hz, 2.6, 7.5, 0.45, ha);
       for (let i = 0; i < 16; i++) nails.push({ x: hx + r.range(-10, 22), z: hz + r.range(-14, 4), ry: r() * 6.28 });
@@ -1256,11 +1256,11 @@ export default {
       offcut(cx, 0, cz, 0.1, 30); offcut(cx + 1, 0, cz + 10, 0.05, 26);
       offcut(cx + 2, 3.8, cz + 5, 1.5, 22);
       offcut(cx - 3, 7.6, cz + 4, 0.2, 18, 8.9, 3.8);
-      K.box(cx, cz + 5, 16, 10, 0.08, 11.4);
+      K.box(cx, cz + 5, 16, 10, 0.08, 11.4, { mat: 'wood' });
       AO(cx, cz + 5, 18, 12, 0.5, 0.08);
       // a fresh plank leaning against it? no: a short plank lying alone
       offcut(cx - 22, 0, cz - 20, -0.6, 40, 14, 1.9);
-      K.capsule(...local(cx - 22, cz - 20, -0.6, -20, 0), ...local(cx - 22, cz - 20, -0.6, 20, 0), 7, 1.9);
+      K.capsule(...local(cx - 22, cz - 20, -0.6, -20, 0), ...local(cx - 22, cz - 20, -0.6, 20, 0), 7, 1.9, 50, { mat: 'wood' });
       AO(cx - 22, cz - 20, 21, 7.5, 0.4, -0.6);
       decal(4, cx - 22, cz - 20, 10, 10, -0.6, { y: 1.93, alpha: 0.9 });
     }
@@ -1330,7 +1330,7 @@ export default {
       K.instances(sockG, chrome, socks);
       const hexG = new T.CircleGeometry(1, 6); hexG.rotateX(-PI / 2);
       K.instances(hexG, K.std({ color: 0x15161a, roughness: 0.6 }), holes, { cast: false });
-      K.box(cx, cz - 9.7, 17.3, 19.3, ang, 4.2);
+      K.box(cx, cz - 9.7, 17.3, 19.3, ang, 4.2, { mat: 'plastic' });
       AO(cx, cz - 9.7, 19, 21, 0.45, ang);
       // loose sockets on the bench
       for (const [x, z, rad] of [[cx + 22, cz + 6, 1.3], [cx + 26, cz - 3, 1.05]]) {
@@ -1368,14 +1368,14 @@ export default {
       g.position.y = 3.85;
       const holder = new T.Group(); holder.add(g); holder.position.set(cx, 0, cz); holder.rotation.y = -ang; K.add(holder);
       const p0 = local(cx, cz, ang, -20, 0), p1 = local(cx, cz, ang, 9, 0);
-      K.capsule(p0[0], p0[1], p1[0], p1[1], 3.4, 7.5);
+      K.capsule(p0[0], p0[1], p1[0], p1[1], 3.4, 7.5, { mat: 'plastic' });
       const ph = local(cx, cz, ang, 3, 12);
-      K.capsule(...local(cx, cz, ang, 2, 2), ph[0], ph[1], 3.8, 7.5);
+      K.capsule(...local(cx, cz, ang, 2, 2), ph[0], ph[1], 3.8, 7.5, 50, { mat: 'plastic' });
       AO(...local(cx, cz, ang, -4, 0), 14, 4.5, 0.5, ang);
       AO(ph[0], ph[1], 6, 6, 0.5, ang);
       // spare battery and a bit case
       K.mesh(new K.RoundedBoxGeometry(10, 5, 7.6, 3, 1.2), blackRubber, cx + 24, 2.5, cz - 8, { ry: 0.9 });
-      K.circle(cx + 24, cz - 8, 5.5, 5);
+      K.circle(cx + 24, cz - 8, 5.5, 5, { mat: 'plastic' });
       AO(cx + 24, cz - 8, 7, 6, 0.5, -0.9);
       const bc = new T.Group();
       bc.add(new T.Mesh(new K.RoundedBoxGeometry(13, 2.2, 7, 2, 0.6), K.plastic(0x2a2d31, 0.4)));
@@ -1387,7 +1387,7 @@ export default {
       bits.forEach((b, i) => { m4.makeRotationX(PI / 2); m4.setPosition(b.x, b.y, b.z); bm.setMatrixAt(i, m4); });
       bc.add(bm);
       bc.position.set(cx - 12, 1.1, cz + 20); bc.rotation.y = -0.2; K.add(bc);
-      K.box(cx - 12, cz + 20, 6.5, 3.5, 0.2, 2.2);
+      K.box(cx - 12, cz + 20, 6.5, 3.5, 0.2, 2.2, { mat: 'plastic' });
       AO(cx - 12, cz + 20, 8, 4.5, 0.45, 0.2);
     }
 
@@ -1475,7 +1475,7 @@ export default {
       const bp = track.place(sS + 2, 17);
       offcut(bp.x - 8, 0, bp.z, 0.05, 30, 8.9, 3.8);
       offcut(bp.x + 14, 0, bp.z + 2, -0.15, 9, 8.9, 3.8);
-      K.box(bp.x - 8, bp.z, 15, 4.5, 0.05, 3.8); K.box(bp.x + 14, bp.z + 2, 4.5, 4.5, -0.15, 3.8);
+      K.box(bp.x - 8, bp.z, 15, 4.5, 0.05, 3.8, { mat: 'wood' }); K.box(bp.x + 14, bp.z + 2, 4.5, 4.5, -0.15, 3.8, { mat: 'wood' });
       AO(bp.x - 8, bp.z, 16.5, 5.5, 0.45, 0.05); AO(bp.x + 14, bp.z + 2, 5.5, 5.5, 0.45, -0.15);
       decal(5, bp.x - 2, bp.z, 8, 8, 0.05 + PI / 2, { y: 3.83, alpha: 0.9 });
       // the sawdust heap: a soft mound across the road
@@ -1557,7 +1557,7 @@ export default {
       const slugTop = K.std({ map: st, roughness: 0.6 });
       const slug = new T.Mesh(new T.CylinderGeometry(HOLE.r - 0.3, HOLE.r - 0.3, 6.8, 36), [endGrain, slugTop, slugTop]);
       slug.rotation.z = PI / 2; slug.position.set(sp[0], HOLE.r - 0.3, sp[1]); slug.rotation.y = 0.6; K.add(slug);
-      K.circle(sp[0], sp[1], 4.6, 8.6);
+      K.circle(sp[0], sp[1], 4.6, 8.6, { mat: 'wood' });
       AO(sp[0], sp[1], 5, 5, 0.5);
       // the hole saw itself
       const hsx = HOLE.x - 2, hsz = HOLE.z + 16;
@@ -1614,7 +1614,7 @@ export default {
       for (let i = 0; i < 60; i++) { const a = r() * 6.28, d = 3 + Math.pow(r(), 0.7) * 12; shavings.push({ x: cx - 4 + Math.cos(a) * d * 1.3, y: 0, z: cz + 6 + Math.sin(a) * d * 0.8, ry: r() * 6.28, s: r.range(0.8, 1.5) }); }
       // the plank being planed
       offcut(cx - 4, 0, cz - 17, 0.6, 34, 9.5, 1.9);
-      K.capsule(...local(cx - 4, cz - 17, 0.6, -17, 0), ...local(cx - 4, cz - 17, 0.6, 17, 0), 4.7, 1.9);
+      K.capsule(...local(cx - 4, cz - 17, 0.6, -17, 0), ...local(cx - 4, cz - 17, 0.6, 17, 0), 4.7, 1.9, 50, { mat: 'wood' });
       AO(cx - 4, cz - 17, 18, 5.5, 0.4, 0.6);
       // wood glue bottle
       const gx = cx - 2, gz = cz + 22;
@@ -1626,7 +1626,7 @@ export default {
       glg.fillStyle = '#5a2a0a'; glg.font = '700 30px "Lilita One", sans-serif'; glg.textAlign = 'center'; glg.fillText('WOOD GLUE', 128, 60);
       const gl = new T.Mesh(new T.CylinderGeometry(3.22, 3.22, 5.5, 28, 1, true), K.std({ map: TX.toTexture(glc, { wrap: false }), roughness: 0.4 })); gl.position.y = 5; gb.add(gl);
       gb.position.set(gx, 0, gz); gb.rotation.y = PI - 0.25; K.add(gb); // label to the player (it faced the wall)
-      K.circle(gx, gz, 3.3, 12);
+      K.circle(gx, gz, 3.3, 12, { mat: 'plastic' });
       AO(gx, gz, 4, 4, 0.55);
       decal(8, gx + 5, gz - 4, 6, 6, 0.4);
       // sanding block with sandpaper
@@ -1634,7 +1634,7 @@ export default {
       sb.add(new T.Mesh(new K.RoundedBoxGeometry(11, 3.6, 7, 2, 0.6), K.std({ roughness: 0.95, map: TX.mottledTextures({ size: 128, a: 0xc49a6a, b: 0xae845a, seed: 3, period: 8, speck: 0.25 }).map })));
       const paper = new T.Mesh(new T.BoxGeometry(11.6, 0.25, 7.4), A.roadMat); paper.position.y = -1.85; sb.add(paper);
       sb.position.set(cx + 14, 2.05, cz - 4); sb.rotation.y = -0.3; K.add(sb);
-      K.box(cx + 14, cz - 4, 5.6, 3.6, 0.3, 4);
+      K.box(cx + 14, cz - 4, 5.6, 3.6, 0.3, 4, { mat: 'wood' });
       AO(cx + 14, cz - 4, 7, 4.5, 0.5, 0.3);
       // torn sandpaper offcuts
       const scrapMat = K.std({ map: A.roadMat.map, normalMap: A.roadMat.normalMap, color: 0xf0b888, roughness: 0.95, side: T.DoubleSide });
@@ -1703,7 +1703,7 @@ export default {
       const hdl = new T.Mesh(new T.TorusGeometry(9, 0.8, 8, 24, PI), K.plastic(0x2a2a2c, 0.45)); hdl.position.set(0, 15, 0); g.add(hdl);
       const ant = new T.Mesh(new T.CylinderGeometry(0.18, 0.3, 34, 8), chrome); ant.position.set(-10, 30, -2); ant.rotation.z = 0.35; ant.rotation.x = -0.2; g.add(ant);
       g.position.set(cx, 0, cz); g.rotation.y = -0.08; K.add(g);
-      K.box(cx, cz, 14.5, 5, 0.08, 15);
+      K.box(cx, cz, 14.5, 5, 0.08, 15, { mat: 'plastic' });
       AO(cx, cz, 16, 6.5, 0.55, 0.08);
       // a plug strip and orange cord along the wall
       K.mesh(new K.RoundedBoxGeometry(26, 2.6, 5, 2, 0.8), K.plastic(0xf2f0ea, 0.4), 102, 1.3, -97.5, { ry: 0.02 });
@@ -1778,7 +1778,7 @@ export default {
         for (const s2 of [-1, 1]) { const arm = new T.Mesh(new K.RoundedBoxGeometry(12.5, 0.5, 0.7, 2, 0.2), K.plastic(0xf2c21b, 0.35)); arm.position.set(s2 * 0.9, 0.6 + (s2 > 0 ? 0.55 : 0), -1.6 + s2 * 0.6); arm.rotation.y = s2 * 0.05; g.add(arm); }
         g.position.set(cx, 0, cz); g.rotation.y = -ang; K.add(g);
         AO(cx, cz - 0.5, 8.5, 3.5, 0.35, ang);
-        K.box(cx, cz, 7.7, 3, ang, 2.2);
+        K.box(cx, cz, 7.7, 3, ang, 2.2, { mat: 'plastic' });
       }
       // utility knife on the front edge
       {
@@ -1790,14 +1790,14 @@ export default {
         const blade = new T.Mesh(new T.ExtrudeGeometry(bl, { depth: 0.08, bevelEnabled: false }), K.metal(0xdfe3e8, 0.15)); blade.rotation.x = -PI / 2; blade.position.set(7.4, 1.0, 0.6); g.add(blade);
         g.position.set(cx, 0, cz); g.rotation.y = -ang; K.add(g);
         AO(cx, cz, 9, 2, 0.45, ang);
-        K.box(cx, cz, 8, 1.4, ang, 1.9);
+        K.box(cx, cz, 8, 1.4, ang, 1.9, { mat: 'plastic' });
       }
       // rolls of tape lying flat: duct tape and electrical tape
       const roll = (x, z, ro, ri, h, col, coreCol) => {
         K.mesh(K.lathe([[ri + 0.25, 0], [ro, 0], [ro, h], [ri + 0.25, h]], 36), K.std({ color: col, roughness: 0.45, metalness: col === 0xb8bcc2 ? 0.5 : 0 }), x, 0, z);
         K.mesh(K.lathe([[ri, 0], [ri + 0.28, 0], [ri + 0.28, h], [ri, h]], 28), K.std({ color: coreCol, roughness: 0.9, side: T.DoubleSide }), x, 0, z);
         AO(x, z, ro + 1, ro + 1, 0.5);
-        K.circle(x, z, ro, h);
+        K.circle(x, z, ro, h, { mat: 'paper' });
       };
       roll(6, 88, 5.6, 3.8, 4.8, 0xb8bcc2, 0x9a7a52);
       roll(116, -90, 2.6, 1.6, 1.9, 0x18181a, 0xd8d0c0);
@@ -1853,7 +1853,7 @@ export default {
       // the lid lies beside it
       K.mesh(new T.CylinderGeometry(4.3, 4.3, 1.4, 32), K.metal(0xc8302a, 0.4, { metalness: 0.5 }), jx + 9.5, 0.7, jz + 2.5);
       AO(jx, jz, 6, 6, 0.5); AO(jx + 9.5, jz + 2.5, 5, 5, 0.45);
-      K.circle(jx, jz, 4.9, 12.6); K.circle(jx + 9.5, jz + 2.5, 4.3, 1.4);
+      K.circle(jx, jz, 4.9, 12.6, { mat: 'glass' }); K.circle(jx + 9.5, jz + 2.5, 4.3, 1.4, { mat: 'glass' });
       // bench brush lying along the wall
       const bx = -128, bz = -97.2, ba = 0.03;
       const g = new T.Group();
@@ -1862,7 +1862,7 @@ export default {
       const bristle = new T.Mesh(new K.RoundedBoxGeometry(22.5, 2.3, 5.2, 2, 0.9), K.std({ color: 0x3a3028, roughness: 1 })); bristle.position.y = 1.15; g.add(bristle);
       g.position.set(bx, 0, bz); g.rotation.y = -ba; K.add(g);
       AO(bx - 4, bz, 15, 3.4, 0.5, ba);
-      K.box(bx - 4, bz, 15, 2.2, ba, 4.2);
+      K.box(bx - 4, bz, 15, 2.2, ba, 4.2, { mat: 'wood' });
     }
 
     // ---------------------------------------------------------------- road-edge accents: washers & screws along fast outer edges
@@ -2040,7 +2040,7 @@ export default {
       const bag = new T.Mesh(new T.SphereGeometry(1, 20, 14), K.std({ color: 0x55626e, roughness: 0.95 })); bag.scale.set(2.8, 1.5, 1.8); bag.position.set(-7.0, 1.9, -4.6); bag.rotation.y = 0.5; shake.add(bag);
       K.add(root); keep.push(root);
       const shadow = K.contact(SAND.wx, SAND.z, R + 1.6, R + 1.2, 0.5); keep.push(shadow);
-      K.mover({ type: 'circle', r: R + 0.15, h: 8 }, (t) => { const q = sanderPose(t); return { x: q.x, z: q.z, angle: q.angle }; });
+      K.mover({ type: 'circle', r: R + 0.15, h: 8, mat: 'plastic' }, (t) => { const q = sanderPose(t); return { x: q.x, z: q.z, angle: q.angle }; });
       A.sander = { root, shake, shadow, buzz: 0, dust: 0 };
     }
 

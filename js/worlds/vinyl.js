@@ -256,7 +256,7 @@ export default {
       // a low LED light bar lying along the back of the booth between the speakers
       K.mesh(rbox(72, 2.6, 3.2, 0.6), K.std({ color: 0x15151a, roughness: 0.5, metalness: 0.4 }), 0, 1.3, -112, { cast: true });
       K.mesh(box(70, 0.4, 1.6), ledFront, 0, 2.65, -111.4, { cast: false });
-      K.box(0, -112, 36, 1.6, 0, 2.6);
+      K.box(0, -112, 36, 1.6, 0, 2.6, { mat: 'metal' });
       const barGlow = K.mesh(flatGeo(80, 14), addMat(0xff2aa8, 0.35), 0, 0.12, -106, { cast: false, receive: false }); barGlow.renderOrder = 3;
       A.barGlow = barGlow;
       // the club's floor: dark rubber tiles with coloured light pools from the dance floor
@@ -467,12 +467,12 @@ export default {
       put(cyl(3.6, 3.8, 1.2, 32), 0x2a2a30, { x: d.pvx, y: 0.6, z: d.pvz }, mMetal);
       put(cyl(2.4, 2.6, 1.0, 32), 0xb8bcc4, { x: d.pvx, y: 1.7, z: d.pvz }, mMetal);
       put(cyl(1.3, 1.5, 1.2, 20), 0x1a1a1e, { x: d.pvx, y: 2.6, z: d.pvz }, mMetal);
-      K.circle(d.pvx, d.pvz, 3.7, 4);
+      K.circle(d.pvx, d.pvz, 3.7, 4, { mat: 'metal' });
       AO(d.pvx, d.pvz, 4.6, 4.6, 0.6);
       const restX = d.pvx + Math.cos(ARM.rest) * 21.6, restZ = d.pvz + Math.sin(ARM.rest) * 21.6;
       put(cyl(0.55, 0.7, 2.3, 12), 0x2a2a30, { x: restX, y: 1.15, z: restZ }, mMetal);
       put(box(1.6, 0.5, 0.5), 0x1a1a1e, { x: restX, y: 2.35, z: restZ, ry: -ARM.rest }, mRubber);
-      K.circle(restX, restZ, 0.9, 2.5);
+      K.circle(restX, restZ, 0.9, 2.5, { mat: 'metal' });
       put(box(0.6, 0.6, 2.6), 0x1a1a1e, { x: d.pvx + 4.4, y: 0.4, z: d.pvz + 8 }, mPlastic); // cue lever base
       put(cyl(0.9, 0.9, 0.5, 16), 0xb8bcc4, { x: d.pvx + 1.5, y: 0.3, z: d.pvz - 5.6 }, mMetal); // anti-skate dial
       const yaw = new T.Group(); yaw.position.set(d.pvx, ARM.y, d.pvz);
@@ -490,7 +490,7 @@ export default {
       const glowArm = new T.Mesh(flatGeo(30, 6), addMat(0xff2040, 0)); glowArm.position.set(10, -ARM.y + 0.9, 0); lift.add(glowArm); glowArm.renderOrder = 4;
       K.add(yaw);
       keep.push(yaw);
-      K.mover({ type: 'capsule', r: ARM.r, h: 3.2 }, (t) => {
+      K.mover({ type: 'capsule', r: ARM.r, h: 3.2, mat: 'metal' }, (t) => {
         const p = armPose(t, d), c = Math.cos(p.th), s = Math.sin(p.th);
         return { x1: d.pvx - c * ARM.back, z1: d.pvz - s * ARM.back, x2: d.pvx + c * (ARM.L + ARM.tip), z2: d.pvz + s * (ARM.L + ARM.tip), h: p.hot ? 3.2 : 0 };
       });
@@ -644,7 +644,7 @@ export default {
         const fz = SPKD.front;
         K.mesh(rbox(SPKD.hw * 2, SPKD.h, SPKD.hd * 2, 1.2), cabMat, s.x, SPKD.h / 2 + 0.6, s.z);
         K.mesh(box(SPKD.hw * 2 - 2, SPKD.h - 2, 0.6), baffleMat, s.x, SPKD.h / 2 + 0.6, fz + 0.1);
-        K.box(s.x, s.z, SPKD.hw, SPKD.hd, 0, SPKD.h);
+        K.box(s.x, s.z, SPKD.hw, SPKD.hd, 0, SPKD.h, { mat: 'wood' });
         for (const dx of [-13, 13]) for (const dz of [-12, 12]) put(cyl(1.6, 1.8, 0.6, 12), 0x111114, { x: s.x + dx, y: 0.3, z: s.z + dz }, mRubber);
         AO(s.x, s.z, SPKD.hw + 4, SPKD.hd + 4, 0.75);
         // woofer: bezel ring, surround and a cone group that pumps forward on each kick
@@ -677,7 +677,7 @@ export default {
       for (const dx of [-11, 11]) put(box(1.0, 12, 20), 0xb8bcc4, { x: lx + dx, y: 6, z: lz }, mMetal);
       put(box(26, 0.8, 22), 0xa8acb4, { x: lx, y: 12.2, z: lz + 1, rx: 0.22 }, mMetal);
       AO(lx, lz, 15, 13, 0.6);
-      K.box(lx, lz, 13, 11, 0, 30);
+      K.box(lx, lz, 13, 11, 0, 30, { mat: 'metal' });
       // laptop base with keyboard
       const kc = canvas(256, 180, (g, w, h) => {
         g.fillStyle = '#5a5e68'; g.fillRect(0, 0, w, h);
@@ -793,7 +793,7 @@ export default {
         put(padGeo, 0x2a2a30, { x: ex, y: 1.1, z: ez }, mRubber);
         put(cyl(2.6, 2.6, 0.1, 24), 0xc0c4cc, { x: ex, y: 5.35, z: ez }, mMetal);
         put(new T.TorusGeometry(2.7, 0.18, 8, 32), 0xff3aa8, { x: ex, y: 5.38, z: ez, rx: PI / 2 }, mGlow, false);
-        K.circle(ex, ez, 4.9, 5);
+        K.circle(ex, ez, 4.9, 5, { mat: 'soft' });
         AO(ex, ez, 5.6, 5.6, 0.6);
       }
       // headband arching over between the cups
@@ -818,14 +818,14 @@ export default {
       put(cyl(3.0, 3.3, 0.45, 28), 0xc8ccd4, { x, y: 12.27, z }, mMetal);
       put(cyl(2.6, 2.6, 0.2, 28), 0xb8bcc4, { x, y: 12.5, z }, mMetal);
       put(box(1.2, 0.15, 2.0), 0xd8dce4, { x: x + 0.8, y: 12.65, z: z - 0.4, ry: 0.5 }, mMetal);
-      K.circle(x, z, 3.3, 12.6);
+      K.circle(x, z, 3.3, 12.6, { mat: 'metal' });
       const coast = tex(canvas(128, 128, (g, w, h) => { g.fillStyle = '#e8dcc8'; g.beginPath(); g.arc(64, 64, 62, 0, TAU); g.fill(); g.strokeStyle = '#a02040'; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 50, 0, TAU); g.stroke(); g.fillStyle = '#a02040'; g.font = 'bold 22px "Lilita One", Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('CLUB', 64, 72); }), [1, 1], false);
       const cm = new T.Mesh(cyl(5, 5, 0.25, 32), K.std({ map: coast, roughness: 0.9 })); cm.position.set(x, 0.13, z); cm.rotation.y = 0.4; K.add(cm);
       can.position.y += 0.25;
       // a tin of USB sticks and an earplug case on the insides of the bends into and out of the mixer
       put(cyl(2.6, 2.6, 1.8, 24), 0xc0c4cc, { x: 32, y: 0.9, z: 19.5 }, mMetal);
       put(cyl(2.4, 2.4, 0.2, 24), 0xff3aa8, { x: 32, y: 1.85, z: 19.5 }, mPlastic);
-      K.circle(32, 19.5, 2.6, 2);
+      K.circle(32, 19.5, 2.6, 2, { mat: 'metal' });
       AO(32, 19.5, 3.4, 3.4, 0.5);
       put(new T.CapsuleGeometry(1.5, 3.4, 4, 12), 0xffa020, { x: -32, y: 1.5, z: 19.5, rz: PI / 2, ry: 0.3 }, mPlastic);
       K.capsule(-32 - Math.cos(0.3) * 1.7, 19.5 + Math.sin(0.3) * 1.7, -32 + Math.cos(0.3) * 1.7, 19.5 - Math.sin(0.3) * 1.7, 1.5, 3);
@@ -944,7 +944,7 @@ export default {
       const x = 141, z = -69;
       put(new T.TorusGeometry(4.2, 1.6, 12, 32), 0x1a1a1e, { x, y: 2.5, z, rx: PI / 2 }, mMatte);
       put(cyl(2.7, 2.7, 4.9, 24, true), 0xb89a70, { x, y: 2.5, z }, mMatte);
-      K.circle(x, z, 5.9, 5);
+      K.circle(x, z, 5.9, 5, { mat: 'paper' });
       AO(x, z, 7, 7, 0.55);
       put(cyl(0.55, 0.55, 12, 12), 0x101012, { x: x + 9, y: 0.55, z: z + 3, rz: PI / 2, ry: 0.6 }, mPlastic);
       put(cyl(0.6, 0.6, 2.6, 12), 0xffffff, { x: x + 9 + Math.cos(0.6) * 6.4, y: 0.55, z: z + 3 - Math.sin(0.6) * 6.4, rz: PI / 2, ry: 0.6 }, mPlastic);
@@ -972,7 +972,7 @@ export default {
       put(rbox(20.4, 1.4, 1.4, 0.3), 0xff3aa8, { x, y: 9, z: z - 18, ry: -ang }, mPlastic);
       put(rbox(20.4, 1.4, 1.4, 0.3), 0xff3aa8, { x, y: 9, z: z + 18, ry: -ang }, mPlastic);
       for (let i = 0; i < 6; i++) put(box(0.35, 4, 31), [0xff3aa8, 0x38d8ff, 0xffc030, 0xf0f0f0, 0x9b6bff, 0x30e090][i], { x: x - 6 + i * 2.2, y: 16.5 + r() * 1.2, z, ry: -ang }, mMatte);
-      K.box(x, z, 10.5, 18.5, ang, 18);
+      K.box(x, z, 10.5, 18.5, ang, 18, { mat: 'soft' });
       AO(x, z, 13, 22, 0.6, ang);
       warnRoad('record bag', x, z, 20);
     }

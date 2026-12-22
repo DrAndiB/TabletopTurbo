@@ -605,7 +605,7 @@ export default {
         let prev = null;
         for (let i = 0; i <= 10; i++) {
           const a = (i / 10) * PI / 2, pt = [cx + sx * Math.cos(a) * R, cz + sz * Math.sin(a) * R];
-          if (prev) K.capsule(prev[0], prev[1], pt[0], pt[1], RC_, 6);
+          if (prev) K.capsule(prev[0], prev[1], pt[0], pt[1], RC_, 6, { mat: 'plastic' });
           prev = pt;
         }
       }
@@ -669,7 +669,7 @@ export default {
       bottle.rotation.y = -sp.angle + PI / 2 + 0.5; bottle.rotation.x = PI / 2; bottle.rotation.z = 0.0;
       bottle.position.set(bp.x, hAt(bp.x, bp.z) + 2.1, bp.z);
       K.add(bottle);
-      K.circle(bp.x, bp.z, 3.0, 5);
+      K.circle(bp.x, bp.z, 3.0, 5, { mat: 'plastic' });
       AO(bp.x, bp.z, 5.5, 3, 0.4, sp.angle);
       // the bubble wand dropped next to it
       const wand = new T.Group();
@@ -870,7 +870,7 @@ export default {
       K.mesh(new T.CylinderGeometry(0.12, 0.12, 5, 6), K.std({ color: 0xe9d6ae, roughness: 0.8 }), q.x, 2.0, q.z);
       const fl = new T.Mesh(new T.PlaneGeometry(2.2, 1.4), K.std({ color: 0xe8402e, side: T.DoubleSide, roughness: 0.7 }));
       fl.position.set(q.x + 1.1, 3.8, q.z); K.add(fl);
-      K.circle(q.x, q.z, 0.4, 6);
+      K.circle(q.x, q.z, 0.4, 6, { mat: 'wood' });
     }
     // a moulded groove along the rim top
     {
@@ -1063,7 +1063,7 @@ export default {
       for (let i = 0; i < 10; i++) sh.push({ x: cx + r.range(-6, 6), y: y0 + r.range(1, 3.6), z: cz + 4.85, rx: PI / 2, s: r.range(0.35, 0.55), color: r.pick([0xf6e6da, 0xf1c9b5, 0xffffff]) });
       K.instances(new T.SphereGeometry(1, 10, 6, 0, PI * 2, 0, PI / 2), K.std({ color: 0xffffff, roughness: 0.5 }), sh, { colors: true });
       AO(cx, cz, 11, 8, 0.45, 0, y0 + 0.35);
-      K.box(cx, cz, 9, 6.4, 0, 8);
+      K.box(cx, cz, 9, 6.4, 0, 8, { mat: 'plastic' });
       warnRoad('castle', cx, cz, 9);
     }
 
@@ -1100,7 +1100,7 @@ export default {
       A.wheel = wheelM;
       // paddle colliders: even and odd paddles take turns dipping into the channel edge
       const along = (dl, lat) => track.place(S.wheel + dl, lat);
-      const mk = (offs) => K.mover({ type: 'capsule', r: 0.9, h: 0 }, (t) => {
+      const mk = (offs) => K.mover({ type: 'capsule', r: 0.9, h: 0, mat: 'plastic' }, (t) => {
         const w = WHEEL.w;
         const d = ((((w * t + offs) % (PI / 2)) + PI / 2) % (PI / 2)) - PI / 4; // paddle angle from the bottom
         const dl = WHEEL.rm * Math.sin(d);
@@ -1153,11 +1153,11 @@ export default {
       for (const side of [0, 1]) {
         const lat = side === 0 ? -(hw + 0.6) / 2 + 0.25 : (hw + 0.6) / 2 - 0.25;
         const q = track.place(S.gate, lat);
-        K.mover({ type: 'box', hw: 0.55, hd: leafW / 2, h: 0 }, (t) => ({ x: q.x, z: q.z, angle: p.angle, h: gateLift(side, t) < 0.55 ? 7 : 0 }));
+        K.mover({ type: 'box', hw: 0.55, hd: leafW / 2, h: 0, mat: 'plastic' }, (t) => ({ x: q.x, z: q.z, angle: p.angle, h: gateLift(side, t) < 0.55 ? 7 : 0 }));
       }
       for (const sd of [-1, 1]) {
         const q = track.place(S.gate, sd * (hw + 2.0));
-        K.circle(q.x, q.z, 1.6, 14);
+        K.circle(q.x, q.z, 1.6, 14, { mat: 'plastic' });
         AO(q.x, q.z, 2.5, 2.5, 0.4, 0, groundY(q.x, q.z) + 0.05);
       }
     }
@@ -1258,7 +1258,7 @@ export default {
     {
       const s = S.ramp, p = track.place(s, 0.3);
       const len = 10, wid = 10, hgt = 2.7;
-      K.ramp(p.x, p.z, p.angle, len, wid, hgt, 0);
+      K.ramp(p.x, p.z, p.angle, len, wid, hgt, 0).mat = 'wood';
       const g = new T.Group();
       const c = TX.makeCanvas(256, 256), cg = c.getContext('2d');
       cg.fillStyle = '#ffc62a'; cg.fillRect(0, 0, 256, 256);
@@ -1332,7 +1332,7 @@ export default {
       const add = (mesh, x, z, rad, m, opts = {}) => {
         K.add(mesh);
         mesh.position.set(x, 0, z); mesh.rotation.y = r() * 6.28;
-        const d = K.physics.addDynamic({ x, z, r: rad, m, h: 3, mesh, friction: opts.friction ?? 4.5, baseY: opts.baseY ?? 0, slide: opts.slide ?? true, spin: 0.05 });
+        const d = K.physics.addDynamic({ x, z, r: rad, m, h: 3, mesh, friction: opts.friction ?? 4.5, baseY: opts.baseY ?? 0, slide: opts.slide ?? true, spin: 0.05, mat: 'rubber' });
         d.respawn = 5;
         A.ducks.push({ d, mesh, ph: r() * 6.28, amp: opts.amp ?? 1 });
         keep.push(mesh);
@@ -1358,7 +1358,7 @@ export default {
         const x = -112, z = -26;
         const ball = new T.Mesh(new T.SphereGeometry(3.4, 32, 20), ballMat);
         K.add(ball); ball.position.set(x, 2.4, z);
-        const d = K.physics.addDynamic({ x, z, r: 3.4, m: 0.6, h: 6, mesh: ball, friction: 3, baseY: 2.4 });
+        const d = K.physics.addDynamic({ x, z, r: 3.4, m: 0.6, h: 6, mesh: ball, friction: 3, baseY: 2.4, mat: 'rubber' });
         d.respawn = 5;
         A.ducks.push({ d, mesh: ball, ph: 1.3, amp: 0.6, ball: true });
         keep.push(ball);
@@ -1371,13 +1371,13 @@ export default {
     {
       // blue bucket full of sand on the east bank, spade stuck in the sand beside it
       bucket(132, 18, 0x2f8ae0, { ry: 0.4 });
-      K.circle(132, 18, 6.6, 12);
+      K.circle(132, 18, 6.6, 12, { mat: 'plastic' });
       const sp1 = spade(0xffc62a); sp1.position.set(130, groundY(130, -2) + 3.8, -2); sp1.rotation.set(0.35, 0.8, 0.2, 'YXZ'); K.add(sp1);
       AO(130, -2, 3, 3, 0.4, 0, groundY(130, -2) + 0.05);
-      K.circle(130, -2, 2.6, 10);
+      K.circle(130, -2, 2.6, 10, { mat: 'plastic' });
       // red bucket on its side in the middle infield, sand spilling out
       bucket(36, 1, 0xe0402c, { tilt: PI / 2 - 0.12, ry: 2.6, sandFill: false });
-      K.circle(36, 1, 6.5, 10);
+      K.circle(36, 1, 6.5, 10, { mat: 'plastic' });
       K.spill(30, 6, 5, terrMat2, { lump: 0.5, y: groundY(30, 6) + 0.25, thick: 0.6 }).mesh.castShadow = true;
       // yellow bucket on the north rim and a red spade lying on the south bank
       bucket(-40, -92.5, 0xffc62a, { y: RIM_Y, ry: 0.3, sc: 0.85 });
@@ -1407,7 +1407,7 @@ export default {
         const hx = 10, hz = -6;
         g.position.set(hx, groundY(hx, hz) + 0.6, hz); g.rotation.set(0.12, 0.3, -0.18);
         K.add(g); AO(hx, hz, 9, 9, 0.35, 0, groundY(hx, hz) + 0.05);
-        K.circle(hx, hz, 8.6, 4);
+        K.circle(hx, hz, 8.6, 4, { mat: 'plastic' });
         warnRoad('sieve', hx, hz, 9);
       }
       // sand moulds (star, fish, shell) turned out on the banks
@@ -1490,7 +1490,7 @@ export default {
         g.position.set(x, groundY(x, z) - 0.3, z); g.rotation.y = ry;
         K.add(g);
         AO(x, z, 9, 5, 0.45, -ry, groundY(x, z) + 0.05);
-        K.box(x, z, 7.5, 3.8, -ry, 8);
+        K.box(x, z, 7.5, 3.8, -ry, 8, { mat: 'plastic' });
         warnRoad('truck', x, z, 8);
         // a little spill of sand behind it
         K.spill(x - 9.5, z - 2.4, 2.4, sandM, { lump: 0.5, y: groundY(x - 9.5, z - 2.4) + 0.2, thick: 0.5, n: 20 });
@@ -1515,7 +1515,7 @@ export default {
       }
       // the north-west corner: a green bucket of wet sand and a little row of sand pies
       bucket(-124, -70, 0x35b86a, { ry: 1.2, sc: 0.9 });
-      K.circle(-124, -70, 6, 12);
+      K.circle(-124, -70, 6, 12, { mat: 'plastic' });
       // a toy crab on the east bank
       {
         const x = 124, z = 46;

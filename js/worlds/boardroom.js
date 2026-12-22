@@ -562,8 +562,8 @@ export default {
       g.position.set(x, 0, z); g.rotation.y = ry;
       K.add(g);
       AO(x, z, 10, 10, 0.5);
-      K.circle(x, z, 8.6, 1.5);
-      K.circle(x, z, espresso ? 3.4 : 5.4, espresso ? 5 : 7.6);
+      K.circle(x, z, 8.6, 1.5, { mat: 'ceramic' });
+      K.circle(x, z, espresso ? 3.4 : 5.4, espresso ? 5 : 7.6, { mat: 'ceramic' });
       return g;
     };
     // coffee ring stains (instanced decal)
@@ -593,7 +593,7 @@ export default {
       for (let i = 0; i < 70; i++) { const a = r() * TAU, h = 0.8 + r() * (wh - 1.2), rad = 3.95 + h * 0.04; drops.push({ x: x + Math.cos(a) * rad, y: h, z: z + Math.sin(a) * rad, s: r.range(0.06, 0.16) }); }
       A.drops = (A.drops || []).concat(drops);
       AO(x, z, 5.5, 5.5, 0.35);
-      K.circle(x, z, 4.3, 11);
+      K.circle(x, z, 4.3, 11, { mat: 'glass' });
       // condensation ring on the lacquer
       const wr = K.mesh(new T.RingGeometry(3.7, 4.25, 40), waterMat, x, 0.02, z, { rx: -PI / 2, cast: false });
       keep.push(wr);
@@ -769,8 +769,8 @@ export default {
       keep.push(screen);
       A.slides = { tex: st, k: 0 };
       AO(cx, cz, 20, 14, 0.5, -ang);
-      K.box(cx, cz, 18, 12.5, -ang, 2);
-      K.box(cx, cz - 12.5, 18, 2, -ang, 24);
+      K.box(cx, cz, 18, 12.5, -ang, 2, { mat: 'metal' });
+      K.box(cx, cz - 12.5, 18, 2, -ang, 24, { mat: 'metal' });
       // the screen's glow spilling onto the table
       const glow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0x9ab8ff, transparent: true, opacity: 0.12, alphaMap: TX.blobShadowTexture(), depthWrite: false, blending: T.AdditiveBlending }));
       glow.rotation.x = -PI / 2; glow.scale.set(34, 9, 1); glow.position.set(cx, 0.05, cz + 15.5); K.group.add(glow);
@@ -838,9 +838,9 @@ export default {
       K.mesh(new T.TubeGeometry(cab, 32, 0.45, 6), blackMatte, 0, 0, 0);
       AO(cx, cz, R + 2, R + 2, 0.45);
       A.spk = { grp, led: ledMat, hits: [] };
-      K.circle(cx, cz, 7.5, 6.5);
+      K.circle(cx, cz, 7.5, 6.5, { mat: 'plastic' });
       for (let i = 0; i < 3; i++) {
-        const mv = K.mover({ type: 'capsule', r: 3.2, h: 6 }, (t) => {
+        const mv = K.mover({ type: 'capsule', r: 3.2, h: 6, mat: 'plastic' }, (t) => {
           const a = t * SPK.w + (i / 3) * TAU;
           return { x1: cx + Math.cos(a) * 5, z1: cz + Math.sin(a) * 5, x2: cx + Math.cos(a) * (R - 3.2), z2: cz + Math.sin(a) * (R - 3.2) };
         });
@@ -853,7 +853,7 @@ export default {
     {
       const B = track.at(PHONE.s);
       A.phoneBase = B;
-      K.mover({ type: 'box', hw: PHONE.hw, hd: PHONE.hd, h: 1.4 }, (t) => { const q = phonePose(t, B); return { x: q.x, z: q.z, angle: q.angle }; });
+      K.mover({ type: 'box', hw: PHONE.hw, hd: PHONE.hd, h: 1.4, mat: 'plastic' }, (t) => { const q = phonePose(t, B); return { x: q.x, z: q.z, angle: q.angle }; });
       const g = new T.Group();
       const body = new T.Mesh(new K.RoundedBoxGeometry(PHONE.hw * 2, 1.0, PHONE.hd * 2, 4, 0.45), shiny(K.phys({ color: 0x23262c, roughness: 0.25, metalness: 0.6, clearcoat: 1, clearcoatRoughness: 0.05 }), 1));
       body.position.y = 0.5; g.add(body);
@@ -907,7 +907,7 @@ export default {
       const hm = new T.Mesh(cupGeo.handle, white); hm.scale.setScalar(0.62); hm.position.set(3.5, 3.4, 0); cup.add(hm);
       cup.rotation.order = 'YXZ'; cup.position.set(c.x, 3.2, c.z); cup.rotation.y = -q.angle - 0.8; cup.rotation.x = PI / 2 - 0.12;
       K.add(cup);
-      K.circle(c.x, c.z, 3.6, 6);
+      K.circle(c.x, c.z, 3.6, 6, { mat: 'ceramic' });
       AO(c.x, c.z, 4.5, 4, 0.45);
       // trail of drips from the cup to the spill
       for (let k = 1; k < 4; k++) K.spill(lerp(c.x, q.x, k / 4) + r.range(-1, 1), lerp(c.z, q.z, k / 4) + r.range(-1, 1), r.range(0.7, 1.4), mat, { y: 0.06, thick: 0.1, n: 18 });
@@ -940,7 +940,7 @@ export default {
       const box = K.mesh(new T.BoxGeometry(9, 3.4, 5.6), [side, side, bm, side, side, side], bx.x, 2.8, bx.z, { ry: -q.angle + 0.6, rz: 0.0 });
       box.rotation.order = 'YXZ'; box.rotation.x = 0; box.rotation.z = PI / 2 - 0.05; box.position.y = 2.8;
       AO(bx.x, bx.z, 6, 5, 0.4);
-      K.circle(bx.x, bx.z, 4.6, 6);
+      K.circle(bx.x, bx.z, 4.6, 6, { mat: 'plastic' });
       const clipC = canvas(128, 32, (g) => { g.strokeStyle = '#ddd'; g.lineWidth = 3; g.beginPath(); g.moveTo(20, 20); g.lineTo(113, 20); g.arc(113, 14, 6, PI / 2, -PI / 2, true); g.lineTo(11, 8); g.arc(11, 16, 8, -PI / 2, PI / 2, true); g.lineTo(100, 24); g.arc(100, 18, 6, PI / 2, -PI / 2, true); g.lineTo(30, 12); g.stroke(); });
       const cm = shiny(K.std({ map: tex(clipC), alphaTest: 0.35, metalness: 0.95, roughness: 0.22, side: T.DoubleSide }), 1.4);
       const cg = new T.PlaneGeometry(4.2, 1.05); cg.rotateX(-PI / 2);
@@ -979,7 +979,7 @@ export default {
       const lem = K.std({ color: 0xf2d34a, roughness: 0.4, emissive: 0x403000 });
       for (let k = 0; k < 3; k++) K.mesh(new T.CylinderGeometry(2.0, 2.0, 0.3, 20), lem, cx + r.range(-2, 2), 4 + k * 3, cz + r.range(-2, 2), { rx: r.range(-1, 1), rz: r.range(-1, 1), cast: false });
       AO(cx, cz, 8.5, 8.5, 0.45);
-      K.circle(cx, cz, 6.6, 26);
+      K.circle(cx, cz, 6.6, 26, { mat: 'glass' });
       // the carafe's caustic: a bright warm patch in its shadow direction
       const caus = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0xffd8a0, transparent: true, opacity: 0.22, alphaMap: TX.blobShadowTexture(), depthWrite: false, blending: T.AdditiveBlending }));
       caus.rotation.x = -PI / 2; caus.rotation.z = -0.9; caus.scale.set(16, 7, 1); caus.position.set(cx + 10, 0.04, cz + 12); K.group.add(caus);
@@ -1002,14 +1002,14 @@ export default {
       for (let k = 0; k < 26; k++) { const a = r() * TAU, d = Math.sqrt(r()) * 5.6; ml.push({ x: cx + Math.cos(a) * d, y: 1.6 + r() * 2.6, z: cz + Math.sin(a) * d, rx: r.range(-0.8, 0.8), rz: r.range(-0.8, 0.8), ry: r() * 6 }); }
       K.instances(mintGeo, mintMat, ml);
       AO(cx, cz, 9, 9, 0.4);
-      K.circle(cx, cz, 8.4, 5);
+      K.circle(cx, cz, 8.4, 5, { mat: 'glass' });
       for (const [s, off] of [[566, 2.5], [576, -3], [150, 3], [438, 2]]) {
         const q = track.place(s, off);
         const m = K.mesh(mintGeo, mintMat, q.x, 0.35, q.z, { ry: r() * 6, cast: false });
-        K.physics.addDynamic({ x: q.x, z: q.z, r: 1.3, m: 0.25, h: 0.7, mesh: m, slide: true, friction: 14, baseY: 0.35 });
+        K.physics.addDynamic({ x: q.x, z: q.z, r: 1.3, m: 0.25, h: 0.7, mesh: m, slide: true, friction: 14, baseY: 0.35, mat: 'sugar' });
         keep.push(m);
       }
-      for (const [x, z] of [[-17, 47]]) { const m = K.mesh(mintGeo, mintMat, x, 0.35, z, { ry: r() * 6, cast: false }); K.physics.addDynamic({ x, z, r: 1.3, m: 0.25, h: 0.7, mesh: m, slide: true, friction: 14, baseY: 0.35 }); keep.push(m); }
+      for (const [x, z] of [[-17, 47]]) { const m = K.mesh(mintGeo, mintMat, x, 0.35, z, { ry: r() * 6, cast: false }); K.physics.addDynamic({ x, z, r: 1.3, m: 0.25, h: 0.7, mesh: m, slide: true, friction: 14, baseY: 0.35, mat: 'sugar' }); keep.push(m); }
     }
     // stress ball: a little globe "GLOBAL STRATEGY" (pushable, rolls)
     {
@@ -1024,7 +1024,7 @@ export default {
       for (const [s, off] of [[332, 3.5], [858, -3]]) {
         const q = track.place(s, off);
         const m = K.mesh(new T.SphereGeometry(3.0, 32, 20), gm, q.x, 3.0, q.z);
-        K.physics.addDynamic({ x: q.x, z: q.z, r: 3.0, m: 1.2, h: 6, mesh: m, friction: 4, baseY: 3.0 });
+        K.physics.addDynamic({ x: q.x, z: q.z, r: 3.0, m: 1.2, h: 6, mesh: m, friction: 4, baseY: 3.0, mat: 'rubber' });
         keep.push(m);
       }
     }
@@ -1046,7 +1046,7 @@ export default {
       sc.rotation.x = -PI / 2; sc.position.y = 0.82; g.add(sc);
       g.position.set(cx, 0, cz); g.rotation.y = ang; K.add(g);
       AO(cx, cz, 14.5, 10.5, 0.45, -ang);
-      K.box(cx, cz, 13, 9.3, -ang, 1.2);
+      K.box(cx, cz, 13, 9.3, -ang, 1.2, { mat: 'plastic' });
       pen(cx + 2, cz + 15, 0.3, burgundy);
     }
     // stack of bound reports + binders near the north edge
@@ -1139,7 +1139,7 @@ export default {
       K.instances(fg, K.phys({ vertexColors: true, roughness: 0.45, sheen: 1, sheenColor: new T.Color(0xffe8ff) }), flowers);
       void petal; void lip; void lips;
       AO(cx, cz, 9, 9, 0.5);
-      K.circle(cx, cz, 6.6, 40);
+      K.circle(cx, cz, 6.6, 40, { mat: 'ceramic' });
     }
     // thermos jug at the north edge
     {
@@ -1151,7 +1151,7 @@ export default {
       const hd = new T.TorusGeometry(5.5, 0.9, 10, 24, PI);
       K.mesh(hd, blackGloss, cx - 6.6, 14, cz, { rz: PI / 2, ry: 0 });
       AO(cx, cz, 9, 9, 0.5);
-      K.circle(cx, cz, 6.8, 30);
+      K.circle(cx, cz, 6.8, 30, { mat: 'metal' });
       coffeeCup(-80, -84, 0.5, { espresso: true });
     }
     // succulent centrepiece in a concrete bowl (west infield)
@@ -1174,7 +1174,7 @@ export default {
       const leafG = K.lathe([[0.01, -1.1], [0.55, -0.7], [0.62, 0.1], [0.38, 0.8], [0.01, 1.25]], 10); leafG.rotateZ(-PI / 2); leafG.translate(1.0, 0, 0);
       K.instances(leafG, K.phys({ roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.3 }), leaves, { colors: true });
       AO(cx, cz, 16, 16, 0.5);
-      K.circle(cx, cz, 14.2, 8);
+      K.circle(cx, cz, 14.2, 8, { mat: 'stone' });
     }
     // muffin on a plate with crumbs (east infield)
     {
@@ -1192,7 +1192,7 @@ export default {
       for (let k = 0; k < 60; k++) { const a = r() * TAU, d = 5 + r() * 9; crumbs.push({ x: cx + Math.cos(a) * d, y: d < 9.5 ? 1.1 : 0.15, z: cz + Math.sin(a) * d, s: r.range(0.15, 0.4), rx: r() * 6, ry: r() * 6, color: r.pick([0x8a4a1c, 0xb8743a, 0x6a3a14]) }); }
       K.instances(new T.DodecahedronGeometry(1, 0), K.std({ roughness: 0.9 }), crumbs, { colors: true, cast: false });
       AO(cx, cz, 12, 12, 0.45);
-      K.circle(cx, cz, 10.2, 9);
+      K.circle(cx, cz, 10.2, 9, { mat: 'ceramic' });
       // a dessert fork
       const fk = K.mesh(new K.RoundedBoxGeometry(12, 0.25, 1.1, 1, 0.1), chrome, cx - 1, 1.5, cz - 8.2, { ry: 0.1 });
       void fk;
@@ -1230,7 +1230,7 @@ export default {
       });
       K.mesh(new T.PlaneGeometry(14, 20), K.std({ map: tex(pad), roughness: 0.9 }), cx + 6.5, 0.95, cz, { rx: -PI / 2, ry: 0, cast: false }).rotation.z = ang;
       AO(cx, cz, 18, 14, 0.4, -ang);
-      K.box(cx, cz, 16, 12, -ang, 1.2);
+      K.box(cx, cz, 16, 12, -ang, 1.2, { mat: 'soft' });
       pen(cx - 6, cz + 2, -1.3);
     }
 

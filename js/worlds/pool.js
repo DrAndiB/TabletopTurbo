@@ -211,14 +211,14 @@ export default {
       // colliders: cushion faces + jaws (rubber: a bit bouncy)
       const B = { bounce: 0.5 };
       for (const sz of [-1, 1]) for (const sx of [-1, 1]) {
-        K.box(sx * 63.25, sz * 66.5, 56.25, 3, 0, 7, B);
-        K.capsule(sx * 7.0, sz * HZ, sx * 6.3, sz * BZ, 0.5, 7, B);
-        K.capsule(sx * 119.5, sz * HZ, sx * 123.8, sz * BZ, 0.5, 7, B);
+        K.box(sx * 63.25, sz * 66.5, 56.25, 3, 0, 7, { mat: 'rubber', ...B });
+        K.capsule(sx * 7.0, sz * HZ, sx * 6.3, sz * BZ, 0.5, 7, { mat: 'rubber', ...B });
+        K.capsule(sx * 119.5, sz * HZ, sx * 123.8, sz * BZ, 0.5, 7, { mat: 'rubber', ...B });
       }
       for (const sx of [-1, 1]) {
-        K.box(sx * 130, 0, 3, 55.5, 0, 7, B);
-        K.capsule(sx * HX, -55.5, sx * BX, -59.5, 0.5, 7, B);
-        K.capsule(sx * HX, 55.5, sx * BX, 59.5, 0.5, 7, B);
+        K.box(sx * 130, 0, 3, 55.5, 0, 7, { mat: 'rubber', ...B });
+        K.capsule(sx * HX, -55.5, sx * BX, -59.5, 0.5, 7, { mat: 'rubber', ...B });
+        K.capsule(sx * HX, 55.5, sx * BX, 59.5, 0.5, 7, { mat: 'rubber', ...B });
       }
       // shadow line along the base of the cushions
       for (const sz of [-1, 1]) for (const sx of [-1, 1]) AO(sx * 63.25, sz * 63.6, 57, 1.6, 0.42);
@@ -480,7 +480,7 @@ export default {
       const m = K.mesh(ballGeo(n), ballMat, x, BALL_R, z);
       randQuat(m); m.rotation.x = r.range(-0.5, 0.5);
       keep.push(m);
-      K.physics.addDynamic({ x, z, r: BALL_R, m: 1.5, h: BALL_R * 2, mesh: m, friction: 5.5, baseY: BALL_R, respawn: 5 });
+      K.physics.addDynamic({ x, z, r: BALL_R, m: 1.5, h: BALL_R * 2, mesh: m, friction: 5.5, baseY: BALL_R, respawn: 5, mat: 'ball' });
       return m;
     };
 
@@ -513,8 +513,8 @@ export default {
       const m = K.mesh(chalkGeo, chalkMat, x, y + 1.15, z, { ry });
       if (push) {
         keep.push(m);
-        K.physics.addDynamic({ x, z, r: 1.45, m: 0.6, h: 2.3, mesh: m, slide: true, friction: 24, baseY: y + 1.15 });
-      } else if (y === 0) K.box(x, z, 1.15, 1.15, -ry, 2.3);
+        K.physics.addDynamic({ x, z, r: 1.45, m: 0.6, h: 2.3, mesh: m, slide: true, friction: 24, baseY: y + 1.15, mat: 'sugar' });
+      } else if (y === 0) K.box(x, z, 1.15, 1.15, -ry, 2.3, { mat: 'sugar' });
       if (!push) AO(x, z, 2.0, 2.0, 0.42, -ry, y + 0.06);
       return m;
     };
@@ -691,7 +691,7 @@ export default {
       const sR = sAt(-40, -50.3);
       const p = track.place(sR, 0);
       const ang = p.angle, len = 9.7, hgt = 2.35;
-      K.ramp(p.x, p.z, ang, len, 10.2, hgt, 0);
+      K.ramp(p.x, p.z, ang, len, 10.2, hgt, 0).mat = 'paper';
       // beer mat
       const mc = TX.makeCanvas(256, 256); const mg = mc.getContext('2d');
       mg.fillStyle = '#efe4c8'; mg.fillRect(0, 0, 256, 256);
@@ -787,7 +787,7 @@ export default {
         grp.position.set(gp.x - Math.cos(gAng) * 4.8, 4.2, gp.z - Math.sin(gAng) * 4.8);
         K.add(grp, { cast: true });
         keep.push(grp);
-        K.capsule(gp.x - Math.cos(gAng) * 9, gp.z - Math.sin(gAng) * 9, gp.x + Math.cos(gAng) * 0.2, gp.z + Math.sin(gAng) * 0.2, 4.2, 8.4);
+        K.capsule(gp.x - Math.cos(gAng) * 9, gp.z - Math.sin(gAng) * 9, gp.x + Math.cos(gAng) * 0.2, gp.z + Math.sin(gAng) * 0.2, 4.2, 8.4, { mat: 'glass' });
         AO(gp.x - Math.cos(gAng) * 4.6, gp.z - Math.sin(gAng) * 4.6, 6.2, 4.2, 0.5, gAng);
         warnRoad('glass', gp.x, gp.z, 4.5);
       }
@@ -800,7 +800,7 @@ export default {
           const x = sp.x + a, z = sp.z + b;
           const m = K.mesh(iceGeo, iceMat, x, 0.95 + 0.1, z, { ry: r() * 6 });
           m.renderOrder = 2;
-          if (push) { keep.push(m); K.physics.addDynamic({ x, z, r: 1.35, m: 0.4, h: 1.9, mesh: m, slide: true, friction: 16, baseY: 1.05 }); }
+          if (push) { keep.push(m); K.physics.addDynamic({ x, z, r: 1.35, m: 0.4, h: 1.9, mesh: m, slide: true, friction: 16, baseY: 1.05, mat: 'glass' }); }
           else { keep.push(m); AO(x, z, 1.6, 1.6, 0.25); }
         }
         const lc = TX.makeCanvas(128); const lg = lc.getContext('2d');
@@ -942,7 +942,7 @@ export default {
       const scr = K.mesh(new T.PlaneGeometry(13.4, 6.3), K.phys({ map: st, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: 0.7, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.02, color: 0x777777 }), x, 0.82, z, { cast: false });
       scr.rotation.order = 'YXZ'; scr.rotation.y = -ang; scr.rotation.x = -PI / 2;
       keep.push(scr);
-      K.box(x, z, 7.3, 3.55, ang, 0.8);
+      K.box(x, z, 7.3, 3.55, ang, 0.8, { mat: 'plastic' });
       AO(x, z, 8.2, 4.4, 0.45, ang);
       // soft screen glow on the felt
       const gl = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0x4a78d0, transparent: true, opacity: 0.035, alphaMap: TX.blobShadowTexture(), depthWrite: false, blending: T.AdditiveBlending }));
@@ -993,7 +993,7 @@ export default {
       const hg = new T.ExtrudeGeometry(hs, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2, curveSegments: 10 });
       hg.rotateX(-PI / 2); // shape y -> -z
       K.mesh(hg, brass, x, 0.12, z0 - 0.2, { cast: true });
-      K.capsule(x, z0 - 3, x, z1 + 1.3, 0.9, 1.7);
+      K.capsule(x, z0 - 3, x, z1 + 1.3, 0.9, 1.7, { mat: 'metal' });
       for (let i = 0; i < 5; i++) AO(x, z0 + (i + 0.5) * (z1 - z0) / 5, 1.2, (z1 - z0) / 10 + 1, 0.4);
       AO(x, z0 - 1.8, 5, 2.4, 0.4);
       warnRoad('bridge', x, z0, 1); warnRoad('bridge', x, 0, 1); warnRoad('bridge', x, z1, 1);

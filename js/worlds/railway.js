@@ -780,7 +780,7 @@ export default {
       A.trainShadow = TRAIN.lens.map((l) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.4, alphaMap: TX.blobShadowTexture(), depthWrite: false })); m.rotation.x = -PI / 2; m.scale.set(l + 1.5, 4.2, 1); m.renderOrder = 1; K.group.add(m); keep.push(m); return m; });
       // one capsule per vehicle shoves anything caught on the rails
       TRAIN.lens.forEach((len, i) => {
-        K.mover({ type: 'capsule', r: TRAIN.r, h: TRAIN.h }, (t) => {
+        K.mover({ type: 'capsule', r: TRAIN.r, h: TRAIN.h, mat: 'metal' }, (t) => {
           const hs = A.sStop + trainRun(t)[0] - A.off[i];
           const p = rail.at(hs - 1.0), q = rail.at(hs - len + 1.0);
           return { x1: p.x, z1: p.z, x2: q.x, z2: q.z };
@@ -792,8 +792,8 @@ export default {
     {
       const { s0, s1, s2, s3, h } = VIA;
       const pu = track.at((s0 + s1) / 2), pd = track.at((s2 + s3) / 2), pm = track.at((s1 + s2) / 2);
-      K.ramp(pu.x, pu.z, pu.angle, s1 - s0, 16.4, h, 0);
-      K.ramp(pd.x, pd.z, pd.angle + PI, s3 - s2, 16.4, h, 0);
+      K.ramp(pu.x, pu.z, pu.angle, s1 - s0, 16.4, h, 0).mat = 'stone';
+      K.ramp(pd.x, pd.z, pd.angle + PI, s3 - s2, 16.4, h, 0).mat = 'stone';
       K.platform(pm.x, pm.z, (s2 - s1) / 2 + 0.6, 8.2, pm.angle, h);
       // parapet / retaining walls (stone) and their colliders
       for (const side of [-1, 1]) {
@@ -812,7 +812,7 @@ export default {
         g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
         g.setIndex(idx); g.computeVertexNormals();
         const m = new T.Mesh(g, K.std({ map: stoneMapL, vertexColors: true, roughness: 0.88, side: T.DoubleSide })); m.castShadow = true; m.receiveShadow = true; keep.push(m); K.group.add(m);
-        for (let s = s0 - 1; s < s3 + 1; s += 3) { const a = track.place(s, side * 8.05), b = track.place(Math.min(s + 3, s3 + 1), side * 8.05); K.capsule(a.x, a.z, b.x, b.z, 0.5, h + 1.6); }
+        for (let s = s0 - 1; s < s3 + 1; s += 3) { const a = track.place(s, side * 8.05), b = track.place(Math.min(s + 3, s3 + 1), side * 8.05); K.capsule(a.x, a.z, b.x, b.z, 0.5, h + 1.6, { mat: 'stone' }); }
       }
       // arches: an extruded stone wall with three arched openings, spanning the gorge under the deck
       const span = s2 - s1 + 7, half = span / 2, nA = 3, pier = 2.6;
@@ -875,7 +875,7 @@ export default {
         for (const e of [-1, 1]) {
           const [wx, wz] = local(p.x, p.z, p.angle, out * 3.2, e * 15.0);
           K.mesh(new T.BoxGeometry(7, 9, 1.6), stonePlain, wx, 3.6, wz, { ry: -p.angle + e * out * 0.35 });
-          K.box(wx, wz, 3.5, 1.0, p.angle - e * out * 0.35, 12);
+          K.box(wx, wz, 3.5, 1.0, p.angle - e * out * 0.35, 12, { mat: 'stone' });
         }
         return pq;
       };
@@ -896,7 +896,7 @@ export default {
         g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
         g.setIndex(idx); g.computeVertexNormals();
         const m = new T.Mesh(g, K.std({ map: stoneMap, color: 0x8a8478, roughness: 0.9, side: T.DoubleSide })); m.receiveShadow = true; keep.push(m); K.group.add(m);
-        for (let s = TUN.s0 - 2; s < TUN.s1 + 2; s += 2.5) { const a = track.place(s, side * 8.8), b = track.place(s + 2.5, side * 8.8); K.capsule(a.x, a.z, b.x, b.z, 0.6, 14); }
+        for (let s = TUN.s0 - 2; s < TUN.s1 + 2; s += 2.5) { const a = track.place(s, side * 8.8), b = track.place(s + 2.5, side * 8.8); K.capsule(a.x, a.z, b.x, b.z, 0.6, 14, { mat: 'stone' }); }
         for (let s = TUN.s0 + 5; s < TUN.s1 - 3; s += 8) { const p = track.place(s, side * 8.15); lamps.push({ x: p.x, y: 5.2, z: p.z, ry: -p.angle }); }
       }
       K.instances(new T.BoxGeometry(0.9, 0.35, 0.25), lampMat, lamps, { cast: false });
@@ -912,7 +912,7 @@ export default {
           for (let o = p.w / 2 + 0.8; o < p.w / 2 + 17; o += 0.8) {
             const x = p.x + p.nx * o * side, z = p.z + p.nz * o * side;
             const hh = gy(x, z);
-            if (hh > 2.2 && (rockAt(x, z) > 0.3 || hh > 3.5)) { K.circle(x + p.nx * side * 0.9, z + p.nz * side * 0.9, 1.5, Math.max(4, hh)); break; }
+            if (hh > 2.2 && (rockAt(x, z) > 0.3 || hh > 3.5)) { K.circle(x + p.nx * side * 0.9, z + p.nz * side * 0.9, 1.5, Math.max(4, hh), { mat: 'stone' }); break; }
             if (hh < -0.7 && roadD(x, z) > 1) { break; }
           }
         }
@@ -1271,7 +1271,7 @@ export default {
         prop(new T.BoxGeometry(0.1, 1.3, 2.6).translate(6.02, 2.6, 0), 0x18222c, bo, vcSatin);
         prop(new T.BoxGeometry(11, 0.3, 2.6).translate(0, 3.8, 0), 0xd8d4c8, bo, vcSatin);
         for (const wx of [-3.8, 3.8]) for (const e of [-1, 1]) prop(new T.CylinderGeometry(0.62, 0.62, 0.4, 14).rotateX(PI / 2).translate(wx, 0.62, e * 1.35), 0x161616, bo, vcSatin);
-        AO(bo.x, bo.z, 6.8, 2.2, 0.5); K.box(bo.x, bo.z, 6, 1.6, 0, 4);
+        AO(bo.x, bo.z, 6.8, 2.2, 0.5); K.box(bo.x, bo.z, 6, 1.6, 0, 4, { mat: 'metal' });
         for (const [tx, tz] of [[-70, 70], [-62, 70], [-30, 70.2], [-14.5, 56]]) {
           prop(new T.CylinderGeometry(0.75, 0.6, 0.9, 12).translate(0, 0.45, 0), 0x9a6a44, { x: tx, z: tz });
           for (let k = 0; k < 7; k++) prop(new T.IcosahedronGeometry(0.3, 0), r.pick([0xd8242a, 0xf05a8a, 0xf2f0ea, 0x4a8a3a]), { x: tx + r.range(-0.45, 0.45), y: 1.0 + r() * 0.3, z: tz + r.range(-0.45, 0.45) });
@@ -1342,7 +1342,7 @@ export default {
         const p = track.place(s, off);
         const m = K.mesh(baleGeo, baleMat, p.x, 1.35, p.z, { ry: r() * TAU });
         keep.push(m);
-        K.physics.addDynamic({ x: p.x, z: p.z, r: 1.35, m: 0.9, h: 2.7, mesh: m, slide: true, friction: 14, baseY: 1.35 });
+        K.physics.addDynamic({ x: p.x, z: p.z, r: 1.35, m: 0.9, h: 2.7, mesh: m, slide: true, friction: 14, baseY: 1.35, mat: 'soft' });
       }
       // tractor parked at the farmyard
       {
@@ -1356,7 +1356,7 @@ export default {
         add(new T.CylinderGeometry(0.1, 0.1, 1.2, 6), 0x222222, { x: 1.4, y: 2.4 });
         const tg = merge(P);
         const tm = new T.Mesh(tg, vcSatin); tm.position.set(90, 0, 8); tm.rotation.y = 0.9; tm.castShadow = true; tm.receiveShadow = true; K.group.add(tm);
-        AO(90, 8, 2.6, 1.6, 0.4, -0.9); K.circle(90, 8, 2, 3.4); block(90, 8, 2.5, 2.5);
+        AO(90, 8, 2.6, 1.6, 0.4, -0.9); K.circle(90, 8, 2, 3.4, { mat: 'metal' }); block(90, 8, 2.5, 2.5);
       }
       // muck heap
       K.spill(104, 12, 2.4, K.std({ color: 0x3a2a1a, roughness: 1 }), { y: 0.5, thick: 0.6, lump: 0.5 });
@@ -1434,7 +1434,7 @@ export default {
         prop(new T.BoxGeometry(1.2, 1.2, 1.8).translate(-0.9, 2.65, 0), 0x1a2028, ro, vcSatin);
         prop(new T.BoxGeometry(1.5, 0.12, 2.1).translate(-0.9, 3.3, 0), 0xf2b21a, ro, vcSatin);
         for (const e of [-1, 1]) prop(new T.CylinderGeometry(0.8, 0.8, 0.5, 14).rotateX(PI / 2).translate(-1.4, 0.8, e * 0.85), 0x1a1a1a, ro, vcSatin);
-        AO(rp.x, rp.z, 2.6, 1.8, 0.4, rp.angle); K.circle(rp.x, rp.z, 1.8, 3.4);
+        AO(rp.x, rp.z, 2.6, 1.8, 0.4, rp.angle); K.circle(rp.x, rp.z, 1.8, 3.4, { mat: 'metal' });
         const hp = track.place(gs0 - 2, -12.5);
         K.spill(hp.x, hp.z, 2.6, K.std({ map: gt.map, normalMap: gt.normalMap, roughness: 0.95 }), { y: 0.9, thick: 0.9, lump: 0.4 });
       }
@@ -1484,7 +1484,7 @@ export default {
           rails.push({ x: (p.x + q.x) / 2, y: 0.85, z: (p.z + q.z) / 2, ry: -Math.atan2(q.z - p.z, q.x - p.x), sx: Math.hypot(q.x - p.x, q.z - p.z) + 0.05, sy: 1, sz: 1 });
           if (Math.round(s) % 4 === 0) gposts.push({ x: p.x + p.nx * side * 0.15, y: 0, z: p.z + p.nz * side * 0.15 });
         }
-        for (let s = a; s < b; s += 3) { const p = track.place(s, side * 8.4), q = track.place(Math.min(b, s + 3), side * 8.4); K.capsule(p.x, p.z, q.x, q.z, 0.35, 1.3); }
+        for (let s = a; s < b; s += 3) { const p = track.place(s, side * 8.4), q = track.place(Math.min(b, s + 3), side * 8.4); K.capsule(p.x, p.z, q.x, q.z, 0.35, 1.3, { mat: 'metal' }); }
       }
       K.instances(new T.BoxGeometry(1, 0.42, 0.12), grMat, rails);
       const gpg = new T.BoxGeometry(0.16, 1.0, 0.16); gpg.translate(0, 0.5, 0);
@@ -1890,7 +1890,7 @@ export default {
       pnl.position.set(cx, 0, cz); pnl.rotation.y = 0.05;
       K.add(pnl);
       AO(cx - 4, cz, 22, 8, 0.45, 0.05);
-      K.box(cx - 4, cz, 18, 6, -0.05, 6);
+      K.box(cx - 4, cz, 18, 6, -0.05, 6, { mat: 'metal' });
       block(cx - 4, cz, 19, 7);
       // coffee mug on the board's south-west corner
       const mx = -150, mz = 86;
@@ -1901,14 +1901,14 @@ export default {
       K.mesh(new T.CylinderGeometry(4.62, 4.62, 4, 48, 1, true), K.ceramic(0xffffff, { map: mugTex }), mx, 5, mz, { ry: 0.6 });
       K.mesh(new T.TorusGeometry(2.4, 0.6, 12, 24, PI * 1.25), K.ceramic(0xc8442a), mx + 4.8, 5, mz, { rz: -PI * 0.62 });
       K.mesh(new T.CircleGeometry(4.15, 40), K.liquid(0x2a160a), mx, 8.2, mz, { rx: -PI / 2 });
-      AO(mx, mz, 5.6, 5.6, 0.5); K.circle(mx, mz, 4.6, 10); block(mx, mz, 6, 6);
+      AO(mx, mz, 5.6, 5.6, 0.5); K.circle(mx, mz, 4.6, 10, { mat: 'ceramic' }); block(mx, mz, 6, 6);
       // loco box (made-up brand) and tweezers
       const lb = TX.labelTexture(512, 128, (g2) => { g2.fillStyle = '#f2ead6'; g2.fillRect(0, 0, 512, 128); g2.fillStyle = '#1e3a6a'; g2.fillRect(0, 0, 150, 128); g2.fillStyle = '#f2ead6'; g2.font = '700 64px Rubik, Arial'; g2.fillText('H0', 30, 86); g2.fillStyle = '#1e3a6a'; g2.font = '700 34px Georgia, serif'; g2.fillText('Tenderlok BR 89', 170, 60); g2.font = '22px Rubik, Arial'; g2.fillText('Art.-Nr. 4410 · Spur H0 · 1:87', 170, 98); });
       const lbm = K.std({ map: lb, roughness: 0.7 }), lbs = K.std({ color: 0xe8dcc0, roughness: 0.8 });
       K.mesh(new T.BoxGeometry(20, 4.4, 5.4), lbs, -130, 2.2, 92, { ry: -0.12 });
       const lid = K.mesh(new T.PlaneGeometry(19.6, 5.0), lbm, -130, 4.42, 92, { cast: false });
       lid.rotation.order = 'YXZ'; lid.rotation.y = -0.12; lid.rotation.x = -PI / 2;
-      AO(-130, 92, 11, 3.5, 0.45, -0.12); K.box(-130, 92, 10, 2.8, 0.12, 4.5); block(-130, 92, 11, 3.5, 0.12);
+      AO(-130, 92, 11, 3.5, 0.45, -0.12); K.box(-130, 92, 10, 2.8, 0.12, 4.5, { mat: 'paper' }); block(-130, 92, 11, 3.5, 0.12);
       for (const e of [-1, 1]) prop(new T.BoxGeometry(11, 0.18, 0.4), 0xd0d4d8, { x: -145, y: 0.4, z: 76 + e * 0.35, ry: 0.5 + e * 0.04 }, vcMetal);
     }
 

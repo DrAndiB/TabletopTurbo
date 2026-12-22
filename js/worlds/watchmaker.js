@@ -710,7 +710,7 @@ export default {
       const shoe = new T.Mesh(new K.RoundedBoxGeometry(GATE.hw * 2 + 0.8, 0.6, GATE.hd * 2 + 0.8, 2, 0.2), steel); shoe.position.y = 0.3; stone.add(shoe);
       yaw.add(stone); keep.push(yaw);
       A.gate = { yaw, stone, rubyMat, lampL, lampR, x: p.x, z: p.z };
-      K.mover({ type: 'box', hw: GATE.hw, hd: GATE.hd, h: H + GATE.h }, (t) => { const l = palletLat(t); return { x: p.x + p.nx * l, z: p.z + p.nz * l, angle: p.angle }; });
+      K.mover({ type: 'box', hw: GATE.hw, hd: GATE.hd, h: H + GATE.h, mat: 'glass' }, (t) => { const l = palletLat(t); return { x: p.x + p.nx * l, z: p.z + p.nz * l, angle: p.angle }; });
       // the anchor (pallet fork) beside the road, rocking on the beat, between the escape wheel and the balance
       const an = new T.Shape();
       an.moveTo(-1, 0); an.lineTo(-1.1, -9); an.lineTo(-2.6, -10.5); an.lineTo(-7.5, -6.5); an.lineTo(-8.6, -7.6); an.lineTo(-3, -12.6); an.lineTo(0, -12.6);
@@ -1013,7 +1013,7 @@ export default {
       K.mesh(K.lathe([[0.001, 0], [7.4, 0], [7.8, 0.6], [7.4, 2.2], [6.2, 2.6], [0.001, 2.6]], 40), gilt, x, 0, z);
       for (let i = 0; i < 3; i++) { const a = i * TAU / 3, px = x + Math.cos(a) * 3.6, pz = z + Math.sin(a) * 3.6; K.mesh(K.lathe([[0.001, 0], [2.1, 0], [2.2, 1.2], [1.8, 1.25], [0.001, 0.6]], 24), steel, px, 2.6, pz); K.mesh(new T.CircleGeometry(1.75, 20), K.liquid(0xd59a2a, { roughness: 0.05 }), px, 3.45, pz, { rx: -PI / 2 }); }
       K.mesh(new T.SphereGeometry(7, 32, 16, 0, TAU, 0, PI / 2), K.glass(0xffffff, 0.16), x + 9, 0, z + 6, { cast: false, rz: 1.75 });
-      K.circle(x, z, 7.8, 4);
+      K.circle(x, z, 7.8, 4, { mat: 'glass' });
       AO(x, z, 9, 9, 0.5);
       // the oiler lying beside it
       const ol = new T.Group();
@@ -1045,7 +1045,7 @@ export default {
       K.mesh(lp, black, x, 0, z);
       K.mesh(new T.CircleGeometry(5.6, 40), K.glass(0xcfe6ff, 0.35), x, 0.7, z, { rx: -PI / 2, cast: false });
       K.mesh(new T.TorusGeometry(4.4, 0.35, 8, 40), gilt, x, 11.2, z, { rx: PI / 2 });
-      K.circle(x, z, 6.6, 11);
+      K.circle(x, z, 6.6, 11, { mat: 'plastic' });
       AO(x, z, 7.5, 7.5, 0.55);
       warnRoad('loupe', x, z, 7);
     }
@@ -1077,7 +1077,7 @@ export default {
       }
       K.instances(screwHeadGeo, MET(0xffffff, 0.25), tiny, { colors: true, cast: false });
       for (let k = 0; k < 8; k++) jewels.push({ x: x + w / 3 + r.range(-3, 3), y: 1.25, z: z - d / 4 + r.range(-2, 2), s: 0.5 });
-      K.box(x, z, w / 2, d / 2, 0, 2.4);
+      K.box(x, z, w / 2, d / 2, 0, 2.4, { mat: 'wood' });
       AO(x, z, w / 2 + 2, d / 2 + 2, 0.5);
       warnRoad('tray', x, z, d / 2);
     }
@@ -1138,7 +1138,7 @@ export default {
       const bri = new T.Mesh(new T.CylinderGeometry(1.6, 2.2, 7, 16), K.std({ color: 0xe8dcc0, roughness: 0.95 })); bri.rotation.z = PI / 2; bri.position.x = 18; g.add(bri);
       g.position.set(18, 1.5, 88); g.rotation.y = 0.18;
       K.add(g);
-      K.capsule(6, 90.2, 40, 84, 2, 3);
+      K.capsule(6, 90.2, 40, 84, 2, 3, { mat: 'wood' });
       AO(22, 87.5, 17, 2.6, 0.4, -0.18);
     }
     // a blob of cleaning putty and a rubber dust blower at the north-east
@@ -1149,7 +1149,7 @@ export default {
       const bulb = new T.Mesh(new T.SphereGeometry(6, 28, 18), K.phys({ color: 0xc8302a, roughness: 0.45, clearcoat: 0.3 })); bulb.scale.set(1.25, 1, 1); bl.add(bulb);
       const noz = new T.Mesh(new T.CylinderGeometry(0.8, 2.2, 8, 16), black); noz.rotation.z = PI / 2; noz.position.x = 10; bl.add(noz);
       bl.position.set(40, 6, -94); bl.rotation.y = 0.3; K.add(bl);
-      K.circle(40, -94, 7.5, 12);
+      K.circle(40, -94, 7.5, 12, { mat: 'rubber' });
       AO(41, -94, 9, 7, 0.5);
     }
     // the magnifier lamp at the north edge: clamp, arm, ring head with its lens

@@ -104,14 +104,14 @@ export default {
     // ---------------- the dirt hump on the south straight ----------------
     {
       const s = 118, len = 6, h = 1.15, p = track.at(s);
-      K.ramp(p.x, p.z, p.angle, len, W + 1, h, 0);
+      K.ramp(p.x, p.z, p.angle, len, W + 1, h, 0).mat = 'soft';
       const m = K.mesh(wedge(len, h, 2.2, W + 1.5), K.std({ color: 0x8f673a, roughness: 1 }), p.x, 0.02, p.z);
       m.rotation.y = -p.angle;
       // two half-buried logs hold the hump's lip
       for (const side of [-1, 1]) {
         const q = track.place(s + len / 2 + 0.6, side * (W / 2 + 2.2));
         K.mesh(G.cyl(1.25, 1.5, 2.6, 10), K.std({ color: 0x6d4a2b, roughness: 0.95 }), q.x, 1.3, q.z);
-        K.circle(q.x, q.z, 1.6, 2.4); K.contact(q.x, q.z, 3, 2, 0.35);
+        K.circle(q.x, q.z, 1.6, 2.4, { mat: 'wood' }); K.contact(q.x, q.z, 3, 2, 0.35);
       }
     }
 
@@ -146,7 +146,7 @@ export default {
       g.setAttribute('color', new T.BufferAttribute(cols, 3));
       K.mesh(g, K.std({ vertexColors: true, roughness: 0.95, flatShading: true }), x, 0, z);
       K.mesh(new T.CircleGeometry(4.3, 20), K.std({ color: 0xff7a22, emissive: 0xff4a10, emissiveIntensity: 1.2, roughness: 0.4 }), x, 24.2, z, { rx: -PI / 2, cast: false });
-      K.circle(x, z, 24, 30); K.contact(x, z, 29, 29, 0.4);
+      K.circle(x, z, 24, 30, { mat: 'paper' }); K.contact(x, z, 29, 29, 0.4);
       // cotton-wool smoke
       const puffs = [];
       for (let i = 0; i < 7; i++) puffs.push({ x: x + r.range(-2, 2) - i * 0.9, y: 27 + i * 2.6, z: z + r.range(-2, 2), s: 2.4 + i * 0.55 });
@@ -343,7 +343,7 @@ export default {
         const x = r.range(-140, 140), z = r.range(-98, 98);
         if (!K.offRoad(x, z, 7) || !K.offRoad(x, z - 4, 3) || big.some((b) => Math.hypot(b.x - x, b.z - z) < 30)) continue;
         const sz = r.range(2.6, 4.2); big.push({ x, y: sz * 0.45, z, ry: r() * 6, rx: r() * 0.5, s: sz, sy: sz * 0.7, color: r.pick(stoneCols) });
-        K.circle(x, z, sz * 0.9, sz * 1.4); K.contact(x, z, sz * 1.4, sz * 1.4, 0.4); i++;
+        K.circle(x, z, sz * 0.9, sz * 1.4, { mat: 'stone' }); K.contact(x, z, sz * 1.4, sz * 1.4, 0.4); i++;
       }
       K.instances(G.ico(1), stone, big, { colors: true });
       // three-toed footprints wandering across the mat
@@ -368,7 +368,7 @@ export default {
     {
       const cr = [];
       const spots = [[-56, 58, 0.3], [-48, 62, -0.5], [20, -50, 1.1], [128, 84, 0.2], [-140, -92, 0.9], [70, 8, -0.3]];
-      spots.forEach(([x, z, a], i) => { if (K.offRoad(x, z, 6)) { cr.push({ x, y: 0.55, z, ry: a, rz: PI / 2, color: [0xe8443a, 0x2f6fe0, 0xf5d331, 0x9a5cc7, 0xf59a23, 0x6fc04b][i] }); K.capsule(x - Math.cos(a) * 4, z + Math.sin(a) * 4, x + Math.cos(a) * 4, z - Math.sin(a) * 4, 0.6, 1.2); } });
+      spots.forEach(([x, z, a], i) => { if (K.offRoad(x, z, 6)) { cr.push({ x, y: 0.55, z, ry: a, rz: PI / 2, color: [0xe8443a, 0x2f6fe0, 0xf5d331, 0x9a5cc7, 0xf59a23, 0x6fc04b][i] }); K.capsule(x - Math.cos(a) * 4, z + Math.sin(a) * 4, x + Math.cos(a) * 4, z - Math.sin(a) * 4, 0.6, 1.2, { mat: 'wood' }); } });
       K.instances(G.cyl(0.55, 0.55, 9, 10), K.plastic(0xffffff, 0.5), cr, { colors: true });
     }
     // ================= detail pass: start line, more dinosaurs, small life, things left on the table =================
@@ -410,7 +410,7 @@ export default {
       const logs = [];
       for (const [x, z, a] of [[-14, -44, 0.4], [72, -8, 1.2], [18, 62, -0.3], [-58, 16, 0.9], [112, 84, 0.1], [-112, -88, -0.4], [50, -98, 0.2], [-140, 60, 1.4]]) {
         if (!K.offRoad(x, z, 7)) continue;
-        logs.push({ x, y: 0, z, ry: -a }); K.capsule(x - Math.cos(a) * 3.6, z - Math.sin(a) * 3.6, x + Math.cos(a) * 3.6, z + Math.sin(a) * 3.6, 1.2, 2.4); K.contact(x, z, 6, 2.2, 0.4, a);
+        logs.push({ x, y: 0, z, ry: -a }); K.capsule(x - Math.cos(a) * 3.6, z - Math.sin(a) * 3.6, x + Math.cos(a) * 3.6, z + Math.sin(a) * 3.6, 1.2, 2.4, { mat: 'wood' }); K.contact(x, z, 6, 2.2, 0.4, a);
       }
       K.instances(log, matte, logs);
       const shroom = geoOf([P(G.cyl(0.22, 0.3, 0.9, 6), 0xf3ecd9, 0, 0.45, 0), P(G.sph(0.7, 8), 0xd8423a, 0, 0.95, 0, { sy: 0.6 }), P(G.sph(0.14, 4), 0xffffff, 0.3, 1.28, 0.2), P(G.sph(0.14, 4), 0xffffff, -0.25, 1.3, -0.2)]);
@@ -439,7 +439,7 @@ export default {
         g.fillStyle = '#d8423a'; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(w * (0.3 + i * 0.07), h * 0.52); g.lineTo(w * (0.335 + i * 0.07), h * 0.44); g.lineTo(w * (0.37 + i * 0.07), h * 0.52); g.fill(); }
         g.fillStyle = '#111'; g.beginPath(); g.arc(w * 0.8, h * 0.46, w * 0.012, 0, 7); g.fill();
       }, { thick: 2.6, ang: 0.12, edge: 0xf3ecd9 });
-      void book; K.box(-168, -44, 14, 18, 0.12, 2.6); K.contact(-168, -44, 16, 20, 0.35, 0.12);
+      void book; K.box(-168, -44, 14, 18, 0.12, 2.6, { mat: 'paper' }); K.contact(-168, -44, 16, 20, 0.35, 0.12);
       // a tub of spare dinosaurs, a cup of juice with a straw
       toy([P(G.cyl(13, 11, 15, 22), 0xf5c531, 0, 7.5, 0), P(G.cyl(13.6, 13.6, 1.2, 22), 0xf59a23, 0, 15, 0), P(G.cyl(12, 12, 0.3, 22), 0x3a3a3a, 0, 14.8, 0),
         P(G.cone(1.6, 9, 8), 0x6f9a3a, -4, 17, 2, { rz: 0.5 }), P(G.sph(2.6, 10), 0xd98a2b, 3, 16, -3, { sy: 0.8 }), P(G.cone(1.2, 6, 6), 0x4f8fb0, 5, 18, 4, { rz: -0.6 }), P(G.rbox(4, 2.4, 2.4, 0.7), 0xc9573a, -5, 16.4, -5, { ry: 0.6 })], paint, 169, 0, -52);
@@ -448,9 +448,9 @@ export default {
       K.circle(169, 46, 7.8, 20); K.contact(169, 46, 10, 10, 0.4);
       // crayons and their box, a drawing, a ruler, a magnifying glass
       TM.flat(-168, 44, 20, 28, (g, w, h) => { g.fillStyle = '#f5c531'; g.fillRect(0, 0, w, h); g.fillStyle = '#2f8a4a'; g.fillRect(0, 0, w, h * 0.24); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `${Math.round(h * 0.11)}px "Lilita One", sans-serif`; g.fillText('CRAYONS', w / 2, h * 0.16); const cs = ['#e8443a', '#f59a23', '#f5d331', '#6fc04b', '#2f6fe0', '#9a5cc7']; cs.forEach((c, i) => { g.fillStyle = c; g.fillRect(w * (0.08 + i * 0.145), h * 0.34, w * 0.11, h * 0.58); }); }, { thick: 3, ang: -0.2, edge: 0xf5c531 });
-      K.box(-168, 44, 10, 14, -0.2, 3);
+      K.box(-168, 44, 10, 14, -0.2, 3, { mat: 'paper' });
       const cr = [];
-      for (const [x, z, a, c] of [[-166, 76, 0.5, 0xe8443a], [-172, 84, -0.3, 0x2f6fe0], [-160, 10, 1.3, 0x6fc04b], [-174, -96, 0.2, 0xf59a23], [150, 122, 0.1, 0x9a5cc7], [-60, 122, 0.3, 0xf5d331], [172, 100, 1.1, 0xe8443a]]) { cr.push({ x, y: 0.6, z, ry: -a, rz: PI / 2, color: c }); K.capsule(x - Math.cos(a) * 4.5, z - Math.sin(a) * 4.5, x + Math.cos(a) * 4.5, z + Math.sin(a) * 4.5, 0.6, 1.3); }
+      for (const [x, z, a, c] of [[-166, 76, 0.5, 0xe8443a], [-172, 84, -0.3, 0x2f6fe0], [-160, 10, 1.3, 0x6fc04b], [-174, -96, 0.2, 0xf59a23], [150, 122, 0.1, 0x9a5cc7], [-60, 122, 0.3, 0xf5d331], [172, 100, 1.1, 0xe8443a]]) { cr.push({ x, y: 0.6, z, ry: -a, rz: PI / 2, color: c }); K.capsule(x - Math.cos(a) * 4.5, z - Math.sin(a) * 4.5, x + Math.cos(a) * 4.5, z + Math.sin(a) * 4.5, 0.6, 1.3, { mat: 'wood' }); }
       K.instances(G.cyl(0.6, 0.6, 10, 10), K.plastic(0xffffff, 0.5), cr, { colors: true });
       TM.flat(-40, -121, 44, 26, (g, w, h) => {
         g.fillStyle = '#fbf8ef'; g.fillRect(0, 0, w, h); g.lineCap = 'round'; g.lineWidth = w * 0.012;
@@ -463,7 +463,7 @@ export default {
       TM.flat(40, 123, 86, 6, (g, w, h) => { g.fillStyle = '#e8c88a'; g.fillRect(0, 0, w, h); g.fillStyle = '#5e3c22'; for (let i = 0; i <= 43; i++) g.fillRect(w * (0.01 + i * 0.0228), 0, Math.max(1, w * 0.002), h * (i % 5 ? 0.3 : 0.55)); }, { thick: 0.5, px: 512, edge: 0xe8c88a });
       toy([P(G.tor(8, 1, PI * 2, 28), 0x3a3a3a, 0, 1, 0, { rx: PI / 2 }), P(G.cyl(1.1, 1.3, 14, 10), 0xd8423a, 13.5, 1.2, 9.5, { rz: PI / 2, ry: -0.62 })], paint, 60, 0, -121);
       K.mesh(new T.CircleGeometry(7.4, 28), K.phys({ color: 0xcfeeff, roughness: 0.05, transparent: true, opacity: 0.35, clearcoat: 1 }), 60, 1.2, -121, { rx: -PI / 2, cast: false });
-      K.circle(60, -121, 8.6, 2);
+      K.circle(60, -121, 8.6, 2, { mat: 'glass' });
     }
 
   },

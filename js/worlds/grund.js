@@ -679,7 +679,7 @@ export default {
       });
       const bq = track.place(S.start, -(W / 2 + 2.6));
       const fb = frame(bq.x, 0, bq.z, -p.angle);
-      for (const e of [-1, 1]) { fb(new T.CylinderGeometry(0.14, 0.16, 7.4, 8), 0xe8e4dc, { x: e * 5.2, y: 3.7 }, vcSatin); K.circle(bq.x + e * 5.2 * Math.cos(p.angle), bq.z + e * 5.2 * Math.sin(p.angle), 0.35, 8); }
+      for (const e of [-1, 1]) { fb(new T.CylinderGeometry(0.14, 0.16, 7.4, 8), 0xe8e4dc, { x: e * 5.2, y: 3.7 }, vcSatin); K.circle(bq.x + e * 5.2 * Math.cos(p.angle), bq.z + e * 5.2 * Math.sin(p.angle), 0.35, 8, { mat: 'wood' }); }
       K.mesh(new T.PlaneGeometry(10.2, 1.9), K.std({ map: bn, roughness: 0.8, side: T.DoubleSide }), bq.x, 6.3, bq.z, { ry: -p.angle, cast: true });
       block(bq.x, bq.z, 6, 1.2, p.angle);
     }
@@ -797,7 +797,7 @@ export default {
         const q = track.place(sf + k, side * (W / 2 + 1.1));
         prop(new T.CylinderGeometry(0.32, 0.36, 2.6, 8), 0xf2efe8, { x: q.x, y: 0.6, z: q.z }, vcSatin);
         prop(new T.CylinderGeometry(0.34, 0.34, 0.5, 8), 0xc8241e, { x: q.x, y: 1.3, z: q.z }, vcSatin);
-        K.circle(q.x, q.z, 0.55, 3);
+        K.circle(q.x, q.z, 0.55, 3, { mat: 'wood' });
       }
       A.ford = { s: sf };
     }
@@ -1168,7 +1168,7 @@ export default {
       A.rtShadow = RTRAIN.lens.map((l) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.4, alphaMap: TX.blobShadowTexture(), depthWrite: false })); m.rotation.x = -PI / 2; m.scale.set(l + 1.2, 3.4, 1); m.renderOrder = 1; K.group.add(m); keep.push(m); return m; });
       // one capsule per vehicle shoves cars it bumps (the hidden part of its loop is behind the houses)
       RTRAIN.lens.forEach((len, i) => {
-        K.mover({ type: 'capsule', r: RTRAIN.r, h: RTRAIN.h }, (t) => {
+        K.mover({ type: 'capsule', r: RTRAIN.r, h: RTRAIN.h, mat: 'metal' }, (t) => {
           const hs = roadTrainHead(t) - A.rt.off[i];
           const p = rt.at(hs - 0.9), q = rt.at(hs - len + 0.9);
           return { x1: p.x, z1: p.z, x2: q.x, z2: q.z };
@@ -1285,7 +1285,7 @@ export default {
       }
       if (chimney) f(new T.BoxGeometry(0.9, 2.4, 0.9), r() < 0.5 ? 0xc8beb0 : 0x9a5a48, { x: r.range(-hl * 0.6, hl * 0.6), y: wall + rise * 0.7 + 0.7, z: -hd * 0.3 });
       if (door && kind !== 'abbey') f(new T.BoxGeometry(1.3, 2.3, 0.2), r.pick([0x5a3420, 0x3a5a4a, 0x7a2a1e, 0x2e3e5a]), { x: r.range(-hl * 0.5, hl * 0.5), y: 1.0, z: hd + 0.05 });
-      if (coll) K.box(x, z, hl + 0.1, hd + 0.1, -ry, base + wall + 2);
+      if (coll) K.box(x, z, hl + 0.1, hd + 0.1, -ry, base + wall + 2, { mat: 'wood' });
       block(x, z, hl + over, hd + over, -ry, 1.0);
       AO(x, z, hl + 1.8, hd + 1.8, 0.45, -ry, base);
     };
@@ -1376,7 +1376,7 @@ export default {
       const ca = g.attributes.color, hc = new T.Color(0x3f6a2a);
       for (let i = 0; i < ca.count; i++) ca.setXYZ(i, ca.getX(i) * hc.r, ca.getY(i) * hc.g, ca.getZ(i) * hc.b);
       bake(g, vc, fr[0].x, fr[0].z);
-      for (let i = 0; i < fr.length - 3; i += 3) { const a = fr[i], b = fr[Math.min(fr.length - 1, i + 3)]; K.capsule(a.x + a.nx * 0.45, a.z + a.nz * 0.45, b.x + b.nx * 0.45, b.z + b.nz * 0.45, 0.55, 2.6); }
+      for (let i = 0; i < fr.length - 3; i += 3) { const a = fr[i], b = fr[Math.min(fr.length - 1, i + 3)]; K.capsule(a.x + a.nx * 0.45, a.z + a.nz * 0.45, b.x + b.nx * 0.45, b.z + b.nz * 0.45, 0.55, 2.6, { mat: 'soft' }); }
       for (const f of fr) if (r() < 0.25) block(f.x + f.nx * 0.45, f.z + f.nz * 0.45, 0.8, 0.8);
     };
     hedge(S.br3 + 11.5, L + S.start - 18, -1, 3.0); // inside the west loop, from the bridge to the first house
@@ -1494,8 +1494,8 @@ export default {
         for (let k = -3; k <= 3; k += 2) prop(new T.BoxGeometry(1.0, 0.9, 7.2), 0xf0e6d2, { x: gx + k * 1.15, y: 7.2, z: gz }, stoneMat); // crenellations
         prop(new T.BoxGeometry(5.6, 6, 0.1), 0x0e0c0a, { x: gx, y: 2.5, z: gz - 2.9 }, vc, false);
         prop(new T.PlaneGeometry(3.6, 0.9), 0xffffff, { x: gx, y: 6.0, z: gz + 3.53 }, gateSign, false);
-        for (const e of [-1, 1]) K.box(gx + e * 3.45, gz, 0.95, 3.5, 0, 9);
-        K.box(gx, gz - 2.4, 2.6, 0.7, 0, 7); // the dark depot doors (cars stop there; the train is kinematic)
+        for (const e of [-1, 1]) K.box(gx + e * 3.45, gz, 0.95, 3.5, 0, 9, { mat: 'wood' });
+        K.box(gx, gz - 2.4, 2.6, 0.7, 0, 7, { mat: 'wood' }); // the dark depot doors (cars stop there; the train is kinematic)
         block(gx, gz, 4.6, 3.8, 0, 0.5);
       }
     }
@@ -1544,7 +1544,7 @@ export default {
         const m = new T.Mesh(g, pathMat); m.receiveShadow = true; keep.push(m); K.group.add(m);
         sg.forEach((f, i) => {
           if (i % 2 === 0) block(f.x, f.z, 1.4, 1.4);
-          if (i % 14 === 7) { const bx = f.x - f.nx * 1.9, bz = f.z - f.nz * 1.9; benches.push({ x: bx, y: 0, z: bz, ry: Math.atan2(-f.nx, -f.nz) }); K.circle(bx, bz, 0.9, 2); block(bx, bz, 1.6, 1.2); }
+          if (i % 14 === 7) { const bx = f.x - f.nx * 1.9, bz = f.z - f.nz * 1.9; benches.push({ x: bx, y: 0, z: bz, ry: Math.atan2(-f.nx, -f.nz) }); K.circle(bx, bz, 0.9, 2, { mat: 'wood' }); block(bx, bz, 1.6, 1.2); }
           if (i % 9 === 4 && r() < 0.7) strollers.push([f.x + f.nx * r.range(-0.6, 0.6), f.z + f.nz * r.range(-0.6, 0.6)]);
         });
       }
@@ -1651,7 +1651,7 @@ export default {
         const y = gy(x, z) - 0.15;
         const t = { x, y, z, ry: r() * TAU, rx: r.range(-0.05, 0.05), rz: r.range(-0.05, 0.05), color: col };
         if (kind === 'con') { t.sx = t.sz = hgt; t.sy = hgt; cons.push(t); } else if (kind === 'dec') { t.sx = t.sz = hgt * 0.8; t.sy = hgt; decs.push(t); } else if (kind === 'ivy') { t.sx = t.sz = hgt; t.sy = hgt * 0.55; t.y -= 0.3; bushes.push(t); } else { t.sx = t.sz = hgt; t.sy = hgt * 0.8; bushes.push(t); }
-        if (coll) K.circle(x, z, 0.65, y + hgt);
+        if (coll) K.circle(x, z, 0.65, y + hgt, { mat: 'wood' });
         if (kind !== 'ivy') AO(x, z, hgt * (kind === 'bush' ? 0.4 : 0.3), hgt * (kind === 'bush' ? 0.4 : 0.3), 0.33, 0, y + 0.15);
         return true;
       };
@@ -1767,7 +1767,7 @@ export default {
         const p = track.place(s, side * (W / 2 + (bend ? 3.3 : 2.6))), y = roadG[track.idx(s)]; // further out on the inside (apexes)
         if (isBlocked(p.x, p.z, 0.2) || inRiver(p.x, p.z, 1.5) || PLAZA.some(([px, pz, pr]) => Math.hypot(p.x - px, p.z - pz) < pr)) continue;
         lamps.push({ x: p.x, y, z: p.z, ry: r() * TAU, color: 0x23332c });
-        K.circle(p.x, p.z, 0.35, y + 6);
+        K.circle(p.x, p.z, 0.35, y + 6, { mat: 'metal' });
         AO(p.x, p.z, 0.7, 0.7, 0.4, 0, y);
       }
       K.instances(lampGeo, vcSatin, lamps, { colors: true });
@@ -1790,7 +1790,7 @@ export default {
         const pg = new T.PlaneGeometry(3.0, 0.75); const uvA = pg.attributes.uv;
         for (let i = 0; i < uvA.count; i++) uvA.setXY(i, uvA.getX(i), 1 - (k + 1 - uvA.getY(i)) / NAMES.length);
         fr(pg, 0xffffff, { y: 3.2, z: 0.05 }, plateMat, false);
-        K.circle(x, z, 0.3, y + 4);
+        K.circle(x, z, 0.3, y + 4, { mat: 'metal' });
       };
       const signAt = (txt, s, side) => {
         const p = track.place(s, side * (W / 2 + 2.8)), y = roadG[track.idx(s)];
@@ -1816,7 +1816,7 @@ export default {
         const s = S.ford + e * 15, p = track.place(s, -(W / 2 + 2.8) * e);
         prop(new T.CylinderGeometry(0.09, 0.09, 3.8, 6), 0x2a2a2a, { x: p.x, y: 1.9, z: p.z });
         K.mesh(new T.PlaneGeometry(1.6, 1.6), wm, p.x, 3.6, p.z, { ry: Math.atan2(-p.tx * e, -p.tz * e) });
-        K.circle(p.x, p.z, 0.3, 4);
+        K.circle(p.x, p.z, 0.3, 4, { mat: 'metal' });
       }
       // H0-ish figures: on the pavements, the café terraces, the cloister, the bridges and the plateau
       const bodyP = [];
@@ -1866,7 +1866,7 @@ export default {
       fb(new T.CylinderGeometry(0.62, 0.45, 15, 16).rotateZ(PI / 2), 0xb83a2a, { x: -6 }, vcSatin);
       fb(new T.CylinderGeometry(0.68, 0.62, 3.2, 16).rotateZ(PI / 2), 0xd8d8dc, { x: 3.1 }, vcMetal);
       fb(new T.CylinderGeometry(0.9, 0.66, 3.4, 16).rotateZ(PI / 2), 0xf0e8d8, { x: 6.4, sy: 0.7 }, vc);
-      K.capsule(bx - Math.cos(ba) * 13, bz + Math.sin(ba) * 13, bx + Math.cos(ba) * 7, bz - Math.sin(ba) * 7, 0.8, PL.h + 1.6);
+      K.capsule(bx - Math.cos(ba) * 13, bz + Math.sin(ba) * 13, bx + Math.cos(ba) * 7, bz - Math.sin(ba) * 7, 0.8, PL.h + 1.6, { mat: 'wood' });
       AO(bx - 3, bz, 11, 1.6, 0.4, -ba, PL.h);
     }
 

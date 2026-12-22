@@ -754,7 +754,7 @@ export default {
       bake(g, railMat, fr[0].x, fr[0].z);
       for (let i = 0; i < fr.length; i += 3) { const f = fr[i]; postList.push({ x: f.x + f.nx * 0.3, y: 0.5, z: f.z + f.nz * 0.3, ry: -Math.atan2(f.nz, f.nx) }); }
       if (ends) for (const f of [fr[0], fr[fr.length - 1]]) postList.push({ x: f.x + f.nx * 0.3, y: 0.5, z: f.z + f.nz * 0.3, ry: -Math.atan2(f.nz, f.nx) });
-      if (coll) for (let i = 0; i < fr.length - 3; i += 3) { const a = fr[i], b = fr[Math.min(fr.length - 1, i + 4)]; K.capsule(a.x + a.nx * 0.2, a.z + a.nz * 0.2, b.x + b.nx * 0.2, b.z + b.nz * 0.2, 0.3, 1.5); }
+      if (coll) for (let i = 0; i < fr.length - 3; i += 3) { const a = fr[i], b = fr[Math.min(fr.length - 1, i + 4)]; K.capsule(a.x + a.nx * 0.2, a.z + a.nz * 0.2, b.x + b.nx * 0.2, b.z + b.nz * 0.2, 0.3, 1.5, { mat: 'metal' }); }
       return fr;
     };
     const GAP = { a: S.gap - 9, b: S.gap + 9 };
@@ -880,7 +880,7 @@ export default {
         g.fillStyle = '#f4ecd8'; g.textAlign = 'center'; g.font = '700 38px Rubik, Arial'; g.fillText('TORNA PASS', 128, 56); g.font = '700 30px Rubik, Arial'; g.fillText('2183 m', 128, 98);
       }), sq.x + Math.cos(sq.angle + PI / 2) * 0.08, 3.4, sq.z + Math.sin(sq.angle + PI / 2) * 0.08, { ry: -sq.angle, cast: false });
       void sign;
-      K.circle(sq.x, sq.z, 0.5, 4);
+      K.circle(sq.x, sq.z, 0.5, 4, { mat: 'wood' });
     }
 
     // ---------------------------------------------------------------- the stream: channel, water, the old stone bridge, the waterfall
@@ -1016,7 +1016,7 @@ export default {
       bf(new T.BoxGeometry(1.7, 0.08, 0.35), 0x8a6a48, { y: 0.5 }, woodMat);
       bf(new T.BoxGeometry(0.08, 0.06, 2.6), 0x8a6a48, { x: 0.3, y: 0.62, ry: 0.3 }, woodMat);
       AO(jx + 2.6, jz + 5.2, 1.4, 2.6, 0.25, 0.5, -0.36);
-      K.circle(jx, jz + 3.4, 1.4, 1);
+      K.circle(jx, jz + 3.4, 1.4, 1, { mat: 'wood' });
     }
 
     // ---------------------------------------------------------------- the Gasthof Kehre: stone ground floor, timber upper floor, balcony, terrace
@@ -1073,7 +1073,7 @@ export default {
       for (const z of [-3, 1.5]) for (let k = 0; k < 6; k++) ger.push({ x: cx + hw + 0.4, y: 6.0 + r.range(0, 0.2), z: cz + z + r.range(-0.8, 0.8), s: r.range(0.15, 0.25), color: r.pick([0xd8243a, 0xe83a52, 0x3a7a2a]) });
       K.instances(new T.IcosahedronGeometry(1, 0), K.std({ color: 0xffffff, roughness: 0.6 }), ger, { colors: true, cast: false });
       AO(cx, cz, hw + 1.5, hd + 1.5, 0.5);
-      K.box(cx, cz, hw + 0.2, hd + 0.2, 0, 14);
+      K.box(cx, cz, hw + 0.2, hd + 0.2, 0, 14, { mat: 'wood' });
       block(cx, cz, hw + 1, hd + 4);
       // terrace in front: flagstones, tables with red-and-white parasols, benches
       const fl = TX.labelTexture(256, 128, (g) => { g.fillStyle = '#8a847a'; g.fillRect(0, 0, 256, 128); const q = K.rng(3); for (let y = 0; y < 4; y++) for (let x = 0; x < 6; x++) { const k = 0.8 + q() * 0.3; g.fillStyle = `rgb(${190 * k | 0},${182 * k | 0},${168 * k | 0})`; g.fillRect(x * 43 + 2, y * 32 + 2, 39, 28); } }, { wrap: true });
@@ -1119,7 +1119,7 @@ export default {
         fc(new T.BoxGeometry(2.2, 0.62, 1.74), 0x1e2630, { x: -0.3, y: 1.62 }, vcSatin);
         for (const [wx, wz] of [[1.3, 0.85], [-1.3, 0.85], [1.3, -0.85], [-1.3, -0.85]]) fc(new T.CylinderGeometry(0.38, 0.38, 0.3, 12).rotateX(PI / 2), 0x1a1a1a, { x: wx, y: 0.38, z: wz }, vc);
         AO(x, z, 2.4, 1.3, 0.45, ry);
-        K.box(x, z, 2.0, 1.0, -ry, 2.2);
+        K.box(x, z, 2.0, 1.0, -ry, 2.2, { mat: 'plastic' });
       };
       car(-27.5, 47.5, PI / 2 + 0.04, 0x2a5aa8); car(-22.3, 47.4, PI / 2 - 0.05, 0xd8d4c8); car(-1.6, 47.6, PI / 2 + 0.03, 0xb8302a);
       block((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2 + 1, (z1 - z0) / 2 + 1);
@@ -1163,7 +1163,7 @@ export default {
         fs(new T.CylinderGeometry(1.75, 1.75, 0.3, 24), 0xc8302a, { x: 1.0, y: p.h }, vcMetal);
         fs(new T.CylinderGeometry(0.3, 0.3, 1.2, 10), steel, { x: 1.0, y: p.h + 0.7 }, vcMetal);
         AO(p.x, p.z, 5, 4.5, 0.45);
-        K.box(p.x - ux * 1.6, p.z - uz * 1.6, 3.6, 3.1, Math.atan2(uz, ux), p.g + 5);
+        K.box(p.x - ux * 1.6, p.z - uz * 1.6, 3.6, 3.1, Math.atan2(uz, ux), p.g + 5, { mat: 'wood' });
         block(p.x, p.z, 6, 6);
       }
       // pylons: a tapered steel tube with a crossarm and sheave trains
@@ -1174,7 +1174,7 @@ export default {
         for (const e of [-1, 1]) fp(new T.BoxGeometry(1.6, 0.35, 0.3), 0x3a3e44, { y: p.h + 0.05, z: e * 1.75 }, vcMetal);
         fp(new T.CylinderGeometry(0.9, 0.9, 0.4, 12), 0xd8d4cc, { y: 0.0 }, stoneMat);
         AO(p.x, p.z, 1.6, 1.6, 0.5);
-        K.circle(p.x, p.z, 0.8, p.g + p.h);
+        K.circle(p.x, p.z, 0.8, p.g + p.h, { mat: 'metal' });
         block(p.x, p.z, 1.5, 1.5);
       }
       // cables: the up line and the down line, 1.75 to each side of the centreline
@@ -1227,7 +1227,7 @@ export default {
         m.rotation.set(0, Math.atan2(-p.tx * 0.55, -p.tz * 0.55 + 1), 0);
         const back = K.mesh(new T.PlaneGeometry(wd, ht), signBack, p.x, h, p.z, { cast: false });
         back.rotation.copy(m.rotation);
-        K.circle(p.x, p.z, 0.25, h);
+        K.circle(p.x, p.z, 0.25, h, { mat: 'metal' });
         return p;
       };
       const signBack = K.std({ color: 0x8a8e94, roughness: 0.5, side: T.BackSide });
@@ -1264,14 +1264,14 @@ export default {
           const m = K.mesh(new T.PlaneGeometry(3.2, 0.8), labelMat(256, 64, arrow(txt, sub, right), { transparent: true, alphaTest: 0.5, side: T.DoubleSide }), q.x + (right ? 1.5 : -1.5), 3.9 - k * 0.95, q.z + 0.15, { cast: true });
           void m;
         }
-        K.circle(q.x, q.z, 0.3, 4.4);
+        K.circle(q.x, q.z, 0.3, 4.4, { mat: 'wood' });
       }
       // red-and-white chevron boards behind the run-offs and on the gorge corner
       const chevMat = labelMat(128, 64, (g) => { g.fillStyle = '#c8242e'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#f6f4ee'; for (let i = -1; i < 5; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32 + 16, 0); g.lineTo(i * 32 + 32, 32); g.lineTo(i * 32 + 16, 64); g.lineTo(i * 32, 64); g.lineTo(i * 32 + 16, 32); g.closePath(); g.fill(); } });
       const chev = (x, z, ang) => {
         const m = K.mesh(new T.PlaneGeometry(2.2, 1.1), chevMat, x, 1.5, z, {}); m.rotation.set(0, -ang, 0);
         for (const e of [-1, 1]) prop(new T.CylinderGeometry(0.07, 0.07, 1.5, 6), 0x9aa0a8, { x: x + Math.cos(ang) * e * 0.9, y: 0.75, z: z + Math.sin(ang) * e * 0.9 }, vcMetal);
-        K.circle(x, z, 0.4, 2);
+        K.circle(x, z, 0.4, 2, { mat: 'plastic' });
       };
       for (const ro of RO) for (let i = 4; i < ro.outer.length - 4; i += 5) {
         const [x, z] = ro.outer[i], [x2, z2] = ro.outer[i + 1];
@@ -1293,7 +1293,7 @@ export default {
         const p = track.place(s, -(track.at(s).w / 2 + RAIL_OFF + 0.3));
         prop(new T.CylinderGeometry(0.16, 0.16, 1.6, 8), 0xf6f4ee, { x: p.x, y: 0.8, z: p.z }, vcSatin);
         for (let k = 0; k < 3; k++) prop(new T.CylinderGeometry(0.17, 0.17, 0.22, 8), 0xc8242e, { x: p.x, y: 0.4 + k * 0.45, z: p.z }, vcSatin);
-        K.circle(p.x, p.z, 0.3, 1.6);
+        K.circle(p.x, p.z, 0.3, 1.6, { mat: 'wood' });
       }
       // the missing section lies on a ledge below the rim
       const q = track.place(S.gap, -(track.at(S.gap).w / 2 + 9.5));
@@ -1404,7 +1404,7 @@ export default {
         const y = gy(x, z) - 0.15;
         const t = { x, y, z, ry: r() * TAU, rx: r.range(-0.04, 0.04), rz: r.range(-0.04, 0.04), color: col, near };
         if (kind === 'spruce') { t.sx = t.sz = h * r.range(0.9, 1.15); t.sy = h; spruces.push(t); } else if (kind === 'larch') { t.sx = t.sz = h * r.range(0.95, 1.2); t.sy = h; larches.push(t); } else { t.sx = t.sz = h; t.sy = h * 0.7; pines.push(t); }
-        if (near) K.circle(x, z, 0.6, y + h);
+        if (near) K.circle(x, z, 0.6, y + h, { mat: 'wood' });
         if (kind !== 'pine') AO(x, z, h * 0.16, h * 0.16, 0.32, 0, y + 0.15); else AO(x, z, h * 0.45, h * 0.45, 0.25, 0, y + 0.15);
         return true;
       };

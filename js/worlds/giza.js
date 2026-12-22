@@ -671,7 +671,7 @@ export default {
       spadeParts.push([cyl(1.0, 0.75, 2.4, 12), 0xd8352a, { x: 9.6, y: 0.75, rz: PI / 2 }]);
       const sa2 = pc.angle - 0.06 * sg;
       putGroup(spadeParts, { x: sp.x, y: 0.05, z: sp.z, ry: -sa2 }, plasticV);
-      K.capsule(sp.x - Math.cos(sa2) * 10, sp.z - Math.sin(sa2) * 10, sp.x + Math.cos(sa2) * 19, sp.z + Math.sin(sa2) * 19, 1.4, 1.6);
+      K.capsule(sp.x - Math.cos(sa2) * 10, sp.z - Math.sin(sa2) * 10, sp.x + Math.cos(sa2) * 19, sp.z + Math.sin(sa2) * 19, 1.4, 1.6, { mat: 'plastic' });
       AO(sp.x + Math.cos(sa2) * 5, sp.z + Math.sin(sa2) * 5, 16, 4, 0.3, sa2);
     }
 
@@ -830,7 +830,7 @@ export default {
       parts.push([cyl(2.15, 2.15, 0.2, 18), 0xd8a820, { x: 16.0, y: 11.85, rz: -0.95 }]);
       const ang = Math.atan2((track.place(MUD.s, MUD.lat).z - CAN.z), (track.place(MUD.s, MUD.lat).x - CAN.x));
       putGroup(parts, { x: CAN.x, y: -0.2, z: CAN.z, ry: -ang }, plasticV);
-      K.circle(CAN.x, CAN.z, 7.2, 12);
+      K.circle(CAN.x, CAN.z, 7.2, 12, { mat: 'metal' });
       AO(CAN.x, CAN.z, 9, 7.5, 0.5, ang, 0);
       A.rose = [CAN.x + Math.cos(ang) * 16, 11, CAN.z + Math.sin(ang) * 16];
       warnRoad('watering can', CAN.x + Math.cos(ang) * 7, CAN.z + Math.sin(ang) * 7, 1);
@@ -880,7 +880,7 @@ export default {
       sandTop.computeVertexNormals();
       put(tint(sandTop, 0xf4e4c8), null, { x: bx, y: 13.6, z: bz }, sandMat, false);
       put(new T.TorusGeometry(9.4, 0.38, 8, 30, PI), 0x2251a6, { x: bx, y: 14.6, z: bz, rx: -1.2, ry: 0.6 }, plasticV);
-      K.circle(bx, bz, 9.2, 15);
+      K.circle(bx, bz, 9.2, 15, { mat: 'plastic' });
       AO(bx, bz, 10.5, 10.5, 0.5, 0, 0);
     }
     // the pyramid mould (an orange plastic square cone), tipped over in the north strip
@@ -888,7 +888,7 @@ export default {
       const prof = [[1.0, 12.4], [11.6, 0], [12.2, 0], [12.2, 0.5], [11.4, 0.5], [0.8, 11.9]];
       const g = K.lathe(prof, 4); g.deleteAttribute('normal');
       put(g, 0xf07a22, { x: -66, y: 5.5, z: -112, rx: 1.15, ry: 0.5, order: 'YXZ' }, plasticV);
-      K.circle(-66, -112, 10, 8);
+      K.circle(-66, -112, 10, 8, { mat: 'plastic' });
       AO(-66, -112, 12, 10, 0.4, 0.5, 0);
       const pile = sph(1, 16, 8); pile.scale(7, 1.6, 5);
       put(tint(pile, 0xf2e0c0), null, { x: -60, y: -0.4, z: -104, ry: 0.4 }, sandMat, false);
@@ -921,7 +921,7 @@ export default {
       for (const sd of [-1, 1]) parts.push([rbox(9, 0.5, 0.9, 0.2), 0xdcbf8a, { x: 4.6, y: 3.6, z: sd * 4.4, rz: 0.32 }]);
       parts.push([cyl(0.45, 0.45, 9.4, 10), 0xdcbf8a, { x: 8.8, y: 5.0, rx: PI / 2 }]);
       putGroup(parts, { x: rx, z: rz, ry: -ra }, lollyMat);
-      K.capsule(rx - Math.sin(ra) * 4.2, rz - Math.cos(ra) * 4.2, rx + Math.sin(ra) * 4.2, rz + Math.cos(ra) * 4.2, 2.4, 4.4);
+      K.capsule(rx - Math.sin(ra) * 4.2, rz - Math.cos(ra) * 4.2, rx + Math.sin(ra) * 4.2, rz + Math.cos(ra) * 4.2, 2.4, 4.4, { mat: 'wood' });
       AO(rx + 2, rz, 7, 5.5, 0.4, ra, 0);
     }
     // shapes for the sand moulds (also used by the pushable ones)
@@ -944,7 +944,7 @@ export default {
         const m = new T.Mesh(g, K.phys({ color: c, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.25 }));
         m.position.set(q.x, 0.02, q.z); m.rotation.y = r() * TAU;
         K.add(m);
-        K.physics.addDynamic({ x: q.x, z: q.z, r: rad, m: 0.55, h: 2.0, mesh: m, slide: true, friction: 22, baseY: 0.02 });
+        K.physics.addDynamic({ x: q.x, z: q.z, r: rad, m: 0.55, h: 2.0, mesh: m, slide: true, friction: 22, baseY: 0.02, mat: 'plastic' });
       }
       const q = track.place(246, 6.8);
       const bg = new T.Group();
@@ -955,7 +955,7 @@ export default {
       const hd = new T.Mesh(new T.TorusGeometry(2.8, 0.14, 6, 18, PI), K.phys({ color: 0xd8352a, roughness: 0.35 })); hd.position.y = 4.4; hd.rotation.x = -0.4; bg.add(hd);
       bg.position.set(q.x, 0, q.z);
       K.add(bg);
-      K.physics.addDynamic({ x: q.x, z: q.z, r: 2.8, m: 0.8, h: 4.7, mesh: bg, slide: true, friction: 18, baseY: 0 });
+      K.physics.addDynamic({ x: q.x, z: q.z, r: 2.8, m: 0.8, h: 4.7, mesh: bg, slide: true, friction: 18, baseY: 0, mat: 'plastic' });
     }
 
     // ============================================================ paper palms, papyrus, lily pads, the felucca
@@ -1004,7 +1004,7 @@ export default {
         // a palm hides the ground just north of it: keep the road clear of that
         for (const [dx, dz] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]]) if (roadD(x + dx * s, z - h * 0.53 + dz * s) < 0) console.warn(`giza: palm at ${x},${z} hides the road`);
         list.push({ x, y: Hs(x, z) - 0.2, z, ry: r() * TAU, s, color: r.pick([0xffffff, 0xf0ffe8, 0xfff4e0]) });
-        K.circle(x, z, 0.95, 14);
+        K.circle(x, z, 0.95, 14, { mat: 'plastic' });
         AO(x + 1, z, 3.2, 3.2, 0.35);
       }
       K.instances(palmGeo, leafMat, list, { colors: true });
@@ -1087,7 +1087,7 @@ export default {
       A.camelM = new T.Matrix4(); A.camelQ = new T.Quaternion(); A.camelE = new T.Euler(); A.camelP = new T.Vector3(); A.camelS = new T.Vector3(1, 1, 1);
       for (let k = 0; k < CAR.n; k++) {
         const o = { x: 0, z: 0, a: 0 };
-        K.mover({ type: 'box', hw: 3.4, hd: 1.35, h: 7 }, (t) => { cvPos(camelU(k, t), o); return { x: o.x, z: o.z, angle: o.a }; });
+        K.mover({ type: 'box', hw: 3.4, hd: 1.35, h: 7, mat: 'wood' }, (t) => { cvPos(camelU(k, t), o); return { x: o.x, z: o.z, angle: o.a }; });
       }
       // the string loop round the two cotton reels, lying on the sand (its texture runs with the camels)
       const sc = canvas(64, 16, (g) => { g.fillStyle = '#e8dcc0'; g.fillRect(0, 0, 64, 16); g.strokeStyle = '#b8a27a'; g.lineWidth = 3; for (let x = -16; x < 80; x += 8) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 8, 16); g.stroke(); } });
@@ -1117,7 +1117,7 @@ export default {
       rN.add(crank);
       K.add(rN); K.add(rS);
       A.reels = [rN, rS];
-      for (const z of [CAR.zN, CAR.zS]) { K.circle(CAR.x, z, 2.8, 4); AO(CAR.x, z, 3.6, 3.6, 0.45); }
+      for (const z of [CAR.zN, CAR.zS]) { K.circle(CAR.x, z, 2.8, 4, { mat: 'wood' }); AO(CAR.x, z, 3.6, 3.6, 0.45); }
       A.camelShadow = null;
     }
 
@@ -1156,8 +1156,8 @@ export default {
         [0, Z0 + t / 2, 2 * X, t], [0, Z1 - t / 2, 2 * X, t], [FR.x0 - t / 2, (FR.z0 + FR.z1) / 2, t, FR.z1 - FR.z0], [FR.x1 + t / 2, (FR.z0 + FR.z1) / 2, t, FR.z1 - FR.z0],
       ];
       for (const [x, z, w, d] of boards) for (const [y0, y1] of [[FR.bot, yc - 0.15], [yc + 0.15, FR.top]]) { const m = K.mesh(rbox(w, y1 - y0, d, 0.55, 2), frameMat, x, (y0 + y1) / 2, z); m.receiveShadow = true; }
-      K.box(0, FR.z0 - 1, FR.x1 + 2, 1, 0, 50); K.box(0, FR.z1 + 1, FR.x1 + 2, 1, 0, 50);
-      K.box(FR.x0 - 1, (FR.z0 + FR.z1) / 2, 1, (FR.z1 - FR.z0) / 2 + 2, 0, 50); K.box(FR.x1 + 1, (FR.z0 + FR.z1) / 2, 1, (FR.z1 - FR.z0) / 2 + 2, 0, 50);
+      K.box(0, FR.z0 - 1, FR.x1 + 2, 1, 0, 50, { mat: 'wood' }); K.box(0, FR.z1 + 1, FR.x1 + 2, 1, 0, 50, { mat: 'wood' });
+      K.box(FR.x0 - 1, (FR.z0 + FR.z1) / 2, 1, (FR.z1 - FR.z0) / 2 + 2, 0, 50, { mat: 'wood' }); K.box(FR.x1 + 1, (FR.z0 + FR.z1) / 2, 1, (FR.z1 - FR.z0) / 2 + 2, 0, 50, { mat: 'wood' });
       // corner seats (triangular boards on top of the frame), with a plank under the inner edge
       for (const [cx, cz, sx, sz] of [[FR.x0, FR.z0, 1, 1], [FR.x1, FR.z0, -1, 1], [FR.x0, FR.z1, 1, -1], [FR.x1, FR.z1, -1, -1]]) {
         const a = 20, sh = new T.Shape();
@@ -1168,7 +1168,7 @@ export default {
         const mx = cx + sx * a / 2, mz = cz + sz * a / 2;
         const ang = Math.atan2(-sz * a, sx * a);
         K.mesh(rbox(a * 1.414, FR.top - 0.2, 1.4, 0.3), frameMat, mx, FR.top / 2 - 0.4, mz, { ry: -ang });
-        K.capsule(cx + sx * a, cz, cx, cz + sz * a, 1.0, 50);
+        K.capsule(cx + sx * a, cz, cx, cz + sz * a, 1.0, 50, { mat: 'wood' });
       }
       // patio flagstones far and wide, a lawn beyond the west side
       const pc = TX.makeCanvas(512, 512), pg = pc.getContext('2d'), pr = K.rng(5);

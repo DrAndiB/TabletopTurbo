@@ -355,7 +355,7 @@ export default {
       posts.push({ x, y: h / 2, z, sy: h });
       if (ring) rings.push({ x, y: 1.6, z, rx: PI / 2 });
       AO(x, z, 2.2, 2.2, 0.4);
-      if (col) K.circle(x, z, ring ? 1.5 : 0.8, h);
+      if (col) K.circle(x, z, ring ? 1.5 : 0.8, h, { mat: 'rubber' });
     };
     const bulb = (x, z, y = 1.4, warm = true) => { bulbs.push({ x, y, z, s: 1 }); glow(x, 0.12, z, 9, warm ? 0xffc278 : 0x9fd8ff, 0.55); };
 
@@ -427,12 +427,12 @@ export default {
       for (const sd of [-1, 1]) {
         const z = sd * (HZ + WT / 2);
         K.mesh(new T.BoxGeometry(2 * HX + 2 * WT, wallH, WT), paintBlack, 0, BOT + wallH / 2, z, { cast: false });
-        K.box(0, z, HX + WT, WT / 2, 0, 40);
+        K.box(0, z, HX + WT, WT / 2, 0, 40, { mat: 'wood' });
       }
       for (const sd of [-1, 1]) {
         const x = sd * (HX + WT / 2), hh = wallH + (sd > 0 ? 6 : 0);
         K.mesh(new T.BoxGeometry(WT, hh, 2 * HZ), paintBlack, x, BOT + hh / 2, 0, { cast: false });
-        K.box(x, 0, WT / 2, HZ, 0, 40);
+        K.box(x, 0, WT / 2, HZ, 0, 40, { mat: 'wood' });
       }
       // cabinet side art on the outside of the front-facing (south) wall
       keep.push(K.mesh(new T.PlaneGeometry(2 * HX + 2 * WT, wallH), sideOuter, 0, BOT + wallH / 2, HZ + WT + 0.05, { cast: false }));
@@ -581,7 +581,7 @@ export default {
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + 150) / 22, 1 - (pos.getZ(i) + 63.5) / 127);
       const ap = K.mesh(geo, K.phys({ map: tex, metalness: 0.5, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 }), 0, 0, 0, { cast: false });
       keep.push(ap);
-      K.box(-139, 0, 11, 63.5, 0, 1.8);
+      K.box(-139, 0, 11, 63.5, 0, 1.8, { mat: 'plastic' });
       AO(-127, 0, 3, 60, 0.5);
       // the drain: dark outhole with a chrome lip, half under the apron
       K.mesh(new T.CircleGeometry(DRAIN.r, 40), new T.MeshBasicMaterial({ color: 0x000000 }), DRAIN.x, 0.05, DRAIN.z, { rx: -PI / 2, cast: false });
@@ -637,7 +637,7 @@ export default {
         const [px, pz] = FLIP.piv[i];
         grp.position.set(px, 0, pz);
         K.group.add(grp); keep.push(grp);
-        const mv = K.mover({ type: 'capsule', r: FLIP.r, h: 3.6 }, (t) => { const q = flipPose(t, i); return { x1: q.x1, z1: q.z1, x2: q.x2, z2: q.z2, kick: q.st.up ? 22 : 0 }; });
+        const mv = K.mover({ type: 'capsule', r: FLIP.r, h: 3.6, mat: 'plastic' }, (t) => { const q = flipPose(t, i); return { x1: q.x1, z1: q.z1, x2: q.x2, z2: q.z2, kick: q.st.up ? 22 : 0 }; });
         // warning inserts (flash before each flip) and a light pool
         const wi = [];
         for (let k = 0; k < 3; k++) wi.push(insert('arrow', -93 + k * 4.2, (i ? 1 : -1) * (16 - k * 1.4), 1.25, 0xff3020, (i ? -1 : 1) * 0.35, 'flipwarn'));
@@ -665,9 +665,9 @@ export default {
       for (const sd of [-1, 1]) {
         const Q = SLING.map(([x, z]) => [x, sd < 0 ? z : -z]);
         const [a, b, c] = Q;
-        const face = K.capsule(a[0], a[1], b[0], b[1], 1.5, 4.5, { kick: 30 });
-        K.capsule(b[0], b[1], c[0], c[1], 1.5, 4.5, { bounce: 0.6 });
-        K.capsule(c[0], c[1], a[0], a[1], 1.5, 4.5, { bounce: 0.6 });
+        const face = K.capsule(a[0], a[1], b[0], b[1], 1.5, 4.5, { kick: 30, mat: 'rubber' });
+        K.capsule(b[0], b[1], c[0], c[1], 1.5, 4.5, { bounce: 0.6, mat: 'rubber' });
+        K.capsule(c[0], c[1], a[0], a[1], 1.5, 4.5, { bounce: 0.6, mat: 'rubber' });
         for (const p of Q) post(p[0], p[1], 5.6, false, false);
         // rubber band round the three posts (a thin extruded loop)
         const shp = new T.Shape(); shp.moveTo(a[0], -a[1]); shp.lineTo(b[0], -b[1]); shp.lineTo(c[0], -c[1]); shp.closePath();
@@ -729,7 +729,7 @@ export default {
         const g3 = new T.CylinderGeometry(4.6, 4.9, 4.4, 32, 1, true); g3.translate(x, 4.2, z); statics.push(vc(g3, 0xfff3e2));
         capList.push({ x, y: 6.4, z, color: capCols[i] });
         ringList.push({ x, y: 3.0, z, rx: PI / 2 });
-        const c = K.circle(x, z, BUMP_R, 8.5, { kick: 34 });
+        const c = K.circle(x, z, BUMP_R, 8.5, { kick: 34, mat: 'plastic' });
         const gi = glow(x, 0.14, z, 34, capCols[i], 0.32);
         A.bumpers.push({ i, x, z, c, last: 0, gi, flash: 0, col: new T.Color(capCols[i]) });
         AO(x, z, 9.5, 9.5, 0.5);
@@ -760,7 +760,7 @@ export default {
         const a = PI * (150 + i * 20) / 180;
         const R = 13.4, x = BAY.x + Math.cos(a) * R, z = BAY.z + Math.sin(a) * R;
         list.push({ x, y: 2.5, z, ry: -a });
-        const c = K.box(x, z, 0.55, 2.2, a, 5);
+        const c = K.box(x, z, 0.55, 2.2, a, 5, { mat: 'plastic' });
         A.drops.push({ c, x, z, a, down: 0, last: 0, t: 0, y: 2.5 });
         insert('circle', BAY.x + Math.cos(a) * 10.2, BAY.z + Math.sin(a) * 10.2, 0.9, 0xffd23a, 0, 'drop', i);
         AO(x, z, 2.4, 3.2, 0.4, a);
@@ -856,7 +856,7 @@ export default {
     {
       const sJ = sAt(54, 51.3), LEN = 14, HGT = 3.8, WID = 13.6;
       const p = track.at(sJ);
-      K.ramp(p.x, p.z, p.angle, LEN, WID, HGT);
+      K.ramp(p.x, p.z, p.angle, LEN, WID, HGT).mat = 'plastic';
       const grp = new T.Group(); grp.position.set(p.x, 0, p.z); grp.rotation.y = -p.angle;
       // wedge: clear acrylic with lit chevrons printed on it
       const sh = new T.Shape(); sh.moveTo(-LEN / 2, 0); sh.lineTo(LEN / 2, HGT); sh.lineTo(LEN / 2, 0); sh.closePath();

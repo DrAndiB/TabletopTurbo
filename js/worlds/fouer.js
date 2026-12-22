@@ -1139,7 +1139,7 @@ export default {
       const g = track.place(s0 - 2, -W / 2 - 1.8);
       const gl = K.lathe([[0.001, 0], [1.0, 0], [1.0, 0.12], [0.15, 0.3], [0.15, 1.9], [0.9, 2.4], [1.05, 3.8], [0.98, 4.0]], 20);
       const m = new T.Mesh(gl, K.glass(0xfff8e0, 0.3, { envMapIntensity: 0.5 })); m.position.set(g.x, 1.05, g.z); m.rotation.set(0, -g.angle + 0.5, PI / 2); K.group.add(m);
-      K.circle(g.x, g.z, 1.2, 2);
+      K.circle(g.x, g.z, 1.2, 2, { mat: 'glass' });
       const drops = [sp.mesh];
       for (let i = 0; i < 4; i++) { const d = track.place(s0 + 8 + i * 3, r.range(-3, 3)); drops.push(K.spill(d.x, d.z, r.range(0.5, 1.0), wine, { y: 0.08, thick: 0.1, n: 16 }).mesh); }
       const dg = BU.mergeGeometries(drops.map((m) => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); }), false);
@@ -1152,7 +1152,7 @@ export default {
       for (const [s, lat] of [[sAt(18, -54), -3], [sAt(12, -54), 2.5], [sAt(26, -54), 1], [sAt(-2, -54), -1.5], [sAt(34, -54), 4]]) {
         const p = track.place(s, lat);
         const m = new T.Mesh(duckGeo, dm); m.scale.setScalar(1.25); m.position.set(p.x, 0.75, p.z); m.rotation.y = r() * TAU; m.castShadow = true; K.group.add(m);
-        K.physics.addDynamic({ x: p.x, z: p.z, r: 1.15, m: 0.45, h: 2.0, mesh: m, slide: true, friction: 14, baseY: 0.75, respawn: 4 });
+        K.physics.addDynamic({ x: p.x, z: p.z, r: 1.15, m: 0.45, h: 2.0, mesh: m, slide: true, friction: 14, baseY: 0.75, respawn: 4, mat: 'plastic' });
       }
     }
 

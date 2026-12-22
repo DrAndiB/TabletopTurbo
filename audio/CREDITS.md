@@ -5,8 +5,12 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
 
 - `eng/boat.mp3`
   - outboard motor boat onboard high speed.flac by kyles — https://freesound.org/s/637744/ (creativecommons.org/publicdomain/zero/1.0)
+- `eng/buggy.mp3`
+  - auto, '74 vw bug, ext, contact mic on hood, idle, revs, accelerate, drive on tarmac road, various speeds.wav by be_a_hero_not_a_patriot — https://freesound.org/s/331707/ (creativecommons.org/publicdomain/zero/1.0)
 - `eng/bumper.mp3`
   - Electric Motor 2 by onursamli — https://freesound.org/s/846905/ (creativecommons.org/publicdomain/zero/1.0)
+- `eng/drifter.mp3`
+  - Import car revs on Chassis Dyno with Turbo.wav by editboy23 — https://freesound.org/s/496171/ (creativecommons.org/publicdomain/zero/1.0)
 - `eng/formula.mp3`
   - R20-37-Constant Fast Car Engine.wav by craigsmith — https://freesound.org/s/481726/ (creativecommons.org/publicdomain/zero/1.0)
 - `eng/hover.mp3`
@@ -34,6 +38,14 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - Office ambience.wav by Chelly01 — https://freesound.org/s/541117/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/boardroom-fx.mp3`
   - Keyboard typing by paulocorona — https://freesound.org/s/334990/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/bowling-bed1.mp3`
+  - Bowling Alley Ambience by moviebuffgavin — https://freesound.org/s/398078/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/bowling-fx.mp3`
+  - Bowling Ball.wav by driftworks — https://freesound.org/s/128969/ (creativecommons.org/publicdomain/zero/1.0)
+  - B_2 Bowling ball striking pins.wav by Yarmonics — https://freesound.org/s/441856/ (creativecommons.org/publicdomain/zero/1.0)
+  - Bowling Strike by SieuAmThanh — https://freesound.org/s/514385/ (creativecommons.org/publicdomain/zero/1.0)
+  - SPRTInd-Int_BowlingStrike_Zus_OwSfx_Hard by ZusIsKing — https://freesound.org/s/766871/ (creativecommons.org/publicdomain/zero/1.0)
+  - Cheer 2.wav by jayfrosting — https://freesound.org/s/333404/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/breakfast-fx.mp3`
   - Glass Knock Ding Cutlery Fork Dinner Pack.wav by ralph.whitehead — https://freesound.org/s/565723/ (creativecommons.org/publicdomain/zero/1.0)
   - Cup Glasses And Cutlery Clinks by IENBA — https://freesound.org/s/848942/ (creativecommons.org/publicdomain/zero/1.0)
@@ -43,6 +55,17 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - room tone medium quiet morning hotel in quiet rural area windows closed muffled birds Peru, South America.wav by kyles — https://freesound.org/s/413852/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/breakfast-window.mp3`
   - Open window and birds singing in the morning.wav by Geri92 — https://freesound.org/s/608154/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/butter-bed1.mp3`
+  - Residential kitchen roomtone, refrigerator fridge hum.wav by SpliceSound — https://freesound.org/s/338115/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/butter-fx.mp3`
+  - Glass and Utensil Clinks 2 .wav by jeremjuru — https://freesound.org/s/339676/ (creativecommons.org/publicdomain/zero/1.0)
+  - Kitchen Timer by maphill — https://freesound.org/s/204103/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/castle-bed1.mp3`
+  - 140809_Neuenburg_Courtyd_Morning_R.wav by blaukreuz — https://freesound.org/s/240582/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/castle-fx.mp3`
+  - Horse_Whinny.wav by foxen10 — https://freesound.org/s/149024/ (creativecommons.org/publicdomain/zero/1.0)
+  - horse's whinny by Kubuzz — https://freesound.org/s/347036/ (creativecommons.org/publicdomain/zero/1.0)
+  - Hammering on Anvil by SamsterBirdies — https://freesound.org/s/363169/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/chemlab-bed1.mp3`
   - lab_ambience.wav by saangosu — https://freesound.org/s/688249/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/chemlab-bed2.mp3`
@@ -53,6 +76,10 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - small clock in room by Yuval — https://freesound.org/s/211192/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/desk-fx.mp3`
   - Writing with pencil 2 by fthgurdy — https://freesound.org/s/376705/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/dino-bed1.mp3`
+  - R25-01-Big Jungle Ambience.wav by craigsmith — https://freesound.org/s/479573/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/dino-fx.mp3`
+  - Volcano.wav by morganpurkis — https://freesound.org/s/385098/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/dollhouse-bed1.mp3`
   - Low Wind Howling Indoor by Kinoton — https://freesound.org/s/815100/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/dollhouse-fx.mp3`
@@ -74,6 +101,11 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - Fireplace crackling wood little flame.wav by BonnyOrbit — https://freesound.org/s/484338/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/gingerbread-fx.mp3`
   - fire-crackling.wav by jmehlferber — https://freesound.org/s/370938/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/giza-bed1.mp3`
+  - Field atmosphere in Gizeux, Loire Valley, French countryside by nomadas — https://freesound.org/s/731819/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/giza-fx.mp3`
+  - Bees buzzing 1 by fthgurdy — https://freesound.org/s/528935/ (creativecommons.org/publicdomain/zero/1.0)
+  - 230701 Bumble Bee, buzzing collecting pollen, M10 ParaEM272s, Toronto 8am by TRP — https://freesound.org/s/717861/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/grund-bed1.mp3`
   - River - Light stream, daytime by Vrymaa — https://freesound.org/s/734931/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/grund-fx.mp3`
@@ -88,15 +120,31 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
 - `amb/moselle-fx.mp3`
   - Wine glass hits.wav by speedygonzo — https://freesound.org/s/235726/ (creativecommons.org/publicdomain/zero/1.0)
   - Glass Ding / Toast with champagne glasses by Breviceps — https://freesound.org/s/458408/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/nile-bed1.mp3`
+  - river lapping.wav by bruno.auzet — https://freesound.org/s/689647/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/nile-fx.mp3`
+  - water splash 2 by swordofkings128 — https://freesound.org/s/398039/ (creativecommons.org/publicdomain/zero/1.0)
+  - Frogs croaking.wav by Kamix0 — https://freesound.org/s/391520/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/oldtown-bed1.mp3`
   - Town Square Ambience.aif by ftpalad — https://freesound.org/s/119934/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/oldtown-fx.mp3`
   - pidgeons cooing city park.wav by pawsound — https://freesound.org/s/154865/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/pass-bed1.mp3`
+  - Ambience - morning atmosphere - small stream - moutains - provence - south France -  rooster - birds 6 am - wind gusts.wav by ValentinPetiteau — https://freesound.org/s/647659/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/pass-bed2.mp3`
+  - mountain wind heavy strong gusts Swiss Alps.flac by kyles — https://freesound.org/s/454092/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/pass-fx.mp3`
+  - Cow Bells.wav by schmutz — https://freesound.org/s/359125/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/pinball-bed1.mp3`
   - Arcade Ambience 2 by maxstcroix — https://freesound.org/s/343150/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/pinball-fx.mp3`
   - G20-26-Pinball Bell.wav by craigsmith — https://freesound.org/s/438241/ (creativecommons.org/publicdomain/zero/1.0)
   - pinball-flipper hits.wav by schafferdavid — https://freesound.org/s/450270/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/pirate-bed1.mp3`
+  - lake waves seagulls .wav by jazbavac — https://freesound.org/s/198521/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/pirate-fx.mp3`
+  - Wood Creaking.wav by laft2k — https://freesound.org/s/397620/ (creativecommons.org/publicdomain/zero/1.0)
+  - seagull 2 fx.wav by Snapper4298 — https://freesound.org/s/166710/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/pool-bed1.mp3`
   - Pub in Cambridge by domasmo — https://freesound.org/s/376456/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/pool-fx.mp3`
@@ -105,6 +153,31 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - Countryside by brunoboselli — https://freesound.org/s/458113/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/railway-fx.mp3`
   - Train_distant_1.wav by o_ciz — https://freesound.org/s/475501/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/robot-bed1.mp3`
+  - control_room.wav by Diboz — https://freesound.org/s/211683/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/robot-fx.mp3`
+  - SciFi, Beeping Technology 03.wav by LilMati — https://freesound.org/s/432335/ (creativecommons.org/publicdomain/zero/1.0)
+  - Retro Sci Fi Computer by notKlaatu — https://freesound.org/s/260103/ (creativecommons.org/publicdomain/zero/1.0)
+  - Beeping Robot or Machine by Jofae — https://freesound.org/s/363251/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/rooftop-bed1.mp3`
+  - Light rain at night with cars passing by .wav by humi74 — https://freesound.org/s/532392/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/rooftop-fx.mp3`
+  - Distant Ambulance Siren by brunoboselli — https://freesound.org/s/469363/ (creativecommons.org/publicdomain/zero/1.0)
+  - Distant horn beeps 09.flac by TRP — https://freesound.org/s/575262/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/stage-bed1.mp3`
+  - Walla Teatro by Mariayolanda511 — https://freesound.org/s/850562/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/stage-fx.mp3`
+  - Wood Creak.wav by claretcanelon — https://freesound.org/s/346140/ (creativecommons.org/publicdomain/zero/1.0)
+  - Audience Short Applause 3x by Kinoton — https://freesound.org/s/376006/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/sushi-bed1.mp3`
+  - Ambience Indian Restaurant Dubai.WAV by rozhkovkirill — https://freesound.org/s/616359/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/sushi-fx.mp3`
+  - Glass and Utensil Clinks 2 .wav by jeremjuru — https://freesound.org/s/339676/ (creativecommons.org/publicdomain/zero/1.0)
+  - ding 3.wav by organicmanpl — https://freesound.org/s/149268/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/tomb-bed1.mp3`
+  - Cave Ambience by pointlessperson1 — https://freesound.org/s/740041/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/tomb-fx.mp3`
+  - Dripping water by Electroviolence — https://freesound.org/s/234554/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/toybox-bed1.mp3`
   - roomtone sunday open  by Yuval — https://freesound.org/s/196267/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/toybox-fx.mp3`
@@ -112,6 +185,22 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - toy ratchet.wav by monotraum — https://freesound.org/s/376195/ (creativecommons.org/publicdomain/zero/1.0)
   - Squeaky Toy #2 by Breviceps — https://freesound.org/s/468444/ (creativecommons.org/publicdomain/zero/1.0)
   - Squeaky Toy #3 by Breviceps — https://freesound.org/s/483921/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/valley-bed1.mp3`
+  - Dark Sahara Egypt by szegvari — https://freesound.org/s/557552/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/valley-fx.mp3`
+  - Sandy Breeze (foley) by FableVision_Studios — https://freesound.org/s/182868/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/vinyl-bed1.mp3`
+  - Bar Crowd in Belgrade by EpicWizard — https://freesound.org/s/394290/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/vinyl-bed2.mp3`
+  - Old Vinyl Record Film Optical White Background Noise by TheSurfboardingGiraffe — https://freesound.org/s/719879/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/vinyl-fx.mp3`
+  - Cheer 2.wav by jayfrosting — https://freesound.org/s/333404/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/volcano-bed1.mp3`
+  - StructureLarge internal ambience - children in distance.flac by muel2002 — https://freesound.org/s/266961/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/volcano-bed2.mp3`
+  - Fizzy vitamin tablet in a glass.wav by Archos — https://freesound.org/s/433811/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/volcano-fx.mp3`
+  - Volcano.wav by morganpurkis — https://freesound.org/s/385098/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/watchmaker-bed1.mp3`
   - BGSaSc Room Tone Workshop Birds Hum Clock Ticking by Profispiesser — https://freesound.org/s/520467/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/watchmaker-fx.mp3`
@@ -139,12 +228,36 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - small single plastic impacts.wav by jedg — https://freesound.org/s/505963/ (creativecommons.org/publicdomain/zero/1.0)
   - Putting toy cars in a box.MP3 by SoundsForHim — https://freesound.org/s/412864/ (creativecommons.org/publicdomain/zero/1.0)
   - small plastic object impacts.wav by jedg — https://freesound.org/s/505964/ (creativecommons.org/publicdomain/zero/1.0)
+  - Small_Wooden_Box_Hits.wav by gokalp_gonen — https://freesound.org/s/640602/ (creativecommons.org/publicdomain/zero/1.0)
+  - Impact: Wood 4 - Small Blocks by Sheyvan — https://freesound.org/s/475273/ (creativecommons.org/publicdomain/zero/1.0)
+  - BRICK taps and hits.wav by Alexbuk — https://freesound.org/s/391765/ (creativecommons.org/publicdomain/zero/1.0)
+  - Small Rock and Stone Hits.wav by lolamadeus — https://freesound.org/s/179365/ (creativecommons.org/publicdomain/zero/1.0)
+  - plastic toy foley by breadparticles — https://freesound.org/s/657830/ (creativecommons.org/publicdomain/zero/1.0)
+  - Lego_Little_Impacts.mp3 by KevRyanCG — https://freesound.org/s/518946/ (creativecommons.org/publicdomain/zero/1.0)
+  - Paper-covered Cardboard Impacts by HECKFRICKER — https://freesound.org/s/625306/ (creativecommons.org/publicdomain/zero/1.0)
+  - Bouncy ball bouncing on floor by 89o_dev — https://freesound.org/s/869172/ (creativecommons.org/publicdomain/zero/1.0)
+  - Pool balls.wav by bsumusictech — https://freesound.org/s/62331/ (creativecommons.org/publicdomain/zero/1.0)
+- `fx/skid-cloth.mp3`
+  - Carpet Scraping by imnotdubMass — https://freesound.org/s/679975/ (creativecommons.org/publicdomain/zero/1.0)
+  - rubbing cloth by vandale — https://freesound.org/s/512287/ (creativecommons.org/publicdomain/zero/1.0)
+- `fx/skid-sand.mp3`
+  - S_L_1_Friction_Sand_01.wav by Tim_Verberne — https://freesound.org/s/576088/ (creativecommons.org/publicdomain/zero/1.0)
+  - G43-05-Small Rockslide.wav by craigsmith — https://freesound.org/s/438684/ (creativecommons.org/publicdomain/zero/1.0)
+- `fx/skid-smooth.mp3`
+  - toy car_wood floor_1.wav by ekfink — https://freesound.org/s/235493/ (creativecommons.org/publicdomain/zero/1.0)
+  - rubber squeaking on wooden with some cloth noise by MeanRaccoon — https://freesound.org/s/844745/ (creativecommons.org/publicdomain/zero/1.0)
 - `fx/skid-wood.mp3`
   - toy car_wood floor_1.wav by ekfink — https://freesound.org/s/235493/ (creativecommons.org/publicdomain/zero/1.0)
   - rubber squeaking on wooden with some cloth noise by MeanRaccoon — https://freesound.org/s/844745/ (creativecommons.org/publicdomain/zero/1.0)
 
-Music: original compositions for Tabletop Turbo (the menu theme and one piece per table), rendered with
-FluidSynth and the GeneralUser GS SoundFont v2.0.3 by S. Christian Collins (https://www.schristiancollins.com),
-whose licence allows its use in music production, including commercial use.
-Except Opening Night: composed for the game as an orchestral score, played by MuseScore 4 with the Muse Sounds
-orchestra (https://www.musehub.com) and mixed for the game.
+# Music credits
+
+All music is original, composed for Tabletop Turbo: the menu theme, the jingles and one piece per table.
+
+- Played by MuseScore 4 (https://musescore.org) with Muse Sounds (https://www.musehub.com) and its basic sound set, by
+  Surge XT (https://surge-synthesizer.github.io, its own patches) and with instruments of the Versilian Community Sample
+  Library (CC0 1.0, https://github.com/sgossner/VCSL):
+  the menu theme, the jingles, Opening Night, Robo Rumble, Switchback Pass, Neon Rooftop, Vinyl Frenzy, Sushi Express, Butter Slide, Giza Sandpit, Nile Cruise, Pharaoh's Tomb, Sandstorm Valley, Dino Dash, Castle Siege, Pirate Cove, Eruption!.
+- Played by FluidSynth with the GeneralUser GS SoundFont v2.0.3 by S. Christian Collins
+  (https://www.schristiancollins.com), whose licence allows its use in music production, including commercial use:
+  the other tables (Ten-Pin Drift is synthesised by the game itself).

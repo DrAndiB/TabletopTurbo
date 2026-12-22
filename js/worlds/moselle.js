@@ -664,7 +664,7 @@ export default {
         K.mesh(new T.CircleGeometry(2.3, 24), K.liquid(0x7aa6c8, { roughness: 0.05 }), fx, 0.7, fz, { rx: -PI / 2, cast: false });
         K.mesh(new T.CylinderGeometry(0.35, 0.5, 2.6, 10), K.std({ color: 0xcfc2a6, roughness: 0.8 }), fx, 1.3, fz);
         K.mesh(new T.SphereGeometry(0.55, 12, 8), K.std({ color: 0xcfc2a6, roughness: 0.8 }), fx, 2.8, fz);
-        K.circle(fx, fz, 2.7, 1.5);
+        K.circle(fx, fz, 2.7, 1.5, { mat: 'stone' });
         AO(fx, fz, 3.2, 3.2, 0.35, 0, 0);
         warnRoad('fountain', fx, fz, 3);
       }
@@ -737,9 +737,9 @@ export default {
       }
       // colliders: abutments and piers
       const nEnd = arches[0][0];
-      K.box(bx, (zN + nEnd) / 2, 3.6, (nEnd - zN) / 2, 0, 3.5);
-      K.box(bx, (arches[2][1] + zS) / 2, 3.6, (zS - arches[2][1]) / 2, 0, 3.5);
-      for (const z of [lane - 6.65, lane + 6.65]) K.box(bx, z, 3.6, 0.65, 0, 7);
+      K.box(bx, (zN + nEnd) / 2, 3.6, (nEnd - zN) / 2, 0, 3.5, { mat: 'stone' });
+      K.box(bx, (arches[2][1] + zS) / 2, 3.6, (zS - arches[2][1]) / 2, 0, 3.5, { mat: 'stone' });
+      for (const z of [lane - 6.65, lane + 6.65]) K.box(bx, z, 3.6, 0.65, 0, 7, { mat: 'stone' });
       // pointed cutwaters on the river piers, up- and downstream
       {
         const cs = new T.Shape(); cs.moveTo(0, -1.0); cs.lineTo(2.2, 0); cs.lineTo(0, 1.0); cs.closePath();
@@ -751,7 +751,7 @@ export default {
           K.mesh(capG, K.std({ color: 0xcfc3a6, roughness: 0.8 }), bx + sd * 3.45, 0, z, { ry: sd > 0 ? 0 : PI });
         }
       }
-      for (const z of [lane - 13.4, lane + 13.4]) K.box(bx, z, 3.6, 0.6, 0, 6);
+      for (const z of [lane - 13.4, lane + 13.4]) K.box(bx, z, 3.6, 0.6, 0, 6, { mat: 'stone' });
       AO(bx, (zN + zS) / 2, 4.8, (zS - zN) / 2 + 1, 0.4, 0, 0.12);
       warnRoad('bridge', bx, zN + 1, 0.3);
       // two cottages and a quay wall on the far bank
@@ -973,7 +973,7 @@ export default {
       }
       grp.position.set(x, gY(x, z), z); grp.rotation.y = ry;
       K.add(grp);
-      K.circle(x, z, S.r, 32);
+      K.circle(x, z, S.r, 32, { mat: 'glass' });
       AO(x, z, S.r + 1.5, S.r + 1.5, 0.5);
       warnRoad('bottle', x, z, S.r + 2);
       return grp;
@@ -998,7 +998,7 @@ export default {
         const bx = stream ? (k < 7 ? 0.25 : -0.4) : Math.cos(a) * rad, bz = stream ? (k < 7 ? 0.1 : 0.3) : Math.sin(a) * rad;
         bubbleList.push({ x: x + bx, z: z + bz, y0: y0 + 10.9, y1: y0 + fill - 0.15, ph: r() * 9, sp: r.range(2.2, 3.6), s: r.range(0.07, 0.13), w: r() * 6 });
       }
-      K.circle(x, z, 3.3, 24);
+      K.circle(x, z, 3.3, 24, { mat: 'glass' });
       AO(x, z, 4.2, 4.2, 0.4);
       // a soft golden caustic through the wine
       K.contact(x + 3.4, z + 2.6, 4.2, 2.8, 0.1, 0.6, y0 + 0.05).material.color.set(0xffb030);
@@ -1037,7 +1037,7 @@ export default {
       }
       const bt = bottle(hx + 1.5, hz + 1, 'cremant', 'cremant', { ry: 0.3 });
       bt.position.y = 3; bt.rotation.set(0.12, 0.3, -0.18);
-      K.circle(hx, hz, 10.2, 21);
+      K.circle(hx, hz, 10.2, 21, { mat: 'metal' });
       AO(hx, hz, 12, 12, 0.5);
       // droplets of condensation
       const drops = [];
@@ -1050,7 +1050,7 @@ export default {
         const gx = -60, gz = -42;
         const gl = K.mesh(K.lathe(redGlassProf, 40), glassMat, gx, 0, gz, { cast: false }); gl.renderOrder = 3;
         const lq = K.mesh(K.lathe([[0.01, 8.95], [2.3, 9.45], [3.66, 10.95], [4.05, 12.6], [0.01, 12.6]], 32), redWine, gx, 0, gz, { cast: false }); lq.renderOrder = 2;
-        K.circle(gx, gz, 4.3, 19);
+        K.circle(gx, gz, 4.3, 19, { mat: 'glass' });
         AO(gx, gz, 4.6, 4.6, 0.4);
         K.contact(gx + 4, gz + 3.5, 5, 3.4, 0.14, 0.6).material.color.set(0x9a0a20);
       }
@@ -1066,7 +1066,7 @@ export default {
         ck.rotation.order = 'YXZ';
         grp.position.set(cx, 0, cz); grp.rotation.y = 0.5;
         K.add(grp);
-        K.capsule(cx - 5, cz + 2.7, cx + 5, cz - 2.7, 0.9, 1.6);
+        K.capsule(cx - 5, cz + 2.7, cx + 5, cz - 2.7, 0.9, 1.6, { mat: 'metal' });
         AO(cx, cz, 7, 2.6, 0.3, -0.5);
       }
       // a round seagrass mat in the loop, under the coaster and the knocked-over glass. It drags like the runner,
@@ -1114,7 +1114,7 @@ export default {
         const lq = part(grp, K.lathe([[0.01, 13], [4.0, 13], [4.1, 15.5], [0.01, 15.5]], 24), redWine, 0, 0, 0); lq.scale.set(0.45, 1, 1); lq.position.x = -2.0; lq.renderOrder = 2;
         grp.position.set(fx, 3.45 + LOOP_MAT.t, fz); grp.rotation.order = 'YZX'; grp.rotation.z = PI / 2 - 0.07; grp.rotation.y = 0.05;
         K.add(grp);
-        K.capsule(fx - 1, fz, fx - len + 2, fz, 4.1, 8.5);
+        K.capsule(fx - 1, fz, fx - len + 2, fz, 4.1, 8.5, { mat: 'glass' });
         AO(fx - 9, fz, 11, 4.6, 0.32, 0, LOOP_MAT.t);
         // the wine that stayed in the glass has soaked a dark stain into the mat
         K.spill(fx - 11, fz + 0.6, 3.2, K.std({ color: 0x4a1418, roughness: 0.9, transparent: true, opacity: 0.55, depthWrite: false }), { y: LOOP_MAT.t + 0.03, thick: 0.02, stretch: 1.6, n: 24 });
@@ -1187,7 +1187,7 @@ export default {
       part(dip, new T.CylinderGeometry(0.32, 0.32, 12, 8), K.std({ color: 0xb48a58, roughness: 0.7 }), 0, 6, 0);
       for (let k = 0; k < 4; k++) part(dip, new T.CylinderGeometry(1.0 - k * 0.1, 1.0 - k * 0.1, 0.45, 14), K.std({ color: 0xa47a48, roughness: 0.65 }), 0, 0.6 + k * 0.7, 0);
       dip.position.set(px + 0.5, Y + 4.5, pz - 0.5); dip.rotation.set(0.1, 0, -0.5); K.add(dip);
-      K.circle(px, pz, 5.0, 10);
+      K.circle(px, pz, 5.0, 10, { mat: 'ceramic' });
       // runs down the pot, over the board edge and onto the path
       K.spill(px + 4.8, pz - 0.5, 1.4, honeyMat, { y: Y + 0.08, thick: 0.15, n: 18, stretch: 1.6, angle: 0.1 });
       const hs = sAt(139, -16), q = track.place(hs, -6.3);
@@ -1206,7 +1206,7 @@ export default {
     {
       const cx = 96, cz = -38;
       K.mesh(K.lathe([[0.01, 0], [4.5, 0], [4.8, 0.3], [5.4, 0.4], [8.2, 1.1], [8.4, 1.35], [8.1, 1.4], [5.2, 0.85], [0.01, 0.8]], 48), ivory, cx, 0, cz);
-      K.circle(cx, cz, 8.3, 1.8);
+      K.circle(cx, cz, 8.3, 1.8, { mat: 'ceramic' });
       AO(cx, cz, 9, 9, 0.4);
       const gl = [];
       for (let k = 0; k < 22; k++) { const t = k / 22, rad = 2.8 * (1 - t) + 0.5, a = k * 2.4; gl.push({ x: cx - 3 + t * 8 + Math.cos(a) * rad * 0.5, y: 1.9 + Math.sin(a) * 0.4 + (1 - t) * 0.5, z: cz + Math.sin(a) * rad, s: r.range(0.88, 1.0) }); }
@@ -1233,7 +1233,7 @@ export default {
       const crust = K.phys({ map: TX.toTexture(crustC), roughness: 0.7, clearcoat: 0.15 });
       const loaf = K.mesh(new T.SphereGeometry(1, 40, 24, 0, TAU, 0, PI * 0.62), crust, cx - 1, 1.5, cz - 7);
       loaf.scale.set(10.5, 7.2, 10.5);
-      K.circle(cx - 1, cz - 7, 10, 9);
+      K.circle(cx - 1, cz - 7, 10, 9, { mat: 'soft' });
       const crumbC = canvas(128, 128, (g, w, h) => { g.fillStyle = '#f1e2c2'; g.fillRect(0, 0, w, h); const rr = K.rng(27); for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(160,120,70,${0.2 + rr() * 0.3})`; g.beginPath(); g.ellipse(rr() * w, rr() * h, 1 + rr() * 3, 1 + rr() * 2, rr() * 3, 0, TAU); g.fill(); } g.strokeStyle = '#8a5222'; g.lineWidth = 10; g.beginPath(); g.arc(64, 64, 59, 0, TAU); g.stroke(); });
       const crumbMat = K.std({ map: tex(crumbC), roughness: 0.9 });
       for (let k = 0; k < 3; k++) {
@@ -1280,7 +1280,7 @@ export default {
       const napC = canvas(256, 256, (g, w, h) => { g.fillStyle = '#f2ede2'; g.fillRect(0, 0, w, h); for (let i = 0; i < w; i += 3) { g.fillStyle = 'rgba(0,0,0,0.04)'; g.fillRect(i, 0, 1, h); g.fillRect(0, i, w, 1); } g.fillStyle = '#2f5fae'; g.fillRect(0, 22, w, 8); g.fillRect(0, h - 30, w, 8); g.fillRect(22, 0, 8, h); g.fillRect(w - 30, 0, 8, h); });
       K.mesh(new K.RoundedBoxGeometry(15, 0.9, 15, 2, 0.4), K.std({ map: tex(napC), roughness: 0.95 }), -110, 0.45, 18, { ry: 0.3 });
       AO(-110, 18, 9, 9, 0.3, 0.3);
-      K.box(-110, 18, 7.5, 7.5, -0.3, 0.9);
+      K.box(-110, 18, 7.5, 7.5, -0.3, 0.9, { mat: 'soft' });
     }
 
     // ---------- crémant bottle, Riesling and Pinot Gris at the north edge; a wine crate
@@ -1361,7 +1361,7 @@ export default {
         // the woody stalk, sticking up out of the wide end
         const stalk = new T.CatmullRomCurve3([new T.Vector3(gx + 1.5, 3.4, gz), new T.Vector3(gx - 0.6, 4.6, gz + 0.3), new T.Vector3(gx - 2.4, 5.0, gz + 1.0), new T.Vector3(gx - 3.6, 4.4, gz + 1.8)]);
         K.mesh(new T.TubeGeometry(stalk, 12, 0.28, 6), K.std({ color: 0x6a5232, roughness: 0.8 }), 0, 0, 0);
-        K.circle(gx + ca * 5, gz + sa * 5, 5.2, 5);
+        K.circle(gx + ca * 5, gz + sa * 5, 5.2, 5, { mat: 'soft' });
         AO(gx + ca * 5.5, gz + sa * 5.5, 8, 5.2, 0.4, ga);
         warnRoad('grape bunch', gx + ca * 5, gz + sa * 5, 7);
       }
@@ -1379,7 +1379,7 @@ export default {
       const gx = 86, gz = 18, rieslingWine = K.phys({ color: 0xf2df8a, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.55, depthWrite: false });
       const gl = K.mesh(K.lathe(redGlassProf, 40), glassMat, gx, 0.5, gz, { cast: false }); gl.renderOrder = 3;
       const lq = K.mesh(K.lathe([[0.01, 8.95], [2.3, 9.45], [3.66, 10.95], [4.12, 13.2], [0.01, 13.2]], 32), rieslingWine, gx, 0.5, gz, { cast: false }); lq.renderOrder = 2;
-      K.circle(gx, gz, 4.4, 19.5);
+      K.circle(gx, gz, 4.4, 19.5, { mat: 'glass' });
       K.contact(gx + 4.2, gz + 3.4, 5, 3.4, 0.12, 0.6).material.color.set(0xffc040);
       warnRoad('riesling glass', gx, gz, 5);
       // on the seagrass mat in the loop
@@ -1390,7 +1390,7 @@ export default {
       K.mesh(mush, corkMat, -72, cy0 + 0.5, -9);
       K.mesh(new T.CylinderGeometry(0.95, 0.95, 0.12, 20), gold, -72, cy0 + 4.42, -9);
       K.mesh(new T.TorusGeometry(1.25, 0.08, 6, 20), steel, -66.5, cy0 + 0.1, -13, { rx: PI / 2 });
-      K.circle(-72, -9, 5, 1.2);
+      K.circle(-72, -9, 5, 1.2, { mat: 'paper' });
       warnRoad('coaster', -72, -9, 5.5);
     }
 
@@ -1401,7 +1401,7 @@ export default {
       const decGlass = K.glass(0xeef4f0, 0.12, { side: T.FrontSide, envMapIntensity: 0.7, clearcoat: 0.8 });
       const dg = K.mesh(K.lathe(prof, 56), decGlass, dx, 0, dz, { cast: false }); dg.renderOrder = 3;
       K.mesh(K.lathe([[0.01, 0.62], [8.38, 0.62], [8.45, 1.5], [8.1, 3.5], [6.85, 5.5], [4.55, 8.0], [4.0, 8.6], [0.01, 8.6]], 48), K.phys({ color: 0x3c0410, roughness: 0.12, clearcoat: 0.7, clearcoatRoughness: 0.08 }), dx, 0, dz, { cast: false });
-      K.circle(dx, dz, 8.75, 25);
+      K.circle(dx, dz, 8.75, 25, { mat: 'glass' });
       AO(dx, dz, 10.2, 10.2, 0.45);
       K.contact(dx + 7.5, dz + 5.5, 9.5, 6, 0.16, 0.6).material.color.set(0x9a0a20);
       warnRoad('decanter', dx, dz, 10);
@@ -1411,7 +1411,7 @@ export default {
       part(st, new T.CylinderGeometry(0.9, 1.15, 3.2, 16), glassMat, 0, -2.6, 0).renderOrder = 3;
       st.position.set(dx + 11, 1.9, dz + 3); st.rotation.set(0, 0.7, PI / 2 + 0.1); K.add(st, { cast: false });
       AO(dx + 11.8, dz + 2.5, 3.4, 2.2, 0.3, -0.7);
-      K.circle(dx + 11, dz + 3, 2, 3.8);
+      K.circle(dx + 11, dz + 3, 2, 3.8, { mat: 'glass' });
       // a few drops of red beside it
       for (const [ox, oz, rad] of [[-9.8, 4, 0.7], [-11.4, 6.3, 0.4], [-7, 8.9, 0.5]]) K.spill(dx + ox, dz + oz, rad, wineMat, { y: 0.06, thick: 0.08, n: 14 });
 
@@ -1495,7 +1495,7 @@ export default {
       const px = 79, pz = -19;
       K.mesh(K.lathe(plateProf, 56), ivory, px, 0, pz);
       const pie = pieOf(0.42, TAU - 0.84); pie.position.set(px, 0.9, pz); pie.rotation.y = 0.35; K.add(pie);
-      K.circle(px, pz, 10.45, 6);
+      K.circle(px, pz, 10.45, 6, { mat: 'soft' });
       AO(px, pz, 11.6, 11.6, 0.42);
       warnRoad('pie', px, pz, 11.5);
       // the served slice on a small plate with a pastry fork
@@ -1507,7 +1507,7 @@ export default {
       part(fork, new T.BoxGeometry(1.4, 0.16, 1.1), steel, 0.6, 0, 0);
       for (const o of [-0.4, 0, 0.4]) part(fork, new T.BoxGeometry(1.8, 0.14, 0.18), steel, 2.2, 0, o);
       fork.position.set(sx + 0.5, 0.98, sz + 4.6); fork.rotation.set(0, -0.08, 0.03); K.add(fork);
-      K.circle(sx, sz, 6.5, 4.5);
+      K.circle(sx, sz, 6.5, 4.5, { mat: 'ceramic' });
       AO(sx, sz, 7.4, 7.4, 0.4);
       warnRoad('slice plate', sx, sz, 7);
       // pastry flakes around the plates
@@ -1551,7 +1551,7 @@ export default {
         const m = new T.Mesh(new T.SphereGeometry(1.05, 20, 14), red ? grapeMatR : grapeMatW);
         m.castShadow = true; m.receiveShadow = true; m.position.set(x, 1.05, z);
         K.group.add(m); keep.push(m);
-        K.physics.addDynamic({ x, z, r: 1.05, m: 0.35, h: 2.1, mesh: m, friction: 7, baseY: 1.05 });
+        K.physics.addDynamic({ x, z, r: 1.05, m: 0.35, h: 2.1, mesh: m, friction: 7, baseY: 1.05, mat: 'soft' });
       };
       for (const [s, off, ry] of [[96, 3.2, 0.4], [128, -3.8, 2.2], [588, 2.6, 1.0], [165, -3.5, 0.2]]) { const p = track.place(s, off); lyingCork(p.x, p.z, ry); }
       for (const [s, off] of [[700, -2.5], [770, 3.5]]) { const p = track.place(s, off); mushCork(p.x, p.z); }

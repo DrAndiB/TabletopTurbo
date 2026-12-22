@@ -14,15 +14,17 @@ export const ENGINES = {
   // Mini Cooper S contact recording (on load, steady ~3600 rpm), pitched by the revs the synth computes:
   // rate = (f / f0) ^ bend, so the top gears don't turn into a chipmunk
   sports: { src: 'eng/sports.mp3', loop: 2.609116, f0: 117.96, bend: 0.75, gain: 0.47, lp: [1800, 5000, 4000] },
-  // the drift coupé (Drift Cup) has no recording of its own: the same Mini Cooper S loop, at its own revs (audio.js VEH)
-  drifter: { src: 'eng/sports.mp3', loop: 2.609116, f0: 128.2, bend: 0.75, gain: 0.47, lp: [1900, 5200, 4000] },
+  // the drift coupé (Drift Cup): a turbo import held at its revs on a dyno; `was`: what the A/B button calls old
+  drifter: { src: 'eng/drifter.mp3', loop: 2.433356, f0: 140, bend: 0.75, gain: 0.665, lp: [1900, 5200, 4000],
+    was: { src: 'eng/sports.mp3', loop: 2.609116, f0: 128.2, bend: 0.75, gain: 0.47, lp: [1900, 5200, 4000] } },
   // the others: f0 = the revs (audio.js VEH) at which the recording plays at its own pitch, set so half speed
   // sounds ~1.2x up, like the sports car; electric motors span more revs, so they bend less
   formula: { src: 'eng/formula.mp3', loop: 2.351905, f0: 198, bend: 0.75, gain: 0.565, lp: [2200, 6000, 4000] }, // constant fast car engine
   rally: { src: 'eng/rally.mp3', loop: 2.328458, f0: 154, bend: 0.75, gain: 0.215, lp: [1600, 5000, 4000] }, // race car onboard
   // (this file is 8 dB hotter than the others since its re-cut in Dec 2026, hence the low gains)
-  // the dune buggy (Pharaoh Cup) has no recording of its own: the rally loop at its lower revs, a little darker
-  buggy: { src: 'eng/rally.mp3', loop: 2.328458, f0: 138, bend: 0.75, gain: 0.215, lp: [1300, 4200, 3600] },
+  // the dune buggy (Pharaoh Cup): the air-cooled flat four of a 1974 VW
+  buggy: { src: 'eng/buggy.mp3', loop: 2.371701, f0: 130, bend: 0.75, gain: 0.62, lp: [1300, 4200, 3600],
+    was: { src: 'eng/rally.mp3', loop: 2.328458, f0: 138, bend: 0.75, gain: 0.215, lp: [1300, 4200, 3600] } },
   truck: { src: 'eng/truck.mp3', loop: 2.508073, f0: 55, bend: 0.7, gain: 0.527, lp: [900, 2600, 2400] }, // old truck working hard
   monster: { src: 'eng/monster.mp3', loop: 2.441678, f0: 49, bend: 0.7, gain: 0.424, lp: [800, 2400, 2400] }, // V8 hot rod
   suv: { src: 'eng/suv.mp3', loop: 2.688027, f0: 97, bend: 0.7, gain: 0.352, lp: [1200, 3500, 3000] }, // sedan engine
@@ -36,13 +38,18 @@ export const ENGINES = {
 // the title and lobby theme (no final layer)
 export const MENU = { src: 'music/menu.mp3', loop: 58.181814, gain: 2.1 };
 
+// the jingles in one file (_dev/sound/scores/fanfare.py): [start, seconds]; until it is loaded the old bleeps play
+export const JINGLES = { src: 'music/fanfare.mp3', gain: 0.27, cuts: { finish: [0.25, 2.3], win: [2.8, 5.6], podium: [8.65, 8.2] } };
+
 // rendered music for a world: main loop and final-lap layer (sound-lab/scores/<id>.py)
 const song = (id, loop, o = {}) => ({ src: `music/${id}.mp3`, final: `music/${id}-final.mp3`, loop, gain: 2.1, ...o });
 
 // Recorded hits by what was hit (`mat` on a collider, pushable object or ramp: physics.js), one file for all tables,
 // built by _dev/sound/tools/hits.py, which prints the takes. Several takes per material, soft ones and (from strength
 // `split`) hard ones; level = gain * (strength / full) ^ curve, matched to the synthesised hits with
-// _dev/tools/hit_levels.py. A table uses them when it has `hits: { land, skid }`: its landing and its skid.
+// _dev/tools/hit_levels.py. A table uses them when it has `hits: { mat, land, skid }`: what most things on it
+// are made of (a `mat` in the world file wins), its landing and its skid. Without land or skid (boats, hovercraft,
+// snowmobiles, bumper cars) those stay synthesised, per vehicle type.
 export const HITS = {
   src: 'fx/hits.mp3', curve: 0.8, again: 0.07, voices: 6, // again: s before the same material may sound once more
   sets: {
@@ -53,11 +60,22 @@ export const HITS = {
     sugar: { gain: 1.32, full: 40, split: 11, soft: [[10.8, 0.1], [11.01, 0.12], [11.24, 0.1], [11.45, 0.12]], hard: [[11.68, 0.12], [11.91, 0.12], [12.14, 0.14], [12.39, 0.14]] },
     car: { gain: 0.79, full: 40, soft: [[12.64, 0.206], [12.956, 0.206], [13.272, 0.206], [13.588, 0.206]] },
     landWood: { gain: 0.63, full: 60, soft: [[13.904, 0.214], [14.228, 0.214], [14.552, 0.214], [14.876, 0.214]] },
+    wood: { gain: 1.13, full: 40, split: 26, soft: [[15.2, 0.2], [15.51, 0.2], [15.82, 0.2], [16.13, 0.2]], hard: [[16.44, 0.2], [16.75, 0.19], [17.05, 0.2], [17.36, 0.2]] },
+    stone: { gain: 0.645, full: 40, split: 26, soft: [[17.67, 0.18], [17.96, 0.18], [18.25, 0.18], [18.54, 0.15]], hard: [[18.8, 0.2], [19.11, 0.2], [19.42, 0.2], [19.73, 0.2]] },
+    plastic: { gain: 0.99, full: 40, split: 26, soft: [[20.04, 0.12], [20.27, 0.18], [20.56, 0.16], [20.83, 0.16]], hard: [[21.1, 0.16], [21.37, 0.17], [21.65, 0.16], [21.92, 0.22]] },
+    paper: { gain: 0.6, full: 40, split: 22, soft: [[22.25, 0.18], [22.54, 0.18], [22.83, 0.18], [23.12, 0.18]], hard: [[23.41, 0.2], [23.72, 0.2], [24.03, 0.2], [24.34, 0.2]] },
+    rubber: { gain: 0.86, full: 40, split: 26, soft: [[24.65, 0.18], [24.94, 0.18], [25.23, 0.16], [25.5, 0.15]], hard: [[25.76, 0.2], [26.07, 0.2], [26.38, 0.2], [26.69, 0.2]] },
+    ball: { gain: 0.92, full: 40, split: 14, soft: [[27, 0.1], [27.21, 0.1], [27.42, 0.11], [27.64, 0.1]], hard: [[27.85, 0.12], [28.08, 0.1], [28.29, 0.1], [28.5, 0.12]] },
+    landStone: { gain: 0.54, full: 60, soft: [[28.73, 0.214], [29.054, 0.214], [29.378, 0.214], [29.702, 0.214]] },
+    landSoft: { gain: 0.68, full: 60, soft: [[30.026, 0.216], [30.352, 0.216], [30.678, 0.216], [31.004, 0.216]] },
   },
 };
 // recorded skids: a doubled loop, like the engines
 export const SKIDS = {
   wood: { src: 'fx/skid-wood.mp3', loop: 1.66, gain: 0.39 }, // a toy car pushed over a wooden floor, rubber and cloth
+  smooth: { src: 'fx/skid-smooth.mp3', loop: 1.66, gain: 0.66 }, // the same with more rubber and less rumble: tile, glass, plastic
+  sand: { src: 'fx/skid-sand.mp3', loop: 1.45, gain: 0.39 }, // sand rubbed, small stones rolling
+  cloth: { src: 'fx/skid-cloth.mp3', loop: 1.45, gain: 0.39 }, // carpet and felt
 };
 
 export const WORLDS = {
@@ -82,6 +100,7 @@ export const WORLDS = {
     ev: [['clink', 5, 13, 3, 0.19], ['cups', 9, 20, 6, 0.19], ['stir', 14, 30, 8, 0.15], ['kettle', 45, 80, 20, 0.15]],
   },
   garden: {
+    hits: { mat: 'wood', land: 'landSoft', skid: 'sand' },
     music: song('garden', 57.931043),
     // a summer garden: birds, a breeze in the leaves; bees and a mower far off
     beds: [
@@ -97,6 +116,7 @@ export const WORLDS = {
     ev: [['bee', 8, 18, 4, 0.136], ['mower', 40, 70, 15, 0.111]],
   },
   gingerbread: {
+    hits: { mat: 'sugar' },
     music: song('gingerbread', 62.608685),
     // a cosy room with a crackling fire
     beds: [
@@ -111,6 +131,7 @@ export const WORLDS = {
     ev: [['pop', 3, 9, 2, 0.367]],
   },
   toybox: {
+    hits: { mat: 'wood', land: 'landWood', skid: 'cloth' },
     music: song('toybox', 58.181814),
     // a quiet child's room; wind-up toys and squeaks
     beds: [
@@ -126,6 +147,7 @@ export const WORLDS = {
     ev: [['windup', 9, 20, 3, 0.131], ['squeak', 12, 28, 7, 0.104]],
   },
   desk: {
+    hits: { mat: 'plastic', land: 'landWood', skid: 'wood' },
     music: song('desk', 60.0),
     // a study: a clock ticking, pencil scratches
     beds: [
@@ -140,6 +162,7 @@ export const WORLDS = {
     ev: [['scratch', 5, 12, 2, 0.147]],
   },
   bathroom: {
+    hits: { mat: 'plastic' },
     music: song('bathroom', 60.952381),
     // a bathroom: drips, the drain gurgles, bubbles
     beds: [
@@ -155,6 +178,7 @@ export const WORLDS = {
     ev: [['gurgle', 12, 25, 6, 0.135], ['bubbles', 6, 14, 3, 0.135]],
   },
   pool: {
+    hits: { mat: 'wood', land: 'landSoft', skid: 'cloth' },
     music: song('pool', 65.084739),
     // a pub with a pool table
     beds: [
@@ -169,6 +193,7 @@ export const WORLDS = {
     ev: [['clacks', 6, 14, 2, 0.26]],
   },
   watertable: {
+    hits: { mat: 'soft' },
     music: song('watertable', 60.0),
     // water lapping; gulls
     beds: [
@@ -183,6 +208,7 @@ export const WORLDS = {
     ev: [['gulls', 10, 24, 5, 0.226]],
   },
   workshop: {
+    hits: { mat: 'metal', land: 'landWood', skid: 'sand' },
     music: song('workshop', 61.714286),
     // a wooden workshop; a radio being tuned, a drill
     beds: [
@@ -198,6 +224,7 @@ export const WORLDS = {
     ev: [['radio', 10, 22, 4, 0.138], ['drill', 18, 35, 9, 0.138]],
   },
   boardroom: {
+    hits: { mat: 'paper', land: 'landWood', skid: 'wood' },
     music: song('boardroom', 60.952381),
     // an office: air conditioning, people at work; keyboards
     beds: [
@@ -212,6 +239,7 @@ export const WORLDS = {
     ev: [['typing', 5, 12, 1.5, 0.167]],
   },
   mars: {
+    hits: { mat: 'stone', land: 'landSoft', skid: 'sand' },
     music: song('mars', 60.0),
     // thin wind over a desert; radio blips
     beds: [
@@ -226,6 +254,7 @@ export const WORLDS = {
     ev: [['beeps', 9, 20, 3, 0.192]],
   },
   railway: {
+    hits: { mat: 'wood', land: 'landWood', skid: 'wood' },
     music: song('railway', 57.6),
     // open country, birds; a train passing far off
     beds: [
@@ -240,6 +269,7 @@ export const WORLDS = {
     ev: [['train', 45, 80, 20, 0.163]],
   },
   pinball: {
+    hits: { mat: 'metal', land: 'landWood', skid: 'smooth' },
     music: song('pinball', 61.538458),
     // an amusement arcade; pinball bells and flippers
     beds: [
@@ -255,6 +285,7 @@ export const WORLDS = {
     ev: [['ding', 4, 10, 1, 0.151], ['flip', 3, 8, 2, 0.14]],
   },
   chemlab: {
+    hits: { mat: 'glass', land: 'landStone', skid: 'smooth' },
     music: song('chemlab', 64.615374),
     // a lab: equipment hum, bubbling flasks
     beds: [
@@ -270,6 +301,7 @@ export const WORLDS = {
     ev: [['boil', 12, 24, 6, 0.113]],
   },
   dollhouse: {
+    hits: { mat: 'wood', land: 'landWood', skid: 'wood' },
     music: song('dollhouse', 62.608685),
     // wind howling round an old house; creaks; distant thunder
     beds: [
@@ -286,6 +318,7 @@ export const WORLDS = {
   },
   // bars locked to the balance wheel (one swing = 2.8 s = one bar), see SampledPlayer sync
   watchmaker: {
+    hits: { mat: 'metal', land: 'landStone', skid: 'smooth' },
     music: song('watchmaker', 61.6, { sync: 2.8 }),
     // a quiet workshop with clocks; winding
     beds: [
@@ -300,6 +333,7 @@ export const WORLDS = {
     ev: [['wind', 14, 28, 6, 0.14]],
   },
   moselle: {
+    hits: { mat: 'wood', land: 'landWood', skid: 'wood' },
     music: song('moselle', 60.0),
     // the Moselle valley from the Moselhöhenweg; glasses clink
     beds: [
@@ -314,6 +348,7 @@ export const WORLDS = {
     ev: [['glasses', 8, 18, 3, 0.175]],
   },
   fouer: {
+    hits: { mat: 'rubber' },
     music: song('fouer', 60.0),
     // a funfair: the dodgem rink and the crowd; cheers
     beds: [
@@ -329,6 +364,7 @@ export const WORLDS = {
     ev: [['cheer', 16, 32, 8, 0.199]],
   },
   grund: {
+    hits: { mat: 'stone', land: 'landWood', skid: 'wood' },
     music: song('grund', 58.181814),
     // a stream by the old quarter; church bells now and then
     beds: [
@@ -343,6 +379,7 @@ export const WORLDS = {
     ev: [['bells', 45, 75, 15, 0.239]],
   },
   oldtown: {
+    hits: { mat: 'paper', land: 'landWood', skid: 'wood' },
     music: song('oldtown', 55.652177),
     // a town square; pigeons
     beds: [
@@ -356,24 +393,279 @@ export const WORLDS = {
     },
     ev: [['coo', 6, 14, 2, 0.189]],
   },
-  // an orchestral overture-waltz; its background stays synthesised (ambience.js)
-  stage: { music: song('stage', 55.384615) },
+  // The sixteen tables of 2026. An orchestral overture-waltz:
+  stage: {
+    hits: { mat: 'wood', land: 'landWood', skid: 'wood' },
+    music: song('stage', 55.384615),
+    // a full house, hushed; the boards creak, applause
+    beds: [
+      { src: 'amb/stage-bed1.mp3', loop: 46, xf: 2, g: 0.2 },
+    ],
+    fx: {
+      src: 'amb/stage-fx.mp3',
+      cuts: {
+        creak: [[0.28, 1.64], [2.18, 1.64], [4.08, 1.64], [5.98, 1.64]],
+        applause: [[7.88, 5.04], [13.18, 5.04]],
+      },
+    },
+    ev: [['creak', 9, 20, 4, 0.11], ['applause', 28, 55, 14, 0.12]],
+  },
+  bowling: {
+    hits: { mat: 'wood', land: 'landWood', skid: 'smooth' },
+    // a bowling alley; strikes on other lanes, a cheer
+    beds: [
+      { src: 'amb/bowling-bed1.mp3', loop: 46, xf: 2, g: 0.363 },
+    ],
+    fx: {
+      src: 'amb/bowling-fx.mp3',
+      cuts: {
+        pins: [[0.28, 2.64], [3.18, 2.64], [6.08, 1.24], [7.58, 1.24]],
+        cheer: [[9.08, 3.64]],
+      },
+    },
+    ev: [['pins', 6, 14, 2, 0.16], ['cheer', 24, 45, 12, 0.123]],
+  },
+  butter: {
+    hits: { mat: 'metal', land: 'landWood', skid: 'wood' },
+    music: song('butter', 60),
+    // a kitchen with the fridge humming; cutlery and glasses, the oven timer
+    beds: [
+      { src: 'amb/butter-bed1.mp3', loop: 40, xf: 2, g: 0.313 },
+    ],
+    fx: {
+      src: 'amb/butter-fx.mp3',
+      cuts: {
+        clink: [[0.28, 0.94], [1.48, 0.94], [2.68, 0.94], [3.88, 0.94], [5.08, 0.94], [6.28, 0.94], [7.48, 0.94]],
+        timer: [[8.68, 3.54]],
+      },
+    },
+    ev: [['clink', 5, 13, 3, 0.171], ['timer', 40, 70, 18, 0.114]],
+  },
+  castle: {
+    hits: { mat: 'wood', land: 'landWood', skid: 'wood' },
+    music: song('castle', 60.952381),
+    // a castle courtyard in the morning; horses, the smith
+    beds: [
+      { src: 'amb/castle-bed1.mp3', loop: 46, xf: 2, g: 0.191 },
+    ],
+    fx: {
+      src: 'amb/castle-fx.mp3',
+      cuts: {
+        horse: [[0.28, 3.04], [3.58, 3.04]],
+        anvil: [[6.88, 2.64], [9.78, 2.64], [12.68, 2.64]],
+      },
+    },
+    ev: [['horse', 16, 34, 6, 0.098], ['anvil', 14, 30, 10, 0.0802]],
+  },
+  dino: {
+    hits: { mat: 'plastic', land: 'landSoft', skid: 'sand' },
+    music: song('dino', 57.931043),
+    // a jungle full of birds and insects; the volcano grumbling
+    beds: [
+      { src: 'amb/dino-bed1.mp3', loop: 46, xf: 2, g: 0.24 },
+    ],
+    fx: {
+      src: 'amb/dino-fx.mp3',
+      cuts: {
+        rumble: [[0.28, 6.04], [6.58, 6.04]],
+      },
+    },
+    ev: [['rumble', 24, 46, 12, 0.13]],
+  },
+  giza: {
+    hits: { mat: 'soft', land: 'landSoft', skid: 'sand' },
+    music: song('giza', 56),
+    // a sunny garden: birds, a breeze; a bee
+    beds: [
+      { src: 'amb/giza-bed1.mp3', loop: 46, xf: 2, g: 0.174 },
+    ],
+    fx: {
+      src: 'amb/giza-fx.mp3',
+      cuts: {
+        bee: [[0.28, 4.54], [5.08, 4.54], [9.88, 5.04]],
+      },
+    },
+    ev: [['bee', 9, 20, 4, 0.111]],
+  },
+  nile: {
+    hits: { mat: 'stone' },
+    music: song('nile', 55.384626),
+    // the river lapping at the bank; splashes, frogs
+    beds: [
+      { src: 'amb/nile-bed1.mp3', loop: 48, xf: 2, g: 0.496 },
+    ],
+    fx: {
+      src: 'amb/nile-fx.mp3',
+      cuts: {
+        splash: [[0.28, 1.44]],
+        frog: [[1.98, 3.24]],
+      },
+    },
+    ev: [['splash', 8, 18, 3, 0.187], ['frog', 14, 30, 8, 0.129]],
+  },
+  pass: {
+    hits: { mat: 'stone', land: 'landWood', skid: 'smooth' },
+    music: song('pass', 64),
+    // high up: wind, a stream, birds; cow bells far off
+    beds: [
+      { src: 'amb/pass-bed1.mp3', loop: 44, xf: 2, g: 0.352 },
+      { src: 'amb/pass-bed2.mp3', loop: 36, xf: 2, g: 0.211, pan: 0.3 },
+    ],
+    fx: {
+      src: 'amb/pass-fx.mp3',
+      cuts: {
+        bells: [[0.28, 5.04], [5.58, 5.04], [10.88, 5.04]],
+      },
+    },
+    ev: [['bells', 12, 26, 4, 0.172]],
+  },
+  pirate: {
+    hits: { mat: 'wood' },
+    music: song('pirate', 62.608685),
+    // waves and gulls; timbers creaking
+    beds: [
+      { src: 'amb/pirate-bed1.mp3', loop: 48, xf: 2, g: 0.513 },
+    ],
+    fx: {
+      src: 'amb/pirate-fx.mp3',
+      cuts: {
+        creak: [[0.28, 2.24], [2.78, 2.24], [5.28, 2.24], [7.78, 2.24]],
+        gulls: [[10.28, 3.54], [14.08, 3.54]],
+      },
+    },
+    ev: [['creak', 8, 18, 3, 0.175], ['gulls', 10, 24, 6, 0.161]],
+  },
+  robot: {
+    hits: { mat: 'metal', land: 'landWood', skid: 'smooth' },
+    music: song('robot', 61.714286),
+    // a machine hall humming; computers beeping
+    beds: [
+      { src: 'amb/robot-bed1.mp3', loop: 46, xf: 2, g: 0.359 },
+    ],
+    fx: {
+      src: 'amb/robot-fx.mp3',
+      cuts: {
+        beeps: [[0.28, 3.04], [3.58, 3.04], [6.88, 1.597]],
+      },
+    },
+    ev: [['beeps', 9, 20, 3, 0.122]],
+  },
+  rooftop: {
+    hits: { mat: 'stone', land: 'landStone', skid: 'smooth' },
+    music: song('rooftop', 64.615374),
+    // a city at night after the rain; a siren far off, car horns
+    beds: [
+      { src: 'amb/rooftop-bed1.mp3', loop: 46, xf: 2, g: 0.417 },
+    ],
+    fx: {
+      src: 'amb/rooftop-fx.mp3',
+      cuts: {
+        siren: [[0.28, 12.04]],
+        horn: [[12.58, 1.64], [14.48, 1.64], [16.38, 1.64]],
+      },
+    },
+    ev: [['horn', 12, 28, 6, 0.132], ['siren', 45, 80, 20, 0.132]],
+  },
+  sushi: {
+    hits: { mat: 'ceramic', land: 'landWood', skid: 'wood' },
+    music: song('sushi', 61.714286),
+    // a busy restaurant; dishes, the bell at the pass
+    beds: [
+      { src: 'amb/sushi-bed1.mp3', loop: 48, xf: 2, g: 0.314 },
+    ],
+    fx: {
+      src: 'amb/sushi-fx.mp3',
+      cuts: {
+        clink: [[0.28, 0.94], [1.48, 0.94], [2.68, 0.94], [3.88, 0.94], [5.08, 0.94], [6.28, 0.94], [7.48, 0.94]],
+        bell: [[8.68, 2.54]],
+      },
+    },
+    ev: [['clink', 4, 10, 2, 0.167], ['bell', 14, 28, 6, 0.12]],
+  },
+  tomb: {
+    hits: { mat: 'stone', land: 'landStone', skid: 'sand' },
+    music: song('tomb', 58.181814),
+    // deep inside the stone: a hollow draught, drips
+    beds: [
+      { src: 'amb/tomb-bed1.mp3', loop: 46, xf: 2, g: 0.24 },
+    ],
+    fx: {
+      src: 'amb/tomb-fx.mp3',
+      cuts: {
+        drip: [[0.28, 0.94], [1.48, 0.94], [2.68, 0.94], [3.88, 0.94], [5.08, 0.94], [6.28, 0.94], [7.48, 0.94]],
+      },
+    },
+    ev: [['drip', 4, 10, 2, 0.13]],
+  },
+  valley: {
+    hits: { mat: 'stone', land: 'landSoft', skid: 'sand' },
+    music: song('valley', 64),
+    // desert wind; sand blown over the road
+    beds: [
+      { src: 'amb/valley-bed1.mp3', loop: 46, xf: 2, g: 0.447 },
+    ],
+    fx: {
+      src: 'amb/valley-fx.mp3',
+      cuts: {
+        sand: [[0.28, 5.04]],
+      },
+    },
+    ev: [['sand', 9, 22, 4, 0.191]],
+  },
+  vinyl: {
+    hits: { mat: 'plastic' },
+    music: song('vinyl', 61.935488, { sync: 4 * 60 / 124 }),
+    // a club filling up; a record crackling, a cheer
+    beds: [
+      { src: 'amb/vinyl-bed1.mp3', loop: 46, xf: 2, g: 0.381 },
+      { src: 'amb/vinyl-bed2.mp3', loop: 34, xf: 2, g: 0.191, pan: -0.3 },
+    ],
+    fx: {
+      src: 'amb/vinyl-fx.mp3',
+      cuts: {
+        cheer: [[0.28, 3.64]],
+      },
+    },
+    ev: [['cheer', 16, 32, 7, 0.166]],
+  },
+  volcano: {
+    hits: { mat: 'paper', land: 'landWood', skid: 'smooth' },
+    music: song('volcano', 59.259252),
+    // a school hall during the science fair; fizz, the volcano grumbling
+    beds: [
+      { src: 'amb/volcano-bed1.mp3', loop: 46, xf: 2, g: 0.351 },
+      { src: 'amb/volcano-bed2.mp3', loop: 36, xf: 2, g: 0.234, pan: 0.2 },
+    ],
+    fx: {
+      src: 'amb/volcano-fx.mp3',
+      cuts: {
+        rumble: [[0.28, 6.04], [6.58, 6.04]],
+      },
+    },
+    ev: [['rumble', 18, 36, 8, 0.224]],
+  },
 };
 
 // Sound pilot: the tables whose new music or new effects can be compared with what they had before. With ?ab=1 a
 // button in the race flips between the two (main.js, Sound.setOld); without it the new sound simply plays.
-export const PILOT = { music: new Set(['stage']), fx: new Set(['breakfast']) };
+export const PILOT = {
+  music: new Set(['stage', 'butter', 'castle', 'dino', 'giza', 'nile', 'pass', 'pirate', 'robot', 'rooftop', 'sushi', 'tomb', 'valley', 'vinyl', 'volcano']),
+  fx: new Set(Object.keys(WORLDS).filter((w) => WORLDS[w].hits)),
+};
 
 const BASE = new URL('../audio/', import.meta.url).href;
 
 // files fetched before there is an AudioContext (the menu theme, while the title screen waits for a click)
 const early = new Map();
 export function prefetch(src) {
-  if (!early.has(src)) early.set(src, fetch(BASE + src).then((r) => { if (!r.ok) throw new Error(r.status + ' ' + src); return r.arrayBuffer(); }));
+  if (early.has(src)) return;
+  const p = fetch(BASE + src).then((r) => { if (!r.ok) throw new Error(r.status + ' ' + src); return r.arrayBuffer(); });
+  p.catch(() => {}); // load() reports it
+  early.set(src, p);
 }
 
 export class SampleLib {
-  constructor(ctx) { this.ctx = ctx; this.bufs = new Map(); this.pending = new Map(); this.old = false; }
+  constructor(ctx) { this.ctx = ctx; this.bufs = new Map(); this.pending = new Map(); this.old = false; this.ab = false; }
   get(src) { return this.bufs.get(src) || null; }
   load(src) {
     if (this.bufs.has(src)) return Promise.resolve(this.bufs.get(src));
@@ -392,8 +684,8 @@ export class SampleLib {
   // everything a race on this world needs; resolves when loaded or after `wait` seconds, whichever comes first
   // (files still loading then are used from the next race on)
   preload(world, vtype, wait = 4) {
-    const W = WORLDS[world], E = ENGINES[vtype], list = [];
-    if (E) list.push(E.src);
+    const W = WORLDS[world], E = ENGINES[vtype], list = [JINGLES.src];
+    if (E) list.push(E.src, this.ab && E.was && E.was.src);
     if (W) {
       if (W.music) list.push(W.music.src, W.music.final);
       for (const b of W.beds || []) list.push(b.src);
@@ -403,7 +695,10 @@ export class SampleLib {
     const all = Promise.all(list.filter(Boolean).map((s) => this.load(s)));
     return Promise.race([all, new Promise((r) => setTimeout(r, wait * 1000))]);
   }
-  engine(vtype) { const E = ENGINES[vtype]; return E && this.get(E.src) ? E : null; }
+  engine(vtype) {
+    const N = ENGINES[vtype], E = this.old && N && N.was ? N.was : N;
+    return E && this.get(E.src) ? E : null;
+  }
   menu() { return this.get(MENU.src) ? MENU : null; }
   music(world) {
     if (this.old && PILOT.music.has(world)) return null; // A/B: back to the synthesised piece

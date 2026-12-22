@@ -762,7 +762,7 @@ export default {
         put(cyl(0.12, 0.14, 4.2, 8), 0x6a4a2a, { x: q.x, y: 2.1, z: q.z }, mWood);
         put(sph(0.22, 8, 6), 0xd9a21b, { x: q.x, y: 4.3, z: q.z }, mSmooth);
         AO(q.x, q.z, 0.6, 0.6, 0.45);
-        K.circle(q.x, q.z, 0.3, 4.4);
+        K.circle(q.x, q.z, 0.3, 4.4, { mat: 'wood' });
         const fg = new T.Mesh(new T.PlaneGeometry(1.8, 1.0, 6, 1).translate(0.9, 0, 0), side > 0 ? flagMat : flagMat2);
         fg.position.set(q.x, 3.7, q.z); fg.castShadow = true;
         K.group.add(fg);
@@ -1039,13 +1039,13 @@ export default {
         put(box(7.1, 0.3, 5.1), 0xb83a2a, { x, y: 1.95, z }, mFabric);
         put(box(1.4, 1.6, 0.05), 0x3a2a1c, { x, y: 0.8, z: z + 2.53 }, mFabric, { cast: false });
         AO(x, z, 4.4, 3.4, 0.45);
-        K.box(x, z, 3.6, 2.6, 0, 3.5);
+        K.box(x, z, 3.6, 2.6, 0, 3.5, { mat: 'soft' });
         // a pennant pole
         put(cyl(0.08, 0.1, 7, 6), 0x6a4a2a, { x: x + 4.2, y: 3.5, z: z + 2.8 }, mWood);
         const fg = new T.Mesh(new T.PlaneGeometry(2.0, 1.1, 6, 1).translate(1.0, 0, 0), K.std({ color: 0xd9a21b, roughness: 0.8, side: T.DoubleSide }));
         fg.position.set(x + 4.2, 6.4, z + 2.8); fg.castShadow = true; K.group.add(fg);
         A.flags.push({ m: fg, x: x + 4.2, z: z + 2.8, ph: 0.4 });
-        K.circle(x + 4.2, z + 2.8, 0.3, 7);
+        K.circle(x + 4.2, z + 2.8, 0.3, 7, { mat: 'wood' });
       }
       {
         // finds table under an awning
@@ -1059,7 +1059,7 @@ export default {
       }
       // crates, sacks, water jars
       for (const [x, z, ry, s, y] of [[74, -66, 0.2, 1.1, 0], [75.2, -66.4, 0.1, 1.0, 0], [74.5, -66.2, 0.5, 0.9, 0.88], [118, -60, 0.6, 1.2, 0], [119.3, -60.8, 0.2, 1.0, 0], [136, -72, 1.0, 1.1, 0], [110, -96, 0.3, 1.0, 0], [111.2, -95, 0.8, 0.9, 0], [58, -76, 0.4, 1.0, 0]]) { crate(x, z, ry, s, y); AO(x, z, s * 0.9, s * 0.8, 0.35); }
-      K.box(74.6, -66.2, 1.4, 0.9, 0.2, 2); K.box(118.6, -60.4, 1.4, 1, 0.5, 1.2); K.box(136, -72, 0.7, 0.6, 1, 1.1);
+      K.box(74.6, -66.2, 1.4, 0.9, 0.2, 2, { mat: 'wood' }); K.box(118.6, -60.4, 1.4, 1, 0.5, 1.2, { mat: 'wood' }); K.box(136, -72, 0.7, 0.6, 1, 1.1, { mat: 'wood' });
       for (let i = 0; i < 6; i++) { const x = 88 + (i % 3) * 0.9, z = -62 + Math.floor(i / 3) * 0.9; put(jar, 0xb8683e, { x, z, s: 0.55 }, mSmooth); AO(x, z, 0.4, 0.4, 0.35); }
       for (let i = 0; i < 5; i++) { const x = 123 + i * 0.7, z = -73 + (i % 2) * 0.5; put(sph(0.5, 8, 6), 0xd8c49a, { x, y: 0.32, z, sy: 0.65, sx: 1.2 }, mFabric); }
       // the mule cart
@@ -1078,7 +1078,7 @@ export default {
         add(box(0.8, 0.36, 0.34), 0x7a6a5a, { x: -5.35, y: 2.35, rz: -0.25 }, mSmooth);
         for (const sd of [-0.1, 0.1]) add(box(0.1, 0.45, 0.08), 0x5a4a3a, { x: -5.0, y: 2.75, z: sd, rz: 0.3 }, mSmooth);
         AO(x - 1.6, z, 4.6, 1.4, 0.45, -ry);
-        K.box(x - 1.6 * Math.cos(ry), z + 1.6 * Math.sin(ry), 4.4, 1.1, -ry, 2.2);
+        K.box(x - 1.6 * Math.cos(ry), z + 1.6 * Math.sin(ry), 4.4, 1.1, -ry, 2.2, { mat: 'soft' });
       }
       // the tripod hoist over the shaft by the tomb at x 112, a rope fence round the trench, a sieve and a wheelbarrow
       {
@@ -1125,7 +1125,7 @@ export default {
         put(box(3.4, 0.25, 1.2), 0x7a5a36, { x: -100, y: 0.12, z: 44, ry: 0.3 }, mWood);
         put(box(1.8, 1.2, 1.1), 0xd8c49c, { x: -100, y: 0.85, z: 44, ry: 0.3 }, mStone);
         AO(-100, 44, 2.2, 1.2, 0.4, -0.3);
-        K.box(-100, 44, 1.8, 0.8, -0.3, 1.5);
+        K.box(-100, 44, 1.8, 0.8, -0.3, 1.5, { mat: 'wood' });
       }
       // the expedition's dig house in the west: mud brick, a little dome, a walled yard
       {
@@ -1152,7 +1152,7 @@ export default {
         ];
         for (const [g0, c, o] of camel) put(g0, c, { ...o, x: x + (o.x || 0) * Math.cos(ry), z: z - (o.x || 0) * Math.sin(ry), ry }, mSmooth);
         AO(x, z, 1.6, 0.8, 0.45, -ry);
-        K.box(x, z, 1.4, 0.7, -ry, 1.6);
+        K.box(x, z, 1.4, 0.7, -ry, 1.6, { mat: 'soft' });
       }
       {
         const stela = parts([[box(1.0, 1.4, 0.3), 0xe0cfaa, { y: 0.7 }], [cyl(0.5, 0.5, 0.3, 12, false), 0xe0cfaa, { y: 1.4, rx: PI / 2 }], [box(0.8, 0.25, 0.05), 0x2a4f9a, { y: 1.15, z: 0.16 }], [box(0.8, 0.12, 0.05), 0xd9a21b, { y: 0.92, z: 0.16 }]]);
@@ -1221,7 +1221,7 @@ export default {
         for (let k = 0; k < 3; k++) {
           const a = (k * TAU) / 3 + 0.5, fx = hx + Math.cos(a) * 3.3, fz = ez + Math.sin(a) * 3.3;
           rod(fx, gy(fx, fz), fz, hx, top, ez, 0.12, 0x7a5a36, mWood);
-          K.circle(fx, fz, 0.3, 4);
+          K.circle(fx, fz, 0.3, 4, { mat: 'wood' });
         }
         put(cyl(0.3, 0.3, 0.22, 10), 0x4a3a2a, { x: hx, y: top - 0.25, z: ez, rx: PI / 2 }, mWood);
         rod(hx, top - 0.3, ez, hx, y0 + 2.2, ez, 0.03, 0xd8c8a0, mFabric);
@@ -1238,7 +1238,7 @@ export default {
           put(cyl(0.95, 0.6, 0.85, 4), 0x8a5a36, { x, y: y + 0.9, z: ez, ry: PI / 4, rz: tip ? -0.75 : 0, order: 'XZY' }, mSmooth);
           if (!tip) put(cyl(0.8, 0.8, 0.12, 4), 0xd8bc8c, { x, y: y + 1.28, z: ez, ry: PI / 4 }, mSmooth);
           AO(x, ez, 1.0, 0.9, 0.35);
-          K.circle(x, ez, 0.9, 1.8);
+          K.circle(x, ez, 0.9, 1.8, { mat: 'metal' });
         };
         wagon(ex + 9, false); wagon(ex + 11.2, false); wagon(r1 - 0.8, true);
         // the spoil heaps, a little paler where fresh sand was tipped
@@ -1246,7 +1246,7 @@ export default {
           const x = ex + dx, z = ez + dz;
           put(K.lathe([[rr, 0], [rr * 0.9, hh * 0.15], [rr * 0.6, hh * 0.6], [rr * 0.25, hh * 0.96], [0.001, hh]], 18), col, { x, y: gy(x, z) - 0.15, z, sz: 0.85, ry: dx }, mSmooth);
           AO(x, z, rr * 1.05, rr * 0.95, 0.3);
-          K.circle(x, z, rr * 0.75, hh);
+          K.circle(x, z, rr * 0.75, hh, { mat: 'soft' });
         }
         // wheelbarrows, baskets, a sieve on trestles, two tents, the diggers and their foreman
         const barrow = (x, z, ry) => {
@@ -1289,7 +1289,7 @@ export default {
         for (const side of [-1, 1]) {
           const m = track.place(s, side * (W / 2 + 1.8));
           for (let k = 0; k < 4; k++) put(cyl(0.16, 0.16, h / 4, 8), k % 2 ? 0xf2ece0 : 0xb83a2a, { x: m.x, y: (k + 0.5) * h / 4, z: m.z }, mWood);
-          K.circle(m.x, m.z, 0.3, h);
+          K.circle(m.x, m.z, 0.3, h, { mat: 'wood' });
           AO(m.x, m.z, 0.5, 0.5, 0.4);
         }
       }

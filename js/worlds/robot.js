@@ -257,7 +257,7 @@ export default {
         toy([P(G.cyl(6, 6.6, 1, 16), 0x3a4050, 0, 0.5, 0), ...[0, 1, 2].map((i) => P(G.cyl(0.5, 0.7, 9, 6), 0x8a94a8, Math.cos(i * 2.094) * 5, 4.5, Math.sin(i * 2.094) * 5, { rz: Math.cos(i * 2.094) * 0.25, rx: -Math.sin(i * 2.094) * 0.25 }))], tin, x, 0, z);
         A.coreMat = glow(CY, 2); K.mesh(G.sph(2.6, 14), A.coreMat, x, 7.4, z, { cast: false });
         A.rings = [0, 1].map((i) => K.mesh(G.tor(4 + i * 0.9, 0.22, PI * 2, 24), glow(i ? MG : YL, 1.4), x, 7.4, z, { cast: false }));
-        K.circle(x, z, 6.4, 12); K.contact(x, z, 8, 8, 0.5);
+        K.circle(x, z, 6.4, 12, { mat: 'glass' }); K.contact(x, z, 8, 8, 0.5);
       }
       // the giant robot in the north-west corner, a radar dish turning in the south-east
       {
@@ -357,10 +357,10 @@ export default {
         g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(w * 0.44, h * 0.33, w * 0.03, 0, 7); g.arc(w * 0.56, h * 0.33, w * 0.03, 0, 7); g.fill();
         g.fillStyle = '#25e6ff'; g.font = `${Math.round(h * 0.05)}px "Lilita One", sans-serif`; g.fillText('248 PIECES · AGES 6+', w / 2, h * 0.95);
       }, { thick: 5, ang: 0.1, edge: 0x10182c, glow: 0.25 });
-      K.box(-168, 42, 15, 20, 0.1, 5); K.contact(-168, 42, 17, 22, 0.5, 0.1);
+      K.box(-168, 42, 15, 20, 0.1, 5, { mat: 'plastic' }); K.contact(-168, 42, 17, 22, 0.5, 0.1);
       // a mug, a soldering iron on its stand, screwdrivers, gears and bolts, the plans on a tablet
       toy([P(G.cyl(11, 10, 16, 22), 0xe8eef6, 0, 8, 0), P(G.cyl(9.8, 9.8, 0.3, 22), 0x3a2418, 0, 14.6, 0), P(G.tor(5.4, 1.5, PI, 14), 0xe8eef6, 12, 8, 0, { rz: -PI / 2 })], paint, -168, 0, -60, 0.6);
-      K.circle(-168, -60, 11.4, 20); K.contact(-168, -60, 14, 14, 0.5);
+      K.circle(-168, -60, 11.4, 20, { mat: 'ceramic' }); K.contact(-168, -60, 14, 14, 0.5);
       toy([P(G.cyl(5, 6, 1.6, 14), 0x3a4050, 0, 0.8, 0), P(G.tor(2.6, 0.3, PI * 2, 10), 0xc8d0dc, 0, 5, 0, { ry: 0 }), P(G.cyl(0.3, 0.3, 4, 5), 0xc8d0dc, 0, 3, 0),
         P(G.cyl(1.4, 1.6, 16, 10), 0xf59a23, 0, 6.6, 9, { rx: PI / 2 - 0.25 }), P(G.cyl(0.5, 0.6, 9, 8), 0xc8d0dc, 0, 4.4, -2.5, { rx: PI / 2 - 0.25 })], tin, 168, 0, -40, 0.3);
       A.ironTip = glow(0xff7a2a, 1.6); K.mesh(G.cone(0.5, 2.4, 6), A.ironTip, 168 - 2.2, 3.3, -40 - 7.3, { rx: -PI / 2 - 0.25, ry: -0.3, cast: false });
