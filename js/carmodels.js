@@ -30,6 +30,7 @@ export async function loadMeshes(file) {
     else { g.setAttribute('aCol', at(Uint8Array, m.col, m.n, 4)); g.setAttribute('aMat', at(Uint8Array, m.mat, m.n, 4)); }
     g.setIndex(at(m.wide ? Uint32Array : Uint16Array, m.idx, m.t * 3, 1, false));
     g.computeBoundingSphere(); g.computeBoundingBox(); g.userData.keep = true; // shared by all copies: disposeCar() leaves it alone
+    if (m.first) g.userData.first = m.first; // triangles of the first part, the main solid
     geo[name] = g;
   }
   return { head, geo };

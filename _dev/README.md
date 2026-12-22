@@ -220,6 +220,15 @@ moving parts on their pivots. If the file can't be loaded, the car built in code
 null when the file can't be had: keep the simple version in the world file as the fallback, and keep every call to `K.r`
 in both branches, so that the rest of the table stays the same. `?props=old` shows the simple versions.
 
+Many copies: `P.many(name, list, { cell, plain, cast, mat })` draws them instanced, one mesh per square of the table (`cell`), so that
+what is out of sight costs nothing; `plain` lets only the first part of a model cast a shadow. In the Python file, `lit` on a part keeps
+long faces from turning dark when their corners are buried in another part, and `META` puts extra data into the file's header (Neon
+Rooftop: the strokes of its neon signs, from which the world file also draws the halos and reflections). `DBG=1` prints the big parts.
+Material codes (vh_lib.py, props.js): 20 glows, 21 and 22 are concrete, 24 is the view down into the atrium.
+
+Neon Rooftop keeps its wet ground in the world file: `roofMap` draws one picture of all roofs (red: brightness, green: wetness) after
+everything stands, and `damp` materials read it. The two puddles on the road use `Stir` with the liquid name `water`.
+
 Spilt liquids are not models: `js/liquids.js` (`pour`) builds them from the outlines `K.spill` returns, which stay the physics
 surface, and merges all puddles of one liquid into one mesh. Creases in the breakfast tablecloth are shading only.
 
@@ -230,6 +239,7 @@ puddle made with `pour` gets grooves or ripples (`Stir`, liquids.js). For sound:
 
 `_dev/viewer/` is a page that shows old and new next to each other; its entries are in `assets.js`, `check.py` goes through all
 of them as a phone, `publish.py` copies it for the website (unlisted, `demos/tabletop-turbo-asset-viewer`).
+`whole` shows a place on the table itself: use it where objects are instanced or need the table's light (night tables are listed in `NIGHT`, viewer.js).
 
 ## Publishing to the website
 

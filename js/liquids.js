@@ -85,7 +85,7 @@ export function pour(K, pools, kind) {
 // What wheels do to a puddle, on a grid of heights: grooves that slowly close in jam and honey, ripples in milk.
 // Looks only. A puddle nobody has touched for a while costs nothing.
 const CELL = 0.2;
-const FLOW = { jam: { close: 2.6 }, honey: { close: 1.7 }, milk: { wave: 5, calm: 1.3 } }; // close: seconds; wave: speed, calm: damping per second
+const FLOW = { jam: { close: 2.6 }, honey: { close: 1.7 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
 export class Stir {
   constructor(pool, kind) {
     const xs = pool.poly.map((p) => p[0]), zs = pool.poly.map((p) => p[1]), x0 = Math.min(...xs) - 0.6, z0 = Math.min(...zs) - 0.6;

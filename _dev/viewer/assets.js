@@ -8,12 +8,13 @@ import { Track } from '../../js/track.js';
 import { PhysicsWorld } from '../../js/physics.js';
 import { QUALITY } from '../../js/render.js';
 
+export const world = async (id) => (await import(`../../js/worlds/${id}.js`)).default;
 // A whole table as the game builds it, once with the old and once with the new objects.
 const tables = new Map();
 function table(id, set) {
   const key = `${id} ${set}`;
   if (!tables.has(key)) tables.set(key, (async () => {
-    const def = (await import(`../../js/worlds/${id}.js`)).default, track = new Track(def.track.points, { width: def.track.width ?? 14 });
+    const def = await world(id), track = new Track(def.track.points, { width: def.track.width ?? 14 });
     const physics = new PhysicsWorld(track, { bounds: def.bounds, fallOffEdges: true, floorY: def.floorY ?? -70, offroad: null, gravity: 1 });
     const kit = makeKit({ scene: new THREE.Scene(), track, physics, quality: QUALITY.medium, seed: def.seed ?? 7 });
     kit.simpleProps = set === 'old'; await def.build(kit, {}); def.animate?.(0, 0, { state: 'show', onScreen: () => false, sound: {} });
@@ -34,10 +35,11 @@ const thing = (world, group, id, name, at, r, size, y, base = 0.2, turn = 0) => 
     return { root };
   },
 });
-// The whole table, or (with a place) the camera at that place: for spills, cloth and whatever belongs to the ground.
-const whole = (world, group, id, name, size, at = null, y = 0) => ({
-  id, name, group, size, y, wide: true, spot: !!at,
-  async make(set) { const { kit, track } = await table(world, set), [x, z] = at ? where(at, kit, track) : [0, 0]; kit.group.position.set(-x, 0, -z); return { root: kit.group }; },
+// The whole table, or (with a place) the camera at that place: for spills, cloth, whatever belongs to the ground, and
+// tables whose light and instanced objects only work in place. az: look from there and don't turn (signs, facades).
+const whole = (world, group, id, name, size, at = null, y = 0, az = null, el = null) => ({
+  id, name, group, size, y, az, el, world, wide: true, spot: !!at,
+  async make(set) { const { kit, track } = await table(world, set), [x, z] = at ? where(at, kit, track) : [0, 0]; return { root: kit.group, at: [x, z] }; },
 });
 const onTrack = (x, z, off) => (kit, track) => { const p = track.place(track.distTo(x, z).s, off); return [p.x, p.z]; };
 const chick = (kit) => { const c = kit.group.children.find((o) => o.isGroup && Math.abs(o.scale.x - 1.15) < 1e-6); return [c.position.x, c.position.z]; };
@@ -61,4 +63,10 @@ export const ASSETS = [
     ['chick', 'Clockwork chick', chick, 4, 9.5, 3.8, 0, 2.5], ['jamjar', 'Jam jar', [-7, -38], 10, 27, 4, 0.2, -1.5], ['napkin', 'Napkin and knife', [-100, 84], 4, 25, 1, 0], ['shakers', 'Salt and pepper', [138, -4], 5, 15, 4, 0], ['box', 'Cereal box', [-128, -86], 3, 50, 22, 0]].map((a) => thing('breakfast', 'Breakfast table', ...a)),
   ...[['bowl', 'Cereal bowl', 34, [58, 4], 4], ['milk', 'Spilt milk', 36, { s: 120, off: 0.5 }], ['jam', 'Spilt jam', 27, onTrack(-8, -8, -1)], ['honey', 'Spilt honey', 29, onTrack(-112, 48, 1.5)], ['cloth', 'Tablecloth', 46, [98, 32]]].map((a) => whole('breakfast', 'Breakfast table', ...a)),
   whole('breakfast', 'Breakfast table', 'breakfast', 'Whole table', 230),
+  ...[['cars', 'Parked cars', 26, [-88, -27], 0.8], ['barriers', 'Barriers and cones', 20, [-88, -47], 0.6], ['ramp', 'Car park ramp', 36, [-104, 25], 1, 0.35, 0.6], ['core', 'Stairs and lifts', 26, [-52, -89], 4, 1.2, 0.45],
+    ['kicker', 'Jump ramp', 30, [-20, -59], 1, 0.75], ['helipad', 'Helipad', 46, [80, -49], 3], ['aircon', 'Air conditioners', 17, [13, 9], 1], ['skylights', 'Skylights', 28, [79, 85], 1, -1.2], ['terrace', 'Roof terrace', 30, [7, 41], 1],
+    ['hut', 'Stair hut', 17, [101, 14], 2, 0.6, 0.5], ['tower', 'Water tower', 18, [140, 80], 5, null, 0.35], ['mast', 'Aerial mast', 26, [158, -60], 10, null, 0.35], ['billboard', 'Billboard', 26, [44, 16], 6, 1.57, 0.3],
+    ['skybar', 'Sky Bar sign', 30, [60, -96], 6, 1.57, 0.4], ['ramen', 'Ramen sign', 26, [-112, -96], 6, 1.57, 0.4], ['cat', 'Neon cat', 16, [34, -95], 6, 1.57, 0.4],
+    ['puddle', 'Puddle', 16, (kit, track) => onTrack(-110, 42, 5.2)(kit, track), 0], ['asphalt', 'Wet asphalt', 46, [-60, 80], 0]].map((a) => whole('rooftop', 'Neon Rooftop', ...a)),
+  whole('rooftop', 'Neon Rooftop', 'rooftop', 'Whole table', 360),
 ];

@@ -103,13 +103,14 @@ class Field:
 # ------------------------------------------------------------------ parts
 class Part:
     def __init__(s, V, F, N, mat, ao=1.): s.V, s.F, s.N, s.mat, s.ao = np.asarray(V, np.float64), np.asarray(F, np.int64), np.asarray(N, np.float64), mat, ao      # N per corner [faces, 3, 3]
+    lit = 0.      # least occlusion value: for long faces whose corners are hidden inside other parts
     C = None      # own colours per corner [faces, 3, 3] (sRGB) in place of the material's
     def tint(s, fn): s.C = np.clip(fn(*s.V[s.F].reshape(-1, 3).T), 0, 1).reshape(-1, 3, 3); return s      # fn(x, y, z) -> colours [n, 3]
     def moved(s, M=np.eye(3), t=(0, 0, 0), mat=None):
         M = np.asarray(M, float); F, N = s.F, s.N @ np.linalg.inv(M); N = N / (np.linalg.norm(N, axis=2, keepdims=True) + 1e-12)
         C = s.C
         if np.linalg.det(M) < 0: F, N, C = F[:, ::-1], N[:, ::-1], None if C is None else C[:, ::-1]
-        p = Part(s.V @ M.T + np.array(t, float), F, N, mat or s.mat, s.ao); p.C = C; return p
+        p = Part(s.V @ M.T + np.array(t, float), F, N, mat or s.mat, s.ao); p.C, p.lit = C, s.lit; return p
 
 
 def rot(ax, a):
@@ -297,13 +298,13 @@ def bake_ao(ob, samples=96):
 
 def pack(parts, ao):
     """Welded vertex arrays of a list of parts; triangles that no light reaches are left out."""
-    F0 = 0; P, N, C, M, A = [], [], [], [], []
+    F0 = 0; P, N, C, M, A = [], [], [], [], []; first_part = 0
     for p in parts:
-        a = ao[F0:F0 + len(p.F)]; F0 += len(p.F); keep = a.max(1) > .012; a = np.clip(a[keep], 0, 1) ** .8 * p.ao; f, n = p.F[keep], p.N[keep]; (c, r, m, coat, paint) = MAT[p.mat]
+        a = np.maximum(ao[F0:F0 + len(p.F)], p.lit); F0 += len(p.F); keep = a.max(1) > .012; a = np.clip(a[keep], 0, 1) ** .8 * p.ao; f, n = p.F[keep], p.N[keep]; first_part = first_part or len(f); (c, r, m, coat, paint) = MAT[p.mat]
         # one occlusion value per vertex and normal, averaged over its corners
         P.append(p.V[f].reshape(-1, 3)); N.append(n.reshape(-1, 3)); A.append(a.reshape(-1)); C.append(np.tile([*c, paint / 255], (f.size, 1)) if p.C is None else np.c_[p.C[keep].reshape(-1, 3), np.full(f.size, paint / 255)]); M.append(np.tile([r, m, coat], (f.size, 1)))
     P, N, C, M, A = (np.concatenate(k) for k in (P, N, C, M, A)); key = np.c_[np.round(P, 4), np.round(N, 2), np.round(C, 3), np.round(M, 3)]; _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); cnt = np.bincount(inv); ao = np.bincount(inv, A) / cnt
-    return dict(pos=P[first], nrm=N[first], col=C[first], mat=np.c_[M[first], ao], idx=inv.reshape(-1, 3))
+    return dict(pos=P[first], nrm=N[first], col=C[first], mat=np.c_[M[first], ao], idx=inv.reshape(-1, 3), first=first_part)
 
 
 def write(path, meshes, meta):
@@ -312,9 +313,9 @@ def write(path, meshes, meta):
     def put(a): o = len(blob); blob.extend(a.tobytes()); blob.extend(b'\0' * (-len(blob) % 4)); return o
     for name, m in meshes.items():
         s = float(np.abs(m['pos']).max()); n = len(m['pos']); ix = m['idx']
-        used, first = np.unique(ix.ravel(), return_index=True); order = used[np.argsort(first)]; new = np.zeros(n, int); n = len(order); new[order] = np.arange(n); ix = new[ix]; q = {k: v[order] for k, v in m.items() if k != 'idx'}      # in order of use, for the vertex cache
+        used, first = np.unique(ix.ravel(), return_index=True); order = used[np.argsort(first)]; new = np.zeros(n, int); n = len(order); new[order] = np.arange(n); ix = new[ix]; q = {k: v[order] for k, v in m.items() if k not in ('idx', 'first')}      # in order of use, for the vertex cache
         i16 = lambda a: np.round(a * 32767).astype('<i2'); e = dict(n=n, t=len(ix), s=s, pos=put(np.c_[i16(q['pos'] / s), np.zeros(n, '<i2')]), nrm=put(np.c_[np.round(np.clip(q['nrm'], -1, 1) * 127), np.zeros(n)].astype('i1')))
         if 'uv' in q: e['uv'] = put(np.round(q['uv'] * 65535).astype('<u2'))
         else: e['col'] = put(np.round(np.clip(q['col'], 0, 1) * 255).astype('u1')); e['mat'] = put(np.round(np.clip(q['mat'], 0, 1) * 255).astype('u1'))
-        e['wide'] = n > 65535; e['idx'] = put(ix.astype('<u4' if e['wide'] else '<u2')); head['meshes'][name] = e
+        e['wide'] = n > 65535; e.update({'first': m['first']} if 'first' in m else {}); e['idx'] = put(ix.astype('<u4' if e['wide'] else '<u2')); head['meshes'][name] = e
     h = json.dumps(head, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4); data = gzip.compress(struct.pack('<I', len(h)) + h + bytes(blob), 9, mtime=0); open(path, 'wb').write(data); return len(data)

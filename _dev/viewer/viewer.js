@@ -3,7 +3,7 @@ import * as THREE from '../../vendor/three.bundle.js';
 import { RoomEnvironment } from '../../vendor/three.bundle.js';
 import { PLAYER_COLORS } from '../../js/util.js';
 import { setMaxAnisotropy } from '../../js/textures.js';
-import { ASSETS } from './assets.js';
+import { ASSETS, world } from './assets.js';
 
 const $ = (s) => document.querySelector(s), canvas = $('#c');
 const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -11,8 +11,8 @@ r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping
 setMaxAnisotropy(Math.min(8, r.capabilities.getMaxAnisotropy()));
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfc6b8); const FOG = (scene.fog = new THREE.Fog(0xcfc6b8, 200, 900));
 const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55;
-scene.add(new THREE.HemisphereLight(0xfff6e8, 0x6b5a48, 0.6));
-const sun = new THREE.DirectionalLight(0xfff1dc, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3; scene.add(sun);
+const hemi = new THREE.HemisphereLight(0xfff6e8, 0x6b5a48, 0.6); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3; scene.add(sun, sun.target);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(2000, 48), new THREE.MeshStandardMaterial({ color: 0xcfc6b8, roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const cam = new THREE.PerspectiveCamera(24, 1, 0.5, 2500);
 
@@ -26,6 +26,14 @@ const count = (root) => { let n = 0; root.traverse((o) => { if (o.isMesh) n += (
 
 const short = (n) => (n < 1000 ? n : `${(n / 1000).toFixed(1)}k`);
 
+// Daylight for single objects and the breakfast table; a night table brings its own light.
+const DAY = { sunColor: 0xfff1dc, sunIntensity: 2.4, hemiSky: 0xfff6e8, hemiGround: 0x6b5a48, hemiIntensity: 0.6, envIntensity: 0.55, exposure: 1, background: 0xcfc6b8, sunDir: [-0.45, 1, -0.35] };
+function light(cfg) {
+  const L = { ...DAY, ...cfg }; sun.color.set(L.sunColor); sun.intensity = L.sunIntensity; hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = L.hemiIntensity;
+  scene.environmentIntensity = L.envIntensity; r.toneMappingExposure = L.exposure; scene.background.set(L.background); return new THREE.Vector3(...L.sunDir);
+}
+const NIGHT = new Set(['rooftop']);
+
 async function load(asset, keep = false) {
   const my = ++turn; $('#busy').hidden = false; $('#busy').textContent = 'Loading…';
   try {
@@ -33,9 +41,10 @@ async function load(asset, keep = false) {
     if (my !== turn) { drop(a); drop(b); return; }
     drop(show.old); drop(show.new); show.old = a; show.new = b;
     for (const o of [a, b]) { scene.add(o.root); if (o.extra) scene.add(o.extra); }
-    S.asset = asset; scene.fog = asset.wide ? null : FOG;
-    if (!keep) { S.zoom = 1; if (!S.race) S.el = asset.spot ? 0.75 : asset.wide ? 0.9 : asset.colors ? 0.36 : 0.5; }
-    const d = asset.size * 1.7; Object.assign(sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 1, far: 40 + d * 6 }); sun.shadow.camera.far = 60 + d * 10; sun.shadow.camera.updateProjectionMatrix(); floor.visible = !asset.wide; sun.position.set(-18, 40, -14).multiplyScalar(0.5 + d / 14);
+    const dir = light(NIGHT.has(asset.world) ? (await world(asset.world)).lighting : null), at = b.at || [0, 0];
+    S.asset = asset; scene.fog = asset.wide ? null : FOG; document.body.classList.toggle('night', NIGHT.has(asset.world));
+    if (!keep) { S.zoom = 1; if (!S.race) S.el = asset.el ?? (asset.spot ? 0.75 : asset.wide ? 0.9 : asset.colors ? 0.36 : 0.5); if (asset.az != null) S.az = asset.az; }
+    const d = asset.size * 1.7; Object.assign(sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 1, far: 40 + d * 6 }); sun.shadow.camera.far = 60 + d * 10; sun.shadow.camera.updateProjectionMatrix(); floor.visible = !asset.wide; sun.target.position.set(at[0], 0, at[1]); sun.position.copy(dir).multiplyScalar(40 * (0.5 + d / 14)).add(sun.target.position);
     for (const [set, o] of [['old', a], ['new', b]]) $(`#tag-${set} small`).textContent = asset.spot ? '' : `${short(count(o.root))} triangles`; // a spot shows part of a table
     $('#busy').hidden = true; history.replaceState(null, '', '#' + asset.id); ui();
   } catch (e) { console.error(e); if (my === turn) $('#busy').textContent = `Could not load this one: ${e.message}`; }
@@ -61,8 +70,8 @@ function draw() {
     let d;
     if (S.race) d = (ph * 92 / Math.max(w, h)) / 2 / t; // as large as in a race on this screen
     else d = Math.max(a.size * 0.62 / (t * pw / ph), a.size * 0.5 / (t * fh / ph)) * S.zoom * 1.12;
-    const el = S.race ? 1.08 : S.el, ty = a.y || 0;
-    cam.aspect = pw / ph; cam.near = Math.max(0.2, d * 0.05); cam.far = Math.max(2500, d * 4); cam.position.set(Math.cos(S.az) * Math.cos(el) * d, ty + Math.sin(el) * d, Math.sin(S.az) * Math.cos(el) * d); cam.lookAt(0, ty, 0);
+    const el = S.race ? 1.08 : S.el, ty = a.y || 0, [ax, az] = (set === 'old' ? show.old : show.new).at || [0, 0];
+    cam.aspect = pw / ph; cam.near = Math.max(0.2, d * 0.05); cam.far = Math.max(2500, d * 4); cam.position.set(ax + Math.cos(S.az) * Math.cos(el) * d, ty + Math.sin(el) * d, az + Math.sin(S.az) * Math.cos(el) * d); cam.lookAt(ax, ty, az);
     cam.setViewOffset(pw, ph, 0, -((y0 + y1) / 2 - (y + ph / 2)), pw, ph);
     r.setViewport(x, h - y - ph, pw, ph); r.setScissor(c0, h - y - ph, c1 - c0, ph); r.render(scene, cam);
   }
@@ -74,7 +83,7 @@ function draw() {
   if (L.tall) { tn.left = '12px'; tn.right = 'auto'; tn.top = `${L.parts[1][2] + 10}px`; } else if (slide) { tn.left = 'auto'; tn.right = '12px'; tn.top = to.top; } else { tn.left = `${w / 2 + 12}px`; tn.right = 'auto'; tn.top = to.top; }
 }
 let last = 0;
-function frame(t) { if (S.spin && !S.race && S.asset) { S.az += Math.min(50, t - last) * 0.00025; dirty = true; } last = t; if (dirty) { dirty = false; draw(); } requestAnimationFrame(frame); }
+function frame(t) { if (S.spin && !S.race && S.asset && S.asset.az == null) { S.az += Math.min(50, t - last) * 0.00025; dirty = true; } last = t; if (dirty) { dirty = false; draw(); } requestAnimationFrame(frame); }
 
 // ---------- buttons ----------
 const press = (b, on) => b.setAttribute('aria-pressed', on);

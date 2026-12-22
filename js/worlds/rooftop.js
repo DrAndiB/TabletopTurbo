@@ -5,11 +5,15 @@
 // onto an office roof (helipad deck, neon signs on rooftop frames) and jumps the alley back onto the car park from a
 // plywood kicker. Two hairpins round the ramp housing and a chicane round a light-mast island make it technical; the
 // wet asphalt mirrors the neon. Roofs without a parapet drop you into the street below.
+// The objects come from models/rooftop.props (_dev/props/rooftop.py); without that file simple ones are built here (`P` is null then).
+import { loadProps } from '../props.js';
+import { Stir } from '../liquids.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const fract = (x) => x - Math.floor(x);
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const hash = (n) => fract(Math.sin(n * 127.1 + 311.7) * 43758.5453);
 
 // ---- the circuit: a closed polygon with a fillet radius at every corner (exact radii, smooth arcs), driving order
@@ -74,6 +78,9 @@ const BOUNDS = {
   ],
 };
 
+// where something h above the roof is mirrored in the wet: so much nearer to the camera, which always looks down from the south at 62 degrees
+const MIRROR = 0.532;
+
 let A = null; // runtime state shared by build / tick / animate
 
 export default {
@@ -90,6 +97,7 @@ export default {
   offCourse: 16,
   offroad: { kind: 'slow', margin: 1.2 },
   skidColor: 0x0d0d10,
+  wetColors: { water: 0x141b2c }, // what the wheels carry out of the two puddles
   dustColor: 0xb8c2d0,
   dust: {
     normal: { color: 0xc8d2e0, size: 0.8, life: 0.4, up: 1.4, grav: 3, alpha: 0.16, grow: 2.4, rate: 0.5 }, // fine spray off the wet road
@@ -108,6 +116,7 @@ export default {
     const { THREE: T, TX, r, track, physics } = K;
     const BU = K.BufferGeometryUtils;
     const L = track.length;
+    const P = K.simpleProps ? null : await loadProps('rooftop', K.group);
     const lowQ = !!(K.quality && K.quality.tilt === false);
     A = { steam: [], steamT: 0, uT: { value: 0 }, m4: new T.Matrix4(), q: new T.Quaternion(), v: new T.Vector3(), sc: new T.Vector3(), e: new T.Euler(), L };
     const V2 = (a, b = a) => new T.Vector2(a, b);
@@ -150,12 +159,22 @@ export default {
     const bins = new Map();
     const binPush = (mat, cast, x, z, g) => {
       if (mat.isMeshBasicMaterial) cast = false;
+      if (P && mat.userData.size) worldUV(g, mat.userData.size);
       const key = mat.uuid + (cast ? 'c' : 'n') + Math.floor((x + 300) / CELL) + ':' + Math.floor((z + 300) / CELL);
       if (!bins.has(key)) bins.set(key, { mat, cast, parts: [] });
       bins.get(key).parts.push(g);
     };
     // put(geo, colour, {x,y,z,rx,ry,rz,s..}, material, castShadow): one part placed in world space
     const put = (geo, c, o = {}, mat = M.paint, cast = true) => binPush(mat, cast, o.x ?? 0, o.z ?? 0, prep(geo, c, mtx(o)));
+    // concrete and timber: the texture keeps one scale in the world, laid on each triangle from its flattest side
+    const worldUV = (g, size) => {
+      const p = g.attributes.position, uv = g.attributes.uv, a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+      for (let i = 0; i < p.count; i += 3) {
+        a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); b.cross(c);
+        const X = Math.abs(b.x), Y = Math.abs(b.y), Z = Math.abs(b.z);
+        for (let k = i; k < i + 3; k++) uv.setXY(k, (X > Y && X > Z ? p.getZ(k) : p.getX(k)) / size, (Y >= X && Y >= Z ? p.getZ(k) : p.getY(k)) / size);
+      }
+    };
     // a local frame for a whole prop: f(geo, c, o, mat, cast); f.pt(lx, lz) -> world [x, z]
     const frame = (cx, cy, cz, ry = 0) => {
       const F = mtx({ x: cx, y: cy, z: cz, ry });
@@ -216,16 +235,68 @@ export default {
     const BULB = (x, y, z, color, s = 0.25, halo = 3) => bulbs.push({ x, y, z, c: color, s, halo });
     const BLINK = (x, y, z, ph = 0, color = 0xff2a1a) => blinkers.push({ x, y, z, c: color, ph });
 
+    // ============================================================ stains and damp on the roofs: one map for deck, gravel and road
+    // red: brightness (0.5 = unchanged), green: how wet. Filled at the end of build, when everything has its place.
+    const MAP = { x: -168, z: -102, w: 336, d: 200, px: 1344, pz: 800 };
+    A.roof = { value: null };
+    const grounds = `varying vec2 vRoof; uniform sampler2D uRoof;
+      vec4 roofAt(vec2 p) { return texture2D(uRoof, (p - vec2(${MAP.x.toFixed(1)}, ${MAP.z.toFixed(1)})) / vec2(${MAP.w.toFixed(1)}, ${MAP.d.toFixed(1)})); }
+      float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(12.99, 78.23)), dot(i + vec2(1, 0), vec2(12.99, 78.23)), dot(i + vec2(0, 1), vec2(12.99, 78.23)), dot(i + 1.0, vec2(12.99, 78.23)))) * 43758.5); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }`;
+    const placed = (sh) => {
+      sh.uniforms.uRoof = A.roof;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoof;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vRoof = (modelMatrix * (instanceMatrix * vec4(position, 1.0))).xz;
+        #else
+          vRoof = (modelMatrix * vec4(position, 1.0)).xz;
+        #endif`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${grounds}`);
+    };
+    const damp = (mat, key, shine) => {
+      if (!P) return mat;
+      mat.customProgramCacheKey = () => `rooftop-damp-${key}`;
+      mat.onBeforeCompile = (sh) => {
+        placed(sh);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+            vec4 rf = roofAt(vRoof); float wet = rf.g * ${shine.toFixed(2)}; diffuseColor.rgb *= 2.0 * rf.r * (1.0 - 0.42 * wet);`)
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.16, 0.8 * wet);')
+          .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, 0.75 * wet));');
+      };
+      return mat;
+    };
+    // reflections on the ground show where it is wet and break up in its grain
+    const mirrored = (mat, key) => {
+      mat.customProgramCacheKey = () => `rooftop-mirror-${key}`;
+      mat.onBeforeCompile = (sh) => {
+        placed(sh);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          float wet = roofAt(vRoof).g, g1 = grain(vRoof * vec2(2.6, 5.5)), g2 = grain(vRoof * vec2(0.7, 1.6) + 9.0);
+          diffuseColor.rgb *= (0.30 + 1.15 * wet) * mix(0.35 + 1.76 * g1 * g2, 1.0, 0.45 * wet);`);
+      };
+      return mat;
+    };
+    const streaks = []; // lamps mirrored in the wet ground
+    const STREAK = (x, y, z, color, w = 1.6, k = 1) => {
+      if (!P) return;
+      const gz = z + y * MIRROR, rf = roofOf(x, gz); if (!rf) return;
+      streaks.push({ x, y: 0.105, z: gz, sx: w, sy: 1, sz: 3 + y * 0.75, color: new T.Color(color).multiplyScalar(k * (rf === 'A' || dRoad(x, gz) < 0 ? 0.8 : 0.35)) });
+    };
+    // places of the models from the file, by name
+    const AT = { acbig: [], acsmall: [], blades: [], vent: [], turbine: [], mast1: [], mast2: [], shrub1: [], shrub2: [], parasol: [], skylight: [] };
+
     // ============================================================ materials
     const concrete = TX.mottledTextures({ size: 256, a: 0xc8c6c0, b: 0xa9a7a1, c: 0xd8d6cf, seed: 81, period: 6, speck: 0.45, bump: 1.6 });
+    const plain = P && TX.mottledTextures({ size: 512, a: 0xd2d0ca, b: 0xb6b4ae, c: 0xdedcd6, seed: 81, period: 5, speck: 0.10, bump: 0.8 });
     const M = {
       paint: K.phys({ vertexColors: true, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
-      matte: K.std({ vertexColors: true, roughness: 0.86, map: concrete.map, normalMap: concrete.normalMap, normalScale: V2(0.7) }),
+      matte: K.std({ vertexColors: true, roughness: 0.86, map: (plain || concrete).map, normalMap: (plain || concrete).normalMap, normalScale: V2(0.7) }),
       metal: K.std({ vertexColors: true, metalness: 0.72, roughness: 0.4 }),
       glow: new T.MeshBasicMaterial({ vertexColors: true }),
       line: K.std({ vertexColors: true, roughness: 0.38, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       glass: K.phys({ vertexColors: true, roughness: 0.08, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 }),
     };
+    M.matte.userData.size = 9;
+    if (P) { const w = TX.woodTextures({ size: 256, seed: 12, planks: 1, base: 0xc8b094, dark: 0x9a8064, light: 0xe6d4ba, ringFreq: 22, gap: 0, roughBase: 0.5 }); M.wood = K.std({ vertexColors: true, roughness: 0.5, map: w.map, normalMap: w.normalMap, normalScale: V2(0.6) }); M.wood.userData.size = 5; }
 
     // ============================================================ the room: floor far below, the desk, a desk lamp
     {
@@ -318,6 +389,30 @@ export default {
     }
 
     // ============================================================ building facades (lit windows) and the north towers
+    // a window with something behind it: ceiling light, back wall, furniture, blinds or curtains
+    const room = (g, e, lit, x, y, w, h, id) => {
+      const q = (k) => hash(id * 0.37 + k * 5.1), tone = lit < 0.16 ? [255, 196, 120] : lit < 0.26 ? [205, 228, 250] : [120, 150, 255];
+      const c = (k) => `rgb(${tone.map((v) => Math.min(255, v * k) | 0)})`;
+      const both = (col, fn) => { for (const t of [g, e]) { t.fillStyle = col; fn(t); } };
+      if (lit >= 0.3) { // dark glass with a trace of the sky and of the city
+        const gl = g.createLinearGradient(x, y, x + w * 0.6, y + h); gl.addColorStop(0, '#26344a'); gl.addColorStop(0.45, '#121a26'); gl.addColorStop(1, '#080b11'); g.fillStyle = gl; g.fillRect(x, y, w, h);
+        if (q(1) < 0.3) { g.fillStyle = 'rgba(120,130,150,0.18)'; for (let k = 0; k < h * (0.3 + q(2) * 0.7); k += 3) g.fillRect(x, y + k, w, 1); }
+        if (q(3) < 0.08) { e.fillStyle = '#24406a'; e.fillRect(x + 5, y + h - 14, 10, 7); }
+        return;
+      }
+      for (const t of [g, e]) { const wall = t.createLinearGradient(0, y, 0, y + h); wall.addColorStop(0, c(0.95)); wall.addColorStop(0.35, c(0.66)); wall.addColorStop(1, c(0.34)); t.fillStyle = wall; t.fillRect(x, y, w, h); }
+      both(c(1.35), (t) => { if (q(4) < 0.5) t.fillRect(x + 4, y + 3, w - 8, 3); else { t.beginPath(); t.arc(x + 6 + q(5) * 14, y + 7, 3, 0, TAU); t.fill(); } });
+      both(c(0.20), (t) => { // furniture or someone standing against the light
+        const k = q(6);
+        if (k < 0.3) { t.fillRect(x, y + h - 11, w * 0.7, 3); t.fillRect(x + 4, y + h - 18, 8, 6); t.fillRect(x + 2, y + h - 9, 2, 9); }
+        else if (k < 0.55) { for (let i = 0; i < 4; i++) t.fillRect(x + w - 11, y + 10 + i * 7, 11, 1.6); for (let i = 0; i < 9; i++) t.fillRect(x + w - 10 + (i % 3) * 3, y + 12 + Math.floor(i / 3) * 7, 2, 5); }
+        else if (k < 0.75) { t.beginPath(); t.ellipse(x + 8, y + h - 14, 5, 8, 0, 0, TAU); t.fill(); t.fillRect(x + 6, y + h - 8, 4, 8); }
+        else if (k < 0.92) { const px = x + 6 + q(7) * 12; t.beginPath(); t.arc(px, y + h - 21, 3, 0, TAU); t.fill(); t.beginPath(); t.roundRect(px - 5, y + h - 18, 10, 18, 4); t.fill(); }
+      });
+      if (q(8) < 0.35) both(c(0.42), (t) => { const d = h * (0.2 + 0.6 * q(9)); for (let k = 0; k < d; k += 2.6) t.fillRect(x, y + k, w, 1.5); });
+      else if (q(8) < 0.55) both(c(0.5), (t) => { t.fillRect(x, y, 5, h); t.fillRect(x + w - 5, y, 5, h); });
+      both('#0b0d12', (t) => t.fillRect(x + w / 2 - 0.6, y, 1.2, h));
+    };
     const facadeTex = (kind) => {
       const W0 = 1024, H0 = 416; // 64 x 26 units
       const col = TX.makeCanvas(W0, H0), emi = TX.makeCanvas(W0, H0);
@@ -353,6 +448,7 @@ export default {
           g.fillStyle = '#3a404c'; g.fillRect(0, y0, W0, 10);
           for (let x = 0; x < W0; x += 32) {
             const lit = rr(), wx = x + 3, wy = y0 + 13, ww = 26, wh = 36;
+            if (P) { room(g, e, lit, wx, wy, ww, wh, x + fl * 1000); continue; }
             const gl = g.createLinearGradient(0, wy, 0, wy + wh); gl.addColorStop(0, '#16202c'); gl.addColorStop(1, '#0a0e14');
             g.fillStyle = gl; g.fillRect(wx, wy, ww, wh);
             if (lit < 0.3) {
@@ -416,13 +512,20 @@ export default {
 
     // ============================================================ roof surfaces: car park deck, gravel roofs
     {
-      const dk = TX.mottledTextures({ size: 512, a: 0x5a5d63, b: 0x4c4f55, c: 0x686b71, seed: 61, period: 10, speck: 0.4, bump: 1.6, pebbles: 300, pebbleColor: 0x6e7076, roughness: [0.18, 0.7] });
+      const dk = P ? TX.mottledTextures({ size: 1024, a: 0x6c6e72, b: 0x5e6065, c: 0x777a7e, seed: 61, period: 9, speck: 0.13, bump: 1.1, pebbles: 260, pebbleColor: 0x74767b, roughness: [0.42, 0.66] })
+        : TX.mottledTextures({ size: 512, a: 0x5a5d63, b: 0x4c4f55, c: 0x686b71, seed: 61, period: 10, speck: 0.4, bump: 1.6, pebbles: 300, pebbleColor: 0x6e7076, roughness: [0.18, 0.7] });
       for (const t of Object.values(dk)) t.repeat.set((RA.x1 - RA.x0) / 30, (RA.z1 - RA.z0) / 30);
-      const deckMat = K.std({ map: dk.map, normalMap: dk.normalMap, roughnessMap: dk.roughnessMap, normalScale: V2(0.6), roughness: 1 });
-      K.mesh(flat(RA.x1 - RA.x0, RA.z1 - RA.z0), deckMat, (RA.x0 + RA.x1) / 2, 0, (RA.z0 + RA.z1) / 2, { cast: false });
+      const deckMat = damp(K.std({ map: dk.map, normalMap: dk.normalMap, roughnessMap: dk.roughnessMap, normalScale: V2(0.6), roughness: 1 }), 'deck', 1); A.deckMat = deckMat;
+      // the deck, with an opening for the ramp down to the level below
+      const hole = { x0: -121, x1: -89, z0: 21.6, z1: 28.4 }, round = (R) => [[R.x0, R.z0, R.x1, hole.z0], [R.x0, hole.z1, R.x1, R.z1], [R.x0, hole.z0, hole.x0, hole.z1], [hole.x1, hole.z0, R.x1, hole.z1]];
+      if (P) meshOf(BU.mergeGeometries(round(RA).map(([x0, z0, x1, z1]) => {
+        const g = flat(x1 - x0, z1 - z0), uv = g.attributes.uv, ps = g.attributes.position; g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, (ps.getX(i) - RA.x0) / (RA.x1 - RA.x0), (RA.z1 - ps.getZ(i)) / (RA.z1 - RA.z0)); return g;
+      }), false), deckMat);
+      else K.mesh(flat(RA.x1 - RA.x0, RA.z1 - RA.z0), deckMat, (RA.x0 + RA.x1) / 2, 0, (RA.z0 + RA.z1) / 2, { cast: false });
       const gv = TX.mottledTextures({ size: 512, a: 0x6a665e, b: 0x524f49, c: 0x7c776d, seed: 62, period: 5, speck: 0.3, bump: 3.2, pebbles: 1400, pebbleColor: 0x8a857b, roughness: [0.35, 0.95] });
       for (const t of Object.values(gv)) t.repeat.set(1 / 18, 1 / 18);
-      const gravelMat = K.std({ map: gv.map, normalMap: gv.normalMap, roughnessMap: gv.roughnessMap, normalScale: V2(1.1), roughness: 1, color: 0xb4b0a8 });
+      const gravelMat = damp(K.std({ map: gv.map, normalMap: gv.normalMap, roughnessMap: gv.roughnessMap, normalScale: V2(1.1), roughness: 1, color: P ? 0xe0dcd4 : 0xb4b0a8 }), 'gravel', 0.7);
       for (const R of [RB, RC]) {
         const g = flat(R.x1 - R.x0, R.z1 - R.z0);
         const uv = g.attributes.uv, pos = g.attributes.position;
@@ -433,14 +536,15 @@ export default {
       // the roof slabs' edges show as a thin concrete band above the facades
       for (const R of [RA, RB, RC]) {
         const cx = (R.x0 + R.x1) / 2, cz = (R.z0 + R.z1) / 2;
-        put(box(R.x1 - R.x0 + 0.4, 0.55, R.z1 - R.z0 + 0.4), 0x8e8b84, { x: cx, y: -0.33, z: cz }, M.matte, false);
+        if (P && R === RA) for (const [x0, z0, x1, z1] of round({ x0: R.x0 - 0.2, x1: R.x1 + 0.2, z0: R.z0 - 0.2, z1: R.z1 + 0.2 })) put(box(x1 - x0, 0.55, z1 - z0), 0x8e8b84, { x: (x0 + x1) / 2, y: -0.33, z: (z0 + z1) / 2 }, M.matte, false);
+        else put(box(R.x1 - R.x0 + 0.4, 0.55, R.z1 - R.z0 + 0.4), 0x8e8b84, { x: cx, y: -0.33, z: cz }, M.matte, false);
       }
     }
 
     // ============================================================ the course: road ribbon, edge lines, kerbs, tyre marks, start line
     const sG1 = S.land; // car park side of the alley
     {
-      const ribbonMat = K.std({ map: asph.map, normalMap: asph.normalMap, roughnessMap: asph.roughnessMap, normalScale: V2(0.7), roughness: 1, color: 0xd8d8de });
+      const ribbonMat = damp(K.std({ map: asph.map, normalMap: asph.normalMap, roughnessMap: asph.roughnessMap, normalScale: V2(0.7), roughness: 1, color: 0xd8d8de }), 'road', 1);
       // asphalt everywhere except the kicker (plywood) and the alley
       const g = strip(sG1 - 0.5, L + S.kick0 + 0.3, 0, W + 0.6, 0.035, 1, 14, true);
       const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (W + 0.6) / 14, uv.getY(i));
@@ -632,7 +736,7 @@ export default {
           f(box(0.6, 0.25, 0.9), 0x2e3138, { x, y: 3.25, z: zr - sz * 0.35 }, M.metal);
           f(box(0.45, 0.04, 0.7), [2.2, 1.9, 1.4], { x, y: 3.1, z: zr - sz * 0.35 }, M.glow, false);
           const [wx, wz] = f.pt(x, zr - sz * 0.35);
-          BULB(wx, 3.0, wz, 0xffe0a8, 0.15, 3.5);
+          BULB(wx, 3.0, wz, 0xffe0a8, 0.15, 3.5); STREAK(wx, 3.0, wz, 0xffd090, 0.8, 0.9);
           const [px, pz] = f.pt(x, zr - sz * 3.5);
           POOL(px, pz, 5.5, 5.5, 0xffc880, 0.42);
         }
@@ -652,6 +756,8 @@ export default {
       // sloped deck (local frame: +x = up the ramp = west)
       const f = frame(cxk, 0, KICK.z, PI);
       const ang = Math.atan2(h, len), sl = Math.hypot(len, h);
+      if (P) P.place('kicker', cxk, 0, KICK.z, { ry: PI });
+      else {
       const ply = TX.woodTextures({ size: 256, seed: 17, planks: 4, base: 0xb48a58, dark: 0x8a6438, light: 0xd2aa74, ringFreq: 24, gap: 0.01, roughBase: 0.6 });
       for (const t of Object.values(ply)) t.repeat.set(1.5, 1);
       const deck = new T.Mesh(box(sl, 0.25, KICK.wid), K.std({ map: ply.map, normalMap: ply.normalMap, roughness: 0.7, color: 0x8a7458 }));
@@ -660,9 +766,10 @@ export default {
       // chevron strips along the deck edges and the steel lip
       for (const sz of [-1, 1]) f(box(sl, 0.06, 0.8), 0xf2c21a, { x: 0, y: h / 2 + 0.06, z: sz * (hw - 0.4), rz: ang }, M.paint, false);
       f(box(0.4, 0.3, KICK.wid), 0x9aa0a8, { x: len / 2 - 0.2, y: h - 0.05 }, M.metal);
+      }
       for (let k = -4; k <= 4; k++) { BULB(...f.pt(len / 2 - 0.2, k * 2.1).flatMap((v, i) => (i === 0 ? [v, h + 0.15] : [v])), 0xffa020, 0.12, 2.4); }
       // side panels (triangles) with hazard paint and the scaffold underneath
-      for (const sz of [-1, 1]) {
+      if (!P) for (const sz of [-1, 1]) {
         const sh = new T.Shape(); sh.moveTo(-len / 2, 0); sh.lineTo(len / 2, 0); sh.lineTo(len / 2, h); sh.closePath();
         const g = new T.ShapeGeometry(sh); g.translate(0, 0, sz * hw);
         f(g, 0x2a2a2e, {}, M.paint);
@@ -673,7 +780,7 @@ export default {
         }
         f(rod([-len / 2 + 1, 0.2, sz * (hw - 0.3)], [len / 2, h - 0.3, sz * (hw - 0.3)], 0.08, 5), 0xa8aeb6, {}, M.metal);
       }
-      f(box(0.4, h, KICK.wid), 0x3a3a40, { x: len / 2 - 0.25, y: h / 2 }, M.metal);
+      if (!P) f(box(0.4, h, KICK.wid), 0x3a3a40, { x: len / 2 - 0.25, y: h / 2 }, M.metal);
       AO(cxk, KICK.z, len / 2 + 1, hw + 1, 0.5);
       // painted warnings on the approach and the landing
       for (let k = 0; k < 3; k++) tdecal('chev', S.kick0 - 6 - k * 5, 0, W - 2, 3.2, 0.072, 0.8);
@@ -739,13 +846,16 @@ export default {
     // ============================================================ the car park: islands, ramp housing, masts, cars
     const MAST = (x, z, h = 11, heads = 2, ry = 0, poolK = 1) => {
       if (dRoad(x, z) < 2.2) return;
-      put(cyl(0.22, 0.3, h, 8), 0x50555e, { x, y: h / 2, z }, M.metal);
-      put(cyl(0.7, 0.8, 0.6, 10), 0x8a8780, { x, y: 0.3, z }, M.matte);
+      if (P) AT[heads === 2 ? 'mast2' : 'mast1'].push({ x, z, ry: -ry, sy: h / 11 });
+      else { put(cyl(0.22, 0.3, h, 8), 0x50555e, { x, y: h / 2, z }, M.metal); put(cyl(0.7, 0.8, 0.6, 10), 0x8a8780, { x, y: 0.3, z }, M.matte); }
       for (let k = 0; k < heads; k++) {
         const a = ry + k * PI, hx = x + Math.cos(a) * 1.5, hz = z + Math.sin(a) * 1.5;
+        STREAK(hx, h - 0.2, hz, 0xffecc8, 2.0, 0.8);
+        if (!P) {
         put(box(3.2, 0.14, 0.14), 0x50555e, { x: (x + hx) / 2, y: h - 0.2, z: (z + hz) / 2, ry: -a }, M.metal);
         put(box(1.4, 0.35, 0.7), 0x2e3138, { x: hx, y: h - 0.1, z: hz, ry: -a }, M.metal);
         put(box(1.2, 0.04, 0.55), [2.4, 2.2, 1.9], { x: hx, y: h - 0.3, z: hz, ry: -a }, M.glow, false);
+        }
         BULB(hx, h - 0.4, hz, 0xfff0d8, 0.2, 5);
         POOL(x + Math.cos(a) * 4, z + Math.sin(a) * 4, 11 * poolK, 11 * poolK, 0xffe2b8, 0.42);
       }
@@ -783,25 +893,36 @@ export default {
       // the ramp housing: an opening, the ramp down into the lit level below, walls, columns, a translucent canopy
       {
         const cx = (rh.x0 + rh.x1) / 2, w = rh.x1 - rh.x0, d = rh.z1 - rh.z0;
-        put(flat(w - 1, d - 1.6), 0x0a0b0d, { x: cx, y: 0.02, z: 25 }, M.glow, false);
+        if (!P) put(flat(w - 1, d - 1.6), 0x0a0b0d, { x: cx, y: 0.02, z: 25 }, M.glow, false);
         const dn = 4.2;
         const rg = new T.PlaneGeometry(w - 2, d - 2.4); rg.rotateX(-PI / 2); rg.rotateZ(Math.atan2(dn, w - 2));
         put(rg, 0x3a3d44, { x: cx, y: -dn / 2 + 0.02, z: 25 }, M.matte, false);
-        for (let i = 0; i < 5; i++) put(box(1.6, 0.05, 0.15), [1.6, 1.8, 2.0], { x: rh.x0 + 3 + i * 6.5, y: -0.4 - i * 0.7, z: 25 + (i % 2 ? 2.5 : -2.5) }, M.glow, false);
+        if (P) { // side walls with light strips, arrows on the slope, the lit level at the bottom
+          const yAt = (x) => -dn * (1 - (x - rh.x0 - 1) / (w - 2)), a = Math.atan2(dn, w - 2);
+          for (const sz of [-1, 1]) {
+            put(box(w, dn + 0.6, 0.3), 0x5a5c60, { x: cx, y: -dn / 2 - 0.3, z: 25 + sz * 3.55 }, M.matte, false);
+            put(box(w - 2, 0.35, 0.02), 0xf2c21a, { x: cx, y: -dn / 2 + 0.75, z: 25 + sz * 3.39, rz: a }, M.paint, false);
+            for (let i = 0; i < 6; i++) { const x = rh.x0 + 3 + i * 5.5; put(box(2.6, 0.1, 0.06), [1.3, 1.5, 1.65], { x, y: yAt(x) + 1.5, z: 25 + sz * 3.38, rz: a }, M.glow, false); POOL(x, 25 + sz * 2.1, 2.6, 1.6, 0xbfdcff, 0.34, 0, yAt(x) + 0.32); }
+          }
+          put(box(0.1, dn, 7), [0.30, 0.36, 0.42], { x: rh.x0 + 1, y: -dn / 2 - 0.2, z: 25 }, M.glow, false);
+          for (let i = 0; i < 4; i++) for (const sz of [-1, 1]) { const x = cx - 9 + i * 6; put(flat(2.2, 0.35), 0xe8e4d8, { x, y: yAt(x) + 0.08, z: 25 + sz * 0.62, rz: a, ry: sz * 0.6 }, M.line, false); }
+        } else for (let i = 0; i < 5; i++) put(box(1.6, 0.05, 0.15), [1.6, 1.8, 2.0], { x: rh.x0 + 3 + i * 6.5, y: -0.4 - i * 0.7, z: 25 + (i % 2 ? 2.5 : -2.5) }, M.glow, false);
         for (const sz of [-1, 1]) {
           put(box(w, 1.2, 0.5), 0xa8a59e, { x: cx, y: 0.6, z: 25 + sz * (d / 2 - 0.25) }, M.matte);
           for (let x = rh.x0 + 1; x <= rh.x1 - 1; x += 8) put(box(0.5, 3.6, 0.5), 0x9c9992, { x, y: 1.8, z: 25 + sz * (d / 2 - 0.25) }, M.matte);
         }
         put(box(0.5, 1.2, d), 0xa8a59e, { x: rh.x1 - 0.25, y: 0.6, z: 25 }, M.matte);
-        const canopy = new T.Mesh(box(w + 1.4, 0.18, d + 1.6), K.phys({ color: 0x9ab8c8, roughness: 0.3, transparent: true, opacity: 0.45, depthWrite: false, clearcoat: 1 }));
-        canopy.position.set(cx, 3.7, 25); canopy.castShadow = true; canopy.renderOrder = 2; K.group.add(canopy);
+        const canopy = new T.Mesh(box(w + 1.4, 0.18, d + 1.6), K.phys({ color: 0x9ab8c8, roughness: P ? 0.12 : 0.3, transparent: true, opacity: P ? 0.2 : 0.45, depthWrite: false, clearcoat: 1 }));
+        canopy.position.set(cx, 3.7, 25); canopy.castShadow = !P; canopy.renderOrder = 2; K.group.add(canopy);
         for (let x = rh.x0; x <= rh.x1; x += 4) put(box(0.16, 0.22, d + 1.6), 0x50555e, { x, y: 3.85, z: 25 }, M.metal);
-        AO(cx, 25, w / 2 + 2, d / 2 + 2, 0.45);
+        if (!P) AO(cx, 25, w / 2 + 2, d / 2 + 2, 0.45);
         A.rampSign = { x: rh.x1 + 0.2, z: 25 };
       }
       // stair and lift core with a lit glass door (north-east of the car park)
       {
         const f = frame(-52, 0, -91, 0);
+        if (P) P.place('core', -52, 0, -91);
+        else {
         f(box(12, 6.5, 8), 0xa29f98, { y: 3.25 }, M.matte);
         f(box(12.4, 0.4, 8.4), 0x6e6b65, { y: 6.7 }, M.matte);
         f(box(3, 2.6, 0.1), [0.9, 1.4, 1.6], { x: -2, y: 1.3, z: 4.02 }, M.glow, false);
@@ -809,6 +930,7 @@ export default {
         f(box(1.4, 3.6, 0.1), [1.3, 1.5, 1.4], { x: 3.2, y: 3.2, z: 4.02 }, M.glow, false);
         f(box(1.2, 1.4, 0.8), 0x3a3d44, { x: 4.5, y: 0.7, z: 5 }, M.paint); // ticket machine
         f(box(0.8, 0.5, 0.1), [0.6, 1.5, 1.2], { x: 4.5, y: 1.1, z: 5.42 }, M.glow, false);
+        }
         f.box(0, 0, 6, 4, 7); f.box(4.5, 5, 0.6, 0.4, 1.5);
         POOL(-54, -84, 7, 6, 0x9fd8ff, 0.5);
         AO(-52, -91, 7, 5, 0.5);
@@ -853,6 +975,11 @@ export default {
       if (dRoad(x, z) < (big ? 5 : 3.5) || !roofOf(x, z)) return;
       const f = frame(x, 0, z, ry);
       const w = big ? 4.4 : 2.6, d = big ? 2.4 : 1.5, h = big ? 2.0 : 1.4;
+      if (P) {
+        AT[big ? 'acbig' : 'acsmall'].push({ x, z, ry });
+        for (const sx of big ? [-1.05, 1.05] : [0]) { const [bx, bz] = f.pt(sx, 0); AT.blades.push({ x: bx, y: h + 0.09, z: bz, s: big ? 0.8 : 0.55 }); }
+        if (big) { const [lx, lz] = f.pt(-w / 2 - 0.3, d * 0.12); BULB(lx, 1.72, lz, 0xffd8a0, 0.1, 2); POOL(lx, lz + 1.4, 3.6, 3.2, 0xffc080, 0.3); } // a work lamp on the plant
+      } else {
       f(rbox(w, h, d, 0.12, 1), 0xb8bcc2, { y: h / 2 }, M.paint);
       for (const sx of big ? [-1, 1] : [0]) {
         f(cyl(0.62, 0.62, 0.08, 16), 0x24262a, { x: sx * 1.05, y: h + 0.02 }, M.metal);
@@ -860,6 +987,7 @@ export default {
       }
       f(box(w - 0.4, h - 0.5, 0.04), 0x3a3d44, { y: h / 2, z: d / 2 + 0.01 }, M.metal);
       f(box(0.9, 0.08, 0.9), 0x5a5e66, { x: -w / 2 - 0.3, y: 0.04 }, M.metal, false);
+      }
       f.box(0, 0, w / 2 + 0.1, d / 2 + 0.1, h);
       AO(x, z, w / 2 + 0.8, d / 2 + 0.8, 0.45, -ry);
       acs.push({ x, z });
@@ -882,26 +1010,29 @@ export default {
         g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 7; for (const x of [110, 150, 190]) { g.beginPath(); g.moveTo(x, 160); g.bezierCurveTo(x - 20, 130, x + 20, 110, x, 80); g.stroke(); }
       });
       const bm = new T.Mesh(new T.PlaneGeometry(bw, bh), K.std({ map: tex(bc, [1, 1], false), emissiveMap: tex(bc, [1, 1], false), emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.5 }));
-      bm.position.set(bx, by, bz + 0.35); bm.receiveShadow = true; K.group.add(bm);
+      bm.position.set(bx, by, bz + (P ? 0.2 : 0.35)); bm.receiveShadow = true; K.group.add(bm);
       const f = frame(bx, 0, bz, 0);
-      f(box(bw + 0.6, bh + 0.6, 0.5), 0x2a2d34, { y: by }, M.metal);
+      if (P) P.place('billboard', bx, 0, bz); else f(box(bw + 0.6, bh + 0.6, 0.5), 0x2a2d34, { y: by }, M.metal);
       for (const sx of [-1, 1]) {
-        f(box(0.6, by - bh / 2, 0.6), 0x3a3f48, { x: sx * bw * 0.32, y: (by - bh / 2) / 2 }, M.metal);
-        f(rod([sx * bw * 0.32, 0.2, -3], [sx * bw * 0.32, by - bh / 2, -0.2], 0.15, 5), 0x3a3f48, {}, M.metal);
+        if (!P) f(box(0.6, by - bh / 2, 0.6), 0x3a3f48, { x: sx * bw * 0.32, y: (by - bh / 2) / 2 }, M.metal);
+        if (!P) f(rod([sx * bw * 0.32, 0.2, -3], [sx * bw * 0.32, by - bh / 2, -0.2], 0.15, 5), 0x3a3f48, {}, M.metal);
         f.box(sx * bw * 0.32, 0, 0.5, 0.5, by);
       }
-      f(box(bw, 0.12, 1.2), 0x50555e, { y: by - bh / 2 - 0.2, z: 0.7 }, M.metal); // catwalk
-      for (let k = -2; k <= 2; k++) { f(box(0.4, 0.4, 0.6), 0x2e3138, { x: k * 4.5, y: by - bh / 2 - 0.1, z: 1.5, rx: -0.6 }, M.metal); f(box(0.3, 0.05, 0.4), [2, 1.8, 1.5], { x: k * 4.5, y: by - bh / 2 - 0.02, z: 1.75, rx: -0.6 }, M.glow, false); }
+      if (!P) f(box(bw, 0.12, 1.2), 0x50555e, { y: by - bh / 2 - 0.2, z: 0.7 }, M.metal); // catwalk
+      if (!P) for (let k = -2; k <= 2; k++) { f(box(0.4, 0.4, 0.6), 0x2e3138, { x: k * 4.5, y: by - bh / 2 - 0.1, z: 1.5, rx: -0.6 }, M.metal); f(box(0.3, 0.05, 0.4), [2, 1.8, 1.5], { x: k * 4.5, y: by - bh / 2 - 0.02, z: 1.75, rx: -0.6 }, M.glow, false); }
       AO(bx, bz, bw / 2 + 1, 3, 0.4);
       POOL(bx, bz + 6, 14, 5, 0xff7ad8, 0.25);
       // the stair hut with a lit door and an antenna mast with a red light
       const sf = frame(100, 0, 13, 0);
+      if (P) P.place('hut', 100, 0, 13);
+      else {
       sf(box(7, 3.6, 4.6), 0xa29f98, { y: 1.8 }, M.matte);
       sf(box(7.6, 0.3, 5.2), 0x5a5e66, { y: 3.75 }, M.metal);
       sf(box(1.4, 2.3, 0.08), [2.1, 1.7, 1.15], { x: -1.4, y: 1.15, z: 2.31 }, M.glow, false);
       sf(box(0.5, 0.25, 0.4), 0x2e3138, { x: -1.4, y: 2.7, z: 2.5 }, M.metal);
       sf(cyl(0.12, 0.2, 14, 6), 0x9aa0a8, { x: 2.4, y: 3.9 + 7, z: -1 }, M.metal);
       for (let k = 0; k < 3; k++) sf(box(1.6 - k * 0.4, 0.06, 0.06), 0x9aa0a8, { x: 2.4, y: 9 + k * 2.4, z: -1 }, M.metal);
+      }
       BLINK(102.4, 18.1, 12, 0.3);
       sf.box(0, 0, 3.6, 2.4, 4);
       POOL(98.6, 18, 5, 4.5, 0xffc070, 0.6);
@@ -909,10 +1040,13 @@ export default {
       A.hutSign = { x: 101, z: 15.4, y: 3.2 };
       // glowing skylights over the mall's atrium
       for (const [x, z] of [[72, 80], [86, 80], [72, 90.5], [86, 90.5]]) {
+        if (P) AT.skylight.push({ x, z });
+        else {
         put(box(9, 0.5, 6.6), 0x8a8780, { x, y: 0.25, z }, M.matte);
         put(box(8.4, 0.08, 6), [1.25, 1.1, 0.8], { x, y: 0.52, z }, M.glow, false);
         for (let i = -3; i <= 3; i++) put(box(0.1, 0.5, 6), 0x5a5e66, { x: x + i * 1.2, y: 0.75, z }, M.metal, false);
         put(box(9, 0.12, 0.12), 0x5a5e66, { x, y: 1.0, z }, M.metal, false);
+        }
         K.box(x, z, 4.5, 3.3, 0, 1.0);
         POOL(x, z, 7, 6, 0xffd6a0, 0.22);
       }
@@ -921,6 +1055,8 @@ export default {
         const wx = 140, wz = 80;
         const f2 = frame(wx, 0, wz, 0.3);
         const leg = 6.2, R = 3.4;
+        if (P) P.place('tower', wx, 0, wz, { ry: 0.3 });
+        else {
         for (let i = 0; i < 4; i++) {
           const a = i * PI / 2 + PI / 4, lx = Math.cos(a) * R * 0.95, lz = Math.sin(a) * R * 0.95;
           f2(cyl(0.22, 0.26, leg, 6), 0x4a4038, { x: lx, y: leg / 2, z: lz }, M.metal);
@@ -933,6 +1069,7 @@ export default {
         f2(new T.ConeGeometry(R + 0.3, 2.2, 24), 0x3a3430, { y: leg + 7.6 }, M.metal);
         for (const y of [leg + 1.4, leg + 3.4, leg + 5.4]) f2(new T.TorusGeometry(R + 0.04, 0.07, 4, 28).rotateX(PI / 2), 0x2a2a2e, { y }, M.metal);
         f2(cyl(0.08, 0.08, leg + 8, 4), 0x6a6e76, { x: R + 0.2, y: (leg + 8) / 2 }, M.metal); // ladder rail
+        }
         BLINK(wx, leg + 8.9, wz, 0.55);
         K.circle(wx, wz, R + 0.3, leg + 7);
         AO(wx, wz, R + 2, R + 2, 0.5);
@@ -940,21 +1077,32 @@ export default {
       // a rooftop terrace by the billboard: timber deck, planters, parasols and festoon lights
       {
         const tx = 9, tz = 42, tw = 28, td = 22;
-        put(box(tw, 0.3, td), 0x6a4a30, { x: tx, y: 0.15, z: tz }, M.matte);
-        for (let i = 0; i < 12; i++) put(box(tw, 0.02, 0.06), 0x3a2818, { x: tx, y: 0.31, z: tz - td / 2 + 1 + i * 1.8 }, M.matte, false);
+        if (P) {
+          put(box(tw, 0.24, td), 0x20160e, { x: tx, y: 0.12, z: tz }, M.matte);
+          for (let i = 0; i < 28; i++) {
+            const v = 0.8 + 0.4 * hash(i * 3.7), z = tz - td / 2 + (i + 0.5) * td / 28, cut = hash(i) - 0.5;
+            for (const [a, b] of [[-0.5, cut], [cut, 0.5]]) put(box((b - a) * tw - 0.04, 0.08, td / 28 - 0.07), [0.30 * v, 0.17 * v, 0.095 * v], { x: tx + (a + b) / 2 * tw, y: 0.27, z }, M.wood, false);
+          }
+        } else put(box(tw, 0.3, td), 0x6a4a30, { x: tx, y: 0.15, z: tz }, M.matte);
+        if (!P) for (let i = 0; i < 12; i++) put(box(tw, 0.02, 0.06), 0x3a2818, { x: tx, y: 0.31, z: tz - td / 2 + 1 + i * 1.8 }, M.matte, false);
         // planters round the edge (also the colliders)
         const pl = [[tx, tz + td / 2 - 0.6, tw, 1.2], [tx, tz - td / 2 + 0.6, tw, 1.2], [tx + tw / 2 - 0.6, tz, 1.2, td - 2.4], [tx - tw / 2 + 0.6, tz + 3, 1.2, td - 8.4]];
         for (const [x, z, w, d] of pl) {
-          put(box(w, 0.9, d), 0x8a8780, { x, y: 0.75, z }, M.matte);
+          if (P) { // slatted trough
+            put(box(w - 0.06, 0.86, d - 0.06), 0x1c140d, { x, y: 0.73, z }, M.matte); put(box(w - 0.2, 0.04, d - 0.2), 0x18110c, { x, y: 1.17, z }, M.matte, false);
+            for (const y of [0.45, 0.72, 0.99]) put(box(w, 0.22, d), [0.24, 0.13, 0.07], { x, y, z }, M.wood, false);
+          } else put(box(w, 0.9, d), 0x8a8780, { x, y: 0.75, z }, M.matte);
           K.box(x, z, w / 2, d / 2, 0, 1.3);
           const n = Math.max(2, Math.round(Math.max(w, d) / 1.6));
           for (let k = 0; k < n; k++) {
             const t = (k + 0.5) / n, sx = w > d ? lerp(x - w / 2, x + w / 2, t) : x, sz = w > d ? z : lerp(z - d / 2, z + d / 2, t);
-            put(new T.IcosahedronGeometry(0.75 + hash(sx + sz) * 0.35, 0), [0x1e3a24, 0x2a4a2a, 0x24402a][k % 3], { x: sx, y: 1.5, z: sz, ry: hash(sx) * 3 }, M.matte);
+            if (P) AT[hash(sx * 3.1 + sz) < 0.6 ? 'shrub1' : 'shrub2'].push({ x: sx, y: 1.0, z: sz, ry: hash(sx + sz) * TAU, s: 1.15 + hash(sx * sz) * 0.45 });
+            else put(new T.IcosahedronGeometry(0.75 + hash(sx + sz) * 0.35, 0), [0x1e3a24, 0x2a4a2a, 0x24402a][k % 3], { x: sx, y: 1.5, z: sz, ry: hash(sx) * 3 }, M.matte);
           }
         }
         // tables with parasols and stools
         for (const [x, z, c] of [[tx - 7, tz - 4, 0xc42a2e], [tx + 1, tz - 5, 0x2a9a9a], [tx - 3, tz + 4, 0xe8dcc0], [tx + 7, tz + 3, 0xc42a2e]]) {
+          if (P) { AT.parasol.push({ x, y: 0.31, z, ry: x, color: c }); AO(x, z, 1.8, 1.8, 0.35, 0, 0.33); continue; }
           put(cyl(0.7, 0.7, 0.08, 12), 0xd8d2c4, { x, y: 1.0, z }, M.paint);
           put(cyl(0.06, 0.06, 2.6, 5), 0x8a8e96, { x, y: 1.6, z }, M.metal);
           put(new T.ConeGeometry(1.7, 0.6, 8), c, { x, y: 2.9, z }, M.paint);
@@ -962,14 +1110,16 @@ export default {
           AO(x, z, 1.8, 1.8, 0.35, 0, 0.32);
         }
         // the bar counter with a glowing front
-        put(box(7, 1.1, 1.2), 0x2a2018, { x: tx + 6, y: 0.85, z: tz - 8.4 }, M.paint);
-        put(box(6.6, 0.12, 0.05), [2.0, 1.2, 0.6], { x: tx + 6, y: 0.9, z: tz - 7.78 }, M.glow, false);
+        if (P) { P.place('bar', tx + 6, 0.31, tz - 8.1); POOL(tx + 6, tz - 6.6, 5, 2.4, 0xffb060, 0.5, 0, 0.37); }
+        else put(box(7, 1.1, 1.2), 0x2a2018, { x: tx + 6, y: 0.85, z: tz - 8.4 }, M.paint);
+        if (!P) put(box(6.6, 0.12, 0.05), [2.0, 1.2, 0.6], { x: tx + 6, y: 0.9, z: tz - 7.78 }, M.glow, false);
         // festoon lights on four posts, zigzagging across
         const posts = [[tx - tw / 2 + 1.5, tz - td / 2 + 1.5], [tx + tw / 2 - 1.5, tz - td / 2 + 1.5], [tx + tw / 2 - 1.5, tz + td / 2 - 1.5], [tx - tw / 2 + 1.5, tz + td / 2 - 1.5]];
         for (const [x, z] of posts) put(cyl(0.08, 0.1, 4, 5), 0x3a3d44, { x, y: 2.15, z }, M.metal);
         const strings = [[posts[0], posts[2]], [posts[1], posts[3]], [posts[0], posts[1]], [posts[3], posts[2]]];
         for (const [[x0, z0], [x1, z1]] of strings) {
           const len = Math.hypot(x1 - x0, z1 - z0), n = Math.round(len / 1.4);
+          if (P) { const at = (t) => [lerp(x0, x1, t), 4.2 - Math.sin(t * PI) * 1.1, lerp(z0, z1, t)]; for (let k = 0; k < 12; k++) put(rod(at(k / 12), at((k + 1) / 12), 0.025, 3), 0x14151a, {}, M.metal, false); }
           for (let k = 1; k < n; k++) { const t = k / n; BULB(lerp(x0, x1, t), 4.1 - Math.sin(t * PI) * 1.1, lerp(z0, z1, t), k % 3 ? 0xffd68a : 0xff9a6a, 0.08, 1.4); }
         }
         POOL(tx, tz, tw / 2 + 2, td / 2 + 2, 0xffc078, 0.35, 0, 0.36);
@@ -992,7 +1142,8 @@ export default {
       for (const [x, z] of [[30, 22], [34, 24], [62, 24], [110, 28], [96, 62], [150, 92]]) {
         if (dRoad(x, z) < 3) continue;
         if (x === 34 || x === 96) A.steam.push([x, 2.0, z]);
-        put(cyl(0.45, 0.45, 1.6, 10), 0x9aa0a8, { x, y: 0.8, z }, M.metal); put(cyl(0.75, 0.75, 0.2, 10), 0x6a6e76, { x, y: 1.7, z }, M.metal);
+        if (P) AT.vent.push({ x, z, ry: x });
+        else { put(cyl(0.45, 0.45, 1.6, 10), 0x9aa0a8, { x, y: 0.8, z }, M.metal); put(cyl(0.75, 0.75, 0.2, 10), 0x6a6e76, { x, y: 1.7, z }, M.metal); }
         K.circle(x, z, 0.6, 1.8); AO(x, z, 0.9, 0.9, 0.4);
       }
     }
@@ -1002,13 +1153,19 @@ export default {
       // raised helipad deck (cars can't climb it)
       const hx = (HELI.x0 + HELI.x1) / 2, hz = (HELI.z0 + HELI.z1) / 2, hw = (HELI.x1 - HELI.x0) / 2, hd = (HELI.z1 - HELI.z0) / 2;
       put(box(hw * 2, HELI.h, hd * 2), 0x6e6c66, { x: hx, y: HELI.h / 2, z: hz }, M.matte);
-      const hc = canvas(512, 512, (g) => {
+      if (P) P.place('heli', hx - 0.6, HELI.h + 0.04, hz + 1, { ry: 0.55 });
+      const hc = canvas(P ? 1024 : 512, P ? 1024 : 512, (g) => {
+        if (P) g.scale(2, 2);
         g.fillStyle = '#2c3138'; g.fillRect(0, 0, 512, 512);
         for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${60 + Math.random() * 40},${60 + Math.random() * 40},${70 + Math.random() * 40},0.12)`; g.fillRect(Math.random() * 512, Math.random() * 512, 3, 3); }
         g.strokeStyle = '#e8e6de'; g.lineWidth = 14; g.beginPath(); g.arc(256, 256, 200, 0, TAU); g.stroke();
         g.strokeStyle = '#f2c21a'; g.lineWidth = 6; g.setLineDash([24, 14]); g.beginPath(); g.arc(256, 256, 228, 0, TAU); g.stroke(); g.setLineDash([]);
         g.fillStyle = '#e8e6de'; g.fillRect(176, 146, 40, 220); g.fillRect(296, 146, 40, 220); g.fillRect(176, 236, 160, 40);
         g.fillStyle = '#e8e6de'; g.font = '700 30px Rubik, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('4.2', 256, 410);
+        if (P) for (let i = 0; i < 260; i++) { // worn paint
+          const x = hash(i) * 512, y = hash(i + 0.5) * 512, q = 2 + hash(i * 1.7) * 26, sh = g.createRadialGradient(x, y, 0, x, y, q);
+          sh.addColorStop(0, `rgba(22,25,30,${0.05 + hash(i * 2.3) * 0.2})`); sh.addColorStop(1, 'rgba(22,25,30,0)'); g.fillStyle = sh; g.fillRect(x - q, y - q, 2 * q, 2 * q);
+        }
       });
       const pad = new T.Mesh(flat(hd * 2 - 1, hd * 2 - 1), K.std({ map: tex(hc, [1, 1], false), roughness: 0.4, metalness: 0.1 }));
       pad.position.set(hx, HELI.h + 0.035, hz); pad.receiveShadow = true; K.group.add(pad);
@@ -1039,11 +1196,14 @@ export default {
       // lattice antenna mast with red lights at the north-east corner
       {
         const ax = 158, az = -60, hh = 22;
+        if (P) P.place('lattice', ax, 0, az);
+        else {
         for (const [dx, dz] of [[-0.9, -0.9], [0.9, -0.9], [0, 0.9]]) put(cyl(0.09, 0.09, hh, 4), 0xc8ccd2, { x: ax + dx * (1 - 0.0), y: hh / 2, z: az + dz }, M.metal);
         for (let y = 1.5; y < hh; y += 2) put(new T.TorusGeometry(1.0, 0.05, 3, 3).rotateX(PI / 2), 0xc8ccd2, { x: ax, y, z: az }, M.metal, false);
         put(cyl(0.05, 0.05, 6, 4), 0xc8ccd2, { x: ax, y: hh + 3, z: az }, M.metal);
         BLINK(ax, hh + 6.2, az, 0.1); BLINK(ax + 0.8, hh * 0.55, az, 0.6);
         put(box(1.2, 1.6, 0.4), 0xe8e6de, { x: ax - 0.8, y: 12, z: az + 0.6 }, M.paint); // dish panel
+        }
         K.circle(ax, az, 1.4, hh);
         AO(ax, az, 2, 2, 0.4);
       }
@@ -1053,7 +1213,8 @@ export default {
       for (const [x, z] of [[4, -44], [60, -26], [104, -26], [124, -40]]) {
         if (dRoad(x, z) < 3) continue;
         if (x === 60 || x === 124) A.steam.push([x, 3.0, z]);
-        put(cyl(0.45, 0.45, 2.4, 10), 0x9aa0a8, { x, y: 1.2, z }, M.metal); put(new T.ConeGeometry(0.9, 0.6, 10), 0x6a6e76, { x, y: 2.6, z }, M.metal);
+        if (P) AT.turbine.push({ x, z, ry: x });
+        else { put(cyl(0.45, 0.45, 2.4, 10), 0x9aa0a8, { x, y: 1.2, z }, M.metal); put(new T.ConeGeometry(0.9, 0.6, 10), 0x6a6e76, { x, y: 2.6, z }, M.metal); }
         K.circle(x, z, 0.6, 2.6); AO(x, z, 0.9, 0.9, 0.4);
       }
     }
@@ -1111,10 +1272,24 @@ export default {
           NEON[k] = { u0: x0 / 1024, u1: (x0 + w) / 1024, v0: 1 - (R.y + R.h) / 1024, v1: 1 - R.y / 1024, aspect: w / R.h };
         }
       });
-      const blurred = canvas(1024, 1024, (g) => { g.filter = 'blur(10px)'; g.drawImage(atlas, 0, 0); g.filter = 'blur(3px)'; g.globalAlpha = 0.6; g.drawImage(atlas, 0, 0); });
+      if (P) { // the same strokes as the glass tubes, for the glow around them and the reflections
+        for (const [k, R] of Object.entries(rows)) {
+          const pts = P.head.neon[k].flatMap(([, st]) => st.flat()), X = pts.map((q) => q[0]), Y = pts.map((q) => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
+          const m = 0.4 * Math.min(y1 - y0, 4), px = R.w ?? 1024, u = Math.min(px / (x1 - x0 + 2 * m), R.h / (y1 - y0 + 2 * m)), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+          Object.assign(R, { u, mx, my }); Object.assign(NEON[k], { W: px / u, H: R.h / u, mx, my });
+        }
+      }
+      const drawn = !P ? atlas : canvas(1024, 1024, (g) => {
+        g.lineCap = g.lineJoin = 'round';
+        for (const [k, R] of Object.entries(rows)) for (const [c, st] of P.head.neon[k]) {
+          const cx = (R.x ?? 0) + (R.w ?? 1024) / 2, cy = R.y + R.h / 2; g.strokeStyle = `rgb(${c.map((v) => v * 255 | 0)})`; g.lineWidth = 0.13 * Math.min(R.h, 128);
+          for (const q of st) { g.beginPath(); for (const [x, y] of q) g.lineTo(cx + (x - R.mx) * R.u, cy - (y - R.my) * R.u); g.stroke(); }
+        }
+      });
+      const blurred = canvas(1024, 1024, (g) => { g.filter = 'blur(10px)'; g.drawImage(drawn, 0, 0); g.filter = 'blur(3px)'; g.globalAlpha = P ? 0.35 : 0.6; g.drawImage(drawn, 0, 0); });
       A.neonTex = tex(atlas, [1, 1], false); A.neonBlur = tex(blurred, [1, 1], false);
     }
-    const neonParts = [], haloParts = [], reflParts = [], flickParts = [];
+    const neonParts = [], haloParts = [], reflParts = [], flickParts = [], flickRefl = [];
     // a sign facing `face` (0 = south), centred at (x, y, z), height h; reflection streak on the ground below if `refl`
     const SIGN = (key, x, y, z, h, face = 0, { refl = 0.55, flicker = false, gy0 = 0 } = {}) => {
       const N = NEON[key], w = h * N.aspect;
@@ -1123,6 +1298,17 @@ export default {
         for (let i = 0; i < uv.count; i++) uv.setXY(i, lerp(u0, u1, uv.getX(i)), lerp(v0, v1, uv.getY(i)));
         return g;
       };
+      if (P) {
+        const m = P.mesh(`neon_${key}`), k = key === 'cat' ? h / 6.5 : 1, W = N.W * k, H = N.H * k, cs = Math.cos(face), sn = Math.sin(face);
+        m.position.set(x, y, z); m.rotation.y = face; m.scale.setScalar(k); m.castShadow = false; if (flicker) m.material = A.flickNeon = new P.mat.constructor(); K.group.add(m);
+        const hg = mk(W, H, N.u0, N.u1, N.v0, N.v1); hg.translate(N.mx * k, N.my * k, 0.35); hg.rotateY(face); hg.translate(x, y, z); (flicker ? flickParts : haloParts).push(prep(hg, [0.62, 0.62, 0.62], null));
+        if (refl > 0) { // mirrored in the wet, drawn out towards the viewer
+          const len = H * 1.5, from = Math.max(0.2, (y + N.my * k - H / 2 - gy0) * MIRROR), rg = mk(W, len, N.u0, N.u1, N.v1, N.v0);
+          rg.rotateX(-PI / 2); rg.translate(N.mx * k, 0, from + len / 2); rg.rotateY(face); rg.translate(x, gy0 + 0.09, z);
+          (flicker ? flickRefl : reflParts).push(prep(rg, [refl * 1.5, refl * 1.5, refl * 1.5], null));
+        }
+        return w;
+      }
       const g = mk(w, h, N.u0, N.u1, N.v0, N.v1); g.rotateY(face); g.translate(x, y, z);
       (flicker ? flickParts : neonParts).push(prep(g, [1.5, 1.5, 1.5], null));
       const hg = mk(w * 1.25, h * 1.6, N.u0, N.u1, N.v0, N.v1);
@@ -1191,25 +1377,27 @@ export default {
       const mkNeon = (parts, map, k, order, flick = false) => {
         if (!parts.length) return null;
         const mat = new T.MeshBasicMaterial({ map, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, color: new T.Color(k, k, k), toneMapped: false });
+        if (P && order === 3) mirrored(mat, 'sign');
         const m = meshOf(BU.mergeGeometries(parts, false), mat, { order });
         m.castShadow = false; m.receiveShadow = false;
-        if (flick) A.flickMat = mat;
+        if (flick) (A.flickMats ||= []).push([mat, k]);
         return mat;
       };
-      mkNeon(neonParts, A.neonTex, 1.25, 5); mkNeon(flickParts, A.neonTex, 1.25, 5, true);
+      mkNeon(neonParts, A.neonTex, 1.25, 5); mkNeon(flickParts, P ? A.neonBlur : A.neonTex, P ? 0.9 : 1.25, P ? 4 : 5, true); mkNeon(flickRefl, A.neonBlur, 1.0, 3, true);
       mkNeon(haloParts, A.neonBlur, 0.9, 4); mkNeon(reflParts, A.neonBlur, 1.0, 3);
     }
 
     // ============================================================ hazards: puddles (water), an oil patch (slick); decorative puddles everywhere
     {
       const wetMat = K.phys({ color: 0x141c2c, roughness: 0.02, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 4, emissive: 0x111a30, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-      const puddles = [];
+      const puddles = [], pools2 = [];
       const PUD = (x, z, rad, stretch = 1.4, ang = 0, kind = null) => {
         const poly = K.blobOutline(r, x, z, rad, 0.4, 28, stretch, ang);
         const sh = new T.Shape(); sh.moveTo(poly[0][0], -poly[0][1]); for (let i = 1; i < poly.length; i++) sh.lineTo(poly[i][0], -poly[i][1]);
         const g = new T.ShapeGeometry(sh, 2); g.rotateX(-PI / 2); g.translate(0, groundY(x, z) + 0.05, 0);
         puddles.push(g.index ? g.toNonIndexed() : g);
-        if (kind) K.surface(kind, { poly });
+        pools2.push({ poly, x, z, y: groundY(x, z) + 0.05, kind });
+        if (kind) K.surface(kind, P ? { poly, liquid: 'water' } : { poly });
         return poly;
       };
       // physics puddles: just off the line on the outside of two corner exits
@@ -1235,8 +1423,36 @@ export default {
         if (d < 1.5) continue; // the racing surface only gets the two real puddles
         PUD(x, z, r.range(0.8, 2.6), r.range(1, 2.2), r() * TAU);
       }
-      for (let i = 0; i < 26; i++) { const x = lerp(-190, 190, r()), z = r() < 0.5 ? lerp(100, 124, r()) : lerp(-122, -102, r()); const sh = new T.Shape(); const rr = r.range(1, 3); sh.absellipse(0, 0, rr * 1.6, rr, 0, TAU); const g = new T.ShapeGeometry(sh, 10); g.rotateX(-PI / 2); g.rotateY(r() * TAU); g.translate(x, SY + 0.06, z); puddles.push(g.index ? g.toNonIndexed() : g); }
-      meshOf(BU.mergeGeometries(puddles.map((g) => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g; }), false), wetMat, { order: 1 });
+      for (let i = 0; i < 26; i++) { const x = lerp(-190, 190, r()), z = r() < 0.5 ? lerp(100, 124, r()) : lerp(-122, -102, r()); const sh = new T.Shape(); const rr = r.range(1, 3); sh.absellipse(0, 0, rr * 1.6, rr, 0, TAU); const g = new T.ShapeGeometry(sh, 10); g.rotateX(-PI / 2); const turn = r() * TAU; g.rotateY(turn); g.translate(x, SY + 0.06, z); puddles.push(g.index ? g.toNonIndexed() : g);
+        pools2.push({ poly: Array.from({ length: 16 }, (_, k) => { const a = k / 16 * TAU, u = Math.cos(a) * rr * 1.6, w = Math.sin(a) * rr; return [x + u * Math.cos(turn) + w * Math.sin(turn), z - u * Math.sin(turn) + w * Math.cos(turn)]; }), x, z, y: SY + 0.06 }); }
+      if (P) {
+        // standing water: soft edge, the clouds over the city lit from below, ripples where wheels go through
+        const water = (list, stir) => {
+          const pos = [], edge = [], idx = [];
+          for (const p of list) {
+            const n = p.poly.length, o = pos.length / 3; pos.push(p.x, p.y, p.z); edge.push(1);
+            for (const [f, k] of [[0.72, 1], [1.02, 0]]) for (const [x, z] of p.poly) { pos.push(p.x + (x - p.x) * f, p.y, p.z + (z - p.z) * f); edge.push(k); }
+            for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = o + 1 + i, b = o + 1 + j; idx.push(o, b, a, a, b, a + n, b, b + n, a + n); }
+          }
+          const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('edge', new T.Float32BufferAttribute(edge, 1)); g.setIndex(idx); g.computeBoundingSphere();
+          const mat = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+          mat.customProgramCacheKey = () => `rooftop-water-${stir ? 1 : 0}`;
+          if (stir) mat.addEventListener('dispose', () => stir.tex.dispose());
+          mat.onBeforeCompile = (sh) => {
+            placed(sh); if (stir) Object.assign(sh.uniforms, { uStir: { value: stir.tex }, uBox: { value: stir.box } });
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float edge; varying float vEdge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = edge;');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vEdge; ${stir ? 'uniform sampler2D uStir; uniform vec4 uBox;' : ''}`).replace('#include <map_fragment>', `
+              vec2 slope = 0.05 * (vec2(grain(vRoof * 1.3), grain(vRoof * 1.3 + 7.0)) - 0.5); ${stir ? 'slope += (texture2D(uStir, (vRoof - uBox.xy) * uBox.zw).xy - 128.0 / 255.0) * 2.4;' : ''}
+              vec2 up = vRoof + (vRoof - cameraPosition.xz) / max(cameraPosition.y, 1.0) * 30.0 + slope * 90.0; // where the mirrored view meets the clouds
+              float cl = 0.6 * grain(up * 0.055) + 0.4 * grain(up * 0.15 + 3.0);
+              vec3 sky = mix(vec3(0.006, 0.010, 0.022), vec3(0.046, 0.050, 0.085), smoothstep(0.30, 0.80, cl)) + vec3(0.05, 0.07, 0.12) * max(0.0, dot(slope, vec2(0.5, 0.86)) * 6.0);
+              diffuseColor = vec4(sky, 0.76 * smoothstep(0.05, 0.55, vEdge + 0.22 * (grain(vRoof * 3.0) - 0.5)));`);
+          };
+          meshOf(g, mat, { order: 1, receive: false });
+        };
+        water(pools2.filter((p) => !p.kind && !(p.x > rh.x0 - 2 && p.x < rh.x1 + 2 && Math.abs(p.z - 25) < 5)));
+        for (const p of pools2) if (p.kind) { const stir = new Stir(p, 'water'); (K.liquids ||= []).push(stir); water([p], stir); }
+      } else meshOf(BU.mergeGeometries(puddles.map((g) => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g; }), false), wetMat, { order: 1 });
     }
 
     // ============================================================ the streets below: lamps, parked cars, trees, traffic
@@ -1311,36 +1527,97 @@ export default {
       pebbles.push({ x: q.x, y: 0.12, z: q.z, ry: r() * 6, rx: r() * 6, s: r.range(0.1, 0.24), color: r.pick([0x9a958b, 0x7c776d, 0xaaa59a, 0x6a665e]) });
     }
 
+    // paving slabs across the gravel to the plant and the doors
+    if (P) {
+      const paths = [[[4, 27], [98.6, 27]], [[98.6, 25.2], [98.6, 17]], [[26, 73.5], [132, 73.5]], [[-22, -36], [132, -36]], [[-20, -92.4], [28, -92.4]], [[106, -34], [106, -70]]];
+      let i = 0;
+      for (const [[x0, z0], [x1, z1]] of paths) for (let t = 0, len = Math.hypot(x1 - x0, z1 - z0); t <= len; t += 1.72, i++) {
+        const x = lerp(x0, x1, t / len), z = lerp(z0, z1, t / len), v = 0.46 + 0.18 * hash(i * 1.9);
+        if (dRoad(x, z) < 2.2 || hash(i) < 0.04 || (x > HELI.x0 - 1 && x < HELI.x1 + 1 && z > HELI.z0 - 1 && z < HELI.z1 + 1)) continue;
+        put(flat(1.5, 1.5), [v, v * 0.98, v * 0.93], { x: x + (hash(i + 0.3) - 0.5) * 0.12, y: 0.065, z: z + (hash(i + 0.6) - 0.5) * 0.12, ry: (hash(i + 0.9) - 0.5) * 0.08 }, M.matte, false);
+      }
+    }
+    // stains and damp: draws the map described above
+    const roofMap = () => {
+      const { px, pz } = MAP, u = px / MAP.w, X = (x) => (x - MAP.x) * u, Z = (z) => (z - MAP.z) * u;
+      const blob = (g, x, z, rad, c, a) => { const q = g.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), rad * u); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(0.55, `rgba(${c},${a * 0.6})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(X(x - rad), Z(z - rad), 2 * rad * u, 2 * rad * u); };
+      const line = (g, pts, w, c) => { g.strokeStyle = c; g.lineWidth = w * u; g.lineJoin = 'round'; g.beginPath(); for (const [x, z] of pts) g.lineTo(X(x), Z(z)); g.stroke(); };
+      const lane = (off) => { const o = []; for (let q = 0; q <= L; q += 2) { const p = track.place(q % L, off); o.push([p.x, p.z]); } return o; };
+      const dirt = canvas(px, pz, (g) => {
+        g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, px, pz);
+        // expansion joints and single pours on the deck, overlapping sheets on the gravel roofs
+        for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(${k % 2 ? '255,255,255' : '0,0,0'},0.045)`; g.fillRect(X(RA.x0 + 13 * Math.floor(hash(k) * 10)), Z(RA.z0 + 14 * Math.floor(hash(k + 0.4) * 14)), 13 * u, 14 * u); }
+        for (let x = RA.x0 + 13; x < RA.x1; x += 13) line(g, [[x, RA.z0], [x, RA.z1]], 0.3, 'rgba(20,20,22,0.55)');
+        for (let z = RA.z0 + 14; z < RA.z1; z += 14) line(g, [[RA.x0, z], [RA.x1, z]], 0.3, 'rgba(20,20,22,0.55)');
+        for (const R of [RB, RC]) for (let x = R.x0 + 7; x < R.x1; x += 9.3) line(g, [[x, R.z0], [x + 0.6, R.z1]], 0.45, 'rgba(0,0,0,0.13)');
+        for (let k = 0; k < 420; k++) blob(g, lerp(-166, 166, hash(k * 1.31)), lerp(-100, 96, hash(k * 2.17)), 1.5 + hash(k * 3.3) ** 3 * 13, k % 3 ? '0,0,0' : '255,250,235', 0.05 + 0.14 * hash(k * 4.1)); // uneven age
+        for (let k = 0; k < 46; k++) { // patched sheets on the gravel roofs
+          const R = k % 2 ? RB : RC, w = (4 + hash(k * 2.7) * 14) * u, d = (3 + hash(k * 4.9) * 7) * u;
+          g.save(); g.translate(X(lerp(R.x0, R.x1, hash(k * 6.3))), Z(lerp(R.z0, R.z1, hash(k * 8.1)))); g.rotate((hash(k) - 0.5) * 0.12); g.fillStyle = k % 3 ? 'rgba(0,0,0,0.26)' : 'rgba(255,250,240,0.13)'; g.fillRect(-w / 2, -d / 2, w, d); g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 0.35 * u; g.strokeRect(-w / 2, -d / 2, w, d); g.restore();
+        }
+        for (const c of parked) if (c.y === 0) for (let k = 0; k < 3; k++) blob(g, c.x + (hash(c.x + k) - 0.5) * 1.6, c.z + (hash(c.z + k) - 0.5) * 4, 0.5 + hash(c.x * c.z + k) * 0.9, '0,0,0', 0.5); // oil under the cars and in empty bays
+        for (let x = -160; x < -40; x += 2.6) for (const z of [-44.5, -30.5, -23.5, -8.5, 21.5, 28.5, 57.5, 64.5, -95.6, 93]) if (dRoad(x, z) > 2 && hash(x * z) < 0.45) blob(g, x + 1.3, z + hash(x + z) * 1.5, 0.5 + hash(x - z) * 0.8, '0,0,0', 0.42);
+        for (const R of [RA, RB, RC]) for (const [w, a] of [[5, 0.10], [2.6, 0.16], [1.2, 0.22]]) { g.strokeStyle = `rgba(14,18,10,${a})`; g.lineWidth = w * 2 * u; g.strokeRect(X(R.x0), Z(R.z0), (R.x1 - R.x0) * u, (R.z1 - R.z0) * u); } // dirt and moss along the parapets
+        for (const k of ['acbig', 'acsmall', 'vent', 'turbine', 'mast1', 'mast2']) for (const o of AT[k]) { blob(g, o.x, o.z, 4.2, '0,0,0', 0.30); if (hash(o.x) < 0.6) line(g, [[o.x + 1, o.z], [o.x + 1.6, o.z + 4], [o.x + 1 + hash(o.z) * 2, o.z + 8]], 0.7, 'rgba(60,26,6,0.35)'); } // drips and rust
+        // the road: patched asphalt, a seam down the middle, rubber in the wheel tracks
+        line(g, lane(0), W + 0.6, 'rgb(128,128,128)'); line(g, lane(0), 0.3, 'rgba(10,10,12,0.5)'); for (const o of [-4.7, -2.7, 2.7, 4.7]) line(g, lane(o), 1.5, 'rgba(0,0,0,0.16)');
+        for (let k = 0; k < 34; k++) {
+          const p = track.place(hash(k * 9.1) * L, (hash(k * 5.3) - 0.5) * 11), w = (2 + hash(k) * 6) * u, d = (1.5 + hash(k + 0.7) * 2.5) * u;
+          g.save(); g.translate(X(p.x), Z(p.z)); g.rotate(p.angle); g.fillStyle = k % 3 ? 'rgba(0,0,0,0.24)' : 'rgba(255,255,255,0.10)'; g.fillRect(-w / 2, -d / 2, w, d); g.restore();
+        }
+      });
+      const wet = canvas(px, pz, (g) => {
+        g.fillStyle = 'rgb(70,70,70)'; g.fillRect(0, 0, px, pz);
+        for (let k = 0; k < 520; k++) blob(g, lerp(-166, 166, hash(k * 1.71 + 0.2)), lerp(-100, 96, hash(k * 2.93 + 0.1)), 2 + hash(k * 1.13) ** 2 * 11, k % 5 < 3 ? '255,255,255' : '0,0,0', 0.35 + 0.4 * hash(k * 0.77));
+        for (const o of [-3.7, 3.7]) line(g, lane(o), 3.2, 'rgba(0,0,0,0.30)'); // driven drier
+        for (const o of [-W / 2 + 0.6, W / 2 - 0.6]) line(g, lane(o), 1.6, 'rgba(255,255,255,0.35)');
+        for (const h of A.hazards) blob(g, h[0], h[1], 6, '255,255,255', 0.9);
+      });
+      const a = dirt.getContext('2d').getImageData(0, 0, px, pz), b = wet.getContext('2d').getImageData(0, 0, px, pz).data, d = a.data;
+      for (let k = 0; k < d.length; k += 4) { d[k + 1] = clamp((b[k] - 70) * 1.45, 0, 255); d[k + 2] = 0; }
+      dirt.getContext('2d').putImageData(a, 0, 0);
+      A.roof.value = TX.toTexture(dirt, { wrap: false, srgb: false, flipY: false });
+      const own = A.roof.value; A.deckMat.addEventListener('dispose', () => own.dispose()); // the shaders hold it, so nobody else clears it away
+    };
+
     // ============================================================ flush: instanced kit, baked bins, contacts, pools, bulbs
     {
       // jersey barrier: profile extruded along x (3 units long)
       const prof = new T.Shape();
       prof.moveTo(-0.32, 0); prof.lineTo(-0.32, 0.08); prof.lineTo(-0.24, 0.26); prof.lineTo(-0.11, 0.86); prof.lineTo(0.11, 0.86); prof.lineTo(0.24, 0.26); prof.lineTo(0.32, 0.08); prof.lineTo(0.32, 0); prof.closePath();
+      if (P) {
+        P.many('jersey', jerseys, { cell: 60, plain: true }); P.many('cone', cones); P.many('pigeon', pigeons, { cast: false });
+        const kinds = ['sedan', 'hatch', 'suv', 'van'], sorted = kinds.map(() => []);
+        for (const c of parked) { const k = hash(c.x * 0.71 + c.z * 1.3); sorted[k < 0.36 ? 0 : k < 0.72 ? 1 : k < 0.91 ? 2 : 3].push(c); }
+        kinds.forEach((k, i) => P.many(k, sorted[i], { cell: 60, plain: true }));
+        for (const k of ['acbig', 'acsmall', 'vent', 'turbine', 'mast1', 'mast2', 'shrub1', 'shrub2', 'parasol', 'skylight']) P.many(k, AT[k], { cast: !k.startsWith('shrub') });
+        const [fans] = P.many('blades', AT.blades, { cell: 0, cast: false }); fans.frustumCulled = false; A.fans = { im: fans, list: AT.blades };
+      }
       const jg = new T.ExtrudeGeometry(prof, { depth: 2.9, bevelEnabled: false }); jg.translate(0, 0, -1.45); jg.rotateY(PI / 2);
-      K.instances(jg, K.std({ roughness: 0.82, map: concrete.map, normalMap: concrete.normalMap }), jerseys, { colors: true });
+      if (!P) K.instances(jg, K.std({ roughness: 0.82, map: concrete.map, normalMap: concrete.normalMap }), jerseys, { colors: true });
       const cg = BU.mergeGeometries([new T.ConeGeometry(0.3, 0.75, 10).translate(0, 0.42, 0), new T.BoxGeometry(0.7, 0.06, 0.7).translate(0, 0.03, 0)], false);
-      const cm = K.instances(cg, K.phys({ color: 0xff6a1a, roughness: 0.4, clearcoat: 0.6, emissive: 0x401000 }), cones, { colors: false });
-      cm.castShadow = true;
+      if (!P) K.instances(cg, K.phys({ color: 0xff6a1a, roughness: 0.4, clearcoat: 0.6, emissive: 0x401000 }), cones, { colors: false });
       // parked cars: body, glass, wheels
       const body = BU.mergeGeometries([rbox(4.3, 0.7, 1.95, 0.25, 1).translate(0, 0.62, 0), rbox(2.3, 0.62, 1.72, 0.25, 1).translate(-0.25, 1.2, 0)], false);
       const glass = rbox(2.36, 0.46, 1.76, 0.18, 1).translate(-0.25, 1.24, 0);
       const wheels = BU.mergeGeometries([[-1.35, -0.86], [1.35, -0.86], [-1.35, 0.86], [1.35, 0.86]].map(([x, z]) => cyl(0.36, 0.36, 0.26, 8).rotateX(PI / 2).translate(x, 0.36, z)), false);
-      K.instances(body, K.phys({ roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, metalness: 0.3 }), parked, { colors: true });
-      K.instances(glass, K.phys({ color: 0x0c1016, roughness: 0.05, clearcoat: 1, metalness: 0.4 }), parked);
-      K.instances(wheels, K.std({ color: 0x141416, roughness: 0.7 }), parked, { cast: false });
+      if (!P) K.instances(body, K.phys({ roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, metalness: 0.3 }), parked, { colors: true });
+      if (!P) K.instances(glass, K.phys({ color: 0x0c1016, roughness: 0.05, clearcoat: 1, metalness: 0.4 }), parked);
+      if (!P) K.instances(wheels, K.std({ color: 0x141416, roughness: 0.7 }), parked, { cast: false });
       // traffic (animated): same shapes plus head- and tail-lights
       const tl = BU.mergeGeometries([box(0.1, 0.18, 0.4).translate(2.16, 0.68, -0.62), box(0.1, 0.18, 0.4).translate(2.16, 0.68, 0.62)], false);
       const rl = BU.mergeGeometries([box(0.1, 0.16, 0.44).translate(-2.16, 0.72, -0.6), box(0.1, 0.16, 0.44).translate(-2.16, 0.72, 0.6)], false);
       const n = A.traffic.length;
       const mk = (g, mat, colors) => { const im = new T.InstancedMesh(g, mat, n); im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; if (colors) A.traffic.forEach((c, i) => im.setColorAt(i, new T.Color(c.col))); K.group.add(im); return im; };
-      A.tBody = mk(body, K.phys({ roughness: 0.3, clearcoat: 1, metalness: 0.3 }), true);
-      A.tGlass = mk(glass, K.phys({ color: 0x0c1016, roughness: 0.05, clearcoat: 1 }), false);
+      A.tBody = P ? mk(P.mesh('sedan').geometry, P.mat, true) : mk(body, K.phys({ roughness: 0.3, clearcoat: 1, metalness: 0.3 }), true);
+      A.tGlass = P ? null : mk(glass, K.phys({ color: 0x0c1016, roughness: 0.05, clearcoat: 1 }), false);
       A.tHead = mk(tl, new T.MeshBasicMaterial({ color: new T.Color(0xfff2d0).multiplyScalar(2) }), false);
       A.tTail = mk(rl, new T.MeshBasicMaterial({ color: new T.Color(0xff2010).multiplyScalar(1.6) }), false);
       A.tBeams = [];
       // pigeons, litter, pebbles
+      if (P) for (const list of [litter, pebbles]) for (let i = list.length; i--;) if (list[i].x > rh.x0 && list[i].x < rh.x1 && Math.abs(list[i].z - 25) < 4) list.splice(i, 1); // nothing floats over the ramp
       const pg = BU.mergeGeometries([new T.IcosahedronGeometry(0.12, 0).scale(1.5, 1, 1), new T.IcosahedronGeometry(0.07, 0).translate(0.17, 0.08, 0), new T.ConeGeometry(0.06, 0.18, 3).rotateZ(PI / 2).translate(-0.24, 0.02, 0).toNonIndexed()], false);
-      K.instances(pg, K.std({ roughness: 0.8 }), pigeons, { colors: true, cast: false });
+      if (!P) K.instances(pg, K.std({ roughness: 0.8 }), pigeons, { colors: true, cast: false });
       K.instances(new T.IcosahedronGeometry(1, 0), K.std({ roughness: 0.6 }), litter, { colors: true, cast: false });
       K.instances(new T.IcosahedronGeometry(1, 0), K.std({ roughness: 0.85 }), pebbles, { colors: true, cast: false });
     }
@@ -1358,6 +1635,14 @@ export default {
     {
       const im = K.instances(flat(1, 1), new T.MeshBasicMaterial({ map: glowTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }), pools, { cast: false, receive: false, colors: true });
       im.renderOrder = 2;
+    }
+    if (P) {
+      const st = tex(canvas(64, 256, (g) => {
+        for (let y = 0; y < 256; y++) { const v = y / 256, k = smooth(0, 0.22, v) * (1 - smooth(0.3, 1, v)), w = 9 + 20 * v, q = g.createLinearGradient(32 - w, 0, 32 + w, 0); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.5, `rgba(255,255,255,${k})`); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, y, 64, 1); }
+      }), [1, 1], false);
+      const im = K.instances(flat(1, 1), mirrored(new T.MeshBasicMaterial({ map: st, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }), 'lamp'), streaks, { cast: false, receive: false, colors: true });
+      im.renderOrder = 3;
+      roofMap();
     }
     const makeBulbs = (list, blink = false) => {
       if (!list.length) return null;
@@ -1400,9 +1685,16 @@ export default {
       }
     }
     // a neon tube that has seen better days
-    if (A.flickMat) {
-      const f = Math.sin(time * 37) * Math.sin(time * 13.3) > 0.55 || (time % 7.3) < 0.18 ? 0.25 : 1.25;
-      A.flickMat.color.setScalar(f);
+    if (A.flickMats) {
+      const f = Math.sin(time * 37) * Math.sin(time * 13.3) > 0.55 || (time % 7.3) < 0.18 ? 0.2 : 1;
+      for (const [mat, k] of A.flickMats) mat.color.setScalar(f * k);
+      if (A.flickNeon) A.flickNeon.glow.uGlow.value = f;
+    }
+    // fans in the air conditioners
+    if (A.fans) {
+      const { m4, q, v, sc, e } = A;
+      A.fans.list.forEach((b, i) => { m4.compose(v.set(b.x, b.y, b.z), q.setFromEuler(e.set(0, time * (5 + (i % 5) * 1.3) * (i % 7 === 3 ? 0.15 : 1), 0)), sc.setScalar(b.s)); A.fans.im.setMatrixAt(i, m4); });
+      A.fans.im.instanceMatrix.needsUpdate = true;
     }
     // aircraft warning lights pulse together
     if (A.blinkMat) {
@@ -1419,9 +1711,9 @@ export default {
         const x = lerp(c.ax, c.bx, t), z = lerp(c.az, c.bz, t), ang = Math.atan2(c.bz - c.az, c.bx - c.ax);
         q.setFromEuler(e.set(0, -ang, 0)); v.set(x, A.streetY + 0.03, z);
         m4.compose(v, q, sc);
-        A.tBody.setMatrixAt(i, m4); A.tGlass.setMatrixAt(i, m4); A.tHead.setMatrixAt(i, m4); A.tTail.setMatrixAt(i, m4);
+        A.tBody.setMatrixAt(i, m4); A.tGlass?.setMatrixAt(i, m4); A.tHead.setMatrixAt(i, m4); A.tTail.setMatrixAt(i, m4);
       });
-      A.tBody.instanceMatrix.needsUpdate = true; A.tGlass.instanceMatrix.needsUpdate = true; A.tHead.instanceMatrix.needsUpdate = true; A.tTail.instanceMatrix.needsUpdate = true;
+      A.tBody.instanceMatrix.needsUpdate = true; if (A.tGlass) A.tGlass.instanceMatrix.needsUpdate = true; A.tHead.instanceMatrix.needsUpdate = true; A.tTail.instanceMatrix.needsUpdate = true;
     }
   },
 };
