@@ -1,6 +1,6 @@
 """Robo Rumble: machine pop in E minor, 4/4, 140 bpm, 36 bars (61.714286 s). Original material; Surge XT's own patches.
 
- 1-8 A    the hook: a stuttering square lead that jumps a fourth and back, answered a step lower
+ 1-8 A    the hook: a stuttering, buzzing lead that jumps a fourth and back, answered a step lower
  9-16 B   long notes over the same machine, the robots try to sing
  17-24 A' the hook with the plucked arpeggio an octave up
  25-32 C  beeps and answers: lead and pluck take turns over a pedal, toms push into
@@ -23,8 +23,8 @@ REPLY = ["r:2 E5:.25' C5:.25' A4:.5' C5:.5' A4:.5'", "r:2 E5:.25' B4:.25' G4:.5'
          "r:2 E5:.25' C5:.25' A4:.5' C5:.5' E5:.5'", "r:2 G5:.25' E5:.25' B4:.5' E5:.5' B4:.5'", "", ""]
 TURN = ["E5:.5' r:1 E5:.5' r:1 B4:.5' E5:.5'", "E5:.5' r:1 C5:.5' r:1 G4:.5' C5:.5'", "C5:.5' r:1 A4:.5' r:1 C5:.5' E5:.5'", "D#5:.5' F#5:.5' A5:.5' F#5:.5' D#5:.5' B4:.5' r:1"]
 
-lead = B.part('lead', 'surge:Leads/Square', -19.5, send=.2, width=.5)
-edge = B.part('edge', 'surge:Leads/Rundfunk Funk', -25, send=.2)          # a little bite on top of the square
+lead = B.part('lead', 'surge:Leads/Rundfunk Funk', -19.5, send=.2, width=.5)   # lead 3 and bass 1 of the samples (work/candidates.py), chosen by ear
+edge = B.part('edge', 'surge:Leads/Rundfunk Funk', -25, send=.2)          # the same sound once more, wide, behind it
 pluck = B.part('pluck', 'surge:Plucks/Pure Square', -25, send=.25, pan=.25)
 pluck.ride = [(24, 36, 5)]; lead.ride = [(24, 36, 2)]; edge.ride = [(24, 36, 2)]
 arp = B.part('arp', 'surge:Plucks/Nice Pluck 2', -26, send=.3, pan=-.3, width=.6)
