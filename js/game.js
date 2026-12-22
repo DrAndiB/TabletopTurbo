@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.bundle.js';
 import { Track } from './track.js';
 import { PhysicsWorld, Car, VEHICLES, DRIFT } from './physics.js';
-import { buildCar, syncCar, disposeCar, showCar } from './cars.js';
+import { buildCar, syncCar, disposeCar, showCar, loadCarModel } from './cars.js';
 import { AIDriver } from './ai.js';
 import { makeKit } from './kit.js';
 import { SkidMarks, Particles } from './fx.js';
@@ -103,6 +103,7 @@ export class Game {
     this.unloadWorld();
     this.def = def;
     const sounds = this.sound.preload(def.id, def.vehicle || 'sports'); // recordings load while the world builds
+    const cars = loadCarModel(def.vehicle || 'sports'); // so does the vehicle's model
     const track = new Track(def.track.points, { width: def.track.width ?? 14 });
     this.track = track;
     const physics = new PhysicsWorld(track, {
@@ -121,6 +122,21 @@ export class Game {
     this.startS = def.track.startS ?? 0;
     this.camX = track.x[0]; this.camZ = track.z[0];
     await sounds;
+    await cars;
+  }
+
+  // Rebuild every car on the spot, after setSimpleCars() (?cars=switch).
+  swapCars() {
+    const scene = this.R.scene;
+    for (const e of this.cars) {
+      const old = e.model;
+      e.model = buildCar(this.def.vehicle || 'sports', e.color, e.colorIndex + 1);
+      if (this.def.headlights) addHeadlights(e.model, this.def.headlights);
+      scene.remove(old.root); scene.remove(old.shadow); disposeCar(old);
+      scene.add(e.model.root); scene.add(e.model.shadow);
+      syncCar(e.model, e.car, this.time);
+    }
+    if (this.ghostModel) this.buildGhostModel(this.cars[0].colorIndex);
   }
 
   unloadWorld() {
