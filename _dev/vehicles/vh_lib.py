@@ -103,10 +103,13 @@ class Field:
 # ------------------------------------------------------------------ parts
 class Part:
     def __init__(s, V, F, N, mat, ao=1.): s.V, s.F, s.N, s.mat, s.ao = np.asarray(V, np.float64), np.asarray(F, np.int64), np.asarray(N, np.float64), mat, ao      # N per corner [faces, 3, 3]
+    C = None      # own colours per corner [faces, 3, 3] (sRGB) in place of the material's
+    def tint(s, fn): s.C = np.clip(fn(*s.V[s.F].reshape(-1, 3).T), 0, 1).reshape(-1, 3, 3); return s      # fn(x, y, z) -> colours [n, 3]
     def moved(s, M=np.eye(3), t=(0, 0, 0), mat=None):
         M = np.asarray(M, float); F, N = s.F, s.N @ np.linalg.inv(M); N = N / (np.linalg.norm(N, axis=2, keepdims=True) + 1e-12)
-        if np.linalg.det(M) < 0: F, N = F[:, ::-1], N[:, ::-1]
-        return Part(s.V @ M.T + np.array(t, float), F, N, mat or s.mat, s.ao)
+        C = s.C
+        if np.linalg.det(M) < 0: F, N, C = F[:, ::-1], N[:, ::-1], None if C is None else C[:, ::-1]
+        p = Part(s.V @ M.T + np.array(t, float), F, N, mat or s.mat, s.ao); p.C = C; return p
 
 
 def rot(ax, a):
@@ -298,7 +301,7 @@ def pack(parts, ao):
     for p in parts:
         a = ao[F0:F0 + len(p.F)]; F0 += len(p.F); keep = a.max(1) > .012; a = np.clip(a[keep], 0, 1) ** .8 * p.ao; f, n = p.F[keep], p.N[keep]; (c, r, m, coat, paint) = MAT[p.mat]
         # one occlusion value per vertex and normal, averaged over its corners
-        P.append(p.V[f].reshape(-1, 3)); N.append(n.reshape(-1, 3)); A.append(a.reshape(-1)); C.append(np.tile([*c, paint / 255], (f.size, 1))); M.append(np.tile([r, m, coat], (f.size, 1)))
+        P.append(p.V[f].reshape(-1, 3)); N.append(n.reshape(-1, 3)); A.append(a.reshape(-1)); C.append(np.tile([*c, paint / 255], (f.size, 1)) if p.C is None else np.c_[p.C[keep].reshape(-1, 3), np.full(f.size, paint / 255)]); M.append(np.tile([r, m, coat], (f.size, 1)))
     P, N, C, M, A = (np.concatenate(k) for k in (P, N, C, M, A)); key = np.c_[np.round(P, 4), np.round(N, 2), np.round(C, 3), np.round(M, 3)]; _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); cnt = np.bincount(inv); ao = np.bincount(inv, A) / cnt
     return dict(pos=P[first], nrm=N[first], col=C[first], mat=np.c_[M[first], ao], idx=inv.reshape(-1, 3))
 

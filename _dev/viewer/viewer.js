@@ -9,7 +9,7 @@ const $ = (s) => document.querySelector(s), canvas = $('#c');
 const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.info.autoReset = false;
 setMaxAnisotropy(Math.min(8, r.capabilities.getMaxAnisotropy()));
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfc6b8); scene.fog = new THREE.Fog(0xcfc6b8, 200, 900);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfc6b8); const FOG = (scene.fog = new THREE.Fog(0xcfc6b8, 200, 900));
 const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55;
 scene.add(new THREE.HemisphereLight(0xfff6e8, 0x6b5a48, 0.6));
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3; scene.add(sun);
@@ -31,9 +31,9 @@ async function load(asset, keep = false) {
     if (my !== turn) { drop(a); drop(b); return; }
     drop(show.old); drop(show.new); show.old = a; show.new = b;
     for (const o of [a, b]) { scene.add(o.root); if (o.extra) scene.add(o.extra); }
-    S.asset = asset;
-    if (!keep) { S.zoom = 1; if (!S.race) S.el = 0.36; }
-    const d = asset.size * 1.7; Object.assign(sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 1, far: 40 + d * 6 }); sun.shadow.camera.updateProjectionMatrix(); sun.position.set(-18, 40, -14).multiplyScalar(0.5 + d / 14);
+    S.asset = asset; scene.fog = asset.wide ? null : FOG;
+    if (!keep) { S.zoom = 1; if (!S.race) S.el = asset.wide ? 0.9 : asset.colors ? 0.36 : 0.5; }
+    const d = asset.size * 1.7; Object.assign(sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 1, far: 40 + d * 6 }); sun.shadow.camera.far = 60 + d * 10; sun.shadow.camera.updateProjectionMatrix(); floor.visible = !asset.wide; sun.position.set(-18, 40, -14).multiplyScalar(0.5 + d / 14);
     $('#tag-old small').textContent = `${(count(a.root) / 1000).toFixed(1)}k triangles`; $('#tag-new small').textContent = `${(count(b.root) / 1000).toFixed(1)}k triangles`;
     $('#busy').hidden = true; history.replaceState(null, '', '#' + asset.id); ui();
   } catch (e) { console.error(e); if (my === turn) $('#busy').textContent = `Could not load this one: ${e.message}`; }
@@ -60,7 +60,7 @@ function draw() {
     if (S.race) d = (ph * 92 / Math.max(w, h)) / 2 / t; // as large as in a race on this screen
     else d = Math.max(a.size * 0.62 / (t * pw / ph), a.size * 0.5 / (t * fh / ph)) * S.zoom * 1.12;
     const el = S.race ? 1.08 : S.el, ty = a.y || 0;
-    cam.aspect = pw / ph; cam.near = Math.max(0.2, d * 0.05); cam.position.set(Math.cos(S.az) * Math.cos(el) * d, ty + Math.sin(el) * d, Math.sin(S.az) * Math.cos(el) * d); cam.lookAt(0, ty, 0);
+    cam.aspect = pw / ph; cam.near = Math.max(0.2, d * 0.05); cam.far = Math.max(2500, d * 4); cam.position.set(Math.cos(S.az) * Math.cos(el) * d, ty + Math.sin(el) * d, Math.sin(S.az) * Math.cos(el) * d); cam.lookAt(0, ty, 0);
     cam.setViewOffset(pw, ph, 0, -((y0 + y1) / 2 - (y + ph / 2)), pw, ph);
     r.setViewport(x, h - y - ph, pw, ph); r.setScissor(c0, h - y - ph, c1 - c0, ph); r.render(scene, cam);
   }

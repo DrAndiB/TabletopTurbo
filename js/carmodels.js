@@ -16,26 +16,31 @@ async function unzip(res) {
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
+// Reads a model file written by _dev/vehicles/vh_lib.py: { head, geo: { name: BufferGeometry } }.
+export async function loadMeshes(file) {
+  const res = await fetch(new URL(`../models/${file}`, import.meta.url));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const buf = await unzip(res), n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), base = 4 + n, geo = {};
+  for (const [name, m] of Object.entries(head.meshes)) {
+    const g = new THREE.BufferGeometry(), at = (Kind, off, len, size, norm = true) => new THREE.BufferAttribute(new Kind(buf, base + off, len * size), size, norm);
+    const p = new Int16Array(buf, base + m.pos, m.n * 4), pos = new Float32Array(m.n * 3);
+    for (let i = 0; i < m.n; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = p[i * 4 + k] / 32767 * m.s;
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', at(Int8Array, m.nrm, m.n, 4));
+    if (m.uv != null) g.setAttribute('uv', at(Uint16Array, m.uv, m.n, 2));
+    else { g.setAttribute('aCol', at(Uint8Array, m.col, m.n, 4)); g.setAttribute('aMat', at(Uint8Array, m.mat, m.n, 4)); }
+    g.setIndex(at(m.wide ? Uint32Array : Uint16Array, m.idx, m.t * 3, 1, false));
+    g.computeBoundingSphere(); g.computeBoundingBox(); g.userData.keep = true; // shared by all copies: disposeCar() leaves it alone
+    geo[name] = g;
+  }
+  return { head, geo };
+}
+
 // Resolves to true once the model is there. If it can't be had (offline, old browser) the car built in code is used.
 export async function loadCarModel(type) {
   if (CARS === 'old') return false;
   if (cache.has(type)) return true;
   try {
-    const res = await fetch(new URL(`../models/${type}.car`, import.meta.url));
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const buf = await unzip(res), n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), base = 4 + n, geo = {};
-    for (const [name, m] of Object.entries(head.meshes)) {
-      const g = new THREE.BufferGeometry(), at = (Kind, off, len, size, norm = true) => new THREE.BufferAttribute(new Kind(buf, base + off, len * size), size, norm);
-      const p = new Int16Array(buf, base + m.pos, m.n * 4), pos = new Float32Array(m.n * 3);
-      for (let i = 0; i < m.n; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = p[i * 4 + k] / 32767 * m.s;
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', at(Int8Array, m.nrm, m.n, 4));
-      if (m.uv != null) g.setAttribute('uv', at(Uint16Array, m.uv, m.n, 2));
-      else { g.setAttribute('aCol', at(Uint8Array, m.col, m.n, 4)); g.setAttribute('aMat', at(Uint8Array, m.mat, m.n, 4)); }
-      g.setIndex(at(m.wide ? Uint32Array : Uint16Array, m.idx, m.t * 3, 1, false));
-      g.computeBoundingSphere(); g.computeBoundingBox(); g.userData.keep = true; // shared by all cars: disposeCar() leaves it alone
-      geo[name] = g;
-    }
-    cache.set(type, { head, geo });
+    cache.set(type, await loadMeshes(`${type}.car`));
     return true;
   } catch (e) { console.warn(`vehicle model ${type} not loaded, using the simple one`, e); return false; }
 }

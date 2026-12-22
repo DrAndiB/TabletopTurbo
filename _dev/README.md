@@ -213,6 +213,16 @@ moving parts on their pivots. If the file can't be loaded, the car built in code
   on 13 tables and prints errors, draw calls, triangles and render time.
 - `?cars=old` races the cars built in code, `?cars=switch` adds a button that flips between both and shows the frame rate.
 
+## Scenery models (Blender)
+
+`_dev/props/<table>.py` models a table's objects with the same tools; `_dev/props/build.py` writes `models/<table>.props`.
+`js/props.js` loads them (`loadProps(table, K.group)`, then `mesh(name)` or `place(name, x, y, z, { ry, scale })`). It returns
+null when the file can't be had: keep the simple version in the world file as the fallback, and keep every call to `K.r`
+in both branches, so that the rest of the table stays the same. `?props=old` shows the simple versions.
+
+`_dev/viewer/` is a page that shows old and new next to each other; its entries are in `assets.js`, `check.py` goes through all
+of them as a phone, `publish.py` copies it for the website (unlisted, `demos/tabletop-turbo-asset-viewer`).
+
 ## Publishing to the website
 
 1. Run the checks and the lint, commit and push here. Tag or branch the release (`release/vX.Y`).

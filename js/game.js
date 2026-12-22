@@ -11,6 +11,7 @@ import { PLAYER_COLORS, clamp, damp, smoothstep } from './util.js';
 import { loadBest, saveBest, clearBest, encodeGhost, decodeGhost, GHOST_HZ, formatTime, loadPace, savePace, awardStars } from './records.js';
 
 const STEP = 1 / 120;
+const SIMPLE_PROPS = new URLSearchParams(location.search).get('props') === 'old'; // ?props=old: scenery built in code, to compare
 const GHOST_OPACITY = 0.45;
 // seconds of the followed car's sideways speed the camera looks ahead on a phone held upright (updateCamera)
 const CAM_LEAD = 0.22;
@@ -112,6 +113,7 @@ export class Game {
     this.physics = physics;
     const kit = makeKit({ scene: this.R.scene, track, physics, quality: this.R.quality, seed: def.seed ?? 7 });
     this.kit = kit;
+    kit.simpleProps = SIMPLE_PROPS;
     this.R.setLighting(def.lighting || {});
     await def.build(kit, settings);
     this.skids = new SkidMarks(kit.group);

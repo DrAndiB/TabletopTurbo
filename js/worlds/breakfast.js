@@ -1,5 +1,6 @@
 // World 1: the breakfast table. Oak table, gingham cloth, cereal-lined track, toast ramp over spilt milk.
 import * as THREE from '../../vendor/three.bundle.js';
+import { loadProps } from '../props.js';
 
 const TRACK = [
   [-60, 66], [0, 68], [50, 63], [92, 52], [117, 25], [121, -10], [108, -45], [80, -64], [45, -66],
@@ -28,6 +29,8 @@ export default {
 
   async build(K) {
     const { THREE: T, TX, r, track } = K;
+    // food modelled in Blender (_dev/props/breakfast.py); null: the simple versions built below
+    const P = K.simpleProps ? null : await loadProps('breakfast', K.group);
 
     // ---------------- table, cloth, floor ----------------
     const oak = TX.woodTextures({ size: 1024, seed: 4, planks: 4, base: 0xb07a45, dark: 0x6e4524, light: 0xd7a46b, ringFreq: 18, gap: 0.004, roughBase: 0.5 });
@@ -195,9 +198,9 @@ export default {
       return g;
     })();
     const toast = (x, y, z, ry, tilt = 0) => {
-      const m = new T.Mesh(toastGeo, [toastFace, crust]);
+      const m = P ? P.mesh('toast') : new T.Mesh(toastGeo, [toastFace, crust]);
       const grp = new T.Group();
-      m.rotation.x = -Math.PI / 2;
+      if (P) { m.rotation.y = Math.PI / 2; const b = P.mesh('pat'); b.position.set(0.4, 0.67, 0.6); grp.add(b); } else m.rotation.x = -Math.PI / 2;
       grp.add(m);
       grp.position.set(x, y, z); grp.rotation.order = 'YXZ'; grp.rotation.y = ry; grp.rotation.x = tilt;
       return K.add(grp);
@@ -215,8 +218,8 @@ export default {
       K.ramp(p.x, p.z, ang, len, 9.2, hgt, Y0);
       // toast slab follows the ramp
       const grp = new T.Group();
-      const m = new T.Mesh(toastGeo, [toastFace, crust]);
-      m.rotation.x = -Math.PI / 2; m.rotation.z = -Math.PI / 2; // long axis along local x
+      const m = P ? P.mesh('toast') : new T.Mesh(toastGeo, [toastFace, crust]);
+      if (!P) { m.rotation.x = -Math.PI / 2; m.rotation.z = -Math.PI / 2; } // long axis along local x
       m.position.y = -0.35;
       grp.add(m);
       grp.position.set(p.x, Y0 + hgt / 2, p.z);
@@ -227,7 +230,8 @@ export default {
       K.add(grp);
       // butter block holding the top end up
       const bx = p.x + Math.cos(ang) * (len / 2 - 1.2), bz = p.z + Math.sin(ang) * (len / 2 - 1.2);
-      K.mesh(new K.RoundedBoxGeometry(3.2, 3.1, 6.4, 3, 0.35), butterMat, bx, Y0 + 1.55, bz, { ry: -ang });
+      if (P) P.place('butter', bx, Y0, bz, { ry: -ang });
+      else K.mesh(new K.RoundedBoxGeometry(3.2, 3.1, 6.4, 3, 0.35), butterMat, bx, Y0 + 1.55, bz, { ry: -ang });
       // no collider for the butter: it sits under the toast, and the ramp's raised end already blocks cars from behind
       K.contact(p.x, p.z, 7, 5.5, 0.3, ang);
       // spilt milk just past the ramp, across the whole road
@@ -274,14 +278,15 @@ export default {
       K.circle(cx, cz, 16.5, 2.9);
       // fried egg
       const eggWhite = K.phys({ color: 0xfffdf6, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1, sheen: 0.5 });
-      K.spill(cx - 3.5, cz + 3, 5.4, eggWhite, { lump: 0.42, y: Y0 + 1.6, thick: 0.35 });
+      const eggFlat = K.spill(cx - 3.5, cz + 3, 5.4, eggWhite, { lump: 0.42, y: Y0 + 1.6, thick: 0.35 });
       const yolk = K.mesh(new T.SphereGeometry(2.1, 32, 20), K.phys({ color: 0xffa312, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05 }), cx - 4, Y0 + 1.8, cz + 2.4);
       yolk.scale.set(1, 0.5, 1);
+      if (P) { for (const o of [eggFlat.mesh, yolk]) { K.group.remove(o); o.geometry.dispose(); } P.place('egg', cx - 3.6, Y0 + 1.36, cz + 3, { ry: 0.5 }); }
       // toast on the plate
       toast(cx + 6.5, Y0 + 1.75, cz - 4, 0.5, 0);
       // pepper flecks on the egg
       const fl = [];
-      for (let i = 0; i < 24; i++) fl.push({ x: cx - 3.5 + r.range(-4, 4), y: Y0 + 2.0, z: cz + 3 + r.range(-4, 4), s: r.range(0.08, 0.16) });
+      for (let i = 0; i < 24; i++) fl.push({ x: cx - 3.5 + r.range(-4, 4) * (P ? 0.75 : 1), y: Y0 + (P ? 1.8 : 2.0), z: cz + 3 + r.range(-4, 4) * (P ? 0.75 : 1), s: r.range(0.08, 0.16) * (P ? 0.8 : 1) });
       K.instances(new T.IcosahedronGeometry(1, 0), K.std({ color: 0x1a1612, roughness: 0.9 }), fl, { cast: false });
     }
 
@@ -377,6 +382,7 @@ export default {
 
     // ---------------- croissant ----------------
     const croissant = (cx, cz, ry, sc = 1) => {
+      if (P) { P.place('croissant', cx, Y0, cz, { ry, scale: sc }); K.contact(cx, cz, 9 * sc, 6 * sc, 0.35, ry); return; }
       const g = new T.Group();
       const c1 = K.phys({ color: 0xc9802f, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.35 });
       const c2 = K.phys({ color: 0xa65f1c, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.35 });
@@ -413,6 +419,7 @@ export default {
     })();
     const leafMat = K.std({ color: 0x3f8a2e, roughness: 0.6, side: T.DoubleSide });
     const strawberry = (x, z, ry, sc = 1, lying = true) => {
+      if (P) { P.place('strawberry', x, gy(x, z), z, { ry, scale: sc }); K.contact(x, z, 2.7 * sc, 2.3 * sc, 0.2, -ry, gy(x, z) + 0.035); return; }
       const g = new T.Group();
       const prof = [];
       for (let i = 0; i <= 14; i++) {
@@ -582,7 +589,7 @@ export default {
         g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
         g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
         g.setIndex(idx); g.computeVertexNormals();
-        const m = K.mesh(g, K.phys({ vertexColors: true, roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.4 }), cx, Y0, cz, { ry });
+        const m = P ? P.place('banana', cx, Y0, cz, { ry }) : K.mesh(g, K.phys({ vertexColors: true, roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.4 }), cx, Y0, cz, { ry });
         // colliders along the arc
         for (let i = 1; i < 10; i += 2) {
           const q = curve.getPointAt(i / 10).applyAxisAngle(new T.Vector3(0, 1, 0), ry);
@@ -597,8 +604,11 @@ export default {
       const orangeMat = K.phys({ map: peel.map, normalMap: peel.normalMap, normalScale: new T.Vector2(1.2, 1.2), roughness: 0.48, clearcoat: 0.5, clearcoatRoughness: 0.35 });
       for (const [x, z] of [[78, 22], [40, -22]]) {
         const grp = new T.Group();
-        const o = new T.Mesh(new T.SphereGeometry(3.7, 36, 24), orangeMat); grp.add(o);
-        const navel = new T.Mesh(new T.SphereGeometry(0.5, 10, 8), K.std({ color: 0x6f6a2a, roughness: 0.8 })); navel.position.y = 3.55; grp.add(navel);
+        if (P) { const o = P.mesh('orange'); o.rotation.set(0.5, x, 0.35); grp.add(o); }
+        else {
+          const o = new T.Mesh(new T.SphereGeometry(3.7, 36, 24), orangeMat); grp.add(o);
+          const navel = new T.Mesh(new T.SphereGeometry(0.5, 10, 8), K.std({ color: 0x6f6a2a, roughness: 0.8 })); navel.position.y = 3.55; grp.add(navel);
+        }
         grp.position.set(x, Y0 + 3.7, z);
         K.add(grp);
         K.physics.addDynamic({ x, z, r: 3.7, m: 2.2, h: 7.4, mesh: grp, friction: 5, baseY: Y0 + 3.7 });
@@ -619,8 +629,11 @@ export default {
           col.push(cc.r, cc.g, cc.b);
         }
         g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-        K.mesh(g, K.phys({ vertexColors: true, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2 }), -40, Y0, -6);
-        K.mesh(new T.CylinderGeometry(0.15, 0.22, 2.2, 6), K.std({ color: 0x5a3a1a, roughness: 0.8 }), -40, Y0 + 7.6, -6, { rz: 0.3 });
+        if (P) P.place('apple', -40, Y0, -6, { ry: 0.8 });
+        else {
+          K.mesh(g, K.phys({ vertexColors: true, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2 }), -40, Y0, -6);
+          K.mesh(new T.CylinderGeometry(0.15, 0.22, 2.2, 6), K.std({ color: 0x5a3a1a, roughness: 0.8 }), -40, Y0 + 7.6, -6, { rz: 0.3 });
+        }
         K.contact(-40, -6, 4.6, 4.6, 0.45);
         K.circle(-40, -6, 3.9, 7.5);
       }
