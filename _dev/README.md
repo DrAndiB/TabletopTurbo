@@ -78,8 +78,8 @@ Engines, race music, the menu theme and each world's background are recordings i
 36 MB, backgrounds 14 MB, engines under 1 MB), listed with their loop points and levels in `js/samples.js`.
 `Game.loadWorld` waits behind the loading card for that world's files (about 2.5 MB, at most 4 s); the menu theme
 starts downloading while the title waits for the first click. Anything missing or not loaded in time falls back
-to the synthesised version below, from the next race on with the recording. Crashes, landings, skids, jingles and
-cues are still synthesised. Sources and licences: `audio/CREDITS.md` (Freesound, CC0). The music was composed and
+to the synthesised version below, from the next race on with the recording. Crashes, landings and
+skids are recorded on Breakfast Rush (`audio/fx/`) and synthesised elsewhere; jingles and cues are synthesised. Sources and licences: `audio/CREDITS.md` (Freesound, CC0). The music was composed and
 rendered (FluidSynth, GeneralUser GS) outside this repository, in a `sound-lab` folder on Andreas's computer
 (`sound-lab/scores/<id>.py`); to change a piece, render it there and replace the mp3.
 
@@ -131,6 +131,12 @@ The menu theme plays on the title and lobby screens (`startMusic`/`stopMusic` fr
 
 Then run `audio_render.py worlds --only <id>` and set the piece's `level` so its music RMS lands near the others
 (about −31.5 dBFS). Listen to the WAV and look at `worlds.png`.
+
+**Recorded hits** (Breakfast Rush so far): give a table `hits: { land, skid }` in `WORLDS` (`samples.js`) and tag what stands on
+it with a material, `K.circle(x, z, r, h, { mat: 'glass' })`, `K.mover({ ..., mat })`, `addDynamic({ ..., mat })` or
+`K.ramp(...).mat = 'soft'`. Materials are the keys of `HITS.sets`. Anything without a tag, or before the file has loaded, keeps
+the synthesised sound. The tag never touches the driving: `checks/drive_fingerprint.js` must print the same hash before and after.
+`hit_levels.py` compares old and new loudness, peaks and delay; `hit_live.py` counts the hits in real races.
 
 **A new vehicle type:** add a `VEH` entry (oscillators, gears or electric or CVT, firing pulses, filter, extras)
 and pick or add a `SKID` layer in `audio.js`. If it needs its own landing or crash, add a branch to `land`,

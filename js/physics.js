@@ -157,7 +157,9 @@ export class PhysicsWorld {
     this.floorY = opts.floorY ?? -70;
     this.offroad = opts.offroad || null; // {kind, margin}
     this.gravity = GRAVITY * (opts.gravity ?? 1); // worlds can lower it (Mars)
-    this.events = []; // {type, car, x, z, strength}
+    // {type, car, x, z, strength, mat}: mat = what was hit, from `mat` on a collider, mover, ramp or pushable object
+    // ('ceramic', 'glass', 'metal', 'soft', 'sugar'...; samples.js HITS). Sound only: it never changes the driving.
+    this.events = [];
   }
 
   addCollider(c) {
@@ -593,7 +595,7 @@ export class PhysicsWorld {
       // the side of a ramp or step: too high to climb, bounce back
       car.x -= car.vx * dt * 1.5; car.z -= car.vz * dt * 1.5;
       car.vx *= -0.3; car.vz *= -0.3;
-      this.events.push({ type: 'hit', car, strength: 8 });
+      this.events.push({ type: 'hit', car, strength: 8, mat: gr.ramp ? gr.ramp.mat : null });
     } else {
       if (gr.g < car.y - 0.35) {
         // drove off something: keep upward speed from ramp slope
@@ -610,7 +612,7 @@ export class PhysicsWorld {
     // static collisions (two circles per car)
     car.hitImpulse = 0;
     const hits = this.collideCarStatic(car);
-    if (hits > 0 && hits > 6) this.events.push({ type: 'hit', car, strength: hits });
+    if (hits > 0 && hits > 6) this.events.push({ type: 'hit', car, strength: hits, mat: car.hitMat });
 
     // falling off the table or into a hole
     if (!car.airborne || car.y < 0.5) {
@@ -633,7 +635,9 @@ export class PhysicsWorld {
   }
 
   collideCarStatic(car) {
-    let total = 0;
+    let total = 0, top = 0;
+    car.hitMat = null; // the material of the strongest contact
+    const add = (j, mat) => { total += j; if (j > top) { top = j; car.hitMat = mat || null; } };
     const sp = car.spec;
     for (let pass = 0; pass < 2; pass++) {
       const circ = car.circles();
@@ -648,15 +652,15 @@ export class PhysicsWorld {
           if (!hit) return;
           const mv = c.moverFn ? this.moverVelocityAt(c, px - hit.nx * r, pz - hit.nz * r) : null;
           const j0 = this.resolveCarHit(car, hit, px, pz, c.bounce ?? 0.35, mv, c.kick || 0);
-          if (j0 > 0) c.hits = (c.hits || 0) + 1;
-          total += j0;
+          if (j0 > 0) { c.hits = (c.hits || 0) + 1; if (c.kick) this.events[this.events.length - 1].mat = c.mat; }
+          add(j0, c.mat);
         };
         for (const c of this.colliders) test(c);
         for (const sp of this.spinners) {
           if (sp.h < 0.9 || car.y >= sp.h - 0.4) continue;
           if (this.groundAt(px, pz).g >= sp.h - 0.6) continue;
           const hit = this.circleVsCollider(px, pz, r, { type: 'circle', x: sp.x, z: sp.z, r: sp.r });
-          if (hit) total += this.resolveCarHit(car, hit, px, pz, 0.3);
+          if (hit) add(this.resolveCarHit(car, hit, px, pz, 0.3), sp.mat);
         }
         for (const p of this.platforms) {
           if (car.y >= p.h - 0.4) continue;
@@ -665,15 +669,15 @@ export class PhysicsWorld {
           if (gr.g >= p.h - 0.6) continue;
           const b = this.platformAsBox(p);
           const hit = this.circleVsCollider(px, pz, r, b);
-          if (hit) total += this.resolveCarHit(car, hit, px, pz, 0.3);
+          if (hit) add(this.resolveCarHit(car, hit, px, pz, 0.3), p.mat);
         }
         // walls at the bounds if the world doesn't let cars fall off
         if (!this.fallOffEdges && this.bounds && !this.bounds.poly) {
           const b = this.bounds;
-          if (px - r < b.minX) total += this.resolveCarHit(car, { nx: 1, nz: 0, pen: b.minX - (px - r) }, px, pz, 0.4);
-          if (px + r > b.maxX) total += this.resolveCarHit(car, { nx: -1, nz: 0, pen: px + r - b.maxX }, px, pz, 0.4);
-          if (pz - r < b.minZ) total += this.resolveCarHit(car, { nx: 0, nz: 1, pen: b.minZ - (pz - r) }, px, pz, 0.4);
-          if (pz + r > b.maxZ) total += this.resolveCarHit(car, { nx: 0, nz: -1, pen: pz + r - b.maxZ }, px, pz, 0.4);
+          if (px - r < b.minX) add(this.resolveCarHit(car, { nx: 1, nz: 0, pen: b.minX - (px - r) }, px, pz, 0.4));
+          if (px + r > b.maxX) add(this.resolveCarHit(car, { nx: -1, nz: 0, pen: px + r - b.maxX }, px, pz, 0.4));
+          if (pz - r < b.minZ) add(this.resolveCarHit(car, { nx: 0, nz: 1, pen: b.minZ - (pz - r) }, px, pz, 0.4));
+          if (pz + r > b.maxZ) add(this.resolveCarHit(car, { nx: 0, nz: -1, pen: pz + r - b.maxZ }, px, pz, 0.4));
         }
       }
     }
@@ -802,8 +806,8 @@ export class PhysicsWorld {
         d.x += hit.nx * hit.pen; d.z += hit.nz * hit.pen;
         const mv = c.moverFn ? this.moverVelocityAt(c, d.x - hit.nx * d.r, d.z - hit.nz * d.r) : [0, 0];
         const vn = (d.vx - mv[0]) * hit.nx + (d.vz - mv[1]) * hit.nz;
-        if (vn < 0 && c.kick) { d.vx += hit.nx * (c.kick - vn); d.vz += hit.nz * (c.kick - vn); c.hits = (c.hits || 0) + 1; this.events.push({ type: 'clack', strength: 20, x: d.x, z: d.z }); }
-        else if (vn < 0) { const e = c.bounce ?? 0.6; d.vx -= (1 + e) * vn * hit.nx; d.vz -= (1 + e) * vn * hit.nz; if (-vn > 10) this.events.push({ type: 'clack', strength: -vn, x: d.x, z: d.z }); }
+        if (vn < 0 && c.kick) { d.vx += hit.nx * (c.kick - vn); d.vz += hit.nz * (c.kick - vn); c.hits = (c.hits || 0) + 1; this.events.push({ type: 'clack', strength: 20, x: d.x, z: d.z, mat: d.mat }); }
+        else if (vn < 0) { const e = c.bounce ?? 0.6; d.vx -= (1 + e) * vn * hit.nx; d.vz -= (1 + e) * vn * hit.nz; if (-vn > 10) this.events.push({ type: 'clack', strength: -vn, x: d.x, z: d.z, mat: d.mat }); }
       }
       for (const h of this.holes) {
         if (h.hw != null ? this.inHole(h, d.x, d.z, d.r * 0.15) : this.inHole(h, d.x, d.z, h.r * 0.15)) {
@@ -830,7 +834,7 @@ export class PhysicsWorld {
         const jj = -(1 + 0.92) * vn / (1 / a.m + 1 / b.m);
         a.vx += nx * jj / a.m; a.vz += nz * jj / a.m;
         b.vx -= nx * jj / b.m; b.vz -= nz * jj / b.m;
-        if (-vn > 6) this.events.push({ type: 'clack', strength: -vn, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
+        if (-vn > 6) this.events.push({ type: 'clack', strength: -vn, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, mat: a.mat || b.mat });
       }
     }
     // cars vs dynamic
@@ -856,7 +860,7 @@ export class PhysicsWorld {
           car.w += (rx * nz - rz * nx) * jj * CRASH.objSpin / ma;
           // heavy objects (relative to the car) knock it loose; light ones barely do
           stunCar(car, nx * jj / ma, nz * jj / ma, CRASH.objStun * Math.min(1, mb / ma));
-          if (jj > 5) this.events.push({ type: 'bump', car, strength: jj, x: d.x, z: d.z, obj: true });
+          if (jj > 5) this.events.push({ type: 'bump', car, strength: jj, x: d.x, z: d.z, obj: true, mat: d.mat });
         }
       }
     }

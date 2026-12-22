@@ -1,11 +1,17 @@
 """Write <game>/audio/CREDITS.md from the raw/*/<id>.json metadata of every recording the game uses.
-usage: python -E -P credits.py GAME_DIR"""
+usage: python -E credits.py GAME_DIR
+
+Only two kinds of recording pass: CC0, and our own. An own recording lies in raw/own/ with a hand-written
+<name>.json: {"id": "own/ceramic", "title": "...", "user": "who recorded it", "license": "own recording"}."""
 import glob, json, os, re, sys
+from hits import sources
 LAB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 game = sys.argv[1]
 meta = {}
 for f in glob.glob(os.path.join(LAB, 'raw', '*', '*.json')):
-    d = json.load(open(f, encoding='utf-8')); meta[str(d['id'])] = d
+    d = json.load(open(f, encoding='utf-8'))
+    d['own'] = os.path.basename(os.path.dirname(f)) == 'own' and d.get('license') == 'own recording'
+    meta[f"own/{os.path.splitext(os.path.basename(f))[0]}" if d['own'] else str(d['id'])] = d
 
 # which source ids went into which file
 ENG = {'sports': [669623], 'formula': [481726], 'rally': [141459], 'truck': [487152], 'monster': [213977], 'suv': [748027],
@@ -23,6 +29,8 @@ for w, a in A.items():
     ids = [int(x) for x in re.findall(r'(?:loud|spans|hits)\((\d+)', fx)]
     if ids: files[f'amb/{w}-fx.mp3'] = list(dict.fromkeys(ids))
 
+files.update({f: [s if s.startswith('own/') else s.split('/')[1] for s in ids] for f, ids in sources().items()})  # recorded hits
+
 out = ['# Sound credits', '',
        'Recordings: Freesound previews released under CC0 1.0 (public domain dedication). Credit is not required by the',
        'licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) for Tabletop Turbo.', '']
@@ -31,6 +39,8 @@ for f in sorted(files, key=lambda f: (not f.startswith('eng'), f)):
     out.append(f'- `{f}`')
     for i in files[f]:
         d = meta.get(str(i))
+        if d and d['own']: out.append(f"  - {d['title']}, recorded by {d['user']} for Tabletop Turbo"); continue
+        if str(i).startswith('own/'): raise SystemExit(f'own recording without its json: {i}')
         if not d: out.append(f'  - Freesound sound {i} — https://freesound.org/s/{i}/'); continue
         t = re.sub(r'^Freesound - ', '', d['title']); t = re.sub(r' by [^ ]+$', '', t)
         out.append(f"  - {t} by {d['user']} — {d['url']} ({d['license']})")

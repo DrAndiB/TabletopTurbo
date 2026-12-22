@@ -19,9 +19,10 @@ export const ENGINES = {
   // the others: f0 = the revs (audio.js VEH) at which the recording plays at its own pitch, set so half speed
   // sounds ~1.2x up, like the sports car; electric motors span more revs, so they bend less
   formula: { src: 'eng/formula.mp3', loop: 2.351905, f0: 198, bend: 0.75, gain: 0.565, lp: [2200, 6000, 4000] }, // constant fast car engine
-  rally: { src: 'eng/rally.mp3', loop: 2.328458, f0: 154, bend: 0.75, gain: 0.565, lp: [1600, 5000, 4000] }, // race car onboard
+  rally: { src: 'eng/rally.mp3', loop: 2.328458, f0: 154, bend: 0.75, gain: 0.215, lp: [1600, 5000, 4000] }, // race car onboard
+  // (this file is 8 dB hotter than the others since its re-cut in Dec 2026, hence the low gains)
   // the dune buggy (Pharaoh Cup) has no recording of its own: the rally loop at its lower revs, a little darker
-  buggy: { src: 'eng/rally.mp3', loop: 2.328458, f0: 138, bend: 0.75, gain: 0.565, lp: [1300, 4200, 3600] },
+  buggy: { src: 'eng/rally.mp3', loop: 2.328458, f0: 138, bend: 0.75, gain: 0.215, lp: [1300, 4200, 3600] },
   truck: { src: 'eng/truck.mp3', loop: 2.508073, f0: 55, bend: 0.7, gain: 0.527, lp: [900, 2600, 2400] }, // old truck working hard
   monster: { src: 'eng/monster.mp3', loop: 2.441678, f0: 49, bend: 0.7, gain: 0.424, lp: [800, 2400, 2400] }, // V8 hot rod
   suv: { src: 'eng/suv.mp3', loop: 2.688027, f0: 97, bend: 0.7, gain: 0.352, lp: [1200, 3500, 3000] }, // sedan engine
@@ -38,8 +39,30 @@ export const MENU = { src: 'music/menu.mp3', loop: 58.181814, gain: 2.1 };
 // rendered music for a world: main loop and final-lap layer (sound-lab/scores/<id>.py)
 const song = (id, loop, o = {}) => ({ src: `music/${id}.mp3`, final: `music/${id}-final.mp3`, loop, gain: 2.1, ...o });
 
+// Recorded hits by what was hit (`mat` on a collider, pushable object or ramp: physics.js), one file for all tables,
+// built by _dev/sound/tools/hits.py, which prints the takes. Several takes per material, soft ones and (from strength
+// `split`) hard ones; level = gain * (strength / full) ^ curve, matched to the synthesised hits with
+// _dev/tools/hit_levels.py. A table uses them when it has `hits: { land, skid }`: its landing and its skid.
+export const HITS = {
+  src: 'fx/hits.mp3', curve: 0.8, again: 0.07, voices: 6, // again: s before the same material may sound once more
+  sets: {
+    ceramic: { gain: 0.62, full: 40, split: 26, soft: [[0.2, 0.28], [0.59, 0.25], [0.95, 0.22], [1.28, 0.28]], hard: [[1.67, 0.3], [2.08, 0.3], [2.49, 0.3], [2.9, 0.28]] },
+    glass: { gain: 0.82, full: 40, split: 26, soft: [[3.29, 0.24], [3.64, 0.24], [3.99, 0.24], [4.34, 0.22]], hard: [[4.67, 0.21], [4.99, 0.21], [5.31, 0.22], [5.64, 0.21]] },
+    metal: { gain: 0.73, full: 40, split: 26, soft: [[5.96, 0.24], [6.31, 0.22], [6.64, 0.24], [6.99, 0.17]], hard: [[7.27, 0.32], [7.7, 0.26], [8.07, 0.28], [8.46, 0.3]] },
+    soft: { gain: 0.99, full: 40, split: 20, soft: [[8.87, 0.16], [9.14, 0.14], [9.39, 0.14]], hard: [[9.64, 0.18], [9.93, 0.18], [10.22, 0.18], [10.51, 0.18]] },
+    sugar: { gain: 1.32, full: 40, split: 11, soft: [[10.8, 0.1], [11.01, 0.12], [11.24, 0.1], [11.45, 0.12]], hard: [[11.68, 0.12], [11.91, 0.12], [12.14, 0.14], [12.39, 0.14]] },
+    car: { gain: 0.79, full: 40, soft: [[12.64, 0.206], [12.956, 0.206], [13.272, 0.206], [13.588, 0.206]] },
+    landWood: { gain: 0.63, full: 60, soft: [[13.904, 0.214], [14.228, 0.214], [14.552, 0.214], [14.876, 0.214]] },
+  },
+};
+// recorded skids: a doubled loop, like the engines
+export const SKIDS = {
+  wood: { src: 'fx/skid-wood.mp3', loop: 1.66, gain: 0.39 }, // a toy car pushed over a wooden floor, rubber and cloth
+};
+
 export const WORLDS = {
   breakfast: {
+    hits: { land: 'landWood', skid: 'wood' },
     music: { src: 'music/breakfast.mp3', final: 'music/breakfast-final.mp3', loop: 61.935488, gain: 2.1 },
     // a quiet kitchen with birds outside, and a window open onto the garden
     beds: [
@@ -337,7 +360,7 @@ export const WORLDS = {
 
 // Sound pilot: the tables whose new music or new effects can be compared with what they had before. With ?ab=1 a
 // button in the race flips between the two (main.js, Sound.setOld); without it the new sound simply plays.
-export const PILOT = { music: new Set(), fx: new Set() };
+export const PILOT = { music: new Set(), fx: new Set(['breakfast']) };
 
 const BASE = new URL('../audio/', import.meta.url).href;
 
@@ -373,6 +396,7 @@ export class SampleLib {
       if (W.music) list.push(W.music.src, W.music.final);
       for (const b of W.beds || []) list.push(b.src);
       if (W.fx) list.push(W.fx.src);
+      if (W.hits) list.push(HITS.src, SKIDS[W.hits.skid] && SKIDS[W.hits.skid].src);
     }
     const all = Promise.all(list.filter(Boolean).map((s) => this.load(s)));
     return Promise.race([all, new Promise((r) => setTimeout(r, wait * 1000))]);
@@ -382,6 +406,25 @@ export class SampleLib {
   music(world) {
     if (this.old && PILOT.music.has(world)) return null; // A/B: back to the synthesised piece
     const M = WORLDS[world] && WORLDS[world].music; return M && this.get(M.src) ? M : null;
+  }
+  // the table's recorded hits, or null: none, still loading, or the A/B button is on the previous sound
+  hits(world) {
+    const W = WORLDS[world];
+    return W && W.hits && !(this.old && PILOT.fx.has(world)) && this.get(HITS.src) ? W.hits : null;
+  }
+  // Where a take really starts: mp3 decoders put up to ~50 ms of silence at the front of a file, too late for a crash.
+  // The first sample near `at` that reaches 4 % of the take's peak, found once per take.
+  onset(src, at) {
+    const M = this.onsets || (this.onsets = new Map()), k = src + at;
+    let t = M.get(k);
+    if (t == null) {
+      const b = this.get(src), sr = b.sampleRate, d = b.getChannelData(0), a = Math.max(0, Math.round((at - 0.06) * sr)), z = Math.min(d.length, a + Math.round(0.14 * sr));
+      let pk = 0, i = a;
+      for (let j = a; j < z; j++) pk = Math.max(pk, Math.abs(d[j]));
+      while (i < z && Math.abs(d[i]) < pk * 0.04) i++;
+      t = Math.max(0, i / sr - 0.0005); M.set(k, t);
+    }
+    return t;
   }
   ambience(world) { const W = WORLDS[world]; return W && W.beds && W.beds.every((b) => this.get(b.src)) ? W : null; }
 }

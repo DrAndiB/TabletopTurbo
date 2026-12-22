@@ -20,7 +20,9 @@ async def main():
     if len(sys.argv) > 3: w, h = map(int, sys.argv[3].split('x'))
     os.makedirs(OUT, exist_ok=True)
     async with async_playwright() as p:
-        b = await p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+        args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+        try: b = await p.chromium.launch(args=args)
+        except Exception: b = await p.chromium.launch(channel='msedge', args=args)  # Playwright's own Chromium not downloaded
         pg = await b.new_page(viewport={'width': w, 'height': h})
         pg.set_default_timeout(180000)
         logs = []

@@ -138,7 +138,7 @@ export default {
       }
       K.instances(loopGeo, loopMat, floating, { colors: true });
       K.contact(cx, cz, 15 * sc, 15 * sc, 0.5);
-      K.circle(cx, cz, 21.2 * sc, 12.5 * sc);
+      K.circle(cx, cz, 21.2 * sc, 12.5 * sc, { mat: 'ceramic' });
       // spoon resting in the bowl
       const sp = spoon(1.1);
       sp.position.set(cx + 7, Y0 + 7.0, cz - 4.5);
@@ -212,7 +212,7 @@ export default {
       const p = track.place(s, -3.2);
       const len = 11, hgt = 3.3;
       const ang = p.angle;
-      K.ramp(p.x, p.z, ang, len, 9.2, hgt, Y0);
+      K.ramp(p.x, p.z, ang, len, 9.2, hgt, Y0).mat = 'soft';
       // toast slab follows the ramp
       const grp = new T.Group();
       const m = new T.Mesh(toastGeo, [toastFace, crust]);
@@ -271,7 +271,7 @@ export default {
       K.mesh(new T.CircleGeometry(22, 72), K.std({ map: TX.toTexture(matC, { wrap: false }), roughness: 0.95 }), cx, Y0 + 0.17, cz, { rx: -Math.PI / 2, cast: false });
       K.mesh(g, K.ceramic(0xffffff, { vertexColors: true }), cx, Y0 + 0.3, cz);
       K.contact(cx, cz, 18, 18, 0.4);
-      K.circle(cx, cz, 16.5, 2.9);
+      K.circle(cx, cz, 16.5, 2.9, { mat: 'ceramic' });
       // fried egg
       const eggWhite = K.phys({ color: 0xfffdf6, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1, sheen: 0.5 });
       K.spill(cx - 3.5, cz + 3, 5.4, eggWhite, { lump: 0.42, y: Y0 + 1.6, thick: 0.35 });
@@ -312,7 +312,7 @@ export default {
       K.mesh(new T.CylinderGeometry(4.7, 4.7, 1.3, 40), K.metal(0xd8c9a0, 0.3), cx + 8.5, Y0 + 0.65, cz - 3);
       K.mesh(new T.CircleGeometry(4.8, 40), K.std({ map: TX.toTexture(lidC), roughness: 0.9 }), cx + 8.5, Y0 + 1.32, cz - 3, { rx: -Math.PI / 2 });
       K.contact(cx, cz, 6.4, 6.4, 0.5); K.contact(cx + 8.5, cz - 3, 5.2, 5.2, 0.4);
-      K.circle(cx, cz, 5.4, 11); K.circle(cx + 8.5, cz - 3, 4.8, 1.4);
+      K.circle(cx, cz, 5.4, 11, { mat: 'glass' }); K.circle(cx + 8.5, cz - 3, 4.8, 1.4, { mat: 'metal' });
       // the sticky spill in the hairpin
       const sp = track.place(track.length ? 0 : 0, 0);
       const hp = nearestS(track, -8, -8);
@@ -347,7 +347,7 @@ export default {
       const sc = TX.paint(64, 256, (x, y, u, v, o) => { const st = Math.floor(v * 16 + u * 2) % 2; o[0] = st ? 235 : 250; o[1] = st ? 60 : 250; o[2] = st ? 70 : 250; });
       const straw = K.mesh(new T.CylinderGeometry(0.4, 0.4, 19, 14), K.plastic(0xffffff, 0.3, { map: TX.toTexture(sc) }), cx + 1.8, Y0 + 10.5, cz - 0.8, { rz: -0.3, rx: 0.12 });
       K.contact(cx, cz, 6, 6, 0.45);
-      K.circle(cx, cz, 5.3, 14);
+      K.circle(cx, cz, 5.3, 14, { mat: 'glass' });
       // orange light through the glass onto the table
       K.contact(cx + 4, cz + 4, 6, 4.5, 0.14, 0.7).material.color.set(0xff8a00);
     }
@@ -363,7 +363,7 @@ export default {
       K.mesh(new T.CircleGeometry(6.8 * M, 48), K.liquid(0x3a1f10, { roughness: 0.05 }), cx, Y0 + 8.8 * M, cz, { rx: -Math.PI / 2 });
       K.mesh(new T.RingGeometry(5.5 * M, 6.8 * M, 48), K.liquid(0x8a5a33, { roughness: 0.2 }), cx, Y0 + 8.8 * M + 0.02, cz, { rx: -Math.PI / 2 });
       K.contact(cx, cz, 7, 7, 0.45);
-      K.circle(cx, cz, 5.7, 8.5); K.circle(cx + 7, cz, 1.8, 7);
+      K.circle(cx, cz, 5.7, 8.5, { mat: 'ceramic' }); K.circle(cx + 7, cz, 1.8, 7, { mat: 'ceramic' });
       // coffee rings on the cloth
       const ringC = TX.makeCanvas(256);
       const rg = ringC.getContext('2d');
@@ -398,7 +398,7 @@ export default {
       return g;
     };
     croissant(-34, 36, 0.4, 1.0);
-    K.circle(-34, 36, 6.5, 4);
+    K.circle(-34, 36, 6.5, 4, { mat: 'soft' });
 
     // ---------------- strawberries ----------------
     const berryMat = (() => {
@@ -443,7 +443,7 @@ export default {
     };
     strawberry(38, 84, 0.3); strawberry(44, 87, 2.1, 0.9); strawberry(30, 88, 4.2, 1.05);
     strawberry(131, 40, 1.3); strawberry(-12, 18, 0.9, 0.95);
-    K.circle(-12, 18, 2.4, 4.2);
+    K.circle(-12, 18, 2.4, 4.2, { mat: 'soft' });
 
     // ---------------- sugar cubes (pushable!) ----------------
     {
@@ -458,7 +458,7 @@ export default {
       const all = spots.map((s) => [s[0].x, s[0].z]).concat(extra);
       for (const [x, z] of all) {
         const m = K.mesh(geo, cubeMat, x, Y0 + 1.3, z, { ry: r() * 6 });
-        K.physics.addDynamic({ x, z, r: 1.55, m: 0.7, h: 2.6, mesh: m, slide: true, friction: 26, baseY: gy(x, z) + 1.3 });
+        K.physics.addDynamic({ x, z, r: 1.55, m: 0.7, h: 2.6, mesh: m, slide: true, friction: 26, baseY: gy(x, z) + 1.3, mat: 'sugar' });
       }
     }
 
@@ -469,7 +469,7 @@ export default {
       const cap = K.mesh(new T.SphereGeometry(2.15, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), metal, x, Y0 + 7.1, z);
       cap.scale.y = 0.6;
       K.contact(x, z, 3.2, 3.2, 0.45);
-      K.circle(x, z, 2.7, 9);
+      K.circle(x, z, 2.7, 9, { mat: 'ceramic' });
     };
     shaker(136, -8, 0xfbfbf8); shaker(140, 0, 0x2a2a2a);
 
@@ -480,7 +480,7 @@ export default {
       const egg = K.mesh(new T.SphereGeometry(2.7, 28, 20), K.phys({ color: 0xe9c9a2, roughness: 0.5, clearcoat: 0.2 }), x, Y0 + 8.5, z);
       egg.scale.set(1, 1.3, 1);
       K.contact(x, z, 4.5, 4.5, 0.45);
-      K.circle(x, z, 3.9, 12);
+      K.circle(x, z, 3.9, 12, { mat: 'ceramic' });
     }
 
     // ---------------- folded napkin + knife (bottom left, outside the track) ----------------
@@ -586,7 +586,7 @@ export default {
         // colliders along the arc
         for (let i = 1; i < 10; i += 2) {
           const q = curve.getPointAt(i / 10).applyAxisAngle(new T.Vector3(0, 1, 0), ry);
-          K.circle(cx + q.x, cz + q.z, 2.3, 4.4);
+          K.circle(cx + q.x, cz + q.z, 2.3, 4.4, { mat: 'soft' });
         }
         K.contact(cx + Math.sin(ry) * 0, cz, 14, 5, 0.3, -ry);
         return m;
@@ -601,7 +601,7 @@ export default {
         const navel = new T.Mesh(new T.SphereGeometry(0.5, 10, 8), K.std({ color: 0x6f6a2a, roughness: 0.8 })); navel.position.y = 3.55; grp.add(navel);
         grp.position.set(x, Y0 + 3.7, z);
         K.add(grp);
-        K.physics.addDynamic({ x, z, r: 3.7, m: 2.2, h: 7.4, mesh: grp, friction: 5, baseY: Y0 + 3.7 });
+        K.physics.addDynamic({ x, z, r: 3.7, m: 2.2, h: 7.4, mesh: grp, friction: 5, baseY: Y0 + 3.7, mat: 'soft' });
       }
       // apple
       {
@@ -622,7 +622,7 @@ export default {
         K.mesh(g, K.phys({ vertexColors: true, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2 }), -40, Y0, -6);
         K.mesh(new T.CylinderGeometry(0.15, 0.22, 2.2, 6), K.std({ color: 0x5a3a1a, roughness: 0.8 }), -40, Y0 + 7.6, -6, { rz: 0.3 });
         K.contact(-40, -6, 4.6, 4.6, 0.45);
-        K.circle(-40, -6, 3.9, 7.5);
+        K.circle(-40, -6, 3.9, 7.5, { mat: 'soft' });
       }
     }
 
@@ -641,7 +641,7 @@ export default {
       dip.position.set(cx + 0.5, Y0 + 5, cz - 0.5); dip.rotation.set(0.15, 0, -0.45);
       K.add(dip);
       K.contact(cx, cz, 6.5, 6.5, 0.45);
-      K.circle(cx, cz, 5.6, 9.5);
+      K.circle(cx, cz, 5.6, 9.5, { mat: 'ceramic' });
       const hs = track.distTo(-112, 48).s;
       const q = track.place(hs, 1.5);
       const spill = K.spill(q.x, q.z, 7.5, honey, { lump: 0.4, stretch: 1.6, angle: q.angle, y: (onCloth(q.x, q.z) ? Y0 : 0) + 0.1, thick: 0.25 });
@@ -669,7 +669,7 @@ export default {
       const ax = p0.x - p0.nx * CHICK.lat, az = p0.z - p0.nz * CHICK.lat; // infield end
       const bx = p0.x + p0.nx * CHICK.lat, bz = p0.z + p0.nz * CHICK.lat; // outfield end
       const pose = chickPose(ax, az, bx, bz);
-      K.mover({ type: 'circle', r: 2.75 * CHICK.scale, h: 7.5 }, (t) => { const q = pose(t); return { x: q.x, z: q.z, angle: q.angle }; });
+      K.mover({ type: 'circle', r: 2.75 * CHICK.scale, h: 7.5, mat: 'metal' }, (t) => { const q = pose(t); return { x: q.x, z: q.z, angle: q.angle }; });
 
       // lithographed tin: yellow with printed scalloped feathers, an orange band and a crimped red seam
       const tinC = TX.makeCanvas(512, 256);

@@ -614,7 +614,7 @@ export class Game {
     const human = (a && a.human) || (b && b.human);
     const k = clamp((s - 15) / 35, 0, 1);
     this.addShake((human ? 1 : 0.45) * (0.25 + 0.75 * k));
-    if (s > 24) this.sound.crunch(s, pan);
+    if (s > 24) this.sound.crunch(s, pan, ev.other ? (ev.car.spec.carBounce ? null : 'car') : ev.mat);
     for (const e of [a, b]) if (e && e.human) this.rumble(e, 0.25 + 0.75 * k, 90 + 170 * k);
   }
 
@@ -718,14 +718,14 @@ export class Game {
     const onScreen = ev.car ? this.onScreen(ev.car.x, ev.car.y, ev.car.z, 0.2) : true;
     if (!onScreen) return;
     switch (ev.type) {
-      case 'hit': S.bump(ev.strength, pan); this.sparks(ev.car, ev.strength); this.crashJuice(ev, pan); break;
+      case 'hit': S.bump(ev.strength, pan, null, ev.mat); this.sparks(ev.car, ev.strength); this.crashJuice(ev, pan); break;
       case 'bump':
-        S.bump(ev.strength * 0.8, pan, ev.other ? (ev.car.spec.carBounce ? 'bounce' : 'car') : null);
+        S.bump(ev.strength * 0.8, pan, ev.other ? (ev.car.spec.carBounce ? 'bounce' : 'car') : null, ev.mat);
         if (ev.obj && this.def.clackOnBump) S.clack(ev.strength, pan);
         if (!ev.obj && ev.strength >= 14) this.sparksAt(ev.x, ev.car.y + 0.8, ev.z, ev.strength);
         this.crashJuice(ev, pan);
         break;
-      case 'clack': S.clack(ev.strength, pan); break;
+      case 'clack': S.clack(ev.strength, pan, ev.mat); break;
       case 'land': S.land(ev.strength, pan); this.particles.emit(ev.car.x, 0.3, ev.car.z, { color: this.def.dustColor ?? 0xe8e0d0, n: 8, size: 1.4, life: 0.5, spread: 10, up: 2, grav: 4, grow: 1.6, alpha: 0.5 }); break;
       case 'jump': S.jump(); break;
       case 'fall': if (ev.kind === 'hole') S.plop(); else S.fall(); break;

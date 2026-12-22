@@ -36,7 +36,12 @@ Run the scripts from this folder with `python -E -P`.
 - Backgrounds: `tools/amb.py` holds each table's beds and one-shots (source, start, length, level).
   `python -E -P tools/amb.py ../.. all` writes `audio/amb/` and `work/amb.json`; `python -E -P tools/amb_js.py ../..`
   writes them into `js/samples.js` (it only fills one-line `{ music: song(...) }` entries, so edit existing entries by hand).
-- `python -E -P tools/credits.py ../..` regenerates `audio/CREDITS.md` and refuses anything not CC0.
+- Hits and skids: `python -E tools/hit_scan.py raw/hits/ID.mp3` lists the separate hits in a recording (time, level, length,
+  brightness, noise). Choose takes in `SETS` in `tools/hits.py`, then `python -E tools/hits.py ../..` writes `audio/fx/` and prints
+  the numbers for `HITS` in `js/samples.js`. Match the levels with `_dev/tools/hit_levels.py`.
+- Our own recordings go in `raw/own/<name>.m4a` (or wav, mp3, flac), each with a `<name>.json` (see `tools/credits.py`).
+- `python -E tools/credits.py ../..` regenerates `audio/CREDITS.md` and refuses anything that is neither CC0 nor our own.
+- `-P` in the commands above needs Python 3.11 or newer; leave it out on 3.10.
 
 ## Testing
 

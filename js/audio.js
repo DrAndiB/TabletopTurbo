@@ -9,7 +9,7 @@
 // Muted or in the background, the AudioContext is suspended: nothing runs.
 import { MusicKit, Player, compileSong, pieceFor, mulberry } from './music.js';
 import { Ambience, CUES, EV, makeNoises } from './ambience.js';
-import { SampleLib, SampledPlayer, SampledAmbience, MENU, PILOT, prefetch } from './samples.js';
+import { SampleLib, SampledPlayer, SampledAmbience, MENU, PILOT, HITS, SKIDS, WORLDS, prefetch } from './samples.js';
 
 const LOOKAHEAD = 0.3;
 const MUSIC_LEVEL = 0.084; // race music sits ~8 dB under one engine at full throttle (see _dev/README.md, Audio)
@@ -130,6 +130,7 @@ export class Sound {
     this.menuLoad = this.lib.load(MENU.src);
     if (this.want) this.lib.preload(...this.want);
     this.shapers = new Map();
+    this.strikes = []; this.lastTake = {}; this.lastStrike = {};
   }
 
   setMuted(m) {
@@ -229,15 +230,21 @@ export class Sound {
       // skid layer
       const sk = loop(K.n, K.rate || 1), skf = filt(K.f[0], K.f[1] + i * (K.step || 0), K.f[2]);
       e.skg = gain(0); sk.connect(skf); skf.connect(e.skg); e.skg.connect(pan || this.engBus); e.srcs.push(sk);
+      // the table's recorded skid, next to the synthesised one (updateEngine plays one or the other)
+      const RS = this.want && WORLDS[this.want[0]] && WORLDS[this.want[0]].hits, R = RS && SKIDS[RS.skid], rb = R && this.lib.get(R.src);
+      if (rb) {
+        const s = ctx.createBufferSource(); s.buffer = rb; s.loop = true; s.loopStart = R.loop * 0.5; s.loopEnd = R.loop * 1.5;
+        e.skrG = gain(0); s.connect(e.skrG); e.skrG.connect(pan || this.engBus); e.skr = s; e.R = R; e.srcs.push(s);
+      }
       const t = ctx.currentTime;
-      for (const s of e.srcs) s.start(t, s === e.smp ? S.loop * (0.5 + Math.random()) : s.buffer ? Math.random() * 1.5 : undefined);
+      for (const s of e.srcs) s.start(t, s === e.skr ? R.loop * (0.5 + Math.random()) : s === e.smp ? S.loop * (0.5 + Math.random()) : s.buffer ? Math.random() * 1.5 : undefined);
       this.engines.push(e);
     }
   }
   stopEngines() {
     for (const e of this.engines) {
       for (const s of e.srcs) try { s.stop(); } catch (err) { /* already stopped */ }
-      e.g.disconnect(); e.skg.disconnect(); if (e.crk) e.crk.disconnect(); if (e.pan) e.pan.disconnect();
+      e.g.disconnect(); e.skg.disconnect(); if (e.skrG) e.skrG.disconnect(); if (e.crk) e.crk.disconnect(); if (e.pan) e.pan.disconnect();
     }
     this.engines = [];
   }
@@ -302,7 +309,13 @@ export class Sound {
     e.prevThr = throttle;
     const K = SKID[V.skid];
     const sv = (Math.max(0, Math.min(1, (slip - 7) / 25)) + (K.roll ? K.roll * Math.min(1, sp) * (slip > 0 ? 1 : 0.4) : 0)) * vol * K.g;
-    e.skg.gain.setTargetAtTime(sv, t, 0.05);
+    const rec = e.skr && !(this.old && PILOT.fx.has(this.want[0]));
+    e.skg.gain.setTargetAtTime(rec ? 0 : sv, t, 0.05);
+    if (e.skr) {
+      const k = Math.max(0, Math.min(1, (slip - 7) / 25)); // a harder slide is louder and a little higher
+      e.skrG.gain.setTargetAtTime(rec ? k * vol * e.R.gain : 0, t, 0.04);
+      if (rec) e.skr.playbackRate.setTargetAtTime(0.88 + 0.24 * k + i * 0.03, t, 0.08);
+    }
     if (e.pan) e.pan.pan.setTargetAtTime(Math.max(-0.9, Math.min(0.9, pan)), t, 0.05);
     e.level = vol * (0.35 + 0.65 * throttle) * (0.4 + 0.6 * Math.min(1, sp));
   }
@@ -310,7 +323,7 @@ export class Sound {
     this.held = true;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    for (const e of this.engines) { e.g.gain.setTargetAtTime(0, t, 0.08); e.skg.gain.setTargetAtTime(0, t, 0.05); if (e.fanG) e.fanG.gain.setTargetAtTime(0, t, 0.08); if (e.gurg) e.gurg.gain.setTargetAtTime(0, t, 0.08); if (e.svG) e.svG.gain.setTargetAtTime(0, t, 0.05); e.level = 0; }
+    for (const e of this.engines) { e.g.gain.setTargetAtTime(0, t, 0.08); e.skg.gain.setTargetAtTime(0, t, 0.05); if (e.skrG) e.skrG.gain.setTargetAtTime(0, t, 0.05); if (e.fanG) e.fanG.gain.setTargetAtTime(0, t, 0.08); if (e.gurg) e.gurg.gain.setTargetAtTime(0, t, 0.08); if (e.svG) e.svG.gain.setTargetAtTime(0, t, 0.05); e.level = 0; }
   }
 
   // per frame (game.updateAudio): the game clock for music that keeps time with the world, and the duck
@@ -492,9 +505,47 @@ export class Sound {
     s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
     s.onended = () => { f.disconnect(); g.disconnect(); if (p) p.disconnect(); };
   }
+  // A recorded hit (samples.js HITS) on tables that have them. key: the material that was hit, 'car' or the table's
+  // landing. Returns false when there is no recording for it, and the caller makes today's synthesised sound.
+  strike(key, strength, pan = 0) {
+    const set = key && this.ctx && this.lib.hits(this.want && this.want[0]) && HITS.sets[key];
+    if (!set) return false;
+    if (!this.fx()) return true;
+    const ctx = this.ctx, t = ctx.currentTime;
+    this.strikes = this.strikes.filter((x) => x.end > t);
+    // (each hit still sounding takes a little off the next one, so a pile-up doesn't add up to a roar)
+    const v = set.gain * Math.pow(Math.min(1, Math.max(0.1, strength / set.full)), HITS.curve) * Math.pow(0.85, this.strikes.length);
+    // one knock is often several physics contacts in a row: only a clearly harder one sounds again
+    const L = this.lastStrike[key];
+    if (L && t - L.t < HITS.again && v < L.v * 1.4) return true;
+    // a pile-up: at most HITS.voices at once, the quietest one makes room
+    if (this.strikes.length >= HITS.voices) {
+      const q = this.strikes.reduce((a, b) => (b.now(t) < a.now(t) ? b : a));
+      if (q.now(t) >= v) return true;
+      q.g.gain.setTargetAtTime(0, t, 0.006); q.s.stop(t + 0.04); this.strikes.splice(this.strikes.indexOf(q), 1);
+    }
+    this.lastStrike[key] = { t, v };
+    // a random take, never the same one twice running
+    const tier = set.hard && strength >= set.split ? 'hard' : 'soft', takes = set[tier], id = key + tier;
+    let k = Math.floor(Math.random() * (takes.length - (id in this.lastTake ? 1 : 0)));
+    if (id in this.lastTake && k >= this.lastTake[id]) k++;
+    this.lastTake[id] = k;
+    const [at, dur] = takes[k], rate = 0.96 + Math.random() * 0.08;
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = this.lib.get(HITS.src); s.playbackRate.value = rate; g.gain.value = v;
+    let node = s.connect(g), p = null;
+    if (ctx.createStereoPanner) { p = ctx.createStereoPanner(); p.pan.value = Math.max(-0.9, Math.min(0.9, pan)); node = node.connect(p); }
+    node.connect(this.sfx);
+    s.start(t, this.lib.onset(HITS.src, at), dur);
+    s.onended = () => { g.disconnect(); if (p) p.disconnect(); };
+    const end = t + dur / rate;
+    this.strikes.push({ s, g, end, now: (x) => v * Math.exp(-6 * (x - t) / (end - t)) });
+    return true;
+  }
   // car hits a wall or another car (other: 'car', or 'bounce' for bouncy cars, spec.carBounce: bumper cars);
-  // the sound follows the vehicle type
-  bump(strength, pan = 0, other = null) {
+  // the sound follows the vehicle type, or on tables with recorded hits what was hit (mat, from the collider)
+  bump(strength, pan = 0, other = null, mat = null) {
+    if (other !== 'bounce' && this.strike(other || mat, strength, pan)) return;
     const v = Math.min(0.5, 0.06 + strength * 0.012), T = this.vtype;
     if (other === 'bounce' || (T === 'bumper' && other === 'car')) { this.boing(strength, pan); return; }
     if (T === 'boat') { this.tone(170 + Math.random() * 30, 0.14, { type: 'triangle', vol: v * 0.7, slideTo: 110, pan }); this.noiseBurst(0.18, { freq: 1600, q: 0.7, type: 'bandpass', vol: v * 0.35, pan }); return; }
@@ -502,7 +553,8 @@ export class Sound {
     this.noiseBurst(0.12, { freq: (500 + strength * 20) * low, vol: v * (T === 'suv' ? 0.7 : 1), pan });
     this.tone((90 + Math.random() * 30) * low, 0.12, { type: 'sine', vol: v * 0.8, pan });
   }
-  clack(strength, pan = 0) {
+  clack(strength, pan = 0, mat = null) {
+    if (this.strike(mat, strength * 0.6, pan)) return;
     const v = Math.min(0.35, 0.05 + strength * 0.01);
     this.tone(1900 + Math.random() * 600, 0.06, { type: 'sine', vol: v });
     this.noiseBurst(0.03, { freq: 4000, type: 'highpass', vol: v * 0.6, pan });
@@ -510,6 +562,8 @@ export class Sound {
   thud(strength) { this.tone(70, 0.18, { type: 'sine', vol: Math.min(0.4, strength * 0.006), slideTo: 45 }); }
   // landing after a jump, per vehicle type
   land(strength, pan = 0) {
+    const H = this.ctx && this.lib.hits(this.want && this.want[0]);
+    if (H && this.strike(H.land, strength, pan)) return;
     const T = this.vtype, v = Math.min(0.4, strength * 0.006);
     if (T === 'boat') { this.splash(strength, pan); return; }
     if (T === 'monster') {
@@ -599,7 +653,9 @@ export class Sound {
     this.noiseBurst(0.5, { freq: 1700, q: 2.5, type: 'bandpass', vol: 0.12, pan });
   }
   // hard crash: a crunch on top of the bump (bumper cars bounce, boats crack and splash)
-  crunch(strength, pan = 0) {
+  // (a recorded hit has its hard takes for this)
+  crunch(strength, pan = 0, key = null) {
+    if (key && this.ctx && this.lib.hits(this.want && this.want[0]) && HITS.sets[key]) return;
     const v = Math.min(0.32, 0.08 + strength * 0.004), T = this.vtype;
     if (T === 'bumper') { this.boing(strength * 1.2, pan); this.noiseBurst(0.15, { freq: 3500, type: 'highpass', vol: v * 0.5, pan, buf: 'crackle' }); return; }
     if (T === 'boat') { this.noiseBurst(0.1, { freq: 2200, q: 1, type: 'bandpass', vol: v * 0.7, pan }); this.splash(strength * 0.6, pan); return; }

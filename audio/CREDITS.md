@@ -126,6 +126,22 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
 - `amb/workshop-fx.mp3`
   - FM Radio Tuning Sweep by davidbain — https://freesound.org/s/259706/ (creativecommons.org/publicdomain/zero/1.0)
   - Electric Drill.wav by Tim_Verberne — https://freesound.org/s/505054/ (creativecommons.org/publicdomain/zero/1.0)
+- `fx/hits.mp3`
+  - Small mug tapped with objects.wav by itinerantmonk108 — https://freesound.org/s/553899/ (creativecommons.org/publicdomain/zero/1.0)
+  - ceramic on ceramic.wav by leffrank — https://freesound.org/s/610269/ (creativecommons.org/publicdomain/zero/1.0)
+  - Glass Taps by GammaGool — https://freesound.org/s/855308/ (creativecommons.org/publicdomain/zero/1.0)
+  - Glass_ToolAgainstGlassJar_Phrase3 by basharov — https://freesound.org/s/406353/ (creativecommons.org/publicdomain/zero/1.0)
+  - Tin can - small - handle - tap - finge - metallic.wav by ValentinPetiteau — https://freesound.org/s/624490/ (creativecommons.org/publicdomain/zero/1.0)
+  - Hitting a Metal Can by danlucaz — https://freesound.org/s/500029/ (creativecommons.org/publicdomain/zero/1.0)
+  - GolpesFruta.wav by JuanD20 — https://freesound.org/s/392587/ (creativecommons.org/publicdomain/zero/1.0)
+  - Bathtub hits impacts, cantaloupe melon head.wav by SpliceSound — https://freesound.org/s/369881/ (creativecommons.org/publicdomain/zero/1.0)
+  - Chalk_falls on ground_kreta CsG .wav by csaszi — https://freesound.org/s/275217/ (creativecommons.org/publicdomain/zero/1.0)
+  - small single plastic impacts.wav by jedg — https://freesound.org/s/505963/ (creativecommons.org/publicdomain/zero/1.0)
+  - Putting toy cars in a box.MP3 by SoundsForHim — https://freesound.org/s/412864/ (creativecommons.org/publicdomain/zero/1.0)
+  - small plastic object impacts.wav by jedg — https://freesound.org/s/505964/ (creativecommons.org/publicdomain/zero/1.0)
+- `fx/skid-wood.mp3`
+  - toy car_wood floor_1.wav by ekfink — https://freesound.org/s/235493/ (creativecommons.org/publicdomain/zero/1.0)
+  - rubber squeaking on wooden with some cloth noise by MeanRaccoon — https://freesound.org/s/844745/ (creativecommons.org/publicdomain/zero/1.0)
 
 Music: original compositions for Tabletop Turbo (the menu theme and one piece per table), rendered with
 FluidSynth and the GeneralUser GS SoundFont v2.0.3 by S. Christian Collins (https://www.schristiancollins.com),
