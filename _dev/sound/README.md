@@ -35,16 +35,30 @@ MuseScore's own MIDI, `--mix --encode ../..` mixes, prints the balance and write
 with empty bars in front, because sampled attacks begin up to 28 ms before the beat; the file starts 30 ms early.
 The files are a little louder than the others (-15 LUFS): that is the level that matches the synthesised piece in the game.
 
+### The band kit (MuseScore, Surge XT, VCSL)
+
+`robot, pass, rooftop, vinyl, sushi, butter, giza, nile, tomb, valley, dino, castle, pirate, volcano`, the menu theme and the
+jingles (`fanfare`) are built on `tools/band.py`: a `Band` holds the chords and the parts, each part names its player
+(`muse:tpt`, `basic:egtr:clean`, `surge:Leads/Square`, `vcsl:Harpsichord, French|Normal`, `kit:club`) and its loudness.
+`python -E scores/robot.py` plays, mixes and prints a report: loudness every four bars, the tune against the rest, a phone
+speaker, the seam, notes out of key, notes missing. Add `--encode ../..` for the mp3s. Parts are kept in
+`work/music/<id>/parts` and only played again when their notes or sound change.
+
+- Surge XT 1.3.4 portable in `~/tools/surge-xt`, played through `pip install --user pedalboard` (`tools/surge.py`)
+- VCSL (CC0 samples, https://github.com/sgossner/VCSL) in `~/tools/vcsl` (`tools/vcsl.py`; leave out the `_rel_` files)
+- MuseScore 4 with Muse Sounds; its basic set has the accordion and the clean guitar (`tools/amp.py` is the amplifier)
+- Levels in the game, against the previous version: `_dev/tools/level_table.py`, `_dev/tools/jingle_levels.py`
+
 ## Recordings
 
 - `raw/<group>/<id>.json` holds title, author, URL and licence of every recording used (all CC0). The audio is not in
   the repository. Fetch it again with
   `python -I tools/fs_search.py --get ID,ID,... --to raw/<group>` (slow: Freesound rate-limits).
 - Engines: `sh tools/engine_loops.sh` cuts the loops, `python -E -P tools/build_assets.py ../.. engine` levels and
-  encodes them. Check new loops for slow level swell with `tools/steady.py` (that is what made the first one throb).
+  encodes them. `tools/flat_pitch.py` holds a recording that wanders in pitch steady first. Check new loops for slow level swell with `tools/steady.py` (that is what made the first one throb).
 - Backgrounds: `tools/amb.py` holds each table's beds and one-shots (source, start, length, level).
   `python -E -P tools/amb.py ../.. all` writes `audio/amb/` and `work/amb.json`; `python -E -P tools/amb_js.py ../..`
-  writes them into `js/samples.js` (it only fills one-line `{ music: song(...) }` entries, so edit existing entries by hand).
+  writes them into `js/samples.js` (it only fills one-line `{ music: song(...), hits: {...} }` entries, so edit existing entries by hand).
 - Hits and skids: `python -E tools/hit_scan.py raw/hits/ID.mp3` lists the separate hits in a recording (time, level, length,
   brightness, noise). Choose takes in `SETS` in `tools/hits.py`, then `python -E tools/hits.py ../..` writes `audio/fx/` and prints
   the numbers for `HITS` in `js/samples.js`. Match the levels with `_dev/tools/hit_levels.py`.

@@ -7,13 +7,16 @@ seconds long; the game crossfades copies over xf. One-shots are cut at onsets (o
 one mono sprite with silence between; the printed `cuts` are [start, dur] in it.
 Levels as Breakfast (which the user approved): beds -30 LUFS each, one-shots per group (lufs), played at `ev` levels.
 """
-import json, os, subprocess, sys, numpy as np, soundfile as sf, pyloudnorm as pyln
+import json, os, subprocess, sys, numpy as np, soundfile as sf
 from scipy.signal import butter, sosfiltfilt
 
 FF = os.environ.get('FFMPEG', 'ffmpeg')
 LAB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SR = 44100
-meter = pyln.Meter(SR)
+try:
+    import pyloudnorm; meter = pyloudnorm.Meter(SR).integrated_loudness
+except ImportError:                                                           # not installed: ffmpeg's meter gives the same number
+    from musemix import lufs as meter
 
 def load(i, ch=2):
     p = os.path.join(LAB, 'raw', 'amb', f'{i}.mp3')
@@ -28,7 +31,7 @@ def filt(x, hp=0, lp=0):
 
 def lufs(x):
     if x.shape[0] < SR: x = np.tile(x, (int(SR / max(1, x.shape[0])) + 2, 1))
-    return meter.integrated_loudness(x)
+    return meter(x if x.shape[1] == 2 else np.repeat(x, 2, 1) / 2 ** .5)       # (mono counts as one channel in both)
 
 def norm(x, target):
     y = x * 10 ** ((target - lufs(x)) / 20); pk = np.abs(y).max()
@@ -185,6 +188,74 @@ def W():
         ev=[['coo', 6, 14, 2, 0.14]]),
     }
 
+# the sixteen tables of 2026 (one entry at a time, so that a single world can be rebuilt)
+NEW = {
+    'butter': lambda: dict(note='a kitchen with the fridge humming; cutlery and glasses, the oven timer',
+        beds=[(338115, 40, 2, 80, 0, 0, 0.313)],
+        fx={'clink': (-24, hits(339676, 7, 0.9, thr=-16, gap=0.8)), 'timer': (-30, loud(204103, 1, 3.5, fi=0.01, fo=1.2))},
+        ev=[['clink', 5, 13, 3, 0.171], ['timer', 40, 70, 18, 0.114]]),
+    'pass': lambda: dict(note='high up: wind, a stream, birds; cow bells far off',
+        beds=[(647659, 44, 2, 80, 0, 0, 0.352), (454092, 36, 2, 80, 0, 0.3, 0.211)],
+        fx={'bells': (-28, loud(359125, 3, 5, fi=0.8, fo=1.6))},
+        ev=[['bells', 12, 26, 4, 0.172]]),
+    'bowling': lambda: dict(note='a bowling alley; strikes on other lanes, a cheer',
+        beds=[(398078, 46, 2, 80, 0, 0, 0.363)],
+        fx={'pins': (-24, loud(128969, 1, 2.6, fi=0.05, fo=0.8) + loud(441856, 1, 2.6, fi=0.05, fo=0.8) + loud(514385, 1, 1.2, fi=0.01, fo=0.5) + loud(766871, 1, 1.2, fi=0.01, fo=0.5)), 'cheer': (-28, loud(333404, 1, 3.6, fi=0.2, fo=1.2))},
+        ev=[['pins', 6, 14, 2, 0.16], ['cheer', 24, 45, 12, 0.123]]),
+    'rooftop': lambda: dict(note='a city at night after the rain; a siren far off, car horns',
+        beds=[(532392, 46, 2, 80, 0, 0, 0.417)],
+        fx={'siren': (-30, loud(469363, 1, 12, fi=3, fo=4)), 'horn': (-30, loud(575262, 3, 1.6, fi=0.05, fo=0.6))},
+        ev=[['horn', 12, 28, 6, 0.132], ['siren', 45, 80, 20, 0.132]]),
+    'sushi': lambda: dict(note='a busy restaurant; dishes, the bell at the pass',
+        beds=[(616359, 48, 2, 80, 0, 0, 0.314)],
+        fx={'clink': (-24, hits(339676, 14, 0.9, thr=-16, gap=0.8)[7:]), 'bell': (-28, loud(149268, 1, 2.5, fi=0.005, fo=1.2))},
+        ev=[['clink', 4, 10, 2, 0.167], ['bell', 14, 28, 6, 0.12]]),
+    'vinyl': lambda: dict(note='a club filling up; a record crackling, a cheer',
+        beds=[(394290, 46, 2, 80, 4500, 0, 0.381), (719879, 34, 2, 300, 0, -0.3, 0.191)],
+        fx={'cheer': (-28, loud(333404, 1, 3.6, fi=0.2, fo=1.2))},
+        ev=[['cheer', 16, 32, 7, 0.166]]),
+    'stage': lambda: dict(note='a full house, hushed; the boards creak, applause',
+        beds=[(850562, 46, 2, 80, 3500, 0, 0.2)],
+        fx={'creak': (-28, loud(346140, 4, 1.6, fi=0.05, fo=0.5)), 'applause': (-28, loud(376006, 2, 5, fi=0.6, fo=2))},
+        ev=[['creak', 9, 20, 4, 0.11], ['applause', 28, 55, 14, 0.12]]),
+    'volcano': lambda: dict(note='a school hall during the science fair; fizz, the volcano grumbling',
+        beds=[(266961, 46, 2, 100, 3500, 0, 0.351), (433811, 36, 2, 400, 0, 0.2, 0.234)],
+        fx={'rumble': (-26, loud(385098, 2, 6, hp=60, fi=1.2, fo=2.5))},
+        ev=[['rumble', 18, 36, 8, 0.224]]),
+    'giza': lambda: dict(note='a sunny garden: birds, a breeze; a bee',
+        beds=[(731819, 46, 2, 80, 0, 0, 0.174)],
+        fx={'bee': (-26, loud(528935, 2, 4.5, fi=0.8, fo=1.2) + loud(717861, 1, 5, fi=0.8, fo=1.5))},
+        ev=[['bee', 9, 20, 4, 0.111]]),
+    'nile': lambda: dict(note='the river lapping at the bank; splashes, frogs',
+        beds=[(689647, 48, 2, 60, 0, 0, 0.496)],
+        fx={'splash': (-26, loud(398039, 1, 1.4, fi=0.01, fo=0.6)), 'frog': (-30, loud(391520, 1, 3.2, fi=0.05, fo=0.6))},
+        ev=[['splash', 8, 18, 3, 0.187], ['frog', 14, 30, 8, 0.129]]),
+    'tomb': lambda: dict(note='deep inside the stone: a hollow draught, drips',
+        beds=[(740041, 46, 2, 60, 0, 0, 0.24)],
+        fx={'drip': (-26, hits(234554, 7, 0.9, thr=-14, gap=0.6, hp=300))},
+        ev=[['drip', 4, 10, 2, 0.13]]),
+    'valley': lambda: dict(note='desert wind; sand blown over the road',
+        beds=[(557552, 46, 2, 70, 0, 0, 0.447)],
+        fx={'sand': (-28, loud(182868, 1, 5, fi=1, fo=2))},
+        ev=[['sand', 9, 22, 4, 0.191]]),
+    'dino': lambda: dict(note='a jungle full of birds and insects; the volcano grumbling',
+        beds=[(479573, 46, 2, 100, 0, 0, 0.24)],
+        fx={'rumble': (-28, loud(385098, 2, 6, hp=60, fi=1.2, fo=2.5))},
+        ev=[['rumble', 24, 46, 12, 0.13]]),
+    'castle': lambda: dict(note='a castle courtyard in the morning; horses, the smith',
+        beds=[(240582, 46, 2, 80, 0, 0, 0.191)],
+        fx={'horse': (-28, loud(149024, 1, 3, fi=0.05, fo=0.8) + loud(347036, 1, 3, fi=0.05, fo=0.8)), 'anvil': (-29, loud(363169, 3, 2.6, fi=0.02, fo=0.8))},
+        ev=[['horse', 16, 34, 6, 0.098], ['anvil', 14, 30, 10, 0.0802]]),
+    'pirate': lambda: dict(note='waves and gulls; timbers creaking',
+        beds=[(198521, 48, 2, 60, 0, 0, 0.513)],
+        fx={'creak': (-27, loud(397620, 4, 2.2, fi=0.1, fo=0.7)), 'gulls': (-28, loud(166710, 2, 3.5, fi=0.2, fo=1))},
+        ev=[['creak', 8, 18, 3, 0.175], ['gulls', 10, 24, 6, 0.161]]),
+    'robot': lambda: dict(note='a machine hall humming; computers beeping',
+        beds=[(211683, 46, 2, 60, 0, 0, 0.359)],
+        fx={'beeps': (-30, loud(432335, 1, 3, fi=0.02, fo=0.6) + loud(260103, 1, 3, fi=0.02, fo=0.6) + loud(363251, 1, 1.8, fi=0.02, fo=0.4))},
+        ev=[['beeps', 9, 20, 3, 0.122]]),
+}
+
 def build(game, wid, c):
     aud = os.path.join(game, 'audio', 'amb'); beds = []
     for k, (src, loop, xf, hp, lp, pan, g) in enumerate(c['beds']):
@@ -213,10 +284,10 @@ def build(game, wid, c):
 
 if __name__ == '__main__':
     game, ids = sys.argv[1], sys.argv[2:]
-    cfg = W(); ids = list(cfg) if ids == ['all'] else ids
+    cfg = {} if set(ids) <= set(NEW) else W(); ids = list(cfg) + list(NEW) if ids == ['all'] else ids
     out = {}
     for w in ids:
-        print(w); out[w] = build(game, w, cfg[w])
+        print(w); out[w] = build(game, w, NEW[w]() if w in NEW else cfg[w])
     p = os.path.join(LAB, 'work', 'amb.json'); old = json.load(open(p)) if os.path.exists(p) else {}
     old.update(out); json.dump(old, open(p, 'w'), indent=1)
     print('wrote', p)

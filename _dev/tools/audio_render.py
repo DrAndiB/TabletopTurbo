@@ -28,7 +28,7 @@ async ({ kind, id, sec, sr, music, fx, synth, old, final }) => {
   const ctx = new OfflineAudioContext(2, Math.round(sr * sec), sr);
   const s = new Sound();
   s.musicOn = music; s.fxOn = fx;
-  s.old = old; s.attach(ctx);
+  s.old = s.ab = old; s.attach(ctx);
   if (!synth) { await (kind === 'menu' ? s.menuLoad : kind === 'engine' ? s.lib.preload(null, id, 60) : s.lib.preload(id, null, 60)); }
   else { s.lib.preload = async () => {}; s.lib.get = () => null; }
   const at = (t, fn) => ctx.suspend(t).then(() => { fn(); ctx.resume(); });
@@ -166,6 +166,7 @@ async def main():
                 rc = await render(pg, kind='world', id=wid, sec=sec, sr=SR, music=True, fx=True)
                 a, bb = write_wav(os.path.join(OUT, f'world_{wid}.wav'), rc['ch'])
                 write_wav(os.path.join(OUT, f'music_{wid}.wav'), rm['ch'])
+                write_wav(os.path.join(OUT, f'amb_{wid}.wav'), ra['ch'])
                 _, mr = report('music ' + wid, rm)
                 _, ar = report('  ambience ' + wid, ra)
                 pk, cr = report('  music+ambience ' + wid, rc)
@@ -211,4 +212,4 @@ async def main():
             fig.savefig(path, dpi=80); plt.close(fig)
             print('wrote', path)
 
-asyncio.run(main())
+if __name__ == '__main__': asyncio.run(main())

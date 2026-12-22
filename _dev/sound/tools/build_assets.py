@@ -3,7 +3,7 @@
 usage: python -E -P build_assets.py GAME_DIR [steps...]     steps: engine beds fx (default: all)
 Prints the numbers samples.js needs (loop lengths, cut positions).
 """
-import json, os, subprocess, sys, numpy as np, soundfile as sf, pyloudnorm as pyln
+import json, os, subprocess, sys, numpy as np, soundfile as sf
 from scipy.signal import butter, sosfiltfilt
 
 FF = os.environ.get('FFMPEG', 'ffmpeg')
@@ -11,7 +11,10 @@ LAB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAME = sys.argv[1]; STEPS = set(sys.argv[2:]) or {'engine', 'beds', 'fx'}
 SR = 44100
 AUD = os.path.join(GAME, 'audio')
-meter = pyln.Meter(SR)
+try:
+    import pyloudnorm; lufs_of = pyloudnorm.Meter(SR).integrated_loudness
+except ImportError:  # not installed: ffmpeg's meter gives the same number
+    from musemix import lufs as lufs_of
 
 def load(path, ch=2):
     raw = subprocess.run([FF, '-v', 'error', '-i', path, '-ac', str(ch), '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
@@ -20,7 +23,7 @@ def load(path, ch=2):
 def raw(name): return os.path.join(LAB, 'raw', name)
 
 def norm(x, lufs):
-    l = meter.integrated_loudness(x if x.shape[0] > SR // 2 else np.tile(x, (int(SR // x.shape[0]) + 1, 1)))
+    l = lufs_of(x if x.shape[0] > SR // 2 else np.tile(x, (int(SR // x.shape[0]) + 1, 1)))
     y = x * 10 ** ((lufs - l) / 20)
     pk = np.abs(y).max()
     return y * (0.97 / pk) if pk > 0.97 else y
@@ -43,8 +46,9 @@ def mp3(x, out, kbps):
 info = {}
 
 if 'engine' in STEPS:
-    # loop cut by make_loop.py (seamless, doubled): just level it and encode
-    for t, f in [('sports', 'sports_mid')] + [(t, t) for t in ('formula', 'rally', 'truck', 'monster', 'suv', 'boat', 'hover', 'snowmobile', 'rover', 'bumper')]:
+    # loop cut by make_loop.py (seamless, doubled): just level it and encode (loops that are not in work/loops are left alone)
+    for t, f in [('sports', 'sports_mid')] + [(t, t) for t in ('formula', 'rally', 'truck', 'monster', 'suv', 'boat', 'hover', 'snowmobile', 'rover', 'bumper', 'drifter', 'buggy')]:
+        if not os.path.exists(os.path.join(LAB, f'work/loops/{f}.wav')): continue
         x, sr = sf.read(os.path.join(LAB, f'work/loops/{f}.wav'), always_2d=True)
         mp3(norm(x, -16), os.path.join(AUD, f'eng/{t}.mp3'), 96)
 

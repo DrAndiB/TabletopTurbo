@@ -1,4 +1,4 @@
-"""Build the recorded hits: audio/fx/hits.mp3 (one sprite, mono) and audio/fx/skid-wood.mp3 (a doubled loop).
+"""Build the recorded hits: audio/fx/hits.mp3 (one sprite, mono) and audio/fx/skid-<name>.mp3 (doubled loops).
 
 usage: python -E hits.py GAME_DIR        prints the numbers for HITS and SKIDS in js/samples.js
 Each take is (source, start of the hit in s, length in s), or a list of such layers with a level in dB and a delay in ms.
@@ -11,8 +11,12 @@ LAB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 MUG, CER, JAR, TAP, TIN, CAN = 'hits/553899', 'hits/610269', 'hits/406353', 'hits/855308', 'hits/624490', 'hits/500029'
 FRUIT, MELON, CHALK, BIT, OBJ, BOX = 'hits/392587', 'hits/369881', 'hits/275217', 'hits/505963', 'hits/505964', 'hits/412864'
+WBOX, WBLK, BRICK, ROCK, TOY, LEGO, CARD, BALL, POOL = 'hits/640602', 'hits/475273', 'hits/391765', 'hits/179365', 'hits/657830', 'hits/518946', 'hits/625306', 'hits/869172', 'hits/62331'
 def clack(a, b): return [(BIT, a, 0.09, 0, 0), (BOX, b, 0.2, -9, 6)]     # a plastic knock, and loose wheels and axles rattling
 def touch(a, b): return [(OBJ, a, 0.14, 0, 0), (BOX, b, 0.2, -13, 14)]   # the body on wood, then the wheels
+def slab(a, r, b): return [(BIT, a, 0.09, 0, 0), (ROCK, r, 0.2, -3, 2), (BOX, b, 0.2, -12, 14)]   # the body on stone or tile, then the wheels
+def plop(a, b): return [(FRUIT, a, 0.15, 0, 0), (BOX, b, 0.2, -15, 16)]   # onto cloth, sand or grass
+def brick(a, r): return [(BRICK, a, 0.16, 0, 0), (ROCK, r, 0.2, -3, 0)]
 # hp / lp: filters in Hz (a phone plays nothing much below 200)
 SETS = {
     'ceramic': dict(soften=1, hp=250, soft=[(MUG, 3.333, .28), (MUG, 5.486, .25), (MUG, 9.179, .22), (MUG, 13.63, .28)],
@@ -27,9 +31,28 @@ SETS = {
                   hard=[(CHALK, 9.106, .12), (CHALK, 14.923, .12), (CHALK, 17.276, .14), (CHALK, 26.849, .14)]),
     'car': dict(soften=3, hp=250, soft=[clack(7.402, 2.275), clack(9.272, 6.776), clack(12.9, 7.645), clack(14.665, 9.989)]),
     'landWood': dict(soften=1, hp=200, lp=5000, soft=[touch(2.314, 6.776), touch(7.602, 2.275), touch(11.414, 7.645), touch(14.792, 2.516)]),
+    'wood': dict(soften=2, hp=220, soft=[(WBOX, 2.728, .20), (WBOX, 7.117, .20), (WBOX, 11.796, .20), (WBOX, 15.710, .20)],
+                 hard=[(WBLK, 10.225, .20), (WBLK, 12.130, .19), (WBLK, 16.129, .20), (WBOX, 17.869, .20)]),
+    'stone': dict(soften=3, hp=220, soft=[(BRICK, 21.896, .18), (BRICK, 22.739, .18), (BRICK, 23.285, .18), (BRICK, 23.756, .15)],
+                  hard=[brick(1.148, 5.973), brick(3.669, 4.778), brick(8.800, 6.250), brick(11.311, 8.386)]),
+    'plastic': dict(soften=2.5, hp=250, soft=[(TOY, 1.172, .12), (LEGO, 3.270, .18), (TOY, 6.867, .16), (LEGO, 8.147, .16)],
+                    hard=[(LEGO, .128, .16), (LEGO, 1.091, .17), (LEGO, 2.225, .16), (LEGO, 7.590, .22)]),
+    'paper': dict(soften=2, hp=200, lp=5000, soft=[(CARD, 10.456, .18), (CARD, 10.907, .18), (CARD, 11.178, .18), (CARD, 11.640, .18)],
+                  hard=[(CARD, 2.245, .20), (CARD, 3.896, .20), (CARD, 5.694, .20), (CARD, 6.009, .20)]),
+    'rubber': dict(soften=2, hp=220, lp=4000, soft=[(BALL, 7.353, .18), (BALL, 7.616, .18), (BALL, 7.843, .16), (BALL, 8.039, .15)],
+                   hard=[(BALL, .141, .20), (BALL, 1.385, .20), (BALL, 5.779, .20), (BALL, 6.690, .20)]),
+    'ball': dict(soften=6, hp=500, soft=[(POOL, 8.142, .10), (POOL, 14.243, .10), (POOL, 14.384, .11), (POOL, 16.584, .10)],
+                 hard=[(POOL, 13.515, .12), (POOL, 16.241, .10), (POOL, 19.148, .10), (POOL, 27.597, .12)]),
+    'landStone': dict(soften=2, hp=220, lp=6500, soft=[slab(7.402, 5.973, 6.776), slab(9.272, 6.250, 2.275), slab(12.9, 4.778, 7.645), slab(14.665, 8.386, 2.516)]),
+    'landSoft': dict(soften=2, hp=180, lp=2800, soft=[plop(.671, 6.776), plop(2.286, 2.275), plop(3.885, 7.645), plop(.671, 2.516)]),
 }
-# steady stretches of a toy car pushed over a wooden floor, and rubber on wood with a little cloth
-SKID = dict(name='skid-wood', car=('hits/235493', [(2.85, 1.05), (4.62, 0.85)]), rub=('hits/844745', 14.0, -7), xf=0.12)
+# Skids: steady stretches of `base` joined by crossfades, `over` on top (level in dB), filters in Hz
+SKIDS = {
+    'wood': dict(base=('hits/235493', [(2.85, 1.05), (4.62, 0.85)]), over=('hits/844745', 14.0, -7), xf=0.12, lp=7000),        # a toy car pushed over a wooden floor, rubber on wood with a little cloth
+    'smooth': dict(base=('hits/235493', [(2.85, 1.05), (4.62, 0.85)]), over=('hits/844745', 14.0, 1), xf=0.12, hp=450, lp=8000),  # tile, glass, plastic: less rumble, more rubber
+    'sand': dict(base=('hits/576088', [(0.5, 1.6)]), over=('hits/438684', 22.0, -3), xf=0.15, lp=4500),                        # sand rubbed, and small stones rolling
+    'cloth': dict(base=('hits/679975', [(0.5, 1.6)]), over=('hits/512287', 4.95, -2), xf=0.15, lp=4500),                       # a carpet scraped, a cloth rubbed
+}
 
 def sources():
     """raw ids per file, for credits.py"""
@@ -37,7 +60,7 @@ def sources():
     for s in SETS.values():
         for tk in s['soft'] + s.get('hard', []):
             for l in (tk if isinstance(tk, list) else [tk]): ids.append(l[0])
-    return {'fx/hits.mp3': list(dict.fromkeys(ids)), 'fx/skid-wood.mp3': [SKID['car'][0], SKID['rub'][0]]}
+    return {'fx/hits.mp3': list(dict.fromkeys(ids)), **{f'fx/skid-{k}.mp3': [d['base'][0], d['over'][0]] for k, d in SKIDS.items()}}
 
 _c = {}
 def raw(name):
@@ -87,13 +110,15 @@ if __name__ == '__main__':
             line += f' {t}: [{", ".join(cuts)}],'; line += f' /* loud {loud(ys[0]):.1f} */'
         print(line, '},')
     mp3(np.concatenate(out), os.path.join(game, 'audio/fx/hits.mp3'), 96)
-    # skid: the stretches joined by equal-power crossfades, level ridden flat, seam crossfaded, stored twice
-    x = raw(SKID['car'][0]); n = int(SKID['xf'] * SR); fi = np.sin(np.linspace(0, np.pi / 2, n)); fo = fi[::-1]
+    # skids: the stretches joined by equal-power crossfades, level ridden flat, seam crossfaded, stored twice
     def flat(y): e = np.sqrt(sosfiltfilt(butter(1, 5, fs=SR, output='sos'), y ** 2).clip(1e-9)); return y / e * .1
-    segs = [flat(hp(x, 250, 4)[int(a * SR):int((a + d) * SR)]) for a, d in SKID['car'][1]]; y = segs[0]
-    for q in segs[1:]: y = np.concatenate([y[:-n], y[-n:] * fo + q[:n] * fi, q[n:]])
-    r, a, db = SKID['rub']; z = flat(hp(raw(r), 250, 4)[int(a * SR):int(a * SR) + len(y)]); y = y + z * 10 ** (db / 20)
-    y = flat(y); L = len(y) - n; loop = y[:L].copy(); loop[:n] = y[:n] * fi + y[L:] * fo
-    e = env(np.tile(loop, 2), 50); print(f'skid loop {L / SR:.6f} s, level swing {20 * np.log10(e[SR//5:-SR//5].max() / e[SR//5:-SR//5].min()):.1f} dB')
-    loop = lp(np.tile(loop, 3), 7000)[L:]  # (filter settled) two copies
-    mp3(loop * .5 / np.abs(loop).max() , os.path.join(game, f"audio/fx/{SKID['name']}.mp3"), 96)
+    for name, S in SKIDS.items():
+        n = int(S['xf'] * SR); fi = np.sin(np.linspace(0, np.pi / 2, n)); fo = fi[::-1]; low = S.get('hp', 250); x = hp(raw(S['base'][0]), low, 4)
+        segs = [flat(x[int(a * SR):int((a + d) * SR)]) for a, d in S['base'][1]]; y = segs[0]
+        for q in segs[1:]: y = np.concatenate([y[:-n], y[-n:] * fo + q[:n] * fi, q[n:]])
+        r, a, db = S['over']; z = hp(raw(r), low, 4)[int(a * SR):int(a * SR) + len(y)]
+        if len(z) < len(y): z = np.tile(z, 3)[:len(y)]
+        y = flat(y + flat(z) * 10 ** (db / 20)); L = len(y) - n; loop = y[:L].copy(); loop[:n] = y[:n] * fi + y[L:] * fo
+        e = env(np.tile(loop, 2), 50); print(f"skid {name}: loop {L / SR:.6f} s, level swing {20 * np.log10(e[SR//5:-SR//5].max() / e[SR//5:-SR//5].min()):.1f} dB")
+        loop = lp(np.tile(loop, 3), S['lp'])[L:]  # (filter settled) two copies
+        mp3(loop * .5 / np.abs(loop).max(), os.path.join(game, f'audio/fx/skid-{name}.mp3'), 96)

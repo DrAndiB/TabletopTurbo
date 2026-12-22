@@ -1,6 +1,6 @@
 """Compare recorded hits (samples.js HITS) with the synthesised ones they replace, rendered offline in the game's own mix.
 
-usage: python hit_levels.py [world]      (game served at TT_BASE)
+usage: python hit_levels.py [world] [material,material|-]      (game served at TT_BASE; '-' = only the world's landing and skid)
 Per material and impact strength: loudness (ear-weighted energy of the hit, dB) old and new, the difference, and the peaks.
 Then the skid, a pile-up (many hits at once) and the delay from the call to the sound."""
 import asyncio, base64, json, os, sys, numpy as np
@@ -44,7 +44,9 @@ async def main():
         await pg.goto(BASE + 'fonts/LICENSE-rubik.txt'); await pg.evaluate('document.title')
         async def go(**k): return np.frombuffer(base64.b64decode(await pg.evaluate(JS, dict(world=WORLD, slip=0, **k) if 'slip' not in k else dict(world=WORLD, **k))), np.float32).astype(float)
         print('material strength |  loudness old   new  diff | on a phone diff |  peak old   new')
-        S = {'ceramic': (10, 22, 37, 60), 'glass': (10, 22, 37, 60), 'metal': (10, 22, 37, 60), 'soft': (10, 22, 37, 60), 'sugar': (7, 14, 25), 'car': (7, 11, 15, 23), 'land': (34, 42, 60)}
+        S = {'ceramic': (10, 22, 37, 60), 'glass': (10, 22, 37, 60), 'metal': (10, 22, 37, 60), 'soft': (10, 22, 37, 60), 'sugar': (7, 14, 25), 'car': (7, 11, 15, 23), 'land': (34, 42, 60),
+             **{k: (10, 22, 37, 60) for k in ('wood', 'stone', 'plastic', 'paper', 'rubber')}, 'ball': (7, 14, 25)}
+        if len(sys.argv) > 2: S = {k: v for k, v in S.items() if k == 'land' or k in sys.argv[2].split(',')}
         tot = {}
         for key, strs in S.items():
             for st in strs:

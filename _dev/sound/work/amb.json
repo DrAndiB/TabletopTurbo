@@ -873,5 +873,794 @@
     0.14
    ]
   ]
+ },
+ "giza": {
+  "note": "a sunny garden: birds, a breeze; a bee",
+  "beds": [
+   {
+    "src": "amb/giza-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.24
+   }
+  ],
+  "fx": {
+   "src": "amb/giza-fx.mp3",
+   "cuts": {
+    "bee": [
+     [
+      0.28,
+      4.54
+     ],
+     [
+      5.08,
+      4.54
+     ],
+     [
+      9.88,
+      5.04
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "bee",
+    9,
+    20,
+    4,
+    0.13
+   ]
+  ]
+ },
+ "nile": {
+  "note": "the river lapping at the bank; splashes, frogs",
+  "beds": [
+   {
+    "src": "amb/nile-bed1.mp3",
+    "loop": 48,
+    "xf": 2,
+    "g": 0.24
+   }
+  ],
+  "fx": {
+   "src": "amb/nile-fx.mp3",
+   "cuts": {
+    "splash": [
+     [
+      0.28,
+      1.44
+     ]
+    ],
+    "frog": [
+     [
+      1.98,
+      3.24
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "splash",
+    8,
+    18,
+    3,
+    0.13
+   ],
+   [
+    "frog",
+    14,
+    30,
+    8,
+    0.09
+   ]
+  ]
+ },
+ "tomb": {
+  "note": "deep inside the stone: a hollow draught, drips",
+  "beds": [
+   {
+    "src": "amb/tomb-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.24
+   }
+  ],
+  "fx": {
+   "src": "amb/tomb-fx.mp3",
+   "cuts": {
+    "drip": [
+     [
+      0.28,
+      0.94
+     ],
+     [
+      1.48,
+      0.94
+     ],
+     [
+      2.68,
+      0.94
+     ],
+     [
+      3.88,
+      0.94
+     ],
+     [
+      5.08,
+      0.94
+     ],
+     [
+      6.28,
+      0.94
+     ],
+     [
+      7.48,
+      0.94
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "drip",
+    4,
+    10,
+    2,
+    0.13
+   ]
+  ]
+ },
+ "valley": {
+  "note": "desert wind; sand blown over the road",
+  "beds": [
+   {
+    "src": "amb/valley-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.24
+   }
+  ],
+  "fx": {
+   "src": "amb/valley-fx.mp3",
+   "cuts": {
+    "sand": [
+     [
+      0.28,
+      5.04
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "sand",
+    9,
+    22,
+    4,
+    0.14
+   ]
+  ]
+ },
+ "dino": {
+  "note": "a jungle full of birds and insects; the volcano grumbling",
+  "beds": [
+   {
+    "src": "amb/dino-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.24
+   }
+  ],
+  "fx": {
+   "src": "amb/dino-fx.mp3",
+   "cuts": {
+    "rumble": [
+     [
+      0.28,
+      6.04
+     ],
+     [
+      6.58,
+      6.04
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "rumble",
+    24,
+    46,
+    12,
+    0.13
+   ]
+  ]
+ },
+ "castle": {
+  "note": "a castle courtyard in the morning; horses, the smith",
+  "beds": [
+   {
+    "src": "amb/castle-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.24
+   }
+  ],
+  "fx": {
+   "src": "amb/castle-fx.mp3",
+   "cuts": {
+    "horse": [
+     [
+      0.28,
+      3.04
+     ],
+     [
+      3.58,
+      3.04
+     ]
+    ],
+    "anvil": [
+     [
+      6.88,
+      2.64
+     ],
+     [
+      9.78,
+      2.64
+     ],
+     [
+      12.68,
+      2.64
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "horse",
+    16,
+    34,
+    6,
+    0.11
+   ],
+   [
+    "anvil",
+    14,
+    30,
+    10,
+    0.09
+   ]
+  ]
+ },
+ "pirate": {
+  "note": "waves and gulls; timbers creaking",
+  "beds": [
+   {
+    "src": "amb/pirate-bed1.mp3",
+    "loop": 48,
+    "xf": 2,
+    "g": 0.24
+   }
+  ],
+  "fx": {
+   "src": "amb/pirate-fx.mp3",
+   "cuts": {
+    "creak": [
+     [
+      0.28,
+      2.24
+     ],
+     [
+      2.78,
+      2.24
+     ],
+     [
+      5.28,
+      2.24
+     ],
+     [
+      7.78,
+      2.24
+     ]
+    ],
+    "gulls": [
+     [
+      10.28,
+      3.54
+     ],
+     [
+      14.08,
+      3.54
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "creak",
+    8,
+    18,
+    3,
+    0.12
+   ],
+   [
+    "gulls",
+    10,
+    24,
+    6,
+    0.11
+   ]
+  ]
+ },
+ "robot": {
+  "note": "a machine hall humming; computers beeping",
+  "beds": [
+   {
+    "src": "amb/robot-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.24
+   }
+  ],
+  "fx": {
+   "src": "amb/robot-fx.mp3",
+   "cuts": {
+    "beeps": [
+     [
+      0.28,
+      3.04
+     ],
+     [
+      3.58,
+      3.04
+     ],
+     [
+      6.88,
+      1.597
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "beeps",
+    9,
+    20,
+    3,
+    0.1
+   ]
+  ]
+ },
+ "butter": {
+  "note": "a kitchen with the fridge humming; cutlery and glasses, the oven timer",
+  "beds": [
+   {
+    "src": "amb/butter-bed1.mp3",
+    "loop": 40,
+    "xf": 2,
+    "g": 0.24
+   }
+  ],
+  "fx": {
+   "src": "amb/butter-fx.mp3",
+   "cuts": {
+    "clink": [
+     [
+      0.28,
+      0.94
+     ],
+     [
+      1.48,
+      0.94
+     ],
+     [
+      2.68,
+      0.94
+     ],
+     [
+      3.88,
+      0.94
+     ],
+     [
+      5.08,
+      0.94
+     ],
+     [
+      6.28,
+      0.94
+     ],
+     [
+      7.48,
+      0.94
+     ]
+    ],
+    "timer": [
+     [
+      8.68,
+      3.54
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "clink",
+    5,
+    13,
+    3,
+    0.15
+   ],
+   [
+    "timer",
+    40,
+    70,
+    18,
+    0.1
+   ]
+  ]
+ },
+ "pass": {
+  "note": "high up: wind, a stream, birds; cow bells far off",
+  "beds": [
+   {
+    "src": "amb/pass-bed1.mp3",
+    "loop": 44,
+    "xf": 2,
+    "g": 0.2
+   },
+   {
+    "src": "amb/pass-bed2.mp3",
+    "loop": 36,
+    "xf": 2,
+    "g": 0.12,
+    "pan": 0.3
+   }
+  ],
+  "fx": {
+   "src": "amb/pass-fx.mp3",
+   "cuts": {
+    "bells": [
+     [
+      0.28,
+      5.04
+     ],
+     [
+      5.58,
+      5.04
+     ],
+     [
+      10.88,
+      5.04
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "bells",
+    12,
+    26,
+    4,
+    0.13
+   ]
+  ]
+ },
+ "bowling": {
+  "note": "a bowling alley; strikes on other lanes, a cheer",
+  "beds": [
+   {
+    "src": "amb/bowling-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.24
+   }
+  ],
+  "fx": {
+   "src": "amb/bowling-fx.mp3",
+   "cuts": {
+    "pins": [
+     [
+      0.28,
+      2.64
+     ],
+     [
+      3.18,
+      2.64
+     ],
+     [
+      6.08,
+      1.24
+     ],
+     [
+      7.58,
+      1.24
+     ]
+    ],
+    "cheer": [
+     [
+      9.08,
+      3.64
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "pins",
+    6,
+    14,
+    2,
+    0.13
+   ],
+   [
+    "cheer",
+    24,
+    45,
+    12,
+    0.1
+   ]
+  ]
+ },
+ "rooftop": {
+  "note": "a city at night after the rain; a siren far off, car horns",
+  "beds": [
+   {
+    "src": "amb/rooftop-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.24
+   }
+  ],
+  "fx": {
+   "src": "amb/rooftop-fx.mp3",
+   "cuts": {
+    "siren": [
+     [
+      0.28,
+      12.04
+     ]
+    ],
+    "horn": [
+     [
+      12.58,
+      1.64
+     ],
+     [
+      14.48,
+      1.64
+     ],
+     [
+      16.38,
+      1.64
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "horn",
+    12,
+    28,
+    6,
+    0.1
+   ],
+   [
+    "siren",
+    45,
+    80,
+    20,
+    0.1
+   ]
+  ]
+ },
+ "sushi": {
+  "note": "a busy restaurant; dishes, the bell at the pass",
+  "beds": [
+   {
+    "src": "amb/sushi-bed1.mp3",
+    "loop": 48,
+    "xf": 2,
+    "g": 0.22
+   }
+  ],
+  "fx": {
+   "src": "amb/sushi-fx.mp3",
+   "cuts": {
+    "clink": [
+     [
+      0.28,
+      0.94
+     ],
+     [
+      1.48,
+      0.94
+     ],
+     [
+      2.68,
+      0.94
+     ],
+     [
+      3.88,
+      0.94
+     ],
+     [
+      5.08,
+      0.94
+     ],
+     [
+      6.28,
+      0.94
+     ],
+     [
+      7.48,
+      0.94
+     ]
+    ],
+    "bell": [
+     [
+      8.68,
+      2.54
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "clink",
+    4,
+    10,
+    2,
+    0.14
+   ],
+   [
+    "bell",
+    14,
+    28,
+    6,
+    0.1
+   ]
+  ]
+ },
+ "vinyl": {
+  "note": "a club filling up; a record crackling, a cheer",
+  "beds": [
+   {
+    "src": "amb/vinyl-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.2
+   },
+   {
+    "src": "amb/vinyl-bed2.mp3",
+    "loop": 34,
+    "xf": 2,
+    "g": 0.1,
+    "pan": -0.3
+   }
+  ],
+  "fx": {
+   "src": "amb/vinyl-fx.mp3",
+   "cuts": {
+    "cheer": [
+     [
+      0.28,
+      3.64
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "cheer",
+    16,
+    32,
+    7,
+    0.12
+   ]
+  ]
+ },
+ "stage": {
+  "note": "a full house, hushed; the boards creak, applause",
+  "beds": [
+   {
+    "src": "amb/stage-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.2
+   }
+  ],
+  "fx": {
+   "src": "amb/stage-fx.mp3",
+   "cuts": {
+    "creak": [
+     [
+      0.28,
+      1.64
+     ],
+     [
+      2.18,
+      1.64
+     ],
+     [
+      4.08,
+      1.64
+     ],
+     [
+      5.98,
+      1.64
+     ]
+    ],
+    "applause": [
+     [
+      7.88,
+      5.04
+     ],
+     [
+      13.18,
+      5.04
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "creak",
+    9,
+    20,
+    4,
+    0.11
+   ],
+   [
+    "applause",
+    28,
+    55,
+    14,
+    0.12
+   ]
+  ]
+ },
+ "volcano": {
+  "note": "a school hall during the science fair; fizz, the volcano grumbling",
+  "beds": [
+   {
+    "src": "amb/volcano-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.18
+   },
+   {
+    "src": "amb/volcano-bed2.mp3",
+    "loop": 36,
+    "xf": 2,
+    "g": 0.12,
+    "pan": 0.2
+   }
+  ],
+  "fx": {
+   "src": "amb/volcano-fx.mp3",
+   "cuts": {
+    "rumble": [
+     [
+      0.28,
+      6.04
+     ],
+     [
+      6.58,
+      6.04
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "rumble",
+    18,
+    36,
+    8,
+    0.16
+   ]
+  ]
  }
 }
