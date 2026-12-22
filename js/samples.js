@@ -19,9 +19,10 @@ export const ENGINES = {
   // the others: f0 = the revs (audio.js VEH) at which the recording plays at its own pitch, set so half speed
   // sounds ~1.2x up, like the sports car; electric motors span more revs, so they bend less
   formula: { src: 'eng/formula.mp3', loop: 2.351905, f0: 198, bend: 0.75, gain: 0.565, lp: [2200, 6000, 4000] }, // constant fast car engine
-  rally: { src: 'eng/rally.mp3', loop: 2.328458, f0: 154, bend: 0.75, gain: 0.565, lp: [1600, 5000, 4000] }, // race car onboard
+  rally: { src: 'eng/rally.mp3', loop: 2.328458, f0: 154, bend: 0.75, gain: 0.215, lp: [1600, 5000, 4000] }, // race car onboard
+  // (this file is 8 dB hotter than the others since its re-cut in Dec 2026, hence the low gains)
   // the dune buggy (Pharaoh Cup) has no recording of its own: the rally loop at its lower revs, a little darker
-  buggy: { src: 'eng/rally.mp3', loop: 2.328458, f0: 138, bend: 0.75, gain: 0.565, lp: [1300, 4200, 3600] },
+  buggy: { src: 'eng/rally.mp3', loop: 2.328458, f0: 138, bend: 0.75, gain: 0.215, lp: [1300, 4200, 3600] },
   truck: { src: 'eng/truck.mp3', loop: 2.508073, f0: 55, bend: 0.7, gain: 0.527, lp: [900, 2600, 2400] }, // old truck working hard
   monster: { src: 'eng/monster.mp3', loop: 2.441678, f0: 49, bend: 0.7, gain: 0.424, lp: [800, 2400, 2400] }, // V8 hot rod
   suv: { src: 'eng/suv.mp3', loop: 2.688027, f0: 97, bend: 0.7, gain: 0.352, lp: [1200, 3500, 3000] }, // sedan engine
@@ -340,7 +341,10 @@ const BASE = new URL('../audio/', import.meta.url).href;
 // files fetched before there is an AudioContext (the menu theme, while the title screen waits for a click)
 const early = new Map();
 export function prefetch(src) {
-  if (!early.has(src)) early.set(src, fetch(BASE + src).then((r) => { if (!r.ok) throw new Error(r.status + ' ' + src); return r.arrayBuffer(); }));
+  if (early.has(src)) return;
+  const p = fetch(BASE + src).then((r) => { if (!r.ok) throw new Error(r.status + ' ' + src); return r.arrayBuffer(); });
+  p.catch(() => {}); // load() reports it
+  early.set(src, p);
 }
 
 export class SampleLib {

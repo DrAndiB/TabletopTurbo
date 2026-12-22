@@ -402,8 +402,9 @@ export class Sound {
     if (this.menu || this.menuWait || !this.musicOn || !this.ensure()) return;
     this.raceStop(0.4);
     if (!this.lib.menu() && this.menuLoad) {
-      this.menuWait = Promise.race([this.menuLoad, new Promise((r) => setTimeout(r, 1000))]).then(() => {
-        this.menuWait = null;
+      // (wait once, 4 s at most, then the synthesised theme: asking again after a failed load would spin forever)
+      this.menuWait = Promise.race([this.menuLoad, new Promise((r) => setTimeout(r, 4000))]).then(() => {
+        this.menuWait = null; this.menuLoad = null;
         if (this.wantMenu && !this.race) this.startMusic();
       });
       return;
