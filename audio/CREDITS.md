@@ -146,3 +146,5 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
 Music: original compositions for Tabletop Turbo (the menu theme and one piece per table), rendered with
 FluidSynth and the GeneralUser GS SoundFont v2.0.3 by S. Christian Collins (https://www.schristiancollins.com),
 whose licence allows its use in music production, including commercial use.
+Except Opening Night: composed for the game as an orchestral score, played by MuseScore 4 with the Muse Sounds
+orchestra (https://www.musehub.com) and mixed for the game.

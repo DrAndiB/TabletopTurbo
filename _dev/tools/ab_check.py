@@ -8,7 +8,7 @@ WORLD = sys.argv[1] if len(sys.argv) > 1 else 'breakfast'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
 ARGS = ['--autoplay-policy=no-user-gesture-required', '--ignore-gpu-blocklist'] + (['--use-angle=d3d11'] if os.name == 'nt' else [])
 SNAP = """() => { const S = __tt.sound, R = S.race, p = R && R.player; const b = document.querySelector('#btn-ab');
-  return { btn: b && b.textContent, shown: !!b && getComputedStyle(b).display !== 'none', old: S.old, player: p && p.constructor.name, running: p && p.running, final: p && p.final,
+  return { world: R && R.id, btn: b && b.textContent, shown: !!b && getComputedStyle(b).display !== 'none', old: S.old, player: p && p.constructor.name, running: p && p.running, final: p && p.final,
     since: p && +(S.ctx.currentTime - (p.t0 ?? 0)).toFixed(1), level: window.__an ? +window.__an().toFixed(1) : null, state: __tt.game.state, focus: document.activeElement.id }; }"""
 
 async def main():
@@ -27,7 +27,7 @@ async def main():
             await pg.tap('#btn-play'); await pg.wait_for_timeout(1500)
             await pg.evaluate("""() => { const S = __tt.sound, a = S.ctx.createAnalyser(); a.fftSize = 32768; S.musicIn.connect(a); const d = new Float32Array(32768);
                 window.__an = () => { a.getFloatTimeDomainData(d); let s = 0; for (const x of d) s += x * x; return 10 * Math.log10(s / d.length + 1e-12); };
-                const s = __tt.settings(); s.mode = 'race'; s.laps = 5; s.slots = [{ type: 'touch' }, { type: 'cpu' }, { type: 'cpu' }, { type: 'cpu' }]; }""")
+                const s = __tt.settings(); s.mode = 'race'; s.world = '%s'; s.laps = 5; s.slots = [{ type: 'touch' }, { type: 'cpu' }, { type: 'cpu' }, { type: 'cpu' }]; }""".replace('%s', WORLD))
             await pg.tap('#btn-start'); await pg.wait_for_function("__tt.game.state === 'race' && __tt.sound.race"); await pg.wait_for_timeout(2500)
             return pg
         pg = await race('')

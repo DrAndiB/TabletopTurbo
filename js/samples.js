@@ -356,11 +356,13 @@ export const WORLDS = {
     },
     ev: [['coo', 6, 14, 2, 0.189]],
   },
+  // an orchestral overture-waltz; its background stays synthesised (ambience.js)
+  stage: { music: song('stage', 55.384615) },
 };
 
 // Sound pilot: the tables whose new music or new effects can be compared with what they had before. With ?ab=1 a
 // button in the race flips between the two (main.js, Sound.setOld); without it the new sound simply plays.
-export const PILOT = { music: new Set(), fx: new Set(['breakfast']) };
+export const PILOT = { music: new Set(['stage']), fx: new Set(['breakfast']) };
 
 const BASE = new URL('../audio/', import.meta.url).href;
 

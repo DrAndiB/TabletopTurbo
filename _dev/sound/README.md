@@ -26,6 +26,15 @@ Run the scripts from this folder with `python -E -P`.
 - Level check: all pieces sit at about -34 LUFS in game, like Breakfast. `tools/render.py` renders the game's own
   audio offline and prints loudness; `tools/bands.py` compares tonal balance against a reference.
 
+### Orchestral pieces (MuseScore 4 + Muse Sounds)
+
+`scores/stage.py` (Opening Night) is written as a score instead of MIDI: `tools/rx.py` turns it into MusicXML and has
+MuseScore 4 play it with the free Muse Sounds, one stem per group; `tools/musemix.py` mixes the stems.
+`python -E scores/stage.py` checks the score, `--render [stem,stem]` plays it and checks every note against
+MuseScore's own MIDI, `--mix --encode ../..` mixes, prints the balance and writes both mp3s. The stems are rendered
+with empty bars in front, because sampled attacks begin up to 28 ms before the beat; the file starts 30 ms early.
+The files are a little louder than the others (-15 LUFS): that is the level that matches the synthesised piece in the game.
+
 ## Recordings
 
 - `raw/<group>/<id>.json` holds title, author, URL and licence of every recording used (all CC0). The audio is not in
