@@ -70,13 +70,13 @@ export class CarMaterial extends THREE.MeshPhysicalMaterial {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCol; varying vec4 vMat; uniform vec3 uBody; uniform vec3 uDark;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         float paintCode = floor(vCol.a * 255.0 + 0.5);
-        vec3 own = pow(vCol.rgb, vec3(2.2));
+        vec3 own = pow(max(vCol.rgb, 0.0), vec3(2.2)); // smoothed edges can reach slightly below 0
         diffuseColor.rgb = own * (paintCode == 1.0 ? uBody : paintCode == 2.0 ? uDark : vec3(1.0));`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMat.x;')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.y;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vMat.x, 0.0, 1.0);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp(vMat.y, 0.0, 1.0);')
       .replace('#include <emissivemap_fragment>', 'if (paintCode > 2.5) totalEmissiveRadiance += own * (paintCode < 3.5 ? 0.75 : 0.55);')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat = vMat.z;')
-      .replace('#include <aomap_fragment>', `float occ = vMat.w;
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat = clamp(vMat.z, 0.0, 1.0);')
+      .replace('#include <aomap_fragment>', `float occ = clamp(vMat.w, 0.0, 1.0);
         reflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occ;
         reflectedLight.directDiffuse *= mix(0.45, 1.0, occ); reflectedLight.directSpecular *= mix(0.3, 1.0, occ);
         clearcoatSpecularIndirect *= occ; clearcoatSpecularDirect *= mix(0.3, 1.0, occ);`);
