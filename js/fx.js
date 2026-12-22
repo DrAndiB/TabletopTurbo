@@ -17,8 +17,11 @@ export class SkidMarks {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { color: { value: new THREE.Color(0x15110e) } },
-      vertexShader: `attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+      uniforms: { color: { value: new THREE.Color(0x15110e) }, lift: { value: 0.4 } },
+      // Cloth, snow or paint often lies a little above the height the cars drive at: for the depth test the mark is moved
+      // towards the camera by `lift`, so that it isn't hidden underneath.
+      vertexShader: `attribute float alpha; varying float vA; uniform float lift; void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * mv;
+        vec4 near = projectionMatrix * vec4(mv.xyz * (1. - lift / length(mv.xyz)), 1.); gl_Position.z = near.z / near.w * gl_Position.w; }`,
       fragmentShader: `uniform vec3 color; varying float vA; void main(){ gl_FragColor = vec4(color, vA); }`,
       polygonOffset: true, polygonOffsetFactor: -1,
     });
