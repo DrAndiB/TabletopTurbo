@@ -22,7 +22,7 @@ HAND = """async (name) => { const S = __tt.sound, G = __tt.game, wait = (ms) => 
     a = n(); S.liquid(name, 'in', 40, 0, true); await roll(300); out.normal = [n() - a, on()];
     S.updateLiquid(0, null, 40, 0, 1, true); out['car gone'] = on();
     S.setEffects(false); a = n(); S.liquid(name, 'in', 40, 0, true); await roll(200); out['effects off'] = [n() - a, on()]; S.setEffects(true);
-    if (!S.engines.length) out.note = 'no engines after switching effects back on';
+    S.createEngines(G.cars.length, S.vtype); // (switching effects off ends the engines until the next race)
     await roll(200); S.setPaused(true); a = n(); out['paused'] = [on()]; await roll(200); S.liquid(name, 'in', 40); out['paused'].push(n() - a, on()); S.setPaused(false);
     a = n(); S.liquid('lava', 'in', 40, 0, true); S.liquid('toString', 'in', 40, 0, true); S.liquid(undefined, 'out', 40); S.updateLiquid(0, 'lava', 40, 0, 1, true); out['unknown name'] = [n() - a, on()];
     S.ab = true; S.setOld(true); a = n(); S.liquid(name, 'in', 40, 0, true); await roll(200); out['old sound'] = [n() - a, on()]; S.setOld(false); S.ab = false;
