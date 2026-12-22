@@ -49,6 +49,7 @@ def run(P):
         s = 0
         for stem, lv in M[k].items():
             x = load(P, stem)
+            m = x.mean(1, keepdims=True); x = m + (x - m) * M.get('width', {}).get(stem, 1)   # Muse Sounds are so wide that a mono speaker loses 3 dB
             if stem in M.get('ride', {}):
                 R = M['ride'][stem]; bar = n / P.BARS; at = [(b - 1) * bar for b, _ in R]
                 t = np.arange(len(x)); q = np.zeros(len(x)) + R[0][1]
@@ -70,6 +71,7 @@ def run(P):
     print('  tune against the rest, 0.5-4 kHz:', row(np.stack([bp(lead), bp(rest)], 1), lambda x: rms(x[:, 0]) - rms(x[:, 1])), 'dB')
     fr = sum(parts[s] for s in M['final'])
     print('  tune against everything, final:  ', row(np.stack([bp(lead), bp(rest) + bp(fr) * db(M.get('final_gain', 0))], 1), lambda x: rms(x[:, 0]) - rms(x[:, 1])), 'dB')
+    print('  lost on a mono speaker: main %.1f dB, with final %.1f dB' % tuple(rms(x.mean(1)) - rms(x) for x in (L, both)))
     # attack at 0, and the seam: the jump at the join against the jumps nearby
     a = np.abs(main[:SR // 2]).max(1); print(f'  first sound: {np.argmax(a > a.max() * .1) / SR * 1000:.0f} ms after the start of the file')
     for t, x in (('main', L), ('with final', both)):

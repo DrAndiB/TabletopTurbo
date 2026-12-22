@@ -26,6 +26,7 @@ KIND['sd'] = ('Snare Drum', 'drum.snare-drum', ('percussion', 3, 0), None); PERC
 # loudness of each stem before the bus; target = the main loop's in the file, final_gain = the brass layer's trim
 # ride: (from bar, dB) steps, where a solo instrument has to hold its own against a section
 MIX = {'main': {'tune': -18, 'under': -18.5, 'perc': -33}, 'final': {'brass': -22, 'drums': -29}, 'lead': 'tune', 'target': -15.1, 'final_gain': -2.8,
+       'width': {'tune': .3, 'under': .5, 'perc': .6, 'brass': .45, 'drums': .6},
        'ride': {'tune': [(1, 5), (9, 1), (17, 0), (33, 6.5), (41, 0)], 'under': [(1, 2.5), (9, 0), (33, 2.5), (41, 0)]}}
 PCS = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
 
