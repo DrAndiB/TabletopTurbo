@@ -5,7 +5,7 @@ name: Android app
 on:
   push:
     branches: [main, android]
-    paths: ['app/**', 'js/**', 'css/**', 'index.html', 'img/**', 'fonts/**', 'vendor/**', '.github/workflows/android.yml']
+    paths: ['app/**', 'js/**', 'css/**', 'index.html', 'img/**', 'fonts/**', 'vendor/**', 'models/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -38,6 +38,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Copy the game into the app
+        env:
+          # the vehicle test has a button that flips between the new and the old cars
+          TEST_QUERY: ${{ github.ref_name == 'vehicles-blender' && 'cars=switch' || '' }}
         run: |
           npm ci
           npm run sync
@@ -63,9 +66,11 @@ jobs:
       - name: Publish the preview download
         env:
           GH_TOKEN: ${{ github.token }}
+          # builds of other branches get their own page and leave the normal preview alone
+          TAG: ${{ (github.ref_name == 'main' || github.ref_name == 'android') && 'android-preview' || format('android-{0}', github.ref_name) }}
         run: |
-          gh release delete android-preview --cleanup-tag --yes || true
-          gh release create android-preview "${{ steps.apk.outputs.name }}" \
+          gh release delete "$TAG" --cleanup-tag --yes || true
+          gh release create "$TAG" "${{ steps.apk.outputs.name }}" \
             --prerelease --target "$GITHUB_SHA" \
             --title "Android preview ${{ steps.apk.outputs.version }} (build ${GITHUB_RUN_NUMBER})" \
             --notes "Preview build of the Tabletop Turbo Android app from \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA::7}. Open this page on the phone, tap the .apk file and allow the install. Not the Google Play version."

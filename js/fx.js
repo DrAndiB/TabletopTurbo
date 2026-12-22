@@ -17,8 +17,11 @@ export class SkidMarks {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { color: { value: new THREE.Color(0x15110e) } },
-      vertexShader: `attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+      uniforms: { color: { value: new THREE.Color(0x15110e) }, lift: { value: 0.4 } },
+      // Cloth, snow or paint often lies a little above the height the cars drive at: for the depth test the mark is moved
+      // towards the camera by `lift`, so that it isn't hidden underneath.
+      vertexShader: `attribute float alpha; varying float vA; uniform float lift; void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * mv;
+        vec4 near = projectionMatrix * vec4(mv.xyz * (1. - lift / length(mv.xyz)), 1.); gl_Position.z = near.z / near.w * gl_Position.w; }`,
       fragmentShader: `uniform vec3 color; varying float vA; void main(){ gl_FragColor = vec4(color, vA); }`,
       polygonOffset: true, polygonOffsetFactor: -1,
     });
@@ -49,6 +52,47 @@ export class SkidMarks {
     this.mesh.geometry.attributes.alpha.needsUpdate = true;
   }
   break(key) { this.last.delete(key); }
+}
+
+// Tracks of jam, honey or milk that wheels carry out of a puddle: thinner with every metre, dry after a while.
+const DRY = 22; // seconds
+export class WetTracks {
+  constructor(group, max = 1400) {
+    this.max = max; this.n = 0; this.time = 0; this.wheels = new Map(); // key -> { x, z, wet, color, along }
+    const g = new THREE.BufferGeometry(), idx = new Uint32Array(max * 6), attr = (size) => new THREE.BufferAttribute(new Float32Array(max * 4 * size), size).setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < max; i++) idx.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3], i * 6);
+    this.pos = attr(3); this.col = attr(3); this.info = attr(4); // info: strength, side -1..1, way along, time laid
+    g.setAttribute('position', this.pos); g.setAttribute('color', this.col); g.setAttribute('info', this.info); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.setDrawRange(0, 0);
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { now: { value: 0 } },
+      vertexShader: 'attribute vec3 color; attribute vec4 info; varying vec3 vC; varying vec4 vI; void main() { vC = color; vI = info; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec3 vC; varying vec4 vI; uniform float now; void main() {
+        float tread = 0.72 + 0.28 * smoothstep(-0.25, 0.25, sin(vI.z * 13.0 + abs(vI.y) * 2.2)), edge = 1.0 - smoothstep(0.72, 1.0, abs(vI.y));
+        gl_FragColor = vec4(vC, vI.x * edge * mix(1.0, tread, 1.0 - vI.x) * (1.0 - smoothstep(${(DRY * 0.5).toFixed(1)}, ${DRY.toFixed(1)}, now - vI.w))); }`,
+    });
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.mesh.visible = false; group.add(this.mesh);
+    this.tint = new THREE.Color(); this.lastAt = -1e9;
+  }
+  update(dt) { this.time += dt; this.mat.uniforms.now.value = this.time; this.mesh.visible = this.time - this.lastAt < DRY; }
+  // A wheel at (x, z), ground height y; color: of the liquid it stands in, or null outside
+  roll(key, x, y, z, color, { width = 0.55, reach = 20 } = {}) {
+    let w = this.wheels.get(key);
+    if (color != null) { if (!w) this.wheels.set(key, (w = {})); Object.assign(w, { x, y, z, wet: 1, color, along: 0, nx: null }); return; }
+    if (!w) return;
+    const dx = x - w.x, dz = z - w.z, l = Math.hypot(dx, dz);
+    if (l < 0.35) return;
+    if (l > 5) { this.wheels.delete(key); return; }
+    const a0 = w.wet, a1 = Math.max(0, a0 - l / reach), nx = -dz / l * width / 2, nz = dx / l * width / 2, mx = w.nx ?? nx, mz = w.nz ?? nz, i = this.n++ % this.max, P = this.pos.array, C = this.col.array, I = this.info.array, t = this.time;
+    P.set([w.x + mx, w.y, w.z + mz, w.x - mx, w.y, w.z - mz, x + nx, y, z + nz, x - nx, y, z - nz], i * 12);
+    const { r, g, b } = this.tint.set(w.color); for (let k = 0; k < 4; k++) C.set([r, g, b], (i * 4 + k) * 3);
+    const s0 = 0.96 * a0 ** 0.9, s1 = 0.96 * a1 ** 0.9, // nearly opaque at first: bright cloth shines through anything less
+      u0 = w.along, u1 = u0 + l;
+    I.set([s0, 1, u0, t, s0, -1, u0, t, s1, 1, u1, t, s1, -1, u1, t], i * 16);
+    for (const at of [this.pos, this.col, this.info]) { at.addUpdateRange(i * 4 * at.itemSize, 4 * at.itemSize); at.needsUpdate = true; }
+    this.mesh.geometry.setDrawRange(0, Math.min(this.n, this.max) * 6); this.lastAt = t;
+    if (a1 <= 0) this.wheels.delete(key); else Object.assign(w, { x, y, z, nx, nz, wet: a1, along: u1 });
+  }
+  lift(key) { this.wheels.delete(key); }
 }
 
 let dotTex = null;

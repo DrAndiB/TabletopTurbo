@@ -8,6 +8,7 @@ import { Game, ordinal } from './game.js';
 import { Hud } from './hud.js';
 import { WORLDS, CUPS, worldById, cupById, cupWorlds } from './worlds/index.js';
 import { PLAYER_COLORS } from './util.js';
+import { simpleCars, setSimpleCars } from './carmodels.js';
 import { formatTime, loadBest, loadTrophies, awardTrophy, MEDALS, loadStars } from './records.js';
 
 // career stars as text: three places, filled for the ones won
@@ -109,6 +110,20 @@ perf.setAuto(quality === 'auto');
 perf.cap = params.get('fps') ? params.get('fps') !== 'max' : settings.fps !== 'max';
 if (params.get('debug')) perf.toggleOverlay(true);
 window.__tt = { game, R, input, sound, perf, settings: () => settings };
+
+// ?cars=switch: a button in the race flips between the Blender cars and the ones built in code, and shows the frame rate
+if (params.get('cars') === 'switch') {
+  const b = document.createElement('button');
+  b.id = 'btn-cars'; b.className = 'icon-btn'; $('#corner').prepend(b);
+  let n = 0, t0 = performance.now(), fps = '';
+  const show = () => { b.textContent = `${simpleCars() ? 'OLD' : 'NEW'} cars${fps}`; };
+  b.onclick = () => { setSimpleCars(!simpleCars()); game.swapCars(); n = 0; t0 = performance.now(); fps = ''; show(); };
+  perf.onFrame = () => {
+    const t = performance.now(); n++;
+    if (t - t0 >= 1000) { fps = ` · ${Math.round(n * 1000 / (t - t0))} fps`; n = 0; t0 = t; show(); }
+  };
+  show();
+}
 
 let screen = 'title';
 let loadedWorld = null;
@@ -852,6 +867,7 @@ function frame(now) {
   pollPads();
   game.update(dt);
   perf.frameDone(dtMs, screen === 'none' && game.state === 'race');
+  perf.onFrame?.();
 }
 
 // ---------- boot ----------

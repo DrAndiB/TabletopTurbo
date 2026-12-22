@@ -95,6 +95,7 @@ js/ambience.js      synthesised backgrounds (same fallback) and cue sounds (trai
                     crocodiles, stone doors, sandstorm)
 audio/              engine loops, music and background recordings (sources in audio/CREDITS.md)
 js/hud.js, js/fx.js, js/records.js (best laps, ghosts, trophies), js/util.js
+js/carmodels.js     loads the vehicle models in models/ (made in Blender by _dev/vehicles)
 js/worlds/*.js      one file per world; js/worlds/index.js holds the cups and the menu order
 img/                menu thumbnails and social preview images
 vendor/             three.js r186 bundle

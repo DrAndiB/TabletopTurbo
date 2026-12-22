@@ -1,0 +1,144 @@
+// Spilt liquids with a body: a rounded rim, a slightly uneven surface, colour and opacity that follow the depth, and a
+// soaked edge on the table. All puddles of one liquid become a single mesh plus one for the soaked edges.
+import * as THREE from '../vendor/three.bundle.js';
+import { pointInPoly, segDist } from './util.js';
+
+// rim, deep: colour where it is thin and thick; clear: opacity at the rim (1 = opaque); wave, size: height and length of the surface swell, shade: how much its hollows darken
+const LOOKS = {
+  milk: { rim: 0xc9d6e6, deep: 0xe8e3d9, clear: 0.55, solid: 0.97, wave: 0.18, size: 5.5, depth: 2.0, rough: 0.06, soak: 0x4a4038, dark: 0.40, shade: 0.13 },
+  jam: { rim: 0x9c0a14, deep: 0x4c030c, clear: 1, solid: 1, wave: 0.15, size: 3.6, depth: 3.2, rough: 0.12, soak: 0x4a0508, dark: 0.55, shade: 0.3 },
+  honey: { rim: 0xe39418, deep: 0x984300, clear: 0.42, solid: 0.90, wave: 0.12, size: 5.5, depth: 4.2, rough: 0.05, soak: 0x5a3206, dark: 0.45, shade: 0.12 },
+};
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// closed outline with one extra point between neighbours (Catmull-Rom), so the rim has no corners
+function refine(poly) {
+  const n = poly.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const [a, b, c, d] = [poly[(i + n - 1) % n], poly[i], poly[(i + 1) % n], poly[(i + 2) % n]];
+    out.push(b, [0, 1].map((k) => (9 * (b[k] + c[k]) - a[k] - d[k]) / 16));
+  }
+  return out;
+}
+
+// pools: [{ poly, x, z, y, h }]: outline around the centre x, z; y: table height, h: depth of the liquid.
+// The first pool is the one on the road: wheels stir it (Stir). Returns { mesh, top(pool, x, z), stir }.
+export function pour(K, pools, kind) {
+  const L = LOOKS[kind], rim = new THREE.Color(L.rim), deep = new THREE.Color(L.deep), soak = new THREE.Color(L.soak), c = new THREE.Color();
+  const pos = [], col = [], idx = [], ePos = [], eCol = [], eIdx = [];
+  const swell = (x, z) => { const k = 6.283 / L.size; return (Math.sin(x * k + 1.7 * Math.sin(z * k * 0.6)) + Math.sin(z * k * 1.13 + 1.4 * Math.sin(x * k * 0.7 + 2)) + 0.6 * Math.sin((x + z) * k * 1.7 + 1)) / 2.6; };
+  const heightAt = (p, x, z, d, w) => { const u = Math.min(1, d / w), body = Math.sqrt(Math.max(0, 1 - (1 - u) ** 2)); return p.h * (body + smooth(w * 0.5, w * 3, d) * (L.wave / 0.33) * swell(x, z)); };
+  for (const p of pools) {
+    const ring = refine(p.poly), n = ring.length, len = ring.map(([x, z]) => Math.hypot(x - p.x, z - p.z) + 0.2), min = Math.min(...len);
+    const big = min > 3, w = Math.min(0.75, min * 0.55), inner = big ? (kind === 'jam' ? 22 : 11) : 2, rows = [];
+    for (let k = 0; k <= 5; k++) rows.push([w * (1 - Math.cos(k / 5 * Math.PI / 2)), 0]); // distance from the rim, share of the rest
+    for (let k = 1; k < inner; k++) rows.push([w, k / inner]);
+    const start = pos.length / 3;
+    const vertex = (x, z, d) => {
+      const t = smooth(0, big ? L.depth : min, d), a = L.clear + (L.solid - L.clear) * smooth(0, 1, Math.min(1, d / w));
+      pos.push(x, p.y + heightAt(p, x, z, d, w), z); c.copy(rim).lerp(deep, t).multiplyScalar(1 + L.shade * t * swell(x, z)); col.push(c.r, c.g, c.b, a);
+    };
+    for (const [d0, share] of rows) for (let i = 0; i < n; i++) {
+      const d = d0 + (len[i] - d0) * share, f = 1 - d / len[i], s = len[i] / (len[i] - 0.2);
+      vertex(p.x + (ring[i][0] - p.x) * s * f, p.z + (ring[i][1] - p.z) * s * f, d);
+    }
+    vertex(p.x, p.z, min);
+    const mid = start + rows.length * n;
+    for (let k = 0; k < rows.length; k++) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, a = start + k * n + i, b = start + k * n + j;
+      if (k === rows.length - 1) idx.push(a, mid, b); else idx.push(a, a + n, b, b, a + n, b + n);
+    }
+    // soaked edge: strongest under the rim, gone about a unit outside
+    const e0 = ePos.length / 3, wide = Math.min(1.15, 0.3 + min * 0.25);
+    for (const [out, alpha] of [[-0.35, L.dark], [0.12, L.dark], [0.45, L.dark * 0.45], [1, 0]]) for (let i = 0; i < n; i++) {
+      const o = out > 0 ? out * wide * (1 + 0.35 * Math.sin(i / n * 44 + p.x) * Math.sin(i / n * 19)) : out * Math.min(1, min * 0.5), s = (len[i] + o) / (len[i] - 0.2);
+      ePos.push(p.x + (ring[i][0] - p.x) * s, p.y + 0.015, p.z + (ring[i][1] - p.z) * s); eCol.push(soak.r, soak.g, soak.b, alpha);
+    }
+    for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = e0 + k * n + i, b = e0 + k * n + j; eIdx.push(a, b, a + n, b, b + n, a + n); }
+  }
+  const make = (P, C, I) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I); return g; };
+  const edge = new THREE.Mesh(make(ePos, eCol, eIdx), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+  edge.renderOrder = 1; K.group.add(edge);
+  const g = make(pos, col, idx); g.computeVertexNormals();
+  const mat = K.phys({ vertexColors: true, transparent: L.clear < 1, roughness: L.rough, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.3 }), stir = new Stir(pools[0], kind);
+  mat.addEventListener('dispose', () => stir.tex.dispose());
+  mat.customProgramCacheKey = () => `stirred-${kind === 'milk' ? 'thin' : 'thick'}`;
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uStir: { value: stir.tex }, uBox: { value: stir.box }, uThin: { value: new THREE.Vector4(rim.r, rim.g, rim.b, L.clear) } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPool;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPool = position.xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPool; uniform sampler2D uStir; uniform vec4 uBox; uniform vec4 uThin; uniform mat3 normalMatrix;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 st = texture2D(uStir, (vPool - uBox.xy) * uBox.zw).xyz - 128.0 / 255.0; vec2 slope = st.xy * ${(255 / 63).toFixed(4)};
+        float thin = clamp(-2.0 * st.z, 0.0, 1.0); // wheel grooves: less liquid, so lighter and clearer
+        diffuseColor = mix(diffuseColor, uThin, 0.6 * thin);
+        diffuseColor.rgb *= clamp(1.0 + ${kind === 'milk' ? '1.3' : '0.5'} * dot(slope, vec2(0.79, 0.61)), 0.6, 1.25);`)
+      .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
+        normal = normalize(normal - normalMatrix * vec3(slope.x, 0.0, slope.y)); clearcoatNormal = normal;`);
+  };
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.receiveShadow = true; mesh.renderOrder = L.clear < 1 ? 2 : 0; K.group.add(mesh);
+  (K.liquids ||= []).push(stir);
+  return { mesh, stir, top: (p, x, z) => p.y + heightAt(p, x, z, 9, 0.75) };
+}
+
+// What wheels do to a puddle, on a grid of heights: grooves that slowly close in jam and honey, ripples in milk.
+// Looks only. A puddle nobody has touched for a while costs nothing.
+const CELL = 0.2;
+const FLOW = { jam: { close: 2.6 }, honey: { close: 1.7 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
+export class Stir {
+  constructor(pool, kind) {
+    const xs = pool.poly.map((p) => p[0]), zs = pool.poly.map((p) => p[1]), x0 = Math.min(...xs) - 0.6, z0 = Math.min(...zs) - 0.6;
+    const W = Math.ceil((Math.max(...xs) + 0.6 - x0) / CELL), H = Math.ceil((Math.max(...zs) + 0.6 - z0) / CELL);
+    Object.assign(this, { kind, poly: pool.poly, flow: FLOW[kind], x0, z0, W, H, h: new Float32Array(W * H), v: new Float32Array(W * H), inside: new Uint8Array(W * H), px: new Uint8Array(W * H * 4).fill(128), busy: 0, late: 0 });
+    for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) this.inside[j * W + i] = pointInPoly(x0 + (i + 0.5) * CELL, z0 + (j + 0.5) * CELL, pool.poly) ? 1 : 0;
+    this.box = new THREE.Vector4(x0, z0, 1 / (W * CELL), 1 / (H * CELL));
+    this.tex = new THREE.DataTexture(this.px, W, H); this.tex.minFilter = this.tex.magFilter = THREE.LinearFilter; this.tex.needsUpdate = true;
+  }
+
+  // a wheel rolled from (ax, az) to (bx, bz) in dt seconds
+  wheel(ax, az, bx, bz, dt) {
+    const { W, H, x0, z0, h, v, inside, flow } = this, R = flow.wave ? 0.62 : 0.46, out = flow.wave ? R : R * 1.9, moved = Math.hypot(bx - ax, bz - az);
+    if (moved < 0.005 || moved > 4) return;
+    const i0 = Math.max(1, Math.floor((Math.min(ax, bx) - out - x0) / CELL)), i1 = Math.min(W - 2, Math.ceil((Math.max(ax, bx) + out - x0) / CELL));
+    const j0 = Math.max(1, Math.floor((Math.min(az, bz) - out - z0) / CELL)), j1 = Math.min(H - 2, Math.ceil((Math.max(az, bz) + out - z0) / CELL));
+    if (i0 > i1 || j0 > j1) return;
+    const push = Math.min(1, moved / Math.max(dt, 1e-3) / 18); // full strength from a moderate speed on
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = j * W + i; if (!inside[k]) continue;
+      const u = segDist(x0 + (i + 0.5) * CELL, z0 + (j + 0.5) * CELL, ax, az, bx, bz).d / R;
+      if (flow.wave) { if (u < 1) v[k] -= push * (1 - u * u) * 210 * dt; } else if (u < 1) h[k] = Math.min(h[k], -0.95 * (1 - u ** 4));
+      else if (u < 1.9 && h[k] > -0.05) h[k] = Math.max(h[k], 0.42 * Math.sin((u - 1) / 0.9 * Math.PI)); // pushed up on both sides
+    }
+    this.busy = flow.wave ? 4 : flow.close * 4.5;
+  }
+
+  update(dt) {
+    if (this.busy <= 0) return;
+    this.busy -= dt;
+    const { W, H, h, v, inside, px, flow } = this, end = this.busy <= 0;
+    if (end) { h.fill(0); v.fill(0); px.fill(128); this.tex.needsUpdate = true; return; }
+    if (flow.wave) {
+      this.late = Math.min(this.late + dt, 0.07);
+      for (const S = 1 / 60; this.late >= S; this.late -= S) {
+        const c = (flow.wave / CELL) ** 2 * S, keep = Math.exp(-flow.calm * S), sink = Math.exp(-0.8 * S);
+        for (let j = 1; j < H - 1; j++) for (let k = j * W + 1, e = k + W - 2; k < e; k++) if (inside[k]) {
+          const a = h[k]; // at the rim a wave runs back
+          v[k] = (v[k] + c * ((inside[k - 1] ? h[k - 1] : a) + (inside[k + 1] ? h[k + 1] : a) + (inside[k - W] ? h[k - W] : a) + (inside[k + W] ? h[k + W] : a) - 4 * a)) * keep;
+        }
+        for (let k = 0; k < h.length; k++) if (inside[k]) h[k] = Math.max(-1, Math.min(1, (h[k] + v[k] * S) * sink));
+      }
+    } else {
+      // thick liquid: sinks back, and flows in from the sides
+      const keep = Math.exp(-dt / flow.close), mix = Math.min(0.2, dt * 0.9);
+      for (let j = 1; j < H - 1; j++) for (let k = j * W + 1, e = k + W - 2; k < e; k++) if (inside[k] && (h[k] || h[k - 1] || h[k + 1] || h[k - W] || h[k + W])) h[k] = (h[k] + mix * (h[k - 1] + h[k + 1] + h[k - W] + h[k + W] - 4 * h[k]) * 0.5) * keep;
+    }
+    const at = (n, k) => (inside[n] ? h[n] : h[k]); // no false slope at the rim
+    const tall = (flow.wave ? 0.42 : 0.26) / (2 * CELL) * 63, fade = Math.min(1, this.busy);
+    for (let j = 1; j < H - 1; j++) for (let k = j * W + 1, e = k + W - 2; k < e; k++) if (inside[k]) {
+      const o = k * 4, a = 128 + (at(k + 1, k) - at(k - 1, k)) * tall * fade, b = 128 + (at(k + W, k) - at(k - W, k)) * tall * fade;
+      px[o] = a < 0 ? 0 : a > 255 ? 255 : a; px[o + 1] = b < 0 ? 0 : b > 255 ? 255 : b; px[o + 2] = 128 + (flow.wave ? 0 : 127 * fade * Math.max(-1, Math.min(1, h[k])));
+    }
+    this.tex.needsUpdate = true;
+  }
+}

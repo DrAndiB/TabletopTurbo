@@ -78,6 +78,7 @@ a { color: inherit; }
 #corner #btn-ab { display: none; width: auto; min-width: 64px; padding: 0 10px; font: 800 14px/1 var(--body); }
 body[data-screen="none"] #corner #btn-ab, body[data-screen="pause"] #corner #btn-ab { display: block; } /* ?ab=1 only */
 @media (orientation: landscape) and (max-height: 500px) { #corner #btn-ab { position: absolute; right: 0; top: calc(100% + 8px); height: 40px; } } /* clear of the driver chips */
+#corner #btn-cars { position: absolute; top: calc(100% + 8px); right: 0; width: auto; padding: 0 12px; font: 600 14px Rubik, sans-serif; white-space: nowrap; }
 body[data-screen="none"] #corner { opacity: .45; }
 body[data-screen="none"] #corner:hover { opacity: 1; }
 

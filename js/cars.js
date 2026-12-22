@@ -3,6 +3,9 @@
 import * as THREE from '../vendor/three.bundle.js';
 import { RoundedBoxGeometry, BufferGeometryUtils } from '../vendor/three.bundle.js';
 import { blobShadowTexture, makeCanvas, toTexture } from './textures.js';
+import { carModel, CarMaterial } from './carmodels.js';
+
+export { loadCarModel } from './carmodels.js';
 
 const shared = {};
 function mats() {
@@ -503,7 +506,58 @@ function buildBumper(add, tilt, body, dark, M, colorDef, num, wheels) {
   return { pole, poleLean, spark };
 }
 
-export function buildCar(type, colorDef, num) {
+// Ground shadow size per vehicle type [length, width] (default 6.2 x 3.9).
+const BLOB = { hover: [5.4, 3.4], bumper: [5.2, 3.6], boat: [5.6, 3.0], monster: [6.6, 4.8], suv: [6.4, 4.0], drifter: [6.4, 4.2], buggy: [6.0, 4.2] };
+
+function blobShadow(type, M) {
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), M.shadow.clone());
+  const [l, w] = BLOB[type] || [6.2, 3.9];
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.scale.set(l, w, 1);
+  shadow.renderOrder = 1;
+  return shadow;
+}
+
+// The car from its Blender model: the body is one mesh, wheels and other moving parts hang on their own pivots.
+function buildFromModel({ head, geo }, type, colorDef, num) {
+  const M = mats();
+  const root = new THREE.Group(), tilt = new THREE.Group(), wheels = [], nodes = {};
+  root.add(tilt);
+  const body = new CarMaterial(colorDef.body, colorDef.dark);
+  const mesh = (name, mat = body) => { const m = new THREE.Mesh(geo[name], mat); m.castShadow = mat === body; m.receiveShadow = true; return m; };
+  tilt.add(mesh('body'));
+  if (geo.decal) tilt.add(mesh('decal', numberDecal(num, colorDef)));
+  for (const w of head.wheels) {
+    const pivot = new THREE.Group(), spinner = mesh(w.m);
+    pivot.position.set(...w.p);
+    if (w.p[2] < 0) spinner.scale.z = -1; // the outer face points outwards on both sides
+    pivot.add(spinner); tilt.add(pivot);
+    wheels.push({ pivot, spinner, front: w.f, r: w.r });
+  }
+  for (const n of head.nodes) {
+    const pivot = new THREE.Group(), part = mesh(n.m);
+    pivot.position.set(...n.p);
+    if (n.rot) pivot.rotation.set(...n.rot);
+    if (n.flip) part.scale.z = -1;
+    pivot.add(part); tilt.add(pivot);
+    if (n.steer) { const turn = n.rot ? part : pivot; wheels.push({ pivot: turn, spinner: new THREE.Object3D(), front: true, r: 1, noSpin: true, gain: n.steer }); }
+    (nodes[n.k || n.m] ||= []).push(pivot);
+  }
+  const extra = {};
+  if (nodes.pole) {
+    const spark = new THREE.Sprite(M.spark), pole = nodes.pole[0];
+    spark.position.set(...head.spark); spark.visible = false; spark.renderOrder = 5;
+    pole.add(spark); pole.rotation.z = head.poleLean;
+    Object.assign(extra, { pole, poleLean: head.poleLean, spark });
+  }
+  const fans = nodes.fan || null;
+  return { root, tilt, wheels, shadow: blobShadow(type, M), body, boat: type === 'boat', hover: type === 'hover', monster: type === 'monster', buggy: type === 'buggy', fans, fan: fans ? fans[0] : null, ...extra };
+}
+
+// simple: the version built in code below, which is also the fallback when the model file could not be loaded.
+export function buildCar(type, colorDef, num, simple = false) {
+  const model = !simple && carModel(type);
+  if (model) return buildFromModel(model, type, colorDef, num);
   const M = mats();
   const body = bodyMat(colorDef.body);
   const dark = bodyMat(colorDef.dark);
@@ -1005,18 +1059,7 @@ export function buildCar(type, colorDef, num) {
 
   // static body parts: merge per material (decals stay separate because of polygon offset)
   mergeByMaterial(tilt, (m) => m.material.polygonOffset);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), M.shadow.clone());
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.set(6.2, 3.9, 1);
-  shadow.renderOrder = 1;
-
-  if (type === 'hover') shadow.scale.set(5.4, 3.4, 1);
-  if (type === 'bumper') shadow.scale.set(5.2, 3.6, 1);
-  if (type === 'boat') shadow.scale.set(5.6, 3.0, 1);
-  if (type === 'monster') shadow.scale.set(6.6, 4.8, 1);
-  if (type === 'suv') shadow.scale.set(6.4, 4.0, 1);
-  if (type === 'drifter') shadow.scale.set(6.4, 4.2, 1);
-  if (type === 'buggy') shadow.scale.set(6.0, 4.2, 1);
+  const shadow = blobShadow(type, M);
   return { root, tilt, wheels, shadow, body, boat: type === 'boat', hover: type === 'hover', monster: type === 'monster', buggy: type === 'buggy', fans, fan: fans ? fans[0] : null, ...extra };
 }
 
@@ -1030,7 +1073,7 @@ export function disposeCar(model) {
   for (const m of keepMat) for (const k of ['map', 'alphaMap']) if (m && m[k]) keepTex.add(m[k]);
   const seen = new Set();
   const drop = (o) => {
-    if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
+    if (o.geometry && !o.geometry.userData.keep && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
     const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
     for (const m of ms) {
       if (keepMat.has(m) || seen.has(m)) continue;
