@@ -73,4 +73,9 @@ export const ASSETS = [
     ['sandpit', 'Sandpit', 46, [-150, 19], 2], ['pots', 'Flower pots', 40, [-96, 56], 6], ['rocks', 'Rockery', 38, [90, 36], 2], ['birdbath', 'Bird bath', 30, [-114, -46], 7], ['hose', 'Garden hose', 34, [106, -6], 1], ['sprinkler', 'Sprinkler', 32, [-37, -16], 1],
     ['ladybird', 'Ladybird', 20, [58, 50], 1], ['snail', 'Snail', 16, [115, 20], 2], ['mushrooms', 'Mushrooms', 14, [-60, 60], 1], ['path', 'Path and stones', 34, { s: 60, off: 0 }], ['hedge', 'Hedge and lawn', 50, [-158, -50], 6]].map((a) => whole('garden', 'Garden', ...a)),
   whole('garden', 'Garden', 'garden', 'Whole table', 330),
+  ...[['house', 'Gingerbread house', 34, [-44, -62], 5, 1.57], ['wafers', 'Wafer roofs', 40, [-24, -31], 4, 1.2, 0.6], ['church', 'Church', 62, [1, -62], 13, 1.57, 0.3], ['crossing', 'Toy train and level crossing', 36, [-62, -47], 2, 1.2, 0.6],
+    ['road', 'Icing road and gumdrops', 34, { s: 60, off: 0 }], ['cocoa', 'Hot chocolate', 38, { s: 205, off: 1 }, 1, 1.2, 0.7], ['pond', 'Frozen pond', 50, [0, 50], 1, 1.2, 0.7], ['ice', 'Frozen puddle', 34, { s: 80, off: -2 }], ['jump', 'Ramp and gift box', 56, [-150, 10], 2, 0.4, 0.6],
+    ['wreath', 'Advent wreath', 46, [78, 56], 6, 1.9, 0.5], ['tree', 'Christmas tree', 74, [-92, 12], 15, 1.2, 0.35], ['cake', 'Christmas cake', 38, [79, 10], 4, 1.3, 0.55], ['nutcracker', 'Nutcracker', 52, [-98, 50], 13, 0.6, 0.25], ['stollen', 'Stollen', 40, [-120, 30], 3, 0.3, 0.6],
+    ['sleigh', 'Sleigh', 24, [-108, -64], 3, 1.2, 0.45], ['snowmen', 'Snowmen', 22, [-95, -32], 2, 0.6, 0.35]].map((a) => whole('gingerbread', 'Gingerbread Village', ...a)),
+  whole('gingerbread', 'Gingerbread Village', 'gingerbread', 'Whole table', 360),
 ];

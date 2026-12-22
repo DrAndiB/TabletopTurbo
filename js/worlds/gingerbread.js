@@ -4,6 +4,8 @@
 // advent wreath with flickering candles and a jump onto a big gift box. Raced on toy snowmobiles.
 import * as THREE from '../../vendor/three.bundle.js';
 import { Track } from '../track.js';
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
 
 const TRACK = [
   [74, 86], [46, 79], [34, 58], [32, 28], [22, 4], [0, -6], [-22, 4], [-32, 28], [-36, 52], [-48, 70], [-80, 78],
@@ -40,6 +42,68 @@ function crossingTimes(lc, t) {
   return [tA, tA + lc.occ];
 }
 
+// kerbs like half-sunk candy canes: three facets across, on both edges of the road
+function caneKerb(T, track) {
+  const across = [[-0.55, 0.1], [-0.3, 0.27], [0.3, 0.27], [0.55, 0.1]], pos = [], nrm = [], uv = [], idx = [], n = Math.round(track.length / 1.5);
+  for (const side of [-1, 1]) {
+    const b = pos.length / 3;
+    for (let i = 0; i <= n; i++) {
+      const s = (i / n) * track.length;
+      across.forEach(([o, y], k) => {
+        const p = track.place(s, side * 6.5 + o), a = track.at(s).angle, l = [-0.75, -0.3, 0.3, 0.75][k];
+        pos.push(p.x, y, p.z); nrm.push(-Math.sin(a) * l, Math.sqrt(1 - l * l), Math.cos(a) * l); uv.push(k / 3, (i / n) * Math.round(track.length / 4.4));
+      });
+    }
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const a = b + i * 4 + k, c = a + 4; idx.push(a, a + 1, c, a + 1, c + 1, c); }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  return g;
+}
+
+// royal icing drawn out along the road with a palette knife: long shallow strokes with a ridge where the knife left off
+function icingRoad(K, TX, V2) {
+  const W = 256, H = 512, hh = new Float32Array(W * H), fine = TX.noiseField(256, { seed: 61, period: 16, oct: 3 }), slow = TX.noiseField(256, { seed: 62, period: 4, oct: 2 });
+  const map = TX.toTexture(TX.paint(W, H, (x, y, u, v, o) => {
+    const wave = slow[(y >> 1) * 256 + x] - 0.5, lane = u * 7 + wave * 1.6 + 0.35 * Math.sin(v * 12.566 + u * 3), f = lane - Math.floor(lane);
+    const long = fine[((y >> 4) & 255) * 256 + x] * (1 - (y & 15) / 16) + fine[(((y >> 4) + 1) & (H / 16 - 1)) * 256 + x] * ((y & 15) / 16); // drawn out lengthwise
+    const h = 0.55 * Math.pow(f, 3) * (1 - Math.pow(f, 24)) + 0.30 * long + 0.25 * (wave + 0.5); hh[y * W + x] = h;
+    const t = 0.90 + 0.09 * h + 0.03 * wave; o[0] = 238 * t; o[1] = 243 * t; o[2] = 252 * t;
+  }));
+  const normalMap = TX.toTexture(TX.normalFromHeight(hh, W, H, 2.2), { srgb: false });
+  return K.phys({ map, normalMap, normalScale: V2(0.42), roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.16 });
+}
+
+function cracks(g, own, n, spread) {
+  for (let k = 0; k < n; k++) {
+    let x = 256 + (own() - 0.5) * spread, y = 256 + (own() - 0.5) * spread, a = own() * TAU; g.beginPath(); g.moveTo(x, y);
+    for (let j = 0; j < 9; j++) { a += (own() - 0.5) * 1.1; x += Math.cos(a) * 24; y += Math.sin(a) * 24; g.lineTo(x, y); }
+    g.strokeStyle = 'rgba(190,222,250,0.20)'; g.lineWidth = 7; g.stroke(); g.strokeStyle = 'rgba(225,240,255,0.6)'; g.lineWidth = 1.3; g.stroke();
+  }
+}
+
+// the frozen puddle on the road: clear blue ice with cracks and cloudy patches
+function roadIce(K, TX) {
+  const S = 512, n = TX.noiseField(256, { seed: 23, period: 8, oct: 4 }), c = TX.paint(S, S, (x, y, u, v, o) => {
+    const f = n[(y >> 1) * 256 + (x >> 1)], cloud = Math.min(1, Math.max(0, (f - 0.52) * 4)); o[0] = 84 + 84 * cloud; o[1] = 142 + 54 * cloud; o[2] = 200 + 28 * cloud;
+  });
+  const g = c.getContext('2d'); g.lineCap = 'round'; cracks(g, K.rng(29), 14, 400);
+  return K.phys({ map: TX.toTexture(c), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8, transparent: true, opacity: 0.86 });
+}
+
+// the frozen pond: deep blue towards the middle, white cracks, skate marks and frost at the rim
+function pondIce(K, TX, V2) {
+  const own = K.rng(17), S = 512, n = TX.noiseField(256, { seed: 19, period: 8, oct: 4 });
+  const c = TX.paint(S, S, (x, y, u, v, o) => {
+    const d = Math.hypot(u - 0.5, v - 0.5) * 2, f = n[(y >> 1) * 256 + (x >> 1)], frost = Math.min(1, Math.max(0, (d - 0.72 + (f - 0.5) * 0.5) * 3.2)), k = 0.75 + 0.5 * f;
+    o[0] = (52 * k) * (1 - frost) + 214 * frost; o[1] = (104 * k) * (1 - frost) + 228 * frost; o[2] = (158 * k) * (1 - frost) + 244 * frost;
+  });
+  const g = c.getContext('2d'); g.lineCap = 'round';
+  cracks(g, own, 9, 380);
+  for (let k = 0; k < 46; k++) { const a = own() * TAU; g.strokeStyle = `rgba(240,248,255,${(0.18 + own() * 0.3).toFixed(2)})`; g.lineWidth = 0.8 + own() * 0.9; g.beginPath(); g.ellipse(256 + (own() - 0.5) * 40, 256 + (own() - 0.5) * 40, 70 + own() * 130, 66 + own() * 118, 0, a, a + 0.6 + own() * 2.2); g.stroke(); }
+  return K.phys({ map: TX.toTexture(c, { wrap: false }), roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.8 });
+}
+
 export default {
   id: 'gingerbread',
   name: 'Gingerbread Village',
@@ -54,6 +118,7 @@ export default {
   offroad: { kind: 'slow', margin: 1.5 },
   skidColor: 0x8ea2c0,
   clackOnBump: false,
+  wetColors: { cocoa: 0x4a2414 }, // tracks that wheels carry out of the hot chocolate
   dust: {
     normal: { color: 0xffffff, size: 0.7, life: 0.45, up: 1.6, grav: 4, alpha: 0.35, grow: 2.2, rate: 0.35 },
     slow: { color: 0xffffff, size: 1.15, life: 0.7, up: 5.5, grav: 14, alpha: 0.8, grow: 1.8, rate: 2.4 },
@@ -70,6 +135,8 @@ export default {
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     const BU = K.BufferGeometryUtils;
+    // models from Blender; without them (or with ?props=old) the simple shapes below are built
+    const BL = K.simpleProps ? null : await loadProps('gingerbread', K.group);
     const V2 = (a, b = a) => new T.Vector2(a, b);
     A = { t0: 0, synced: false, bell: [0, 0], flick: [] };
     const keep = [];
@@ -185,6 +252,12 @@ export default {
       const M = new T.Matrix4().compose(new T.Vector3(cx, cy, cz), new T.Quaternion().setFromEuler(new T.Euler(0, ry, 0)), new T.Vector3(s, s, s));
       return (geo, col, o, mat, cast = true, k = 1) => { const g = colorize(xf(geo, o), col, k); g.applyMatrix4(M); bake(g, mat, cx, cz, cast); return g; };
     };
+    // with models the simple shapes are not placed, but their code still runs: the random numbers, and with them the rest of the table, stay the same
+    const nothing = () => ({ attributes: { color: { array: [] } }, setAttribute() {} });
+    const simple = (...a) => (BL ? nothing : frame(...a));
+    const placed = {}; // copies of the models: name -> [{ x, y, z, ry, s, ... }]
+    const put = (name, o) => { if (BL) (placed[name] ||= []).push(o); };
+    const one = (name, x, y, z, ry = 0, mat = BL?.mat) => { if (BL) keep.push(BL.place(name, x, y, z, { ry, mat })); };
     const contacts = [];
     const AO = (x, z, rx, rz = rx, op = 0.4, ang = 0, y = null) => contacts.push({ x, y: (y ?? snowY(x, z)) + 0.07, z, ry: -ang, sx: rx * 2, sy: op, sz: rz * 2 });
     const glows = [];
@@ -222,6 +295,14 @@ export default {
     const mSugared = K.phys({ vertexColors: true, roughness: 0.6, normalMap: sugarN, normalScale: V2(0.9), sheen: 0.25, sheenColor: new T.Color(0xffffff), clearcoat: 0.2, clearcoatRoughness: 0.5 });
     const mGlow = new T.MeshBasicMaterial({ vertexColors: true });
     const mMetal = K.std({ vertexColors: true, metalness: 1, roughness: 0.22 });
+    // sugar snow. The old one dissolves at its edges into single pixels (alphaHash); this one thins out into grains
+    const snowLook = (soft) => {
+      const m = K.std({ vertexColors: true, roughness: 0.82, normalMap: sugarN, normalScale: V2(0.7), alphaHash: !BL, transparent: !!(BL && soft), envMapIntensity: 0.8 });
+      if (BL && soft) m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 gu = vNormalMapUv; float grain = 0.5 * texture2D(normalMap, gu * 0.045).r + 0.3 * texture2D(normalMap, gu * 0.13 + 0.3).g + 0.2 * texture2D(normalMap, gu * 0.55).r - 0.5;
+        diffuseColor.a = smoothstep(0.20, 0.36, diffuseColor.a + grain * 0.55 * (1.0 - diffuseColor.a));`); };
+      return m;
+    };
     const mChoc = mCandy, mMatte = mSugared, mPine = mSugared; // few materials = few draw calls
 
     // ---------------------------------------------------------------- table, cloth, drape, floor
@@ -364,15 +445,17 @@ export default {
         const c = coverage(x, z), h = snowH(x, z);
         snowHeights[k] = h;
         pos[k * 3] = x; pos[k * 3 + 1] = h + 0.03; pos[k * 3 + 2] = z;
+        if (BL && Math.hypot(x, z - 50) < 13) pos[k * 3 + 1] = -0.3; // none on the pond
         const sh = 0.9 + 0.1 * clamp(h / 0.8, 0, 1);
-        col[k * 4] = 0.8 * sh; col[k * 4 + 1] = 0.86 * sh; col[k * 4 + 2] = 0.97 * sh; col[k * 4 + 3] = roadEdge(x, z) > -2.5 ? Math.max(ss(0.08, 0.5, c), roadEdge(x, z) < 4 ? 1 : 0) : 0;
+        col[k * 4] = 0.8 * sh; col[k * 4 + 1] = 0.86 * sh; col[k * 4 + 2] = 0.97 * sh; const e = roadEdge(x, z);
+        col[k * 4 + 3] = e <= -2.5 ? 0 : BL ? Math.max(c, 1 - ss(2.5, 6.5, e)) : Math.max(ss(0.08, 0.5, c), e < 4 ? 1 : 0); // new: the plain coverage, the shader draws the edge
       }
       const uv = new Float32Array(SNX * SNZ * 2); for (let k = 0; k < SNX * SNZ; k++) { uv[k * 2] = pos[k * 3] / 6; uv[k * 2 + 1] = pos[k * 3 + 2] / 6; }
       // normals over the whole field, then chunks (so frustum culling skips what is off screen)
       const full = new T.BufferGeometry(); full.setAttribute('position', new T.BufferAttribute(pos, 3));
       { const idx = []; for (let j = 0; j < SNZ - 1; j++) for (let i = 0; i < SNX - 1; i++) { const a = j * SNX + i; idx.push(a, a + SNX, a + 1, a + 1, a + SNX, a + SNX + 1); } full.setIndex(idx); full.computeVertexNormals(); }
       const nrm = full.attributes.normal.array;
-      const snowMat = K.std({ vertexColors: true, roughness: 0.82, normalMap: sugarN, normalScale: V2(0.7), alphaHash: true, envMapIntensity: 0.8 });
+      const snowMat = snowLook(), softMat = snowLook(true);
       const CI = 3, CJ = 2;
       for (let cj = 0; cj < CJ; cj++) for (let ci = 0; ci < CI; ci++) {
         const i0 = Math.floor(ci * (SNX - 1) / CI), i1 = Math.floor((ci + 1) * (SNX - 1) / CI), j0 = Math.floor(cj * (SNZ - 1) / CJ), j1 = Math.floor((cj + 1) * (SNZ - 1) / CJ);
@@ -382,19 +465,21 @@ export default {
           const k = (j + j0) * SNX + (i + i0), q = j * nx + i;
           P3.set(pos.subarray(k * 3, k * 3 + 3), q * 3); N3.set(nrm.subarray(k * 3, k * 3 + 3), q * 3); C4.set(col.subarray(k * 4, k * 4 + 4), q * 4); U2.set(uv.subarray(k * 2, k * 2 + 2), q * 2);
         }
-        const idx = [];
+        const full = [], soft = []; // closed snow, and the thin edges of it that need blending
         for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
-          const a = j * nx + i, b = a + 1, d = a + nx, e = d + 1;
-          if (C4[a * 4 + 3] + C4[b * 4 + 3] + C4[d * 4 + 3] + C4[e * 4 + 3] < 0.01) continue;
-          idx.push(a, d, b, b, d, e);
+          const a = j * nx + i, b = a + 1, d = a + nx, e = d + 1, al = [a, b, d, e].map((k) => C4[k * 4 + 3]);
+          if (al[0] + al[1] + al[2] + al[3] < 0.01) continue;
+          (BL && Math.min(...al) < 0.75 ? soft : full).push(a, d, b, b, d, e);
         }
-        if (!idx.length) continue;
-        const g = new T.BufferGeometry();
-        g.setAttribute('position', new T.BufferAttribute(P3, 3)); g.setAttribute('normal', new T.BufferAttribute(N3, 3));
-        g.setAttribute('color', new T.BufferAttribute(C4, 4)); g.setAttribute('uv', new T.BufferAttribute(U2, 2));
-        g.setIndex(idx); g.computeBoundingSphere();
-        const sm = new T.Mesh(g, snowMat); sm.receiveShadow = true; sm.castShadow = false;
-        K.group.add(sm); keep.push(sm);
+        for (const [idx, mat] of [[full, snowMat], [soft, softMat]]) {
+          if (!idx.length) continue;
+          const g = new T.BufferGeometry();
+          g.setAttribute('position', new T.BufferAttribute(P3, 3)); g.setAttribute('normal', new T.BufferAttribute(N3, 3));
+          g.setAttribute('color', new T.BufferAttribute(C4, 4)); g.setAttribute('uv', new T.BufferAttribute(U2, 2));
+          g.setIndex(idx); g.computeBoundingSphere();
+          const sm = new T.Mesh(g, mat); sm.receiveShadow = true; sm.castShadow = false; if (mat === softMat) sm.renderOrder = -1;
+          K.group.add(sm); keep.push(sm);
+        }
       }
       // sugar sparkle: tiny glints scattered over the snow (two sets twinkle out of phase)
       const sc = TX.makeCanvas(32), sg = sc.getContext('2d');
@@ -408,7 +493,7 @@ export default {
         while (pts.length < 4200 * 3 && tries++ < 60000) {
           const x = r.range(BOUNDS.minX + 2, BOUNDS.maxX - 2), z = r.range(BOUNDS.minZ + 2, BOUNDS.maxZ - 2);
           if (coverage(x, z) < 0.55 || roadEdge(x, z) < 0.5) continue;
-          pts.push(x, snowY(x, z) + 0.12, z);
+          pts.push(x, BL && Math.hypot(x, z - 50) < 14 ? -1 : snowY(x, z) + 0.12, z);
         }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
         const m = new T.PointsMaterial({ size: 0.42, map: spTex, color: 0xeaf2ff, transparent: true, opacity: 0.8, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: true });
@@ -429,8 +514,9 @@ export default {
         hh[y * W + x] = a * 0.6 + ripple * 0.4;
       });
       const map = TX.toTexture(c), nm = TX.toTexture(TX.normalFromHeight(hh, W, H, 1.2), { srgb: false });
+      if (BL) K.ribbon({ mat: icingRoad(K, TX, V2), y: 0.1, vScale: 30, step: 1 });
       const roadMat = K.phys({ map, normalMap: nm, normalScale: V2(0.5), roughness: 0.32, clearcoat: 0.55, clearcoatRoughness: 0.22, sheen: 0.4, sheenColor: new T.Color(0xeef4ff) });
-      K.ribbon({ mat: roadMat, y: 0.1, vScale: 28, step: 1 });
+      if (!BL) K.ribbon({ mat: roadMat, y: 0.1, vScale: 28, step: 1 });
       // candy-cane kerbs (diagonal stripes) on both edges
       const kc = TX.labelTexture(64, 256, (g) => {
         g.fillStyle = '#fbf7f2'; g.fillRect(0, 0, 64, 256);
@@ -439,7 +525,7 @@ export default {
       }, { wrap: true });
       kc.wrapS = kc.wrapT = T.RepeatWrapping;
       const kerbMat = K.phys({ map: kc, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06 });
-      { const kg = BU.mergeGeometries([-1, 1].map((sd) => track.ribbonGeometry({ width: 1.05, offset: sd * 6.5, y: 0.14, vScale: 4.4, step: 1 })), false); const km = new T.Mesh(kg, kerbMat); km.receiveShadow = true; K.group.add(km); keep.push(km); }
+      { const kg = BL ? caneKerb(T, track) : BU.mergeGeometries([-1, 1].map((sd) => track.ribbonGeometry({ width: 1.05, offset: sd * 6.5, y: 0.14, vScale: 4.4, step: 1 })), false); const km = new T.Mesh(kg, kerbMat); km.receiveShadow = true; K.group.add(km); keep.push(km); }
       // gumdrops (sugar-coated) just outside the kerbs, silver dragees between them
       const gumG0 = K.lathe([[0.001, 1.05], [0.5, 0.96], [0.76, 0.62], [0.82, 0.12], [0.7, 0]], 7);
       const gumCols = [0xd8101e, 0x109a2a, 0xf2b60a, 0xf25a0a, 0x8a20c0, 0x1a6ad8];
@@ -455,8 +541,9 @@ export default {
           }
         }
       }
-      chunked(gumG0, K.phys({ color: 0xffffff, roughness: 0.5, normalMap: sugarN, normalScale: V2(1.2), sheen: 0.25, sheenColor: new T.Color(0xffffff), clearcoat: 0.5, clearcoatRoughness: 0.35 }), gums, { colors: true });
-      chunked(new T.IcosahedronGeometry(1, 1), K.phys({ color: 0xf4f0ff, roughness: 0.2, clearcoat: 1, sheen: 1, sheenColor: new T.Color(0xd8e8ff), envMapIntensity: 1.6 }), drag, { cast: false });
+      if (BL) { BL.many('gumdrop', gums, { cell: 60 }); BL.many('dragee', drag, { cell: 60, cast: false }); }
+      else chunked(gumG0, K.phys({ color: 0xffffff, roughness: 0.5, normalMap: sugarN, normalScale: V2(1.2), sheen: 0.25, sheenColor: new T.Color(0xffffff), clearcoat: 0.5, clearcoatRoughness: 0.35 }), gums, { colors: true });
+      if (!BL) chunked(new T.IcosahedronGeometry(1, 1), K.phys({ color: 0xf4f0ff, roughness: 0.2, clearcoat: 1, sheen: 1, sheenColor: new T.Color(0xd8e8ff), envMapIntensity: 1.6 }), drag, { cast: false });
     }
 
     // ---------------------------------------------------------------- start / finish: a dark-and-white chocolate chequer + a candy banner
@@ -482,7 +569,7 @@ export default {
       });
       const bannerMat = K.std({ map: bc, roughness: 0.75, side: T.DoubleSide });
       const pole = (x, z) => {
-        const f = frame(x, 0, z, 0);
+        const f = simple(x, 0, z, 0); one('pole', x, 0, z);
         // striped pole: alternating red / white segments
         for (let i = 0; i < 12; i++) f(new T.CylinderGeometry(0.55, 0.55, 1.0, 12), i % 2 ? 0xd2172a : 0xfbf7f2, { y: 0.5 + i }, mCandy);
         f(new T.SphereGeometry(0.9, 14, 10), 0xf2c21a, { y: 12.6 }, mMetal);
@@ -547,7 +634,7 @@ export default {
         const ra = rail.at(c.railS).angle;
         for (const o of [-2.3, 0, 2.3]) {
           const [px, pz] = local(c.x, c.z, ra + PI / 2, o, 0);
-          K.mesh(new K.RoundedBoxGeometry(16.4, 0.24, o === 0 ? 1.9 : 2.0, 2, 0.1), panelMat, px, 0.06, pz, { ry: -ra + PI / 2, cast: false });
+          K.mesh(new K.RoundedBoxGeometry(16.4, 0.24, o === 0 ? 1.9 : 2.0, 2, 0.1), panelMat, px, 0.06, pz, { ry: BL ? -ra : -ra + PI / 2, cast: false });
         }
         const lm = K.std({ color: 0x3a0806, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.3 }), lm2 = lm.clone();
         const halo = new T.MeshBasicMaterial({ color: 0xff3a1a, alphaMap: haloTex, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }), halo2 = halo.clone();
@@ -596,7 +683,7 @@ export default {
       const wheels = (Pp, xs, rad, col = 0xc41a24) => { for (const wx of xs) for (const sz of [-1.32, 1.32]) { cyl(Pp, col, rad, rad, 0.3, wx, rad, sz, { rx: PI / 2 }, 16); cyl(Pp, 0xe8c55a, rad * 0.32, rad * 0.32, 0.36, wx, rad, sz, { rx: PI / 2 }, 8); } };
       const RED = 0xc41a24, GRN = 0x1f6a3a, GOLD = 0xe8b84a, BLK = 0x1a1414, CRM = 0xf3ead8;
       const veh = [];
-      veh.push((() => { // loco
+      if (!BL) veh.push((() => { // loco
         const Pp = [], len = TRAIN.lens[0];
         box(Pp, BLK, len - 0.4, 0.5, 2.9, 0, 1.15, 0);
         wheels(Pp, [3.0, 0.6, -1.8], 0.95);
@@ -615,7 +702,7 @@ export default {
         sph(Pp, 0xfff2b0, 0.38, 6.3, 3.9, 0); // headlamp
         return merge(Pp);
       })());
-      veh.push((() => { // tender with coal and a sack of gifts
+      if (!BL) veh.push((() => { // tender with coal and a sack of gifts
         const Pp = [], len = TRAIN.lens[1];
         box(Pp, BLK, len - 0.4, 0.5, 2.9, 0, 1.1, 0);
         wheels(Pp, [1.7, -1.7], 0.75);
@@ -624,7 +711,7 @@ export default {
         Pp.push(colorize(xf(new T.DodecahedronGeometry(1, 1), { y: 3.6, sx: 2.6, sy: 0.6, sz: 1.35 }), 0x221a18));
         return merge(Pp);
       })());
-      veh.push((() => { // open wagon heaped with presents
+      if (!BL) veh.push((() => { // open wagon heaped with presents
         const Pp = [], len = TRAIN.lens[2];
         box(Pp, BLK, len - 0.4, 0.45, 2.9, 0, 1.1, 0);
         wheels(Pp, [2.4, -2.4], 0.75);
@@ -637,7 +724,7 @@ export default {
         });
         return merge(Pp);
       })());
-      veh.push((() => { // flat wagon carrying a little fir tree
+      if (!BL) veh.push((() => { // flat wagon carrying a little fir tree
         const Pp = [], len = TRAIN.lens[3];
         box(Pp, BLK, len - 0.4, 0.45, 2.9, 0, 1.1, 0);
         wheels(Pp, [2.4, -2.4], 0.75);
@@ -649,7 +736,7 @@ export default {
         Pp.push(colorize(xf(new T.OctahedronGeometry(0.45, 0), { y: 7.9 }), 0xfff2a0));
         return merge(Pp);
       })());
-      veh.push((() => { // caboose with a cupola
+      if (!BL) veh.push((() => { // caboose with a cupola
         const Pp = [], len = TRAIN.lens[4];
         box(Pp, BLK, len - 0.4, 0.45, 2.9, 0, 1.1, 0);
         wheels(Pp, [2.1, -2.1], 0.75);
@@ -661,7 +748,8 @@ export default {
         return merge(Pp);
       })());
       const trainMat = K.phys({ vertexColors: true, roughness: 0.3, metalness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.18 });
-      A.trainMeshes = veh.map((g) => { const m = new T.Mesh(g, trainMat); m.castShadow = true; m.receiveShadow = true; K.group.add(m); keep.push(m); return m; });
+      const cars = BL && [['loco'], ['tender'], ['giftcar', BL.thin], ['treecar', BL.thin], ['caboose']].map(([n, mat]) => { const m = BL.mesh(n, mat); K.group.add(m); keep.push(m); return m; });
+      A.trainMeshes = cars || veh.map((g) => { const m = new T.Mesh(g, trainMat); m.castShadow = true; m.receiveShadow = true; K.group.add(m); keep.push(m); return m; });
       A.trainShadow = TRAIN.lens.map((l) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.45, alphaMap: TX.blobShadowTexture(), depthWrite: false })); m.rotation.x = -PI / 2; m.scale.set(l + 1.4, 4.6, 1); m.renderOrder = 1; K.group.add(m); keep.push(m); return m; });
       A.lamp = (() => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0.35, alphaMap: TX.blobShadowTexture(), depthWrite: false, blending: T.AdditiveBlending })); m.rotation.x = -PI / 2; m.scale.set(12, 7, 1); m.renderOrder = 2; K.group.add(m); keep.push(m); return m; })();
       TRAIN.lens.forEach((len, i) => {
@@ -707,8 +795,10 @@ export default {
     const houses = [];
     const house = (cx, cz, ry, o = {}) => {
       const w = o.w ?? 10, d = o.d ?? 9, h = o.h ?? 6, pitch = o.pitch ?? 0.72, tint = o.tint ?? 0xffffff;
-      const f = frame(cx, 0, cz, ry);
+      const f = simple(cx, 0, cz, ry);
       const rise = (w / 2) * Math.tan(pitch), ov = 0.9, oz = 0.8;
+      if (o.church) one('church', cx, 0, cz, ry); // the model includes the tower; the houses are 10 x 8.5 and 10.386 high
+      else put(!o.shingles ? 'house1' : { 0x7a3a1e: 'house3', 0xd2172a: 'house4' }[o.shingles[0]] ?? 'house2', { x: cx, y: 0, z: cz, ry, sx: w / 10, sy: (h + rise) / 10.386, sz: d / 8.5, color: tint });
       f(new T.BoxGeometry(w, h, d), tint, { y: h / 2 }, mGinger);
       const tri = new T.Shape(); tri.moveTo(-w / 2, 0); tri.lineTo(w / 2, 0); tri.lineTo(0, rise); tri.closePath();
       const prism = new T.ExtrudeGeometry(tri, { depth: d, bevelEnabled: false }); prism.translate(0, 0, -d / 2);
@@ -810,7 +900,7 @@ export default {
 
     // sugar-cone fir trees: green royal icing with snowy tips
     const tree = (x, z, s = 1, col = 0x2c7a43) => {
-      const f = frame(x, snowY(x, z) - 0.2, z, r() * TAU, s);
+      const ry = r() * TAU, f = simple(x, snowY(x, z) - 0.2, z, ry, s); put('fir', { x, y: snowY(x, z) - 0.2, z, ry, s: s * 0.94 });
       f(new T.CylinderGeometry(0.4, 0.5, 1.2, 6), 0x6a3a1c, { y: 0.6 }, mGinger, false);
       for (let k = 0; k < 3; k++) {
         const rr = 2.4 - k * 0.62, y0 = 1.2 + k * 1.55;
@@ -825,7 +915,7 @@ export default {
     };
     // marzipan snowman
     const snowman = (x, z, ry, s = 1) => {
-      const f = frame(x, snowY(x, z), z, ry, s);
+      const f = simple(x, snowY(x, z), z, ry, s); put('snowman', { x, y: snowY(x, z) - 0.05, z, ry, s });
       for (const [y, rr] of [[1.25, 1.35], [3.1, 1.0], [4.55, 0.72]]) f(new T.SphereGeometry(rr, 10, 7), 0xfbf8f0, { y }, mIcing);
       f(new T.ConeGeometry(0.16, 0.9, 6), 0xf06a14, { x: 0.95, y: 4.55, rz: -PI / 2 }, mCandy, false);
       for (const sz of [-0.25, 0.25]) f(new T.SphereGeometry(0.1, 5, 4), 0x111111, { x: 0.62, y: 4.8, z: sz }, mChoc, false);
@@ -855,7 +945,7 @@ export default {
       add(new T.TorusGeometry(0.35, 0.06, 4, 10, PI), 0xffffff, { x: 0, y: 2.9, z: 0.5, rz: PI });
     };
     const gingerMan = (x, z, ry, s = 1) => {
-      const f = frame(x, snowY(x, z), z, ry, s);
+      const f = simple(x, snowY(x, z), z, ry, s); put('gingerman', { x, y: snowY(x, z) + 2.42 * s, z, ry, s });
       f(gmGeo(), 0xe0a070, { y: 2.45 }, mGinger);
       gmIcing((g, c, o) => f(g, c, { ...o, y: o.y + 2.45 }, c === 0xffffff ? mIcing : mCandy, false));
       AO(x, z, 2.2 * s, 1 * s, 0.35, -ry);
@@ -864,7 +954,7 @@ export default {
     };
     // candy-cane lamp post with a lantern on the hook
     const lamp = (x, z, ry) => {
-      const f = frame(x, 0, z, ry);
+      const f = simple(x, 0, z, ry); put('lamp', { x, y: 0, z, ry });
       cane(f, 0, 0, 0, 0, 8.6, 0.32);
       f(new T.CylinderGeometry(0.05, 0.05, 0.8, 4), 0x222222, { x: 2.05, y: 8.3 }, mMetal, false);
       f(new T.CylinderGeometry(0.7, 0.55, 0.22, 6), 0xd8a838, { x: 2.05, y: 6.55 }, mMetal);
@@ -905,8 +995,8 @@ export default {
       // the church: nave with stained glass, a bell tower and spire with a golden star
       {
         const cx = -3, cz = -64.5, w = 13, d = 11, h = 8.5;
-        house(cx, cz, 0, { w, d, h, pitch: 0.82, chimney: false, attic: false, tint: 0xf2d6b8 });
-        const f = frame(cx + 10, 0, cz + 0.5, 0);
+        house(cx, cz, 0, { w, d, h, pitch: 0.82, chimney: false, attic: false, church: true, tint: 0xf2d6b8 });
+        const f = simple(cx + 10, 0, cz + 0.5, 0);
         f(new T.BoxGeometry(6.2, 17, 6.2), 0xf2d6b8, { y: 8.5 }, mGinger);
         f(new K.RoundedBoxGeometry(6.9, 0.7, 6.9, 2, 0.25), 0xffffff, { y: 17.2 }, mIcing);
         f(new T.ConeGeometry(4.6, 13, 4), 0xffffff, { y: 24.1, ry: PI / 4 }, mIcing);
@@ -934,7 +1024,7 @@ export default {
     }
 
     // ---------------------------------------------------------------- snow mounds (drifts on the road), built like the snow field
-    const snowMat2 = K.std({ vertexColors: true, roughness: 0.82, normalMap: sugarN, normalScale: V2(0.7), alphaHash: true, envMapIntensity: 0.8 });
+    const snowMat2 = snowLook(true);
     const mound = (cx, cz, rx, rz, ang, hgt) => {
       const n = 22, pos = [], col = [], idx = [];
       const ca = Math.cos(ang), sa = Math.sin(ang);
@@ -966,13 +1056,17 @@ export default {
     {
       const cx = 0, cz = 50, R = 13.5;
       K.mesh(new T.CircleGeometry(R, 48), K.std({ color: 0x163a6e, roughness: 0.3 }), cx, 0.08, cz, { rx: -PI / 2, cast: false });
-      K.mesh(new T.CylinderGeometry(R, R, 0.3, 48, 1, true), iceMat, cx, 0.25, cz, { cast: false });
-      K.mesh(new T.CircleGeometry(R, 48), iceMat, cx, 0.4, cz, { rx: -PI / 2, cast: false });
+      if (BL) K.mesh(new T.CircleGeometry(R + 0.3, 64), pondIce(K, TX, V2), cx, 0.4, cz, { rx: -PI / 2, cast: false });
+      else {
+        K.mesh(new T.CylinderGeometry(R, R, 0.3, 48, 1, true), iceMat, cx, 0.25, cz, { cast: false });
+        K.mesh(new T.CircleGeometry(R, 48), iceMat, cx, 0.4, cz, { rx: -PI / 2, cast: false });
+      }
       // a rim of piped icing and sugar-snow banks
-      K.mesh(colorize(new T.TorusGeometry(R + 0.3, 0.75, 8, 64), 0xf6f8ff), mIcing, cx, 0.35, cz, { rx: PI / 2 });
+      one('pondrim', cx, 0, cz);
+      if (!BL) K.mesh(colorize(new T.TorusGeometry(R + 0.3, 0.75, 8, 64), 0xf6f8ff), mIcing, cx, 0.35, cz, { rx: PI / 2 });
       // skating scratches on the ice
       const sc = TX.labelTexture(256, 256, (g) => { g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 1.2; for (let k = 0; k < 26; k++) { g.beginPath(); const rr = 30 + Math.random() * 90, a0 = Math.random() * TAU; g.arc(128 + (Math.random() - 0.5) * 30, 128 + (Math.random() - 0.5) * 30, rr, a0, a0 + 1 + Math.random() * 2.5); g.stroke(); } });
-      K.mesh(new T.CircleGeometry(R - 0.2, 48), K.std({ map: sc, transparent: true, depthWrite: false, roughness: 0.3 }), cx, 0.42, cz, { rx: -PI / 2, cast: false });
+      if (!BL) K.mesh(new T.CircleGeometry(R - 0.2, 48), K.std({ map: sc, transparent: true, depthWrite: false, roughness: 0.3 }), cx, 0.42, cz, { rx: -PI / 2, cast: false });
       // marzipan skaters (circle the pond in animate)
       A.skaters = [];
       const skCol = [[0xc41a24, 0xf6f0e6], [0x2a6ad0, 0xf2c21a], [0x23a33a, 0xc41a24]];
@@ -987,7 +1081,7 @@ export default {
           colorize(xf(new T.BoxGeometry(1.4, 0.12, 0.12), { x: 0.1, y: 0.42, z: -0.35 }), 0xdde2ea),
           colorize(xf(new T.BoxGeometry(1.4, 0.12, 0.12), { x: 0.1, y: 0.42, z: 0.35 }), 0xdde2ea),
         ];
-        const g = new T.Mesh(merge(parts), mCandy);
+        const g = BL ? BL.mesh(`skater${k + 1}`) : new T.Mesh(merge(parts), mCandy);
         K.add(g); keep.push(g);
         A.skaters.push({ g, r: 5 + k * 2.6, w: (k % 2 ? -1 : 1) * (0.45 + k * 0.1), ph: k * 2.1, cx, cz });
       }
@@ -996,13 +1090,21 @@ export default {
       // the pond has overflowed: a frozen rivulet runs out across the road on the north leg
       const p = track.place(80, -3.4);
       const spill = K.spill(p.x, p.z, 6.2, iceMat, { lump: 0.3, stretch: 1.8, angle: p.angle, y: 0.16, thick: 0.1 });
+      const icy = (q) => { // cracks and frost; the pattern lies on the table, so neighbouring patches match
+        if (!BL) return;
+        const g = q.mesh.geometry, at = g.attributes.position, uv = new Float32Array(at.count * 2), v = new T.Vector3(); q.mesh.updateMatrixWorld(true);
+        for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i).applyMatrix4(q.mesh.matrixWorld); uv[i * 2] = v.x / 13; uv[i * 2 + 1] = v.z / 13; }
+        g.setAttribute('uv', new T.BufferAttribute(uv, 2)); q.mesh.material = A.ice;
+      };
+      if (BL) A.ice = roadIce(K, TX);
+      icy(spill);
       K.surface('slick', { poly: spill.poly });
-      for (let k = 1; k < 3; k++) { const t = k / 3; K.spill(lerp(cx + R * 0.8, p.x - 3, t), lerp(cz - 6, p.z, t), 2.2 - t * 0.6, iceMat, { lump: 0.2, stretch: 2, angle: Math.atan2(p.z - cz, p.x - cx), y: 0.14, thick: 0.08, n: 18 }); }
+      for (let k = 1; k < 3; k++) { const t = k / 3; icy(K.spill(lerp(cx + R * 0.8, p.x - 3, t), lerp(cz - 6, p.z, t), 2.2 - t * 0.6, iceMat, { lump: 0.2, stretch: 2, angle: Math.atan2(p.z - cz, p.x - cx), y: 0.14, thick: 0.08, n: 18 })); }
       for (const [x, z] of [[-17, 40], [17, 62], [-15, 64]]) lamp(x, z, x > 0 ? PI : 0);
       fence(-12, 66.5, 12, 66.5);
       // a bench of chocolate wafers beside the pond
       {
-        const f = frame(-14, 0, 52, PI / 2);
+        const f = simple(-14, 0, 52, PI / 2); one('bench', -14, 0, 52, PI / 2);
         f(new K.RoundedBoxGeometry(6, 0.5, 2, 2, 0.2), 0x6a3a1c, { y: 1.6 }, mChoc);
         f(new K.RoundedBoxGeometry(6, 1.6, 0.4, 2, 0.15), 0x6a3a1c, { y: 2.6, z: -0.9 }, mChoc);
         for (const sx of [-2.4, 2.4]) f(new T.BoxGeometry(0.5, 1.4, 1.6), 0x4a2410, { x: sx, y: 0.7 }, mChoc);
@@ -1020,10 +1122,13 @@ export default {
       const mugMat = K.ceramic(0xc41a24, { roughness: 0.18 });
       const mug = new T.Group();
       const prof = [[3.4, 0], [4.2, 0.3], [4.6, 1.4], [4.7, 9.4], [4.4, 9.7], [4.15, 9.4], [4.1, 1.4], [0, 1.2]];
+      if (BL) mug.add(BL.mesh('mug'));
+      else {
       const body = new T.Mesh(K.lathe(prof, 40), mugMat); body.castShadow = true; mug.add(body);
       const band = new T.Mesh(new T.CylinderGeometry(4.73, 4.73, 1.4, 40, 1, true), K.ceramic(0xf6f0e6)); band.position.y = 6.5; mug.add(band);
       const band2 = new T.Mesh(new T.CylinderGeometry(4.73, 4.73, 0.5, 40, 1, true), K.ceramic(0x23a33a)); band2.position.y = 5.3; mug.add(band2);
       const handle = new T.Mesh(new T.TorusGeometry(2.3, 0.6, 10, 20, PI * 1.2), mugMat); handle.position.set(-4.7, 5, 0); handle.rotation.z = PI * 0.4; mug.add(handle);
+      }
       // lying on its side, the opening towards the road
       mug.rotation.order = 'YXZ'; mug.rotation.y = -ang; mug.rotation.z = -PI / 2;
       mug.position.set(mx, 4.7, mz);
@@ -1033,16 +1138,24 @@ export default {
       AO(mx, mz, 7, 5.5, 0.5, ang);
       block(mx, mz, 8);
       const cocoa = K.phys({ color: 0x4a2414, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
-      const spill = K.spill(p.x, p.z, 6.8, cocoa, { lump: 0.42, stretch: 1.4, angle: p.angle + 0.4, y: 0.17, thick: 0.18 });
-      K.surface('sticky', { poly: spill.poly });
+      // K.spill gives the outlines, also for the physics; with models its flat meshes are replaced by one liquid with a body
+      const pools = [], spillCocoa = (x, z, ...rest) => {
+        const q = K.spill(x, z, ...rest);
+        if (BL) { K.group.remove(q.mesh); q.mesh.geometry.dispose(); pools.push({ poly: q.poly, x, z, y: Math.max(0.1, ...q.poly.map(([a, b]) => snowY(lerp(x, a, 0.8), lerp(z, b, 0.8)) - 0.05)), h: 0.26 }); }
+        return q;
+      };
+      const spill = spillCocoa(p.x, p.z, 6.8, cocoa, { lump: 0.42, stretch: 1.4, angle: p.angle + 0.4, y: 0.17, thick: 0.18 });
+      K.surface('sticky', BL ? { poly: spill.poly, liquid: 'cocoa' } : { poly: spill.poly });
       // the stream from the mouth of the mug to the road
       const [ox, oz] = [mx + Math.cos(ang) * 5.5, mz + Math.sin(ang) * 5.5];
-      for (let k = 0; k < 4; k++) { const t = k / 3; K.spill(lerp(ox, p.x, t * 0.8), lerp(oz, p.z, t * 0.8), 3.2 - t, cocoa, { y: 0.15, thick: 0.14, n: 24 }); }
+      for (let k = 0; k < 4; k++) { const t = k / 3; spillCocoa(lerp(ox, p.x, t * 0.8), lerp(oz, p.z, t * 0.8), 3.2 - t, cocoa, { y: 0.15, thick: 0.14, n: 24 }); }
       // marshmallows floating out with it
       for (let k = 0; k < 6; k++) {
         const t = r(), x = lerp(ox, p.x, t) + r.range(-2, 2), z = lerp(oz, p.z, t) + r.range(-2, 2);
-        P(new K.RoundedBoxGeometry(1.2, 0.9, 1.2, 2, 0.35), 0xfaf4ee, { x, y: 0.55, z, ry: r() * 3, rx: r.range(-0.3, 0.3) }, mIcing);
+        const o = { x, y: 0.55, z, ry: r() * 3, rx: r.range(-0.3, 0.3) };
+        if (BL) put('marsh', { x, y: Math.max(0.1, snowY(x, z)) + 0.48, z, ry: o.ry, s: 0.95 }); else P(new K.RoundedBoxGeometry(1.2, 0.9, 1.2, 2, 0.35), 0xfaf4ee, o, mIcing);
       }
+      if (BL) { K.clothY = () => 0.1; pools[0].y = 0.1; pour(K, pools, 'cocoa', { envMapIntensity: 2.2 }); } // clothY: height of the road, for the wheel tracks
     }
 
     // ---------------------------------------------------------------- the jump: a gingerbread slab up onto a big gift box, ride across its top
@@ -1071,7 +1184,8 @@ export default {
       const band1 = new T.Mesh(new T.BoxGeometry(bl + 0.12, bh + 0.12, 2.6), ribbon); band1.position.set(0, bh / 2, 4.2); grp.add(band1);
       const band2 = new T.Mesh(new T.BoxGeometry(2.6, bh + 0.12, bw + 0.12), ribbon); band2.position.set(4, bh / 2, 0); grp.add(band2);
       // the bow sits beyond the road on the box's left side
-      const bow = new T.Group(); bow.position.set(4, bh + 0.2, -bw / 2 + 2.6); grp.add(bow);
+      const bow = new T.Group(); bow.position.set(4, bh + 0.2, -bw / 2 + 2.6); if (!BL) grp.add(bow);
+      if (BL) { const b = BL.mesh('bow', BL.thin); b.position.set(4, bh + 0.05, -bw / 2 + 2.6); b.scale.setScalar(1.15); grp.add(b); }
       for (const sd of [-1, 1]) { const loop = new T.Mesh(new T.TorusGeometry(1.9, 0.6, 8, 20), ribbon); loop.scale.set(1, 0.7, 1); loop.position.set(sd * 1.8, 1.3, 0); loop.rotation.set(0, 0, sd * 0.5); bow.add(loop); }
       const knot = new T.Mesh(new T.SphereGeometry(0.9, 12, 8), ribbon); knot.position.y = 0.8; bow.add(knot);
       for (const sd of [-1, 1]) { const tail = new T.Mesh(new T.BoxGeometry(0.9, 0.1, 4), ribbon); tail.position.set(sd * 1.2, 0.1, 2.2); tail.rotation.y = sd * 0.4; bow.add(tail); }
@@ -1081,11 +1195,12 @@ export default {
       // the gingerbread slab ramp with an icing border and sugar pearls
       const slope = Math.atan2(rh, rl), Lb = Math.hypot(rl, rh) + 0.6;
       const rg = new T.Group(); rg.position.set(rx, rh / 2, rz); rg.rotation.order = 'YZX'; rg.rotation.y = -ang; rg.rotation.z = slope;
-      const slab = new T.Mesh(new T.BoxGeometry(Lb, 1.0, 18), mGinger); slab.position.y = -0.5; rg.add(slab);
+      if (BL) rg.add(BL.mesh('slab'));
+      const slab = new T.Mesh(new T.BoxGeometry(Lb, 1.0, 18), mGinger); slab.position.y = -0.5; if (!BL) rg.add(slab);
       slab.geometry = tidy(slab.geometry);
-      for (const sd of [-1, 1]) { const ed = new T.Mesh(colorize(new T.CylinderGeometry(0.32, 0.32, Lb, 6), 0xffffff), mIcing); ed.rotation.z = PI / 2; ed.position.set(0, 0.05, sd * 8.6); rg.add(ed); }
+      for (const sd of [-1, 1]) { const ed = new T.Mesh(colorize(new T.CylinderGeometry(0.32, 0.32, Lb, 6), 0xffffff), mIcing); ed.rotation.z = PI / 2; ed.position.set(0, 0.05, sd * 8.6); if (!BL) rg.add(ed); }
       // arrows piped in icing
-      for (const k of [-0.25, 0.15]) for (const sd of [-1, 1]) { const ar = new T.Mesh(colorize(new T.BoxGeometry(2.4, 0.08, 0.3), 0xffffff), mIcing); ar.position.set(k * Lb, 0.03, sd * 0.8); ar.rotation.y = sd * 0.7; rg.add(ar); }
+      for (const k of [-0.25, 0.15]) for (const sd of [-1, 1]) { const ar = new T.Mesh(colorize(new T.BoxGeometry(2.4, 0.08, 0.3), 0xffffff), mIcing); ar.position.set(k * Lb, 0.03, sd * 0.8); ar.rotation.y = sd * 0.7; if (!BL) rg.add(ar); }
       K.add(rg);
       AO(bx, bz, bl / 2 + 2, bw / 2 + 2, 0.55, ang);
       AO(rx, rz, rl / 2 + 1, 10, 0.3, ang);
@@ -1097,7 +1212,7 @@ export default {
     {
       const cx = 78, cz = 56, R = 10.5;
       // fir ring: many needle tufts (cones) round a torus core, pine cones, berries, ribbon bows
-      const f = frame(cx, 0, cz, 0);
+      const f = simple(cx, 0, cz, 0); one('wreath', cx, 0, cz, 0, BL?.thin);
       f(new T.TorusGeometry(R, 2.2, 8, 40), 0x0f2a16, { y: 1.5, rx: PI / 2, sy: 1, sz: 0.6 }, mPine);
       for (let k = 0; k < 440; k++) {
         const a = r() * TAU, rr = R + r.range(-3.6, 3.6), y = 1.0 + r() * 2.8;
@@ -1134,7 +1249,7 @@ export default {
     // ---------------------------------------------------------------- a little decorated Christmas tree (west lobe)
     {
       const cx = -92, cz = 12;
-      const f = frame(cx, 0, cz, 0.3);
+      const f = simple(cx, 0, cz, 0.3); one('xmastree', cx, 0, cz, 0.3, BL?.thin);
       // a tree skirt of red felt with white trim
       f(new T.CylinderGeometry(13, 13, 0.4, 40), 0xa8141c, { y: 0.2 }, mMatte, false);
       f(new T.TorusGeometry(13, 0.5, 6, 48), 0xf6f0e6, { y: 0.4, rx: PI / 2 }, mIcing, false);
@@ -1174,7 +1289,7 @@ export default {
       const giftCols = [[0xc41a24, 0xf2c21a], [0x2a6ad0, 0xf6f0e6], [0xf6f0e6, 0xc41a24], [0x9a3ac0, 0xf2c21a], [0x23a33a, 0xc41a24]];
       [[9, 6, 5, 4, 5, 0.3], [4, 12, 4, 6, 4, 0.9], [-9, 8, 6, 3.5, 5, -0.4], [-4, -12.5, 5, 5, 5, 0.2], [11, -5, 4.5, 3, 6, 1.1]].forEach(([x, z, w, h, d, ry], i) => {
         const [a, b] = giftCols[i % giftCols.length];
-        const ff = frame(cx + x, 0, cz + z, ry);
+        const ff = simple(cx + x, 0, cz + z, ry);
         ff(new K.RoundedBoxGeometry(w, h, d, 2, 0.2), a, { y: h / 2 + 0.4 }, mCandy);
         ff(new T.BoxGeometry(w + 0.1, h + 0.1, 0.8), b, { y: h / 2 + 0.4 }, mCandy); ff(new T.BoxGeometry(0.8, h + 0.1, d + 0.1), b, { y: h / 2 + 0.4 }, mCandy);
         for (const sd of [-1, 1]) ff(new T.TorusGeometry(0.8, 0.28, 6, 12), b, { x: sd * 0.7, y: h + 0.9, rz: sd * 0.6 }, mCandy);
@@ -1184,7 +1299,7 @@ export default {
     // ---------------------------------------------------------------- Christmas cake on a cake board (east lobe)
     {
       const cx = 76, cz = 12, R = 9;
-      const f = frame(cx, 0, cz, 0);
+      const f = simple(cx, 0, cz, 0); one('cake', cx, 0, cz, 0, BL?.thin);
       f(new T.CylinderGeometry(R + 2.6, R + 2.6, 0.25, 24), 0xf6f2ea, { y: 0.13 }, mIcing, false);
       for (let k = 0; k < 24; k++) { const a = k * TAU / 24; f(new T.CylinderGeometry(1.1, 1.1, 0.25, 8), 0xf6f2ea, { x: Math.cos(a) * (R + 2.6), y: 0.13, z: Math.sin(a) * (R + 2.6) }, mIcing, false); }
       f(new T.CylinderGeometry(R, R, 7, 40), 0x7a3a1e, { y: 3.75 }, mGinger);
@@ -1200,7 +1315,7 @@ export default {
       K.circle(cx, cz, R + 0.5, 9, { mat: 'soft' });
       block(cx, cz, R + 4);
       // a slice cut out, lying on a plate beside it
-      const ff = frame(cx + 15.5, 0, cz - 9, 0.6);
+      const ff = simple(cx + 15.5, 0, cz - 9, 0.6); one('slice', cx + 15.5, 0, cz - 9, 0.6);
       ff(new T.CylinderGeometry(4.5, 4.2, 0.5, 28), 0xf6f0e6, { y: 0.25 }, K.ceramic(0xffffff, { vertexColors: true }));
       ff(new T.CylinderGeometry(3.6, 3.6, 4, 3, 1, false, 0, 0.9), 0x7a3a1e, { y: 2.5, rx: PI / 2, rz: 0 }, mGinger);
       AO(cx + 15.5, cz - 9, 5, 5, 0.4);
@@ -1209,7 +1324,7 @@ export default {
     // ---------------------------------------------------------------- nutcracker standing guard by the south-west bend
     {
       const cx = -98, cz = 50;
-      const f = frame(cx, 0, cz, -0.5);
+      const f = simple(cx, 0, cz, -0.5); one('nutcracker', cx, 0, cz, -0.5);
       f(new T.CylinderGeometry(3.6, 4, 1.4, 24), 0x1d4a2a, { y: 0.7 }, mChoc);
       for (const sz of [-1, 1]) { f(new T.CylinderGeometry(0.9, 0.95, 6, 14), 0x1a1414, { y: 4.2, z: sz * 1.1 }, mCandy); f(new T.CylinderGeometry(0.95, 0.95, 2.2, 14), 0xf6f0e6, { y: 8.2, z: sz * 1.1 }, mCandy); }
       f(new T.CylinderGeometry(2.4, 2.6, 7, 20), 0xc41a24, { y: 12.4 }, mCandy);
@@ -1234,7 +1349,7 @@ export default {
     // ---------------------------------------------------------------- stollen on a board, cookies and a plate of stars
     {
       const cx = -120, cz = 30;
-      const f = frame(cx, 0, cz, 1.35);
+      const f = simple(cx, 0, cz, 1.35); one('stollen', cx, 0, cz, 1.35);
       f(new K.RoundedBoxGeometry(30, 1.2, 13, 2, 0.4), 0xb07a45, { y: 0.6 }, mGinger);
       const loaf = new T.CapsuleGeometry(4.2, 12, 6, 16); loaf.rotateZ(PI / 2);
       const pa = loaf.attributes.position;
@@ -1259,7 +1374,7 @@ export default {
       for (let k = 0; k < 10; k++) { const a = -PI / 2 + k * PI / 5, q = k % 2 ? 1.2 : 2.6; k ? sh.lineTo(Math.cos(a) * q, Math.sin(a) * q) : sh.moveTo(Math.cos(a) * q, Math.sin(a) * q); }
       sh.closePath();
       const g = new T.ExtrudeGeometry(sh, { depth: 0.6, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.2, bevelSegments: 1 }); g.rotateX(-PI / 2);
-      const f = frame(x, snowY(x, z), z, ry, s);
+      const f = simple(x, snowY(x, z), z, ry, s); put('starcookie', { x, y: snowY(x, z), z, ry, s });
       f(g, 0xe0a070, { y: 0 }, mGinger);
       const ic = new T.ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: false }); ic.rotateX(-PI / 2); ic.scale(0.82, 1, 0.82);
       f(ic, 0xffffff, { y: 0.85 }, mIcing, false);
@@ -1283,7 +1398,7 @@ export default {
     // the north-west end of the village: a toy shop, a sleigh loaded with presents and a snowman family
     house(-90, -67, 0, { w: 11, d: 8.5, h: 6, tint: 0xf8e4cc, shingles: [0xd2172a, 0xfbf7f2] });
     {
-      const cx = -108, cz = -64, f = frame(cx, 0, cz, 0.35);
+      const cx = -108, cz = -64, f = simple(cx, 0, cz, 0.35); one('sleigh', cx, snowY(cx, cz) - 0.05, cz, 0.35, BL?.thin);
       for (const sz of [-1.6, 1.6]) { f(new T.BoxGeometry(9, 0.35, 0.35), 0xe8c45a, { y: 0.2, z: sz }, mMetal); f(new T.TorusGeometry(1.1, 0.18, 6, 12, PI), 0xe8c45a, { x: 4.5, y: 1.3, z: sz, rz: -PI / 2 }, mMetal); for (const x of [-2.8, 0, 2.8]) f(new T.CylinderGeometry(0.15, 0.15, 1.1, 5), 0xe8c45a, { x, y: 0.75, z: sz }, mMetal); }
       f(new K.RoundedBoxGeometry(8, 2.2, 4, 1, 0.5), 0xc41a24, { y: 2.3 }, mCandy);
       f(new K.RoundedBoxGeometry(2.2, 3.6, 4, 1, 0.5), 0xc41a24, { x: -3.3, y: 3.6 }, mCandy);
@@ -1327,7 +1442,7 @@ export default {
       const spots = [[22, -5.2], [268, 4.6], [560, 5], [588, -5.4], [790, 5.2], [866, 4.4]];
       spots.forEach(([s, off], i) => {
         const p = track.place(s, off);
-        const grp = new T.Mesh(merge([
+        const grp = BL ? BL.mesh(`bauble${i + 1}`) : new T.Mesh(merge([
           colorize(new T.SphereGeometry(2.1, 18, 12), bcols[i % bcols.length]),
           colorize(xf(new T.CylinderGeometry(0.55, 0.6, 0.7, 12), { y: 2.2 }), 0xe8c45a),
           colorize(xf(new T.TorusGeometry(0.35, 0.09, 6, 12), { y: 2.75 }), 0xe8c45a),
@@ -1366,7 +1481,8 @@ export default {
       for (const [s, off] of [[282, 4.6], [292, -4.2], [745, -4.6]]) {
         const p = track.place(s, off);
         const g = new T.Group();
-        g.add(new T.Mesh(gmMesh[0], mGinger), new T.Mesh(gmMesh[1], mIcing));
+        if (BL) { const m = BL.mesh('gingerman'); m.rotation.x = -PI / 2; m.position.y = 0.36; g.add(m); keep.push(g); }
+        else g.add(new T.Mesh(gmMesh[0], mGinger), new T.Mesh(gmMesh[1], mIcing));
         g.position.set(p.x, 0.2, p.z); g.rotation.y = r() * 6;
         K.add(g);
         K.physics.addDynamic({ x: p.x, z: p.z, r: 2.2, m: 0.45, h: 1.0, mesh: g, slide: true, friction: 14, baseY: 0.2 });
@@ -1393,6 +1509,7 @@ export default {
 
     // ---------------------------------------------------------------- contact shadows (one instanced draw), light pools, final merge
     flushBake();
+    for (const [name, list] of Object.entries(placed)) BL.many(name, list, { cell: name.startsWith('house') ? 55 : 80, plain: name === 'fir' || name.startsWith('house') });
     {
       const g = new T.PlaneGeometry(1, 1); g.rotateX(-PI / 2);
       const mat = new T.MeshBasicMaterial({ color: 0x0a0804, transparent: true, alphaMap: TX.blobShadowTexture(), depthWrite: false });
@@ -1417,7 +1534,7 @@ export default {
       const buckets = new Map();
       K.group.traverse((o) => {
         if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
-        if (o.material.transparent || o.renderOrder) return;
+        if (o.material.transparent || o.renderOrder || (BL && (o.material === BL.mat || o.material === BL.thin))) return;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
         if (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 70) return;

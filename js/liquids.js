@@ -10,6 +10,7 @@ const LOOKS = {
   // rain puddle and mud on a dirt path; sky: clouds mirrored in it, more strongly than real water would from above
   water: { rim: 0x6a4f34, deep: 0x40352a, clear: 0.25, solid: 0.90, wave: 0.02, size: 6, depth: 2.6, rough: 0.04, soak: 0x2e1f12, dark: 0.62, shade: 0.05, wide: 2.0, sky: 0.62 },
   mud: { rim: 0x5c3a1c, deep: 0x3e220c, clear: 0.80, solid: 1, wave: 0.10, size: 2.7, depth: 1.8, rough: 0.30, soak: 0x3a2716, dark: 0.55, shade: 0.35, wide: 1.8 },
+  cocoa: { rim: 0x7a4326, deep: 0x32150a, clear: 1, solid: 1, wave: 0.12, size: 4.2, depth: 2.6, rough: 0.10, soak: 0x3a1c10, dark: 0.50, shade: 0.25 },
   honey: { rim: 0xe39418, deep: 0x984300, clear: 0.42, solid: 0.90, wave: 0.12, size: 5.5, depth: 4.2, rough: 0.05, soak: 0x5a3206, dark: 0.45, shade: 0.12 },
 };
 
@@ -88,10 +89,10 @@ export function pour(K, pools, kind, extra = {}) { // extra: material settings
   return { mesh, stir, top: (p, x, z) => p.y + heightAt(p, x, z, 9, 0.75) };
 }
 
-// What wheels do to a puddle, on a grid of heights: grooves that slowly close in jam and honey, ripples in milk.
+// What wheels do to a puddle, on a grid of heights: grooves that slowly close in jam, honey and cocoa, ripples in milk.
 // Looks only. A puddle nobody has touched for a while costs nothing.
 const CELL = 0.2;
-const FLOW = { jam: { close: 2.6 }, honey: { close: 1.7 }, mud: { close: 5 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
+const FLOW = { jam: { close: 2.6 }, honey: { close: 1.7 }, mud: { close: 5 }, cocoa: { close: 1.1 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
 export class Stir {
   constructor(pool, kind) {
     const xs = pool.poly.map((p) => p[0]), zs = pool.poly.map((p) => p[1]), x0 = Math.min(...xs) - 0.6, z0 = Math.min(...zs) - 0.6;

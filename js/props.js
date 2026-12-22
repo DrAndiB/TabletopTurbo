@@ -15,7 +15,7 @@ export async function loadProps(table, group = null) {
   return {
     mat, thin, head: model.head, // thin: for leaves and petals, drawn from both sides
     // many copies as instanced meshes, one per name and square of the table, so what is out of sight costs nothing.
-    // list: { x, y, z, ry, s, sy (height), color }; cell: size of the squares, or 0 for one mesh that stays editable;
+    // list: { x, y, z, ry, s, sx, sy, sz (stretched), color }; cell: size of the squares, or 0 for one mesh that stays editable;
     // name: may be a list of variants, one per square: a variant costs no extra draw call that way;
     // plain: only the main solid (the first part in the Blender script) casts a shadow, not the wheels, lamps and handles on it
     many(name, list, { cell = 80, cast = true, plain = false, mat: own = mat } = {}) {
@@ -24,7 +24,7 @@ export async function loadProps(table, group = null) {
       for (const part of sorted.values()) {
         const im = new THREE.InstancedMesh(own.wear(part.geo), own, part.length);
         part.forEach((o, i) => {
-          const s = o.s ?? 1; m4.compose(new THREE.Vector3(o.x, o.y ?? 0, o.z), q.setFromAxisAngle(up, o.ry ?? 0), new THREE.Vector3(s, s * (o.sy ?? 1), s)); im.setMatrixAt(i, m4);
+          const s = o.s ?? 1; m4.compose(new THREE.Vector3(o.x, o.y ?? 0, o.z), q.setFromAxisAngle(up, o.ry ?? 0), new THREE.Vector3(s * (o.sx ?? 1), s * (o.sy ?? 1), s * (o.sz ?? 1))); im.setMatrixAt(i, m4);
           if (part[0].color != null) im.setColorAt(i, c.set(o.color));
         });
         if (plain) { const g = im.geometry, n = g.userData.first * 3; im.onBeforeShadow = () => g.setDrawRange(0, n); im.onAfterShadow = () => g.setDrawRange(0, Infinity); }
@@ -47,7 +47,8 @@ export async function loadProps(table, group = null) {
 // aCol.a says which detail a surface has: 10 bread crumb, 11 orange peel, 12 pastry and crust, 13 banana, 14 apple,
 // 15 printed tin feathers, 16 the same around the chick's head, 17 linen with a woven border, 18 gingham;
 // 1 times the instance's colour, 20 glowing (aMat.x: strength / 4), 21 concrete in the instance's colour, 22 concrete,
-// 24 glass over a lit atrium, 25 pebble in the instance's colour, 26 stone, 27 fired clay, 28 weathered wood along X, 29 sand.
+// 24 glass over a lit atrium, 25 pebble in the instance's colour, 26 stone, 27 fired clay, 28 weathered wood along X, 29 sand,
+// 30 gingerbread, times the instance's colour, 31 icing and sugar, 32 the same with the instance's colour underneath.
 // The surfaces, as pieces of shader: [[codes], relief height at p] and [[codes], change of the colour `own`]. A material only gets those
 // that its objects use: all of them together take Windows browsers 20 seconds to compile.
 const RELIEF = [
@@ -58,6 +59,8 @@ const RELIEF = [
   [[27], `h = 0.022 * vnoise(p * 5.0) - 0.008 * smoothstep(0.30, 0.10, pits(p * 2.9));`],
   [[28], `h = 0.045 * vnoise(p * vec3(0.5, 8.0, 8.0)) - 0.04 * smoothstep(0.72, 0.80, vnoise(p * vec3(0.10, 6.0, 6.0) + 9.0));`],
   [[29], `h = 0.030 * vnoise(p * 5.0) + 0.016 * vnoise(p * 13.0);`],
+  [[30], `h = 0.035 * vnoise(p * 3.2) - 0.024 * smoothstep(0.26, 0.10, pits(p * 1.9));`],
+  [[31, 32], `h = (kind == 32 ? 0.030 : 0.012) * vnoise(p * 11.0) + 0.020 * vnoise(p * 2.3);`],
   [[21, 22], `h = 0.018 * vnoise(p * 5.0) - 0.014 * smoothstep(0.26, 0.10, pits(p * 1.3));`],
 ];
 const TINT = [
@@ -69,6 +72,9 @@ const TINT = [
   [[28], `own *= (0.74 + 0.44 * vnoise(vObj * vec3(0.12, 2.2, 2.2)) + nearby * 0.34 * (vnoise(vObj * vec3(0.5, 9.0, 9.0)) - 0.5)) * (1.0 - 0.45 * nearby * smoothstep(0.72, 0.80, vnoise(vObj * vec3(0.10, 6.0, 6.0) + 9.0)));`],
   [[29], `own *= 0.80 + 0.30 * vnoise(vWp * 1.1) * vnoise(vWp * 3.1 + 5.0) + 0.14 * vnoise(vWp * 0.5) + nearby * 0.40 * (vnoise(vObj * 9.0) - 0.5);`],
   [[21, 22], `own *= 0.86 + 0.34 * vnoise(vWp * 1.1) * vnoise(vWp * vec3(2.7, 0.9, 2.7) + 4.0) + nearby * (0.16 * vnoise(vWp * 9.0) - 0.16 * smoothstep(0.24, 0.12, pits(vWp * 1.3)));`],
+  [[30], `own *= 0.80 + 0.36 * vnoise(vObj * 0.9) + nearby * (0.24 * (vnoise(vObj * 5.0) - 0.5) - 0.20 * smoothstep(0.26, 0.12, pits(vObj * 1.9)));`],
+  [[31], `own *= 0.94 + 0.08 * vnoise(vObj * 1.4) + 0.10 * nearby * (vnoise(vObj * 12.0) - 0.5);`],
+  [[32], `own = mix(own, vec3(0.86, 0.88, 0.94), mix(0.13, 0.55 * smoothstep(0.45, 0.80, vnoise(vObj * 24.0)), nearby));`],
   [[10], `own *= 1.0 - nearby * (0.42 * smoothstep(0.40, 0.10, pits(vObj * 2.6)) + 0.25 * smoothstep(0.42, 0.12, pits(vObj * 5.5)));`],
   [[11], `own *= 1.0 - 0.12 * nearby * smoothstep(0.4, 0.1, pits(vObj * 4.6));`],
   [[12], `own *= 1.0 + 0.30 * (vnoise(vObj * vec3(1.4, 3.5, 1.4)) - 0.5) + 0.22 * nearby * (vnoise(vObj * 6.0) - 0.5);`],
@@ -120,6 +126,7 @@ export class PropMaterial extends CarMaterial {
   onBeforeCompile(s) {
     super.onBeforeCompile(s); Object.assign(s.uniforms, this.glow);
     const { codes } = this, pick = (list) => list.map(([ks, src]) => [ks.filter((k) => codes.has(k)), src]).filter(([ks]) => ks.length).map(([ks, src]) => `if (${ks.map((k) => `kind == ${k}`).join(' || ')}) ${src}`).join('\n          else ');
+    const shy = [...codes].some((k) => k >= 30), strength = shy ? 'bumps' : 'nearby'; // relief of 30 to 32 only really close up: it covers whole streets, and from race height it is not seen but costs 7 ms on an Intel chip
     const bumpy = [...codes].filter((k) => RELIEF.some(([ks]) => ks.includes(k)));
     s.vertexShader = s.vertexShader.replace('attribute vec4 aCol;', 'attribute vec4 aCol; varying vec3 vObj; varying vec3 vWp;').replace('vCol = aCol;', `vCol = aCol; vObj = position;
       #ifdef USE_INSTANCING
@@ -145,14 +152,15 @@ export class PropMaterial extends CarMaterial {
       .replace('float paintCode = floor(vCol.a * 255.0 + 0.5);', `vec3 gleam = vec3(0.0); float paintCode = 0.0; int kind = int(vCol.a * 255.0 + 0.5);
         float px = length(fwidth(vObj)), nearby = 1.0 - smoothstep(0.10, 0.34, px); // px: table units per pixel`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        if (nearby > 0.0 && (${bumpy.map((k) => `kind == ${k}`).join(' || ') || 'false'})) {
+        ${shy ? 'float bumps = kind < 30 ? nearby : 1.0 - smoothstep(0.025, 0.05, px);' : ''}
+        if (${strength} > 0.0 && (${bumpy.map((k) => `kind == ${k}`).join(' || ') || 'false'})) {
           bool wide = kind > 20 && kind < 28; vec3 at = wide ? vWp : vObj; float e = max(0.03, px); vec4 h;
           for (int k = 0; k < 4; k++) h[k] = relief(at + e * vec3(k == 1, k == 2, k == 3), kind);
-          vec3 g = (h.yzw - h.x) / e, gv = wide ? mat3(viewMatrix) * g : normalMatrix * g; normal = normalize(normal - nearby * (gv - dot(gv, normal) * normal));
+          vec3 g = (h.yzw - h.x) / e, gv = wide ? mat3(viewMatrix) * g : normalMatrix * g; normal = normalize(normal - ${strength} * (gv - dot(gv, normal) * normal));
         }`)
       .replace('diffuseColor.rgb = own', `
         #ifdef USE_COLOR
-          if (kind == 1 || kind == 21 || kind == 25) own *= vColor.rgb;
+          if (kind == 1 || kind == 21 || kind == 25 || kind == 30 || kind == 32) own *= vColor.rgb;
         #endif
         if (kind >= 10) {
           ${pick(TINT)}
