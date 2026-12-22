@@ -1,4 +1,5 @@
-"""Serve the game to a phone: python _dev/tools/serve.py [port] [address]   (default 8123 0.0.0.0, i.e. every network)
+"""Serve the game to a phone: python _dev/tools/serve.py [port] [address]   (default 8123 127.0.0.1, this computer only;
+0.0.0.0 opens it to the network, and the Windows firewall will ask)
 
 Like `python -m http.server`, with four differences that matter on a phone: connections
 queue up and are reused (the stock server queues 5, and the game's burst of small files then hits "connection
@@ -30,6 +31,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == '__main__':
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
-    addr = sys.argv[2] if len(sys.argv) > 2 else '0.0.0.0'
+    addr = sys.argv[2] if len(sys.argv) > 2 else '127.0.0.1'
     print(f'serving {ROOT} on {addr}:{port}', flush=True)
     Server((addr, port), functools.partial(Handler, directory=ROOT)).serve_forever()

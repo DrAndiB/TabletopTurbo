@@ -13,8 +13,10 @@ world-building guide (`WORLD_GUIDE.md`), the test tools (`tools/`), the sound la
 
 ## Run it locally
 
-From the repository root: `python _dev/tools/serve.py`, then open http://localhost:8123/ (or this computer's address on
-the phone). Plain `python -m http.server` drops connections under the game's burst of small files.
+From the repository root: `python _dev/tools/serve.py`, then open http://localhost:8123/. For a phone in the same network
+add `8123 0.0.0.0` and use this computer's address (the Windows firewall will ask). Plain `python -m http.server` drops
+connections under the game's burst of small files. If the phone can't get through, `python _dev/tools/publish_test.py
+WEBSITE_DIR` writes an unlisted sound-test copy into `demos/tabletop-turbo-sound-test/` of the website repository.
 Useful URL parameters: `?world=<id>`, `?quality=low|medium|high`, `?view=top`,
 `?autostart=1&p=keys,cpu,cpu,cpu&mode=race`, `?cup=<id>`, `?test=1` (no render loop; used by the tools),
 `?debug=1` (performance overlay, also F3 in game), `?fps=max` (no frame cap), `?ab=1` (a button in the race that flips
