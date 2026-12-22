@@ -220,6 +220,9 @@ moving parts on their pivots. If the file can't be loaded, the car built in code
 null when the file can't be had: keep the simple version in the world file as the fallback, and keep every call to `K.r`
 in both branches, so that the rest of the table stays the same. `?props=old` shows the simple versions.
 
+Spilt liquids are not models: `js/liquids.js` (`pour`) builds them from the outlines `K.spill` returns, which stay the physics
+surface, and merges all puddles of one liquid into one mesh. Creases in the breakfast tablecloth are shading only.
+
 `_dev/viewer/` is a page that shows old and new next to each other; its entries are in `assets.js`, `check.py` goes through all
 of them as a phone, `publish.py` copies it for the website (unlisted, `demos/tabletop-turbo-asset-viewer`).
 

@@ -1,6 +1,7 @@
 // World 1: the breakfast table. Oak table, gingham cloth, cereal-lined track, toast ramp over spilt milk.
 import * as THREE from '../../vendor/three.bundle.js';
 import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
 
 const TRACK = [
   [-60, 66], [0, 68], [50, 63], [92, 52], [117, 25], [121, -10], [108, -45], [80, -64], [45, -66],
@@ -29,7 +30,7 @@ export default {
 
   async build(K) {
     const { THREE: T, TX, r, track } = K;
-    // food modelled in Blender (_dev/props/breakfast.py); null: the simple versions built below
+    // food, cutlery, shakers and the chick modelled in Blender (_dev/props/breakfast.py); null: the simple versions built below
     const P = K.simpleProps ? null : await loadProps('breakfast', K.group);
 
     // ---------------- table, cloth, floor ----------------
@@ -65,10 +66,12 @@ export default {
     for (const t of Object.values(ging)) t.repeat.set(220 / 26, 150 / 26);
     const clothMat = K.std({ map: ging.map, normalMap: ging.normalMap, roughness: 0.92, normalScale: new T.Vector2(0.8, 0.8) });
     const cloth = K.mesh(new T.BoxGeometry(220, 0.18, 150), clothMat, 0, 0.09, 0, { ry: 0.035, cast: false });
+    if (P) creases(K, clothMat);
     // hem around the cloth
     const hemMat = K.std({ color: 0xb8302f, roughness: 0.9 });
     const hemGeo = new T.BoxGeometry(221, 0.3, 1.2);
-    for (const s of [-1, 1]) {
+    if (P) cloth.add(hem(K));
+    else for (const s of [-1, 1]) {
       const h = new T.Mesh(hemGeo, hemMat); h.position.set(0, 0.1, s * 74.6); cloth.add(h);
       const v = new T.Mesh(new T.BoxGeometry(1.2, 0.3, 150), hemMat); v.position.set(s * 109.6, 0.1, 0); cloth.add(v);
     }
@@ -80,6 +83,13 @@ export default {
       return Math.abs(lx) < 110 && Math.abs(lz) < 75;
     };
     const gy = (x, z) => (onCloth(x, z) ? Y0 : 0);
+    // spilt liquids: K.spill gives the outline (also for the physics); with models its flat mesh is replaced by pour() below
+    const pools = { milk: [], jam: [], honey: [] };
+    const spill = (kind, x, z, rad, mat, opts) => {
+      const s = K.spill(x, z, rad, mat, opts);
+      if (P) { K.group.remove(s.mesh); s.mesh.geometry.dispose(); pools[kind].push({ poly: s.poly, x, z, y: gy(x, z), h: opts.thick > 0.2 ? 0.33 : 0.24 }); }
+      return s;
+    };
 
     // ---------------- track markings: cereal loops along both edges ----------------
     const loopGeo = new T.TorusGeometry(0.62, 0.27, 6, 14);
@@ -146,11 +156,13 @@ export default {
       const sp = spoon(1.1);
       sp.position.set(cx + 7, Y0 + 7.0, cz - 4.5);
       sp.rotation.set(0, 0.6, 0.42);
+      if (P) { sp.position.set(cx + 3.6, Y0 + 6.35, cz - 2.45); sp.rotation.z = 0.2; } // its bowl half under the milk, the handle on the rim
       K.add(sp);
     };
 
     const spoon = (scale = 1) => {
       const g = new T.Group();
+      if (P) { g.add(P.mesh('spoon')); g.scale.setScalar(scale); return g; }
       const hs = new T.Shape();
       hs.moveTo(0, -0.35);
       hs.bezierCurveTo(4, -0.42, 8, -0.75, 11.5, -0.85);
@@ -237,12 +249,12 @@ export default {
       // spilt milk just past the ramp, across the whole road
       const mp = track.place(s + 22, 0.5);
       const milkMat = K.phys({ color: 0xf3f6fa, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.0, transparent: true, opacity: 0.9, sheen: 0.6, sheenColor: new T.Color(0xdde8ff), envMapIntensity: 1.4 });
-      const milk = K.spill(mp.x, mp.z, 9.5, milkMat, { lump: 0.3, stretch: 1.5, angle: mp.angle, y: Y0 + 0.08, thick: 0.25 });
+      const milk = spill('milk', mp.x, mp.z, 9.5, milkMat, { lump: 0.3, stretch: 1.5, angle: mp.angle, y: Y0 + 0.08, thick: 0.25 });
       K.surface('slick', { poly: milk.poly });
       // drip trail of milk
       for (let i = 0; i < 5; i++) {
         const q = track.place(s + 36 + i * 3.2, r.range(-4, 5));
-        K.spill(q.x, q.z, r.range(0.8, 1.6), milkMat, { y: Y0 + 0.06, thick: 0.18, n: 20 });
+        spill('milk', q.x, q.z, r.range(0.8, 1.6), milkMat, { y: Y0 + 0.06, thick: 0.18, n: 20 });
       }
     }
 
@@ -301,7 +313,8 @@ export default {
       const glassProf0 = [[6.6, 0], [7.2, 0.4], [7.4, 1.2], [7.4, 10.5], [6.6, 11.6], [6.0, 12.2], [6.0, 13.6], [5.6, 13.6], [5.6, 12.4], [6.8, 11.4], [7.0, 10.4], [7.0, 1.2], [6.6, 0.7], [0, 0.6]];
       const glassProf = glassProf0.map(([a, b]) => [a * J, b * J]);
       K.mesh(K.lathe(glassProf, 48), K.glass(0xfff4f0, 0.12), cx, Y0, cz, { cast: false });
-      K.mesh(new T.CylinderGeometry(6.8 * J, 6.8 * J, 8.8 * J, 40), jamMat, cx, Y0 + 5.0 * J, cz);
+      if (P) P.place('jamfill', cx, Y0, cz);
+      else K.mesh(new T.CylinderGeometry(6.8 * J, 6.8 * J, 8.8 * J, 40), jamMat, cx, Y0 + 5.0 * J, cz);
       // label
       const lc = TX.makeCanvas(512, 128);
       const lg = lc.getContext('2d');
@@ -313,29 +326,37 @@ export default {
       const lt = TX.toTexture(lc, { wrap: true });
       const label = K.mesh(new T.CylinderGeometry(7.45 * J, 7.45 * J, 5 * J, 48, 1, true), K.std({ map: lt, roughness: 0.7 }), cx, Y0 + 5.2 * J, cz);
       // lid lying beside, gingham fabric top
+      if (P) P.place('jarlid', cx + 8.5, Y0, cz - 3, { ry: 0.5 });
+      else {
       const lidC = TX.paint(128, 128, (x, y, u, v, o) => { const a = Math.floor(u * 8) % 2, b = Math.floor(v * 8) % 2; const t = (a + b) / 2; o[0] = 250 - t * 60; o[1] = 245 - t * 200; o[2] = 235 - t * 190; });
       K.mesh(new T.CylinderGeometry(4.7, 4.7, 1.3, 40), K.metal(0xd8c9a0, 0.3), cx + 8.5, Y0 + 0.65, cz - 3);
       K.mesh(new T.CircleGeometry(4.8, 40), K.std({ map: TX.toTexture(lidC), roughness: 0.9 }), cx + 8.5, Y0 + 1.32, cz - 3, { rx: -Math.PI / 2 });
+      }
       K.contact(cx, cz, 6.4, 6.4, 0.5); K.contact(cx + 8.5, cz - 3, 5.2, 5.2, 0.4);
       K.circle(cx, cz, 5.4, 11); K.circle(cx + 8.5, cz - 3, 4.8, 1.4);
       // the sticky spill in the hairpin
       const sp = track.place(track.length ? 0 : 0, 0);
       const hp = nearestS(track, -8, -8);
       const q = track.place(hp, -1);
-      const spill = K.spill(q.x, q.z, 8, jamMat, { lump: 0.45, stretch: 1.3, angle: q.angle + 0.6, y: Y0 + 0.1, thick: 0.25 });
-      K.surface('sticky', { poly: spill.poly });
+      const jam = spill('jam', q.x, q.z, 8, jamMat, { lump: 0.45, stretch: 1.3, angle: q.angle + 0.6, y: Y0 + 0.1, thick: 0.25 });
+      K.surface('sticky', { poly: jam.poly });
       // a few strawberry chunks in it
       for (let i = 0; i < 4; i++) {
-        const m = K.mesh(new T.DodecahedronGeometry(0.9, 0), jamMat, q.x + r.range(-4, 4), Y0 + 0.4, q.z + r.range(-4, 4), { ry: r() * 6 });
+        const x = q.x + r.range(-4, 4), z = q.z + r.range(-4, 4), ry = r() * 6;
+        if (P) { P.place('jamlump', x, Y0 + 0.2, z, { ry, scale: 0.9 + 0.12 * i }); continue; }
+        const m = K.mesh(new T.DodecahedronGeometry(0.9, 0), jamMat, x, Y0 + 0.4, z, { ry });
         m.scale.y = 0.6;
       }
       // butter knife lying across
+      if (P) P.place('spreader', cx - 9, Y0 + 0.45, cz + 2, { ry: 1.2 });
+      else {
       const knife = new T.Group();
       const blade = new T.Mesh(new K.RoundedBoxGeometry(9, 0.25, 1.6, 2, 0.1), metal); blade.position.x = 4.5; knife.add(blade);
       const handle = new T.Mesh(new K.RoundedBoxGeometry(8.5, 0.9, 1.3, 3, 0.4), K.plastic(0x3a2a20, 0.4)); handle.position.x = -4; knife.add(handle);
       const jamOnBlade = new T.Mesh(new K.RoundedBoxGeometry(4, 0.2, 1.3, 2, 0.1), jamMat); jamOnBlade.position.set(6.5, 0.18, 0); knife.add(jamOnBlade);
       knife.position.set(cx - 9, Y0 + 0.5, cz + 2); knife.rotation.y = 1.2;
       K.add(knife);
+      }
     }
 
     // ---------------- juice glass (top right, inside the corner) ----------------
@@ -470,15 +491,18 @@ export default {
     }
 
     // ---------------- salt & pepper ----------------
-    const shaker = (x, z, color, holes) => {
-      const prof = [[2.4, 0], [2.6, 0.3], [2.6, 5.5], [2.2, 6.6], [2.1, 7.2]];
-      const body = K.mesh(K.lathe(prof, 32), K.ceramic(color), x, Y0, z);
-      const cap = K.mesh(new T.SphereGeometry(2.15, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), metal, x, Y0 + 7.1, z);
-      cap.scale.y = 0.6;
+    const shaker = (x, z, color, name) => {
+      if (P) P.place(name, x, gy(x, z), z, { ry: x });
+      else {
+        const prof = [[2.4, 0], [2.6, 0.3], [2.6, 5.5], [2.2, 6.6], [2.1, 7.2]];
+        K.mesh(K.lathe(prof, 32), K.ceramic(color), x, Y0, z);
+        const cap = K.mesh(new T.SphereGeometry(2.15, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), metal, x, Y0 + 7.1, z);
+        cap.scale.y = 0.6;
+      }
       K.contact(x, z, 3.2, 3.2, 0.45);
       K.circle(x, z, 2.7, 9);
     };
-    shaker(136, -8, 0xfbfbf8); shaker(140, 0, 0x2a2a2a);
+    shaker(136, -8, 0xfbfbf8, 'salt'); shaker(140, 0, 0x2a2a2a, 'pepper');
 
     // ---------------- egg cup ----------------
     {
@@ -492,6 +516,8 @@ export default {
 
     // ---------------- folded napkin + knife (bottom left, outside the track) ----------------
     {
+      if (P) { P.place('napkin', -100, 0, 84, { ry: -0.15 }); P.place('knife', -100.5, 1.5, 84.4, { ry: -0.1 }); }
+      else {
       const nc = TX.paint(256, 256, (x, y, u, v, o) => { const w = (Math.sin(x * 1.6) + Math.sin(y * 1.6)) * 4; o[0] = 236 + w; o[1] = 233 + w; o[2] = 222 + w; });
       const nap = K.mesh(new K.RoundedBoxGeometry(22, 1.0, 13, 3, 0.45), K.std({ map: TX.toTexture(nc), roughness: 0.95, color: 0xfafaf5 }), -100, Y0 + 0.5, 84, { ry: -0.15 });
       const knife = new T.Group();
@@ -499,6 +525,7 @@ export default {
       const handle = new T.Mesh(new K.RoundedBoxGeometry(9, 0.8, 1.2, 3, 0.35), metal); handle.position.x = -4.5; knife.add(handle);
       knife.position.set(-100, Y0 + 1.4, 84); knife.rotation.y = -0.1;
       K.add(knife);
+      }
       K.contact(-100, 84, 12, 8, 0.3, -0.15);
     }
 
@@ -546,6 +573,12 @@ export default {
       const side = K.std({ color: 0xffa42a, roughness: 0.6 });
       const topm = K.std({ color: 0xffc23a, roughness: 0.6 });
       const box = K.mesh(new T.BoxGeometry(28, 40, 9), [side, side, topm, side, front, side], -128, 20, -86, { ry: 0.12 });
+      if (P) { // opened: flaps and the inner bag from Blender, printed sides
+        const panel = K.std({ map: boxSide(TX), roughness: 0.6 }), none = new T.MeshBasicMaterial({ visible: false });
+        box.material = [panel, panel, none, side, front, side];
+        const lid = P.mesh('boxtop'); lid.position.y = 20; box.add(lid);
+        const inside = new T.Mesh(new T.BoxGeometry(27.9, 7, 8.9), K.std({ color: 0x6b5236, roughness: 0.95, side: T.BackSide })); inside.position.y = 16.49; box.add(inside);
+      }
       K.contact(-128, -86, 16, 6, 0.5, 0.12);
       // milk bottle
       const prof = [[5.5, 0], [6, 0.5], [6, 15], [5.2, 18], [3.3, 21], [3.0, 25], [3.2, 25.6], [2.6, 25.8]];
@@ -657,10 +690,20 @@ export default {
       K.circle(cx, cz, 5.6, 9.5);
       const hs = track.distTo(-112, 48).s;
       const q = track.place(hs, 1.5);
-      const spill = K.spill(q.x, q.z, 7.5, honey, { lump: 0.4, stretch: 1.6, angle: q.angle, y: (onCloth(q.x, q.z) ? Y0 : 0) + 0.1, thick: 0.25 });
-      K.surface('sticky', { poly: spill.poly });
+      const puddle = spill('honey', q.x, q.z, 7.5, honey, { lump: 0.4, stretch: 1.6, angle: q.angle, y: (onCloth(q.x, q.z) ? Y0 : 0) + 0.1, thick: 0.25 });
+      K.surface('sticky', { poly: puddle.poly });
       // honey drips leading to it from the pot
-      for (let i = 1; i < 4; i++) K.spill(cx + (q.x - cx) * i / 4 + r.range(-1, 1), cz + (q.z - cz) * i / 4 + r.range(-1, 1), r.range(0.7, 1.3), honey, { y: Y0 + 0.08, thick: 0.15, n: 18 });
+      for (let i = 1; i < 4; i++) spill('honey', cx + (q.x - cx) * i / 4 + r.range(-1, 1), cz + (q.z - cz) * i / 4 + r.range(-1, 1), r.range(0.7, 1.3), honey, { y: Y0 + 0.08, thick: 0.15, n: 18 });
+    }
+
+    if (P) {
+      pour(K, pools.milk, 'milk'); pour(K, pools.honey, 'honey');
+      const { top: surface } = pour(K, pools.jam, 'jam'), p = pools.jam[0], own = K.rng(5), seeds = [];
+      for (let i = 0; i < 90; i++) {
+        const [ex, ez] = p.poly[Math.floor(own() * p.poly.length)], f = Math.sqrt(own()) * 0.88, x = p.x + (ex - p.x) * f, z = p.z + (ez - p.z) * f;
+        seeds.push({ x, y: surface(p, x, z), z, ry: own() * 6.28, rx: own.range(-0.3, 0.3), sx: 0.17, sy: 0.07, sz: 0.10, color: own.pick([0xe0a548, 0xc98a30, 0xefc46a]) });
+      }
+      K.instances(new T.IcosahedronGeometry(1, 1), K.phys({ color: 0xffffff, roughness: 0.3, clearcoat: 1 }), seeds, { colors: true, cast: false });
     }
 
     // ---------------- crumbs scattered around ----------------
@@ -710,6 +753,8 @@ export default {
       const root = new T.Group(); // placed on the table, rotated to the walking direction (+x local = forward)
       const body = new T.Group(); root.add(body); // bobs with each hop
       // egg-shaped body
+      if (P) body.add(P.mesh('chick'));
+      else {
       const prof = [];
       for (let i = 0; i <= 18; i++) {
         const a = (i / 18) * Math.PI;
@@ -731,18 +776,21 @@ export default {
       }
       const tuft = new T.Mesh(new T.ConeGeometry(0.35, 1.0, 8), tinRed); tuft.position.set(0.9, 7.0, 0); tuft.rotation.z = 0.3; body.add(tuft);
       const tail = new T.Mesh(new T.ConeGeometry(0.9, 1.8, 12), tinOrange); tail.rotation.z = Math.PI / 2 + 0.6; tail.position.set(-2.75, 3.6, 0); body.add(tail);
+      }
       // wind-up key in the back (spins while it walks)
       const key = new T.Group(); key.position.set(-2.85, 2.6, 0); body.add(key);
-      const shaft = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 1.3, 8), brass); shaft.rotation.z = Math.PI / 2; shaft.position.x = -0.5; key.add(shaft);
+      const shaft = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 1.3, 8), brass); shaft.rotation.z = Math.PI / 2; shaft.position.x = -0.5; if (!P) key.add(shaft);
       const bow = new T.Group(); bow.position.x = -1.2; key.add(bow);
-      for (const sd of [-1, 1]) { const loop = new T.Mesh(new T.TorusGeometry(0.62, 0.17, 8, 20), brass); loop.rotation.y = Math.PI / 2; loop.position.z = sd * 0.75; bow.add(loop); }
+      if (P) bow.add(P.mesh('chickkey'));
+      else for (const sd of [-1, 1]) { const loop = new T.Mesh(new T.TorusGeometry(0.62, 0.17, 8, 20), brass); loop.rotation.y = Math.PI / 2; loop.position.z = sd * 0.75; bow.add(loop); }
       // wire legs and flat tin feet
       const legs = [];
       for (const sd of [-1, 1]) {
         const leg = new T.Group(); leg.position.set(0.2, 1.25, sd * 0.95); root.add(leg);
+        legs.push(leg);
+        if (P) { leg.add(P.mesh('chickleg')); continue; }
         const l = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 1.2, 8), tinOrange); l.position.y = -0.6; leg.add(l);
         const foot = new T.Mesh(new K.RoundedBoxGeometry(1.5, 0.22, 1.0, 2, 0.08), tinOrange); foot.position.set(0.35, -1.15, 0); leg.add(foot);
-        legs.push(leg);
       }
       root.scale.setScalar(CHICK.scale);
       K.add(root);
@@ -800,4 +848,74 @@ function chickPose(ax, az, bx, bz) {
 
 function nearestS(track, x, z) {
   return track.distTo(x, z).s;
+}
+
+// Tablecloth: pressed folds from the cupboard and soft wrinkles, in the shading only (the cars drive on a flat cloth).
+function creases(K, mat) {
+  const { THREE: T } = K, W = 768, H = 524, h = new Float32Array(W * H), px = new Uint8Array(W * H * 4), sin = Math.sin;
+  const fold = (d, w) => Math.exp(-d * d / (w * w));
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const x = (i / W - 0.5) * 220, z = (j / H - 0.5) * 150;
+    let v = 0;
+    for (const [at, s] of [[-55, 1], [0, -1], [55, 1]]) v += s * 0.8 * fold(x - at - 0.5 * sin(z * 0.06 + at), 1.1);
+    for (const [at, s] of [[-25, -1], [25, 1]]) v += s * 0.8 * fold(z - at - 0.5 * sin(x * 0.05 + at), 1.1);
+    // wrinkles: thin ridges of a bent wave, only here and there
+    const a = x * 0.10 + 2.2 * sin(z * 0.045 + 1) + 1.1 * sin(x * 0.03 - z * 0.08), b = z * 0.12 + 2.0 * sin(x * 0.05 + 2) + 0.9 * sin(z * 0.03 + x * 0.09);
+    v += 0.9 * Math.pow(1 - Math.abs(sin(a)), 3) * Math.max(0, sin(x * 0.031 + z * 0.043)) + 0.9 * Math.pow(1 - Math.abs(sin(b)), 3) * Math.max(0, sin(z * 0.05 - x * 0.027 + 2));
+    h[j * W + i] = v + 1.0 * sin(x * 0.11 + sin(z * 0.09) * 1.5) * sin(z * 0.13 + 1);
+  }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const at = (a, b) => h[Math.min(H - 1, Math.max(0, b)) * W + Math.min(W - 1, Math.max(0, a))], k = (j * W + i) * 4;
+    px[k] = 128 + 127 * Math.max(-1, Math.min(1, (at(i + 1, j) - at(i - 1, j)) * W / 440)); px[k + 1] = 128 + 127 * Math.max(-1, Math.min(1, (at(i, j + 1) - at(i, j - 1)) * H / 300));
+    px[k + 3] = 255;
+  }
+  const t = new T.DataTexture(px, W, H); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  mat.addEventListener('dispose', () => t.dispose());
+  mat.customProgramCacheKey = () => 'cloth-creases';
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uCrease = { value: t };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloth;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = position.xz / vec2(220.0, 150.0) + 0.5;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloth; uniform sampler2D uCrease; uniform mat3 normalMatrix;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 slope = (texture2D(uCrease, vCloth).xy - 128.0 / 255.0) * 2.0;
+        diffuseColor.rgb *= clamp(1.0 + 0.75 * dot(slope, vec2(0.79, 0.61)), 0.55, 1.05); // the side away from the sun: white cloth would hide it otherwise`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(normal - normalMatrix * vec3(slope.x, 0.0, slope.y));`);
+  };
+}
+
+// The cloth's border: a rounded, sewn-over edge with a line of stitches, one strip around all four sides.
+function hem(K) {
+  const { THREE: T, TX } = K, c = TX.makeCanvas(64, 64), g = c.getContext('2d');
+  g.fillStyle = '#b8302f'; g.fillRect(0, 0, 64, 64);
+  for (let i = 0; i < 64; i += 4) { g.fillStyle = i % 8 ? 'rgba(255,190,170,0.10)' : 'rgba(40,0,0,0.12)'; g.fillRect(i, 0, 2, 64); g.fillRect(0, i, 64, 2); }
+  g.fillStyle = 'rgba(50,0,0,0.55)'; g.fillRect(10, 11, 40, 9);
+  g.fillStyle = '#f6e6d4'; g.beginPath(); g.ellipse(30, 14, 19, 4, 0, 0, 6.29); g.fill();
+  const prof = [[0.85, 0], [0.80, 0.16], [0.55, 0.25], [0.1, 0.27], [-0.35, 0.24], [-0.45, 0.16], [-0.62, 0.17], [-0.72, 0.08]]; // distance outwards from the middle of the hem, height
+  const pos = [], uv = [], idx = [], n = prof.length;
+  const sides = [[-1, -1, 1, 0, 219.2], [1, -1, 0, 1, 149.2], [1, 1, -1, 0, 219.2], [-1, 1, 0, -1, 149.2]];
+  for (const [sx, sz, dx, dz, len] of sides) {
+    const steps = Math.round(len / 5);
+    for (let k = 0; k <= steps; k++) for (let j = 0; j < n; j++) {
+      const u = k / steps, [o, y] = prof[j], wob = 0.10 * Math.sin(u * len * 0.31) * (k > 0 && k < steps ? 1 : 0), along = -o + u * (len + 2 * o); // mitred corners
+      const nx = dz, nz = -dx, e = o + wob;
+      pos.push(sx * 109.6 + dx * along + nx * e, y, sz * 74.6 + dz * along + nz * e); uv.push(along / 1.5, j / (n - 1));
+      if (k < steps && j < n - 1) { const a = pos.length / 3 - 1; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
+    }
+  }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  const m = new T.Mesh(geo, K.std({ map: TX.toTexture(c), roughness: 0.92 })); m.receiveShadow = true;
+  return m;
+}
+
+// Narrow side of the cereal box: stripes, nutrition table and a bar code.
+function boxSide(TX) {
+  const c = TX.makeCanvas(162, 720), g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 720);
+  gr.addColorStop(0, '#ffcf3a'); gr.addColorStop(1, '#ff8a1e'); g.fillStyle = gr; g.fillRect(0, 0, 162, 720);
+  g.fillStyle = '#c3162a'; g.textAlign = 'center'; g.font = '32px "Lilita One", Impact, sans-serif'; g.fillText('CRUNCHY', 81, 60); g.fillText("O's", 81, 98);
+  g.fillStyle = '#fffaf0'; g.fillRect(14, 140, 134, 300); g.strokeStyle = '#222'; g.lineWidth = 2; g.strokeRect(18, 144, 126, 292);
+  g.fillStyle = '#222'; g.font = '700 17px Rubik, sans-serif'; g.fillText('Nutrition', 81, 168); g.fillRect(24, 178, 114, 5);
+  ['Energy', 'Oats', 'Sugar', 'Fibre', 'Salt', 'Crunch', 'Iron', 'Vitamin O'].forEach((w, i) => { g.font = '13px Rubik, sans-serif'; g.textAlign = 'left'; g.fillText(w, 26, 206 + i * 28); g.fillRect(24, 213 + i * 28, 114, 1); g.textAlign = 'right'; g.fillText(['380', '61 g', '9 g', '8 g', '1 g', '100 %', '7 mg', '12 %'][i], 136, 206 + i * 28); });
+  g.fillStyle = '#fff'; g.fillRect(30, 590, 102, 70); g.fillStyle = '#111'; for (let x = 36, i = 0; x < 124; i++) { const w = 1 + (i * 7 % 4); g.fillRect(x, 596, w, 52); x += w + 1 + (i * 5 % 3); }
+  return TX.toTexture(c, { wrap: false });
 }

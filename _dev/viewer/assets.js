@@ -21,19 +21,26 @@ function table(id, set) {
   })());
   return tables.get(key);
 }
-// Objects standing within r of (x, z) on that table; at: a place on the track instead of x, z
-const thing = (world, group, id, name, at, r, size, y, base = 0.2) => ({
+const where = (at, kit, track) => { if (typeof at === 'function') return at(kit, track); if (Array.isArray(at)) return at; const p = track.place(at.s, at.off); return [p.x, p.z]; };
+// Objects standing within r of a place on that table; at: [x, z], a place on the track, or a function (kit, track)
+const thing = (world, group, id, name, at, r, size, y, base = 0.2, turn = 0) => ({
   id, name, group, size, y,
   async make(set) {
-    const { kit, track } = await table(world, set), [x, z] = Array.isArray(at) ? at : [track.place(at.s, at.off).x, track.place(at.s, at.off).z];
-    const root = new THREE.Group();
+    const { kit, track } = await table(world, set), [x, z] = where(at, kit, track);
+    const root = new THREE.Group(); root.rotation.y = turn; // turn: its good side to the camera
     // spills are built in place around the table's origin: their own middle counts
     const mid = (o) => { if (!o.isMesh || o.position.x || o.position.z) return o.position; o.geometry.computeBoundingSphere(); const b = o.geometry.boundingSphere; return b.radius < size ? b.center : o.position; };
     for (const o of kit.group.children) if (!o.isInstancedMesh && Math.hypot(mid(o).x - x, mid(o).z - z) < r) { const c = o.clone(); c.position.x -= x; c.position.z -= z; c.position.y -= base; root.add(c); }
     return { root };
   },
 });
-const whole = (world, group, id, name, size) => ({ id, name, group, size, y: 0, wide: true, async make(set) { const { kit } = await table(world, set); return { root: kit.group }; } });
+// The whole table, or (with a place) the camera at that place: for spills, cloth and whatever belongs to the ground.
+const whole = (world, group, id, name, size, at = null, y = 0) => ({
+  id, name, group, size, y, wide: true, spot: !!at,
+  async make(set) { const { kit, track } = await table(world, set), [x, z] = at ? where(at, kit, track) : [0, 0]; kit.group.position.set(-x, 0, -z); return { root: kit.group }; },
+});
+const onTrack = (x, z, off) => (kit, track) => { const p = track.place(track.distTo(x, z).s, off); return [p.x, p.z]; };
+const chick = (kit) => { const c = kit.group.children.find((o) => o.isGroup && Math.abs(o.scale.x - 1.15) < 1e-6); return [c.position.x, c.position.z]; };
 
 const car = (id, name, size = 5.2, y = 0.8) => ({
   id, name, group: 'Vehicles', colors: true, size, y,
@@ -50,6 +57,8 @@ export const ASSETS = [
   car('suv', 'SUV', 5.6, 1), car('monster', 'Monster truck', 6.4, 1.6), car('buggy', 'Buggy', 5.4, 1.1), car('rover', 'Mars rover', 5.6, 1.4), car('boat', 'Boat', 5.6, 1),
   car('hover', 'Hovercraft', 5.6, 1), car('bumper', 'Bumper car', 5.4, 1.4), car('snowmobile', 'Snowmobile', 5.2, 1),
   ...[['toast', 'Toast ramp', { s: 98, off: -3.2 }, 7, 14, 1.4], ['plate', 'Egg and toast', [-70, 14], 14, 34, 1], ['croissant', 'Croissant', [-34, 36], 3, 17, 1.6], ['strawberry', 'Strawberry', [-12, 18], 2, 8.4, 1.8],
-    ['banana', 'Banana', [60, 40], 2, 23, 1.6], ['orange', 'Orange', [40, -22], 2, 8.6, 3.6], ['apple', 'Apple', [-40, -6], 2, 9.6, 4]].map((a) => thing('breakfast', 'Breakfast table', ...a)),
+    ['banana', 'Banana', [60, 40], 2, 23, 1.6], ['orange', 'Orange', [40, -22], 2, 8.6, 3.6], ['apple', 'Apple', [-40, -6], 2, 9.6, 4],
+    ['chick', 'Clockwork chick', chick, 4, 9.5, 3.8, 0, 2.5], ['jamjar', 'Jam jar', [-7, -38], 10, 27, 4, 0.2, -1.5], ['napkin', 'Napkin and knife', [-100, 84], 4, 25, 1, 0], ['shakers', 'Salt and pepper', [138, -4], 5, 15, 4, 0], ['box', 'Cereal box', [-128, -86], 3, 50, 22, 0]].map((a) => thing('breakfast', 'Breakfast table', ...a)),
+  ...[['bowl', 'Cereal bowl', 34, [58, 4], 4], ['milk', 'Spilt milk', 36, { s: 120, off: 0.5 }], ['jam', 'Spilt jam', 27, onTrack(-8, -8, -1)], ['honey', 'Spilt honey', 29, onTrack(-112, 48, 1.5)], ['cloth', 'Tablecloth', 46, [98, 32]]].map((a) => whole('breakfast', 'Breakfast table', ...a)),
   whole('breakfast', 'Breakfast table', 'breakfast', 'Whole table', 230),
 ];

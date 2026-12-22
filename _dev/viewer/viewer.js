@@ -24,6 +24,8 @@ const vis = (o, on) => { if (o) { o.root.visible = on; if (o.extra) o.extra.visi
 const drop = (o) => { if (o) { scene.remove(o.root); if (o.extra) scene.remove(o.extra); o.dispose?.(); } };
 const count = (root) => { let n = 0; root.traverse((o) => { if (o.isMesh) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(n); };
 
+const short = (n) => (n < 1000 ? n : `${(n / 1000).toFixed(1)}k`);
+
 async function load(asset, keep = false) {
   const my = ++turn; $('#busy').hidden = false; $('#busy').textContent = 'Loading…';
   try {
@@ -32,9 +34,9 @@ async function load(asset, keep = false) {
     drop(show.old); drop(show.new); show.old = a; show.new = b;
     for (const o of [a, b]) { scene.add(o.root); if (o.extra) scene.add(o.extra); }
     S.asset = asset; scene.fog = asset.wide ? null : FOG;
-    if (!keep) { S.zoom = 1; if (!S.race) S.el = asset.wide ? 0.9 : asset.colors ? 0.36 : 0.5; }
+    if (!keep) { S.zoom = 1; if (!S.race) S.el = asset.spot ? 0.75 : asset.wide ? 0.9 : asset.colors ? 0.36 : 0.5; }
     const d = asset.size * 1.7; Object.assign(sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 1, far: 40 + d * 6 }); sun.shadow.camera.far = 60 + d * 10; sun.shadow.camera.updateProjectionMatrix(); floor.visible = !asset.wide; sun.position.set(-18, 40, -14).multiplyScalar(0.5 + d / 14);
-    $('#tag-old small').textContent = `${(count(a.root) / 1000).toFixed(1)}k triangles`; $('#tag-new small').textContent = `${(count(b.root) / 1000).toFixed(1)}k triangles`;
+    for (const [set, o] of [['old', a], ['new', b]]) $(`#tag-${set} small`).textContent = asset.spot ? '' : `${short(count(o.root))} triangles`; // a spot shows part of a table
     $('#busy').hidden = true; history.replaceState(null, '', '#' + asset.id); ui();
   } catch (e) { console.error(e); if (my === turn) $('#busy').textContent = `Could not load this one: ${e.message}`; }
   dirty = true;

@@ -1,4 +1,4 @@
-"""Breakfast table: toast, butter, croissant, strawberry, banana, orange, apple and fried egg, in table units."""
+"""Breakfast table: food, the clockwork chick, cutlery, napkin, jam, shakers and the open cereal box, in table units."""
 from vh_lib import *
 RNG = np.random.default_rng(5)
 # colour, roughness, metal, lacquer, surface detail (js/props.js: 10 crumb, 11 peel, 12 pastry, 13 banana, 14 apple)
@@ -103,4 +103,100 @@ def egg():
     g = Field((-2.5, 1.7), (0, 2.2), (-2.6, 1.6), .045); y = g.ball((-.4, .55, -.5), 1.95, (1, .60, 1)); return [solid(f, d, 'white', 2600, sym=False, longest=1.).tint(tc), solid(g, smax(y, .3 - g.Y, .05), 'yolk', 700, sym=False, longest=.9)]
 
 
-PROPS = dict(toast=toast, butter=butter, pat=pat, croissant=croissant, strawberry=strawberry, banana=banana, orange=orange, apple=apple, egg=egg)
+# ------------------------------------------------------------------ clockwork chick, cutlery, napkin, jar, shakers, box
+# 15 printed tin (body), 16 the same around the head, 17 linen with a woven border, 18 gingham cloth
+MAT.update(tin=((.97, .77, .16), .26, .30, .9, 15), tinhead=((.97, .77, .16), .26, .30, .9, 16), tinorange=((.94, .42, .08), .28, .35, .9, 0), tinred=((.80, .13, .09), .28, .35, .9, 0), brass=((.80, .62, .26), .26, 1, 0, 0),
+           eyew=((.97, .97, .95), .2, 0, 1, 0), eyeb=((.03, .03, .035), .08, 0, 1, 0), silver=((.90, .91, .93), .15, 1, 0, 0), handle=((.20, .13, .09), .42, 0, .4, 0), jam=((.50, .02, .05), .10, 0, 1, 0), linen=((.95, .94, .90), .95, 0, 0, 17),
+           gingham=((1, 1, 1), .92, 0, 0, 18), string=((.80, .68, .46), .9, 0, 0, 0), saltbody=((.97, .97, .955), .22, 0, .9, 0), pepperbody=((.12, .115, .115), .24, 0, .9, 0), card=((1, .74, .20), .62, 0, .1, 0), cardin=((.72, .60, .44), .9, 0, 0, 0))
+
+
+def chick():      # forward is +X; stands on y = 0, wing and tail feathers pressed out of the tin
+    f = Field((-3.7, 3.3), (.7, 7.0), (-2.8, 2.8), .05); body = f.ball((0, 3.02, 0), 2.42, (1.14, .86, 1)); body = smin(body, f.ball((-1.5, 3.35, 0), 1.45, (1.15, .8, .9)), 1.1); head = f.ball((1.15, 5.15, 0), 1.74, (1, .97, .98)); neck = f.Y - (4.15 - .42 * (f.X - 1.1))
+    az = np.abs(f.Z); wing = None
+    for k, (x0, y0, L, a) in enumerate([(-.15, 3.35, 1.55, .20), (-.35, 2.85, 1.65, .32), (-.40, 2.38, 1.40, .46)]):
+        x, y = f.X - x0, f.Y - y0; u, v = x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a); e = np.sqrt(((u + .25) / L) ** 2 + (v / .50) ** 2) - 1; w = np.maximum(e * .5, az - 2.62 + .05 * k + .10 * (f.X + .3) ** 2 * .5); wing = w if wing is None else smin(wing, w, .06)
+    shell = smin(body, head, .16); b = solid(f, smax(np.maximum(shell, neck - .02), -f.Y + 1.05, .2), 'tin', 2400, longest=.9); h = solid(f, np.maximum(head, -(neck - .02)), 'tinhead', 1500, longest=.8)
+    wd = smax(wing, np.abs(body + .02) - .24, .12); wd = np.maximum(wd, 1.2 - az); parts = [b, h, solid(f, wd, 'tinorange', 1500, longest=.8)]
+    tail = [Field((-4.6, -1.6), (2.8, 5.6), (-1.6, 1.6), .045)]; g = tail[0]; t = None
+    for zc, a, L in ((0, .95, 1.45), (.55, .75, 1.2), (-.55, .75, 1.2)):
+        x, y, z = g.X + 2.2, g.Y - 3.55, g.Z - zc * (1 + .35 * (-(g.X + 2.2)).clip(0)); u, v = -x * math.cos(a) + y * math.sin(a), x * math.sin(a) + y * math.cos(a); q = np.sqrt(((u - .75) / L) ** 2 + (z / .52) ** 2 + ((v - .12 * u * u) / .17) ** 2) - 1; t = q * .16 if t is None else smin(t, q * .16, .05)
+    parts.append(solid(g, t, 'tinorange', 900, sym=False, longest=.8))
+    g = Field((2.3, 4.2), (4.2, 5.7), (-1, 1), .035); x = (g.X - 2.55) / 1.35; w = np.clip(1 - x, .02, 1.3); up = np.sqrt((g.Z / (.66 * w ** .8)) ** 2 + ((g.Y - 5.03 + .22 * x * x) / (.42 * w ** .8)) ** 2) - 1; lo = np.sqrt((g.Z / (.54 * w ** .8)) ** 2 + ((g.Y - 4.80 + .05 * x) / (.30 * w ** .8)) ** 2) - 1
+    beak = smax(np.minimum(np.maximum(up, (4.90 - .12 * x - g.Y) * 2), np.maximum(lo, (g.Y - 4.86 + .12 * x + .07 * x) * 2)) * .3, (g.X - 3.75) * .8, .1); parts.append(solid(g, beak, 'tinorange', 800, longest=.6))
+    g = Field((-.2, 1.9), (6.3, 7.7), (-.4, .4), .035); c = None
+    for x0, y0, r in ((.35, 6.72, .34), (.85, 6.98, .40), (1.35, 6.86, .32)): q = np.sqrt((g.X - x0) ** 2 + ((g.Y - y0) / 1.25) ** 2 + (g.Z / .5) ** 2) - r; c = q if c is None else smin(c, q, .10)
+    parts.append(solid(g, c * .6, 'tinred', 500, longest=.6)); ring = lathe([(-.10, 2.26), (-.06, 2.44), (.06, 2.44), (.10, 2.26)], 'tinred', 44, 'y').moved(np.diag([1.13, 1, 1]), (0, 2.45, 0)); parts.append(ring)
+    for sd in (1, -1):
+        n = np.array([.80, .28, sd * .60]); n /= np.linalg.norm(n); p = np.array([1.15, 5.15, 0]) + n * 1.70; X = np.cross([0, 1, 0], n); X /= np.linalg.norm(X); M = np.stack([X, np.cross(n, X), n], 1); parts += [disc(.46, .14, 'eyew', 18, 'z', bev=.05).moved(M, p), ball((0, 0, 0), .31, 'eyeb', 14, 8, (1, 1, .5)).moved(M, p + n * .06), ball((0, 0, 0), .08, 'eyew', 8, 5).moved(M, p + n * .20 + M @ [-.10 * sd, .12, 0])]
+    parts += [disc(.36, .16, 'brass', 16, 'x', (-2.95, 2.6, 0)), tube([(-2.8, 2.6, 0), (-3.35, 2.6, 0)], .15, 'brass', 8)]; return parts
+
+
+def chickleg():      # hangs from the hip at the origin, foot 1.25 below
+    f = Field((-.8, 1.5), (-1.3, -.85), (-.95, .95), .03); a = np.arctan2(f.Z, f.X + .35); r = np.hypot(f.X + .35, f.Z); R = 1.12 + .42 * np.cos(np.clip(a, -.75, .75) * 8.4); d = smax((r - R) * .6, np.abs(a) * r - .80 * r, .15); d = smin(d, np.hypot(f.X + .3, f.Z) - .32, .15); d = smax(d, np.abs(f.Y + 1.15) - (.09 + .05 * np.clip(1 - r, 0, 1)), .06)
+    return [solid(f, d, 'tinorange', 600, longest=.6), tube([(0, .1, 0), (.06, -.6, 0), (-.08, -1.1, 0)], .16, 'tinorange', 8)]
+
+
+def chickkey():      # turns about X; its wings are two rings in one flat piece
+    g = Field((-1.0, .5), (-.25, .25), (-1.6, 1.6), .03); az = np.abs(g.Z); q = np.hypot((g.X + .38) / .82, az - .76); d = np.abs(q - .50) - .17; d = smin(d, np.maximum(np.abs(g.X + .35) - .26, az - .3), .12); d = smax(d, np.abs(g.Y) - .10, .08); return [solid(g, d, 'brass', 900, longest=.6), tube([(1.15, 0, 0), (-.2, 0, 0)], .15, 'brass', 8)]
+
+
+def blade(f, L, w):      # knife blade along +X with a rounded tip and a thin lower edge at -Z
+    P = [(-.3, -.42), (1.0, -w * .62, .8), (L - 1.6, -w * .72, 1.5), (L, w * .05, .7), (L - 1.3, w * .52, 1.4), (1.0, w * .48, 1), (-.3, .42)]; e = f.plan(P, .2); return smax(e, np.abs(f.Y) - (.045 + .075 * np.clip((f.Z + w * .7) / w, 0, 1)), .05)
+
+
+def knife():      # silver table knife on the napkin
+    f = Field((-9.4, 10.4), (-.55, .55), (-1.2, 1.2), .045); b = blade(f, 10.2, 1.55); u = np.clip((-f.X) / 9.1, 0, 1); w = .30 + .42 * u ** 1.3; h = .22 + .20 * u; hd = (np.sqrt((f.Z / w) ** 2 + (f.Y / h) ** 2) - 1) * .22; hd = smax(hd, np.maximum(-9.1 - f.X, f.X - .1), .3); hd = smax(hd, -(np.abs(np.sqrt((f.Z / w) ** 2 + ((f.X + 7.6) / 1.1) ** 2) - .62) - .07) * .4 - np.maximum(0, .30 - np.abs(f.Y)) * 5, .04); col = np.sqrt(((f.X + .05) / .30) ** 2 + (f.Z / .52) ** 2 + (f.Y / .36) ** 2) - 1
+    return [solid(f, smin(smin(b, hd, .15), col * .3, .1), 'silver', 2200, sym=False, longest=1.4)]
+
+
+def spreader():      # knife by the jam jar: dark handle with rivets, jam on the blade
+    f = Field((-.6, 9.4), (-.4, .8), (-1.3, 1.3), .045); e = blade(f, 9.1, 1.75); j = np.sqrt(((f.X - 6.4) / 2.2) ** 2 + ((f.Z + .05) / .72) ** 2 + ((f.Y - .06) / .42) ** 2) - 1 + .16 * wob(f.X, f.Y, f.Z, 2.2); g = Field((-8.9, .3), (-.7, .7), (-.9, .9), .05); u = np.clip(-g.X / 8.5, 0, 1); w = .52 + .20 * np.sin(u * 2.6 + .3) + .08 * u; h = smax(np.sqrt((g.Z / w) ** 4 + (g.Y / .42) ** 4) ** .5 * .5 - .5, np.maximum(-8.5 - g.X, g.X - .05), .35)
+    return [solid(f, e, 'silver', 700, sym=False, longest=1.4), solid(f, smax(j * .4, -.02 - f.Y, .05), 'jam', 800, sym=False, longest=.8), solid(g, h, 'handle', 900, longest=1.4), disc(.60, .28, 'silver', 16, 'x', (-.02, 0, 0)).moved(np.diag([1, .72, 1.05]))] + [disc(.17, .92, 'brass', 10, 'y', (x, 0, 0)) for x in (-2, -4.2, -6.4)]
+
+
+def spoon():      # bowl of the spoon around the origin, handle towards +X
+    f = Field((-3.7, 13.4), (-1.3, 1.1), (-2.2, 2.2), .05); x = f.X; w = np.where(x < 0, 1.0, 1 + .12 * x / 3); out = np.sqrt((x / 3.35) ** 2 + (f.Z * w / 1.95) ** 2); dish = -1.05 * np.clip(1 - out ** 2, 0, 1) ** .8 + .02; b = smax((out - 1) * 1.6, np.abs(f.Y - dish) - .085, .06)
+    u = np.clip((x - 2.6) / 10.4, 0, 1); hw = .30 + .52 * u ** 2.2; yc = .10 + .75 * np.sin(np.clip((x - 2.2) / 11, 0, 1) * 2.4) * .8; h = smax(np.abs(f.Z) - hw, np.abs(f.Y - yc) - (.14 - .03 * u), .10); h = smax(h, x - 12.9 + .55 * f.Z ** 2, .1); h = np.maximum(h, 2.4 - x); return [solid(f, smin(b, h, .28), 'silver', 2600, longest=1.2)]
+
+
+def napkin():      # linen folded twice: three layers, the open edges a little apart
+    f = Field((-11.6, 11.6), (0, 1.6), (-7.1, 7.1), .06); d = None
+    for k, (dx, dz, a) in enumerate([(0, 0, 0), (.25, .18, .012), (-.15, .42, -.014)]):
+        x, z = f.X * math.cos(a) + f.Z * math.sin(a) - dx, f.Z * math.cos(a) - f.X * math.sin(a) - dz; y = f.Y - (.20 + .34 * k + .05 * wob(f.X * .35, k * 3, f.Z * .35) + .10 * k * np.clip((z - 3) / 3, 0, 1) ** 2); q = smax(np.abs(x) - 10.9, np.abs(z) - 6.3, .7); e = smax(q, np.abs(y) - .15, .22); d = e if d is None else np.minimum(d, e)
+    fold = np.maximum(np.hypot((f.Z + 6.1) * .8, f.Y - .56) - .52, np.abs(f.X) - 10.75); return [solid(f, smin(d, smax(fold, f.Z + 5.7, .1), .10), 'linen', 4200, sym=False, longest=1.6)]
+
+
+def jamfill():      # what is left in the jar: a scooped hollow, bits of fruit
+    J = .72; f = Field((-5, 5), (.4, 7.6), (-5, 5), .06); r = np.hypot(f.X, f.Z); top = 6.75 + .22 * wob(f.X, 0, f.Z, 1.1) - 1.5 * np.exp(-((f.X - 1.2) ** 2 + (f.Z + .6) ** 2) / 3.2) + .35 * np.clip((r - 4.2) / .7, 0, 1); d = smax(r - 6.85 * J, (f.Y - top) * .8, .15); d = smax(d, .55 - f.Y, .3)
+    for x, z in ((-2.4, 1.2), (-1.4, -2.7), (2.6, 2.3), (-.6, 3.0), (3.2, -2.2)): d = smin(d, f.ball((x, 6.75, z), .75, (1.1, .6, .9)), .35)
+    sd = [ball((0, 0, 0), .10, 'seed', 5, 3, (1.4, .5, .8)).moved(rot('y', a), (x, y, z)) for x, z, a in [(R * math.cos(t), R * math.sin(t), t * 3) for R, t in [(1.0 + 3.2 * ((i * .618) % 1), i * 2.4) for i in range(26)]] for y in [float(sample(np.broadcast_to(top, f.shape), f, np.array([[x, 3, z]]))[0]) + .03]]
+    return [solid(f, d, 'jam', 2400, sym=False, longest=1.2)] + sd
+
+
+def jamlump():      # piece of fruit in the spill
+    f = Field((-1.4, 1.4), (-.1, 1.1), (-1.2, 1.2), .04); d = f.ball((0, .2, 0), 1.0, (1.1, .62, .85)) + .10 * wob(f.X, f.Y, f.Z, 2.4); return [solid(f, smax(d, -f.Y, .05), 'jam', 420, sym=False, longest=.7)] + [ball((x, y, z), .09, 'seed', 5, 3, (1.3, .7, .8)) for x, y, z in ((.3, .80, .2), (-.4, .74, -.2), (.05, .82, -.4), (-.2, .78, .4), (.7, .60, -.1))]
+
+
+def jarlid():      # lid with its gingham cloth cap, tied with string
+    f = Field((-5.4, 5.4), (0, 1.9), (-5.4, 5.4), .05); t = np.arctan2(f.Z, f.X); r = np.hypot(f.X, f.Z); fl = np.sin(17 * t) + .5 * np.sin(29 * t + 1); low = np.clip((.85 - f.Y) / .7, 0, 1); R = 4.42 + (.42 + .16 * fl) * low; cap = smax(r - R, f.Y - 1.42 - .05 * np.cos(r * .8) - .03 * wob(f.X, 0, f.Z, .9), .35); cap = smax(cap, .06 + .10 * (fl * .3 + .5) - f.Y, .05)
+    s = [((4.50 + .03 * math.sin(9 * a)) * math.cos(a), .86, (4.50 + .03 * math.sin(9 * a)) * math.sin(a)) for a in np.linspace(0, TAU, 37)[:-1]]; bow = [tube([(4.5, .86, 0), (5.0, 1.05, sg * .5), (5.2, .8, sg * 1.0), (4.8, .75, sg * .9), (4.5, .86, 0)], .09, 'string', 5) for sg in (1, -1)]; return [solid(f, cap * .8, 'gingham', 3600, sym=False, longest=1.1), tube(s, .11, 'string', 6, closed=True)] + bow
+
+
+def shaker(mat, holes):
+    f = Field((-2.8, 2.8), (0, 8.8), (-2.8, 2.8), .045); t = np.arctan2(f.Z, f.X); r = np.hypot(f.X, f.Z); rib = .05 * np.cos(12 * t) * step(.6, 1.2, f.Y) * step(6.2, 5.2, f.Y); d = f.look(fillet(mf([(0, .05), (2.25, 0, .3), (2.62, .9, 1.5), (2.45, 5.0, 3), (2.05, 6.6, .8), (2.05, 7.1, .1), (0, 7.1)]), .2), r - rib, f.Y); body = solid(f, d, mat, 2000, sym=False, longest=1.4)
+    c = f.look(fillet(mf([(0, 6.75), (2.18, 6.75, .06), (2.24, 7.45, .25), (1.75, 8.15, 1.2), (.7, 8.45, 1.5), (0, 8.5)]), .1), r - .035 * np.cos(40 * t) * step(6.8, 6.9, f.Y) * step(7.4, 7.3, f.Y), f.Y); P = [(0, 0)] * (holes % 2) + [(.95 * math.cos(k * TAU / (holes // 2 * 2)), .95 * math.sin(k * TAU / (holes // 2 * 2))) for k in range(holes // 2 * 2)]
+    top = lambda x, z: 8.5 - .13 * math.hypot(x, z) ** 2; return [body, solid(f, c, 'silver', 1500, sym=False, longest=1.2)] + [disc(.17, .05, 'eyeb', 10, 'y', (0, 0, 0)).moved(rot('z', -.26 * x) @ rot('x', .26 * z), (x, float(8.37 if x or z else 8.49) + .02, z)) for x, z in P]
+
+
+def boxtop():      # opened flaps of the cereal box, around the middle of its upper edge (28 x 9)
+    out = []
+    def flap(p, q, n, h, inset=.5):      # sheet from the edge p-q along direction n, both sides
+        p, q, n = (np.array(k, float) for k in (p, q, n)); e = (q - p) / np.linalg.norm(q - p); m = np.cross(e, n); m /= np.linalg.norm(m); m *= np.sign(m[1]) or 1; g = lambda s, t: p + (q - p) * s + e * (inset * t * (1 - 2 * s)) + n * h * t - m * (.55 * t * t)
+        top = [[g(s, t) + m * .06 for s in np.linspace(0, 1, 7)] for t in np.linspace(0, 1, 5)]; bot = [[g(s, t) - m * .06 for s in np.linspace(0, 1, 7)] for t in np.linspace(0, 1, 5)]; A = grid_part(top, 'card', 60); up = (np.cross(A.V[A.F[:, 1]] - A.V[A.F[:, 0]], A.V[A.F[:, 2]] - A.V[A.F[:, 0]]) @ m).sum() > 0; out.extend([grid_part(top, 'card', 60, not up), grid_part(bot, 'cardin', 60, up)])
+    flap((-13.9, 0, 4.4), (13.9, 0, 4.4), (0, .42, .91), 5.2); flap((13.9, 0, -4.4), (-13.9, 0, -4.4), (0, .80, -.60), 5.2); flap((-13.9, 0, -4.4), (-13.9, 0, 4.4), (-.88, .47, 0), 4.2, .9); flap((13.9, 0, 4.4), (13.9, 0, -4.4), (.55, .83, 0), 4.2, .9)
+    f = Field((-13.4, 13.4), (-2.4, 3.6), (-3.9, 3.9), .11); y = 1.7 + .5 * np.sin(f.X * 1.1) * .6 + .5 * np.sin(f.X * 2.7 + 1) * .3 + .25 * wob(f.X * .6, 0, f.Z, 1.2); bag = smax(np.abs(f.Z) - (.35 + 2.9 * np.clip((y - f.Y) / 3.4, 0, 1) ** .8), np.maximum(f.Y - y, np.abs(f.X) - 12.6), .3); out.append(solid(f, bag * .6, 'saltbody', 1800, sym=False, longest=1.8)); return out
+
+
+PROPS = dict(toast=toast, butter=butter, pat=pat, croissant=croissant, strawberry=strawberry, banana=banana, orange=orange, apple=apple, egg=egg,
+             chick=chick, chickleg=chickleg, chickkey=chickkey, knife=knife, spreader=spreader, spoon=spoon, napkin=napkin, jamfill=jamfill, jamlump=jamlump, jarlid=jarlid,
+             salt=lambda: shaker('saltbody', 7), pepper=lambda: shaker('pepperbody', 4), boxtop=boxtop)
