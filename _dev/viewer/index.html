@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Tabletop Turbo: old and new</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffc93c'/%3E%3Crect x='12' y='22' width='40' height='18' rx='8' fill='%23e23b2e'/%3E%3Ccircle cx='21' cy='42' r='6' fill='%231f1a17'/%3E%3Ccircle cx='43' cy='42' r='6' fill='%231f1a17'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="viewer.css">
+<canvas id="c" aria-label="3D view of the old and the new version. Drag to turn, pinch or scroll to zoom."></canvas>
+<div id="line" hidden><span></span></div>
+<div class="tag" id="tag-old">OLD<small></small></div>
+<div class="tag new" id="tag-new">NEW<small></small></div>
+<header>
+  <h1 id="name"></h1>
+  <div class="row" id="modes">
+    <button data-mode="side">Side by side</button><button data-mode="slide">Slider</button><button id="race">Race distance</button>
+  </div>
+</header>
+<footer>
+  <div class="row" id="colors" aria-label="Colour"></div>
+  <div class="row" id="groups"></div>
+  <div class="row scroll" id="assets"></div>
+</footer>
+<div id="busy">Loading…</div>
+<script type="module" src="viewer.js"></script>
+</html>
