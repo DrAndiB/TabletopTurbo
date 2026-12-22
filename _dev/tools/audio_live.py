@@ -46,9 +46,16 @@ SNAP = r"""
 }
 """
 
+async def launch(p, args):
+    """Playwright's own Chromium, or the installed Edge where that was never downloaded."""
+    try: return await p.chromium.launch(args=args)
+    except Exception as e:
+        if "Executable doesn't exist" not in str(e): raise
+        return await p.chromium.launch(channel='msedge', args=args)
+
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+        b = await launch(p, ['--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
         pg = await b.new_page(viewport={'width': 640, 'height': 360})
         pg.set_default_timeout(180000)
         errors, logs = [], []

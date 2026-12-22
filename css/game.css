@@ -75,6 +75,9 @@ a { color: inherit; }
 #corner { position: fixed; top: 10px; right: 10px; z-index: 30; display: flex; gap: 8px; }
 .icon-btn { width: 40px; height: 40px; border-radius: 12px; border: 2px solid rgba(255,255,255,.35); background: rgba(31,26,23,.45); color: #fff; font-size: 18px; line-height: 1; backdrop-filter: blur(4px); }
 .icon-btn:hover { background: rgba(31,26,23,.7); }
+#corner #btn-ab { display: none; width: auto; min-width: 64px; padding: 0 10px; font: 800 14px/1 var(--body); }
+body[data-screen="none"] #corner #btn-ab, body[data-screen="pause"] #corner #btn-ab { display: block; } /* ?ab=1 only */
+@media (orientation: landscape) and (max-height: 500px) { #corner #btn-ab { position: absolute; right: 0; top: calc(100% + 8px); height: 40px; } } /* clear of the driver chips */
 body[data-screen="none"] #corner { opacity: .45; }
 body[data-screen="none"] #corner:hover { opacity: 1; }
 

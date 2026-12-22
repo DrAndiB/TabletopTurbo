@@ -3,6 +3,7 @@ import { GameRenderer } from './render.js';
 import { Perf } from './perf.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
+import { PILOT } from './samples.js';
 import { Game, ordinal } from './game.js';
 import { Hud } from './hud.js';
 import { WORLDS, CUPS, worldById, cupById, cupWorlds } from './worlds/index.js';
@@ -474,6 +475,7 @@ async function afterStart() {
   document.body.classList.toggle('touch-ui', touch);
   releaseTouch();
   hud.minimap?.show(minimapWanted());
+  updateAbBtn();
   await warmUp();
 }
 
@@ -712,6 +714,21 @@ $('#btn-pause').onclick = () => { sound.click(); togglePause(); };
 $('#btn-gpu-hint').onclick = () => { sound.click(); perf.dismissHint(); $('#gpu-hint').hidden = true; };
 function updateSoundBtn() { $('#btn-sound').textContent = sound.muted ? '🔇' : '🔊'; $('#btn-sound').setAttribute('aria-label', sound.muted ? 'Sound off' : 'Sound on'); }
 updateSoundBtn();
+// ?ab=1: a button in the race that flips between the new and the previous sound of this table (samples.js PILOT)
+let updateAbBtn = () => {};
+if (params.get('ab') === '1') {
+  sound.ab = true;
+  const b = document.createElement('button');
+  b.id = 'btn-ab'; b.className = 'icon-btn'; $('#corner').prepend(b);
+  updateAbBtn = () => {
+    const id = game.def && game.def.id, what = [PILOT.fx.has(id) && 'effects', PILOT.music.has(id) && 'music'].filter(Boolean);
+    b.disabled = !what.length;
+    b.textContent = !what.length ? 'A = B' : sound.old ? 'OLD' : 'NEW';
+    b.setAttribute('aria-label', what.length ? `${sound.old ? 'Old' : 'New'} ${what.join(' and ')} playing, tap to switch` : 'No new sound on this table yet');
+    b.style.background = !what.length ? '' : sound.old ? '#8a4b12' : '#1d6b3a';
+  };
+  b.onclick = () => { sound.setOld(!sound.old); updateAbBtn(); b.blur(); }; // (blur: Space and Enter are driving keys)
+}
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen?.();
   else document.documentElement.requestFullscreen?.().catch(() => {});

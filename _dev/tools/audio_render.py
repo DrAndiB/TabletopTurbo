@@ -1,7 +1,9 @@
-"""Render Tabletop Turbo's synthesised audio offline (OfflineAudioContext in headless Chromium) and check it.
+"""Render Tabletop Turbo's audio offline (OfflineAudioContext in headless Chromium) and check it.
 
-usage:  python audio_render.py [engines] [worlds] [menu] [--only id,id] [--sec 20] [--no-png]
+usage:  python audio_render.py [engines] [worlds] [menu] [--only id,id] [--sec 20] [--final 10] [--no-png] [--synth] [--old]
         (default: everything)
+  Uses the recordings in audio/, as the game does. --synth: the synthesised fallbacks instead. --old: what a pilot
+  table played before (samples.js PILOT). --final: when the final-lap layer comes in (past --sec: never).
   engines  each vehicle type through an acceleration sweep, a lift-off, a slide, braking, then a landing and
            bumps: _dev/tools/out/audio/engine_<type>.wav and engines.png (spectrograms side by side)
   worlds   20 s of each world's music + ambience (the final-lap layer and tempo switch on at 10 s), plus
@@ -21,12 +23,14 @@ WORLDS = ['breakfast', 'garden', 'gingerbread', 'toybox', 'desk', 'bathroom', 'p
           'mars', 'railway', 'pinball', 'chemlab', 'dollhouse', 'watchmaker', 'moselle', 'fouer', 'grund', 'oldtown', 'butter', 'pass', 'bowling', 'rooftop', 'sushi', 'vinyl', 'stage', 'volcano', 'giza', 'nile', 'tomb', 'valley', 'dino', 'castle', 'pirate', 'robot']
 
 JS = r"""
-async ({ kind, id, sec, sr, music, fx }) => {
+async ({ kind, id, sec, sr, music, fx, synth, old, final }) => {
   const { Sound } = await import('/js/audio.js?' + (window.__v || ''));
   const ctx = new OfflineAudioContext(2, Math.round(sr * sec), sr);
   const s = new Sound();
   s.musicOn = music; s.fxOn = fx;
-  s.attach(ctx);
+  s.old = old; s.attach(ctx);
+  if (!synth) { await (kind === 'menu' ? s.menuLoad : kind === 'engine' ? s.lib.preload(null, id, 60) : s.lib.preload(id, null, 60)); }
+  else { s.lib.preload = async () => {}; s.lib.get = () => null; }
   const at = (t, fn) => ctx.suspend(t).then(() => { fn(); ctx.resume(); });
   if (kind === 'engine') {
     s.createEngines(1, id);
@@ -55,8 +59,10 @@ async ({ kind, id, sec, sr, music, fx }) => {
     else {
       s.raceGo(game);
       const R = s.race;
-      if (R.player) R.player.pump(10); if (R.amb) R.amb.pump(10);
-      if (R.player) R.player.setFinal(true);
+      if (R.player) R.player.pump(Math.min(final, sec)); if (R.amb) R.amb.pump(Math.min(final, sec));
+      if (R.player && final < sec) {
+        if (R.player.fin) ctx.suspend(final).then(() => { R.player.setFinal(true); ctx.resume(); }); else R.player.setFinal(true);
+      }
       if (R.player) R.player.pump(sec); if (R.amb) R.amb.pump(sec);
     }
   }
@@ -83,6 +89,8 @@ async ({ kind, id, sec, sr, music, fx }) => {
 }
 """
 
+OPT = {'synth': '--synth' in sys.argv, 'old': '--old' in sys.argv, 'final': 10.0}
+
 def db(x):
     import math
     return -120.0 if x <= 1e-9 else 20 * math.log10(x)
@@ -103,7 +111,7 @@ def window_rms(a, t0, t1):
     return math.sqrt(sum(x * x for x in s) / max(1, len(s))) / 32768
 
 async def render(pg, **kw):
-    return await pg.evaluate(JS, kw)
+    return await pg.evaluate(JS, {**OPT, **kw})
 
 def report(name, r, extra=''):
     pk = max(c['peak'] for c in r['ch']); rms = max(c['rms'] for c in r['ch']); nan = sum(c['nan'] for c in r['ch'])
@@ -114,17 +122,25 @@ def report(name, r, extra=''):
     print(f'{name:24s} peak {db(pk):6.1f} dBFS  rms {db(rms):6.1f} dBFS  {extra}{" ".join(flags)}  ({r["ms"]} ms)', flush=True)
     return pk, rms
 
+async def launch(p, args):
+    """Playwright's own Chromium, or the installed Edge where that was never downloaded."""
+    try: return await p.chromium.launch(args=args)
+    except Exception as e:
+        if "Executable doesn't exist" not in str(e): raise
+        return await p.chromium.launch(channel='msedge', args=args)
+
 async def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     only = None; sec = 20; png = '--no-png' not in sys.argv
     for i, a in enumerate(sys.argv):
         if a == '--only': only = set(sys.argv[i + 1].split(','))
         if a == '--sec': sec = float(sys.argv[i + 1])
+        if a == '--final': OPT['final'] = float(sys.argv[i + 1])
     args = [a for a in args if a in ('engines', 'worlds', 'menu')] or ['engines', 'worlds', 'menu']
     os.makedirs(OUT, exist_ok=True)
     table = {'engines': {}, 'worlds': {}}
     async with async_playwright() as p:
-        b = await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+        b = await launch(p, ['--autoplay-policy=no-user-gesture-required'])
         pg = await b.new_page()
         pg.set_default_timeout(600000)
         logs = []

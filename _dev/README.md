@@ -13,10 +13,12 @@ world-building guide (`WORLD_GUIDE.md`), the test tools (`tools/`), the sound la
 
 ## Run it locally
 
-From the repository root: `python -m http.server 8123`, then open http://localhost:8123/.
+From the repository root: `python _dev/tools/serve.py`, then open http://localhost:8123/ (or this computer's address on
+the phone). Plain `python -m http.server` drops connections under the game's burst of small files.
 Useful URL parameters: `?world=<id>`, `?quality=low|medium|high`, `?view=top`,
 `?autostart=1&p=keys,cpu,cpu,cpu&mode=race`, `?cup=<id>`, `?test=1` (no render loop; used by the tools),
-`?debug=1` (performance overlay, also F3 in game), `?fps=max` (no frame cap).
+`?debug=1` (performance overlay, also F3 in game), `?fps=max` (no frame cap), `?ab=1` (a button in the race that flips
+between the new and the previous sound of the tables listed in `PILOT`, samples.js; check it with `ab_check.py`).
 
 ## Performance
 
@@ -188,7 +190,8 @@ somewhere other than http://localhost:8123/.
   flags: props lying at an angle, cars parked on the start grid, art laid out across two canvases (pinball).
 - `assetshots.py <worldId>...`: close-ups of every lettered or drawn-on object, as contact sheets
   (`$TT_OUT/assets_<world>.jpg`, 24 objects a sheet). Use it to look at what `lettercheck.py` flags.
-- `audio_render.py [engines] [worlds] [menu] [--only id,...]`: renders the audio offline in headless Chromium
+- `audio_render.py [engines] [worlds] [menu] [--only id,...]`: renders the audio offline in headless Chromium (or Edge),
+  with the recordings as in the game; `--synth` renders the fallbacks, `--old` what a pilot table played before
   (OfflineAudioContext). It writes WAVs, `levels.json` and spectrograms (`engines.png`, `worlds.png`) to
   `out/audio/` and flags clipping, NaN and silence. Each vehicle gets an acceleration sweep with a slide and
   one-shots. Each world gets 20 s of music + ambience, with the final-lap layer switching on at 10 s.

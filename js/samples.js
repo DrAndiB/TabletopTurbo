@@ -335,6 +335,10 @@ export const WORLDS = {
   },
 };
 
+// Sound pilot: the tables whose new music or new effects can be compared with what they had before. With ?ab=1 a
+// button in the race flips between the two (main.js, Sound.setOld); without it the new sound simply plays.
+export const PILOT = { music: new Set(), fx: new Set() };
+
 const BASE = new URL('../audio/', import.meta.url).href;
 
 // files fetched before there is an AudioContext (the menu theme, while the title screen waits for a click)
@@ -344,7 +348,7 @@ export function prefetch(src) {
 }
 
 export class SampleLib {
-  constructor(ctx) { this.ctx = ctx; this.bufs = new Map(); this.pending = new Map(); }
+  constructor(ctx) { this.ctx = ctx; this.bufs = new Map(); this.pending = new Map(); this.old = false; }
   get(src) { return this.bufs.get(src) || null; }
   load(src) {
     if (this.bufs.has(src)) return Promise.resolve(this.bufs.get(src));
@@ -375,7 +379,10 @@ export class SampleLib {
   }
   engine(vtype) { const E = ENGINES[vtype]; return E && this.get(E.src) ? E : null; }
   menu() { return this.get(MENU.src) ? MENU : null; }
-  music(world) { const M = WORLDS[world] && WORLDS[world].music; return M && this.get(M.src) ? M : null; }
+  music(world) {
+    if (this.old && PILOT.music.has(world)) return null; // A/B: back to the synthesised piece
+    const M = WORLDS[world] && WORLDS[world].music; return M && this.get(M.src) ? M : null;
+  }
   ambience(world) { const W = WORLDS[world]; return W && W.beds && W.beds.every((b) => this.get(b.src)) ? W : null; }
 }
 

@@ -9,7 +9,7 @@
 // Muted or in the background, the AudioContext is suspended: nothing runs.
 import { MusicKit, Player, compileSong, pieceFor, mulberry } from './music.js';
 import { Ambience, CUES, EV, makeNoises } from './ambience.js';
-import { SampleLib, SampledPlayer, SampledAmbience, MENU, prefetch } from './samples.js';
+import { SampleLib, SampledPlayer, SampledAmbience, MENU, PILOT, prefetch } from './samples.js';
 
 const LOOKAHEAD = 0.3;
 const MUSIC_LEVEL = 0.084; // race music sits ~8 dB under one engine at full throttle (see _dev/README.md, Audio)
@@ -76,6 +76,7 @@ export class Sound {
     this.race = null; this.raceId = null; this.song = null; this.finalLap = false;
     this.songs = new Map();
     this.gameOff = null; this.duckV = 1;
+    this.ab = false; this.old = false; // ?ab=1: the comparison button is on; the previous sound is playing
     this.offline = false; // rendering into an OfflineAudioContext (tools): never resume it from here
     // Browsers only allow audio after a click or key press: create the context on the first one.
     this.unlocked = false;
@@ -125,7 +126,7 @@ export class Sound {
     this.noise = this.N.white;
     this.kit = new MusicKit(ctx, this.revIn);
     this.fxA = { ctx, N: this.N, bus: this.sfx };
-    this.lib = new SampleLib(ctx);
+    this.lib = new SampleLib(ctx); this.lib.old = this.old;
     this.menuLoad = this.lib.load(MENU.src);
     if (this.want) this.lib.preload(...this.want);
     this.shapers = new Map();
@@ -338,7 +339,8 @@ export class Sound {
     if (!this.ctx) return;
     this.lib.preload(id, this.vtype); // no-op once loaded; a table first seen behind the title loads now
     if (!this.musicOn) return;
-    if (this.lib.music(id)) return; // recorded music: nothing to render
+    // recorded music: nothing to render (the A/B button needs the synthesised piece ready too)
+    if (this.lib.music(id) && !(this.ab && PILOT.music.has(id))) return;
     this.song = this.compiled(id);
     this.kit.prepare(this.song);
   }
@@ -347,20 +349,40 @@ export class Sound {
     if (!this.ctx || this.race || !this.raceId) return;
     const t = this.ctx.currentTime + 0.06, R = (this.race = { id: this.raceId, game });
     // (muted: built anyway; the suspended context runs nothing until it is unmuted)
-    const M = this.musicOn && this.lib.music(this.raceId), W = this.fxOn && this.lib.ambience(this.raceId);
-    // bars locked to the game clock: the loop's start falls on a multiple of sync.bar in game time
-    const lock = (bar) => bar ? { g0: Math.floor(game.time / bar) * bar, off: () => this.gameOff ?? (this.ctx.currentTime - game.time) } : null;
-    if (M) { R.player = new SampledPlayer(this.lib, M, this.musicIn); R.player.start(t, lock(M.sync)); if (this.finalLap) R.player.setFinal(true); }
-    else if (this.musicOn) {
-      const song = this.song || this.compiled(this.raceId);
-      R.player = new Player(this.kit, song, this.musicIn);
-      R.player.start(t, lock(song.sync && song.sync.bar));
-      if (this.finalLap) R.player.setFinal(true);
-    }
+    const W = this.fxOn && this.lib.ambience(this.raceId);
+    if (this.musicOn) this.startRaceMusic(R, t);
     if (W) { R.amb = new SampledAmbience(this.lib, W, this.ambBus, mulberry((Math.random() * 1e9) >>> 0)); R.amb.start(t); }
     else if (this.fxOn) { R.amb = new Ambience(this.fxA, this.raceId, this.ambBus); R.amb.start(t); }
     this.pump();
     this.tick();
+  }
+  startRaceMusic(R, t) {
+    const M = this.lib.music(R.id), game = R.game;
+    // bars locked to the game clock: the loop's start falls on a multiple of sync.bar in game time
+    const lock = (bar) => bar ? { g0: Math.floor(game.time / bar) * bar, off: () => this.gameOff ?? (this.ctx.currentTime - game.time) } : null;
+    if (M) { R.player = new SampledPlayer(this.lib, M, this.musicIn); R.player.start(t, lock(M.sync)); }
+    else {
+      const song = this.song || this.compiled(R.id);
+      R.player = new Player(this.kit, song, this.musicIn);
+      R.player.start(t, lock(song.sync && song.sync.bar));
+    }
+    if (this.finalLap) R.player.setFinal(true);
+  }
+  // A/B button (?ab=1): effects follow this.old from the next hit on, the music starts again from the top
+  setOld(on) {
+    this.old = on;
+    if (!this.ctx) return;
+    this.lib.old = on;
+    const R = this.race;
+    if (!R || !R.player || !PILOT.music.has(R.id)) return;
+    if (this.held) R.swap = true; // paused: on resume
+    else this.swapMusic(R);
+  }
+  swapMusic(R) {
+    R.swap = false;
+    R.player.stop(0.2);
+    this.startRaceMusic(R, this.ctx.currentTime + 0.15);
+    this.pump();
   }
   finalLapReached() { this.finalLap = true; if (this.race && this.race.player) this.race.player.setFinal(true); }
   // the race is over (results): fade out
@@ -378,6 +400,7 @@ export class Sound {
     if (!R) return;
     // frame() didn't run while paused: refresh the game-clock offset now, or a synced piece skips ahead
     if (!on && R.game && this.ctx) this.gameOff = this.ctx.currentTime - R.game.time;
+    if (!on && R.swap && R.player) this.swapMusic(R); // (a player just started ignores resume)
     for (const p of [R.player, R.amb]) if (p) { if (on) p.pause(); else p.resume(); }
   }
   pump() {
