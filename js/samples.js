@@ -78,6 +78,41 @@ export const SKIDS = {
   cloth: { src: 'fx/skid-cloth.mp3', loop: 1.45, gain: 0.39 }, // carpet and felt
 };
 
+// Driving through a liquid, by the name a table gives its surface (`liquid: 'jam'`): a table needs nothing else, and a name that
+// is not here stays silent. One small file per liquid (_dev/sound/tools/liquids.py). Takes are [start, length] in it:
+//   in, out  crossing the edge; { gain, full: the speed at which it is loudest, takes }
+//   roll     thick liquids: one smack per `step` of way, at least `every` s apart
+//   loop     thin ones: a steady spray that follows the speed, [start, length] stored twice
+//   synth    [frequency, seconds, level] of the noise burst that stands in while the file is missing
+export const LIQUIDS = {
+  voices: 5, again: 0.09, loops: 2, rival: 0.35, // at most: takes at once, spraying cars at once; a rival's level next to a player's
+  sets: {
+    jam: {
+      src: 'fx/liquid-jam.mp3', synth: [900, 0.22, 0.8],
+      in: { gain: 0.186, full: 28, takes: [[0.100, 0.315], [0.505, 0.333], [0.928, 0.357]] },
+      roll: { gain: 0.225, full: 24, step: 2, every: 0.09, takes: [[1.375, 0.108], [1.573, 0.110], [1.773, 0.120], [1.983, 0.141], [2.214, 0.120], [2.424, 0.142], [2.656, 0.112], [2.858, 0.125]] },
+      out: { gain: 0.22, full: 11, takes: [[3.073, 0.270], [3.433, 0.245], [3.768, 0.250]] },
+    },
+    honey: {
+      src: 'fx/liquid-honey.mp3', synth: [520, 0.35, 0.8],
+      in: { gain: 0.25, full: 45, takes: [[0.100, 0.570], [0.760, 0.524], [1.374, 0.580]] },
+      roll: { gain: 0.24, full: 30, step: 4.5, every: 0.24, takes: [[2.044, 0.400], [2.534, 0.333], [2.958, 0.400], [3.448, 0.422], [3.960, 0.375]] },
+      out: { gain: 0.236, full: 11, takes: [[4.425, 0.533], [5.048, 0.509], [5.647, 0.412]] },
+    },
+    milk: {
+      src: 'fx/liquid-milk.mp3', synth: [2600, 0.18, 0.5],
+      in: { gain: 0.24, full: 47, takes: [[0.100, 0.420], [0.610, 0.380], [1.080, 0.360]] },
+      loop: { gain: 0.8, full: 47, at: [2.820, 1.05] },
+      out: { gain: 0.3, full: 30, takes: [[1.530, 0.380], [2.000, 0.330], [2.420, 0.310]] },
+    },
+    water: {
+      src: 'fx/liquid-water.mp3', synth: [5000, 0.16, 0.4],
+      in: { gain: 0.37, full: 47, takes: [[0.100, 0.382], [0.572, 0.365], [1.027, 0.400]] },
+      loop: { gain: 0.3, full: 47, at: [2.701, 1.15] },
+      out: { gain: 0.21, full: 47, takes: [[1.517, 0.545], [2.152, 0.458]] },
+    },
+  },
+};
 export const WORLDS = {
   breakfast: {
     hits: { land: 'landWood', skid: 'wood' },
@@ -557,6 +592,8 @@ export const WORLDS = {
     // a city at night after the rain; a siren far off, car horns
     beds: [
       { src: 'amb/rooftop-bed1.mp3', loop: 46, xf: 2, g: 0.417 },
+      { src: 'amb/rooftop-bed2.mp3', loop: 14, xf: 1.5, g: 0.3, near: [[121, 10], [154, -30], [125, -96], [24, -40], [158, 50]], r: 45 }, // fans of the air conditioners
+      { src: 'amb/rooftop-bed3.mp3', loop: 9, xf: 1, g: 0.3, near: [[34, -96]], r: 60 }, // the flickering cat sign
     ],
     fx: {
       src: 'amb/rooftop-fx.mp3',
@@ -724,7 +761,7 @@ export class SampleLib {
     }
     return t;
   }
-  ambience(world) { const W = WORLDS[world]; return W && W.beds && W.beds.every((b) => this.get(b.src)) ? W : null; }
+  ambience(world) { const W = WORLDS[world]; return W && W.beds && W.beds.every((b) => b.near || this.get(b.src)) ? W : null; }
 }
 
 // ---------------------------------------------------------------- music: same interface as music.js Player
@@ -812,8 +849,8 @@ export class SampledAmbience {
     const ctx = (this.ctx = lib.ctx);
     this.W = W; this.lib = lib; this.r = rnd;
     this.out = ctx.createGain(); this.out.gain.value = 0; this.out.connect(dest);
-    this.beds = W.beds.map((b) => {
-      const g = ctx.createGain(); g.gain.value = b.g;
+    this.beds = W.beds.filter((b) => lib.get(b.src)).map((b) => {
+      const g = ctx.createGain(); g.gain.value = b.near ? 0 : b.g;
       let node = g;
       if (b.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = b.pan; g.connect(p); node = p; }
       node.connect(this.out);
@@ -828,6 +865,14 @@ export class SampledAmbience {
     this.next = (this.W.ev || []).map((e) => t + (e[3] ?? 1) + this.r() * 2);
     this.out.gain.setValueAtTime(0, t); this.out.gain.linearRampToValueAtTime(1, t + 1.5);
     this.running = true;
+  }
+  // beds with a place on the table (near: [[x, z], ...], heard within r) rise as the camera comes by (Sound.frame, every frame)
+  follow(x, z) {
+    for (const { b, g } of this.beds) {
+      if (!b.near) continue;
+      const k = Math.max(0, 1 - Math.min(...b.near.map((p) => Math.hypot(p[0] - x, p[1] - z))) / b.r);
+      g.gain.setTargetAtTime(b.g * k * k * (3 - 2 * k), this.ctx.currentTime, 0.2);
+    }
   }
   // one copy of a bed from `off`, fading in over `fin` and out over the crossfade at its end
   bedCopy(B, t, off, fin) {

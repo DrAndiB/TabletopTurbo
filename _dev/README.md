@@ -245,8 +245,13 @@ surface, and merges all puddles of one liquid into one mesh. Creases in the brea
 
 Driving through them (looks only, the driving is in physics.js): give the surface a name, `K.surface('sticky', { poly, liquid: 'jam' })`.
 Wheels then carry tracks out (`WetTracks`, fx.js; colour from the table's `wetColors`), droplets use `dust.<name>` if there is one, and a
-puddle made with `pour` gets grooves or ripples (`Stir`, liquids.js). For sound: `car.liquid` is the name while a car is in it, and
-`sound.liquid(name, 'in' | 'out', speed, pan)` is called at the edge, if it exists.
+puddle made with `pour` gets grooves or ripples (`Stir`, liquids.js). `car.liquid` is the name while a car is in it, otherwise null.
+
+What it sounds like goes by the same name (`LIQUIDS` in samples.js; a name that is not there is silent): `sound.liquid(name, 'in' | 'out',
+speed, pan, human)` at the edge, and `sound.updateLiquid(...)` every frame for the smacks or the spray while rolling, which ends as soon as
+`car.liquid` is null. A table needs nothing else, its recordings load by the names of its surfaces (`sound.setLiquids`). The files come from
+`_dev/sound/tools/liquids.py`. Checks: `liquid_probe.py` (how fast and how long cars go through), `liquid_levels.py` (loudness next to the
+engine and crashes), `liquid_live.py` (real races, pause, effects switch, missing files).
 
 `_dev/viewer/` is a page that shows old and new next to each other; its entries are in `assets.js`, `check.py` goes through all
 of them as a phone, `publish.py` copies it for the website (unlisted, `demos/tabletop-turbo-asset-viewer`).

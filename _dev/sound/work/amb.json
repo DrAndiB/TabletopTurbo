@@ -1404,13 +1404,55 @@
   ]
  },
  "rooftop": {
-  "note": "a city at night after the rain; a siren far off, car horns",
+  "note": "a city at night after the rain; a siren far off, car horns; close by, the fans of the air conditioners and the flickering cat sign",
   "beds": [
    {
     "src": "amb/rooftop-bed1.mp3",
     "loop": 46,
     "xf": 2,
-    "g": 0.24
+    "g": 0.417
+   },
+   {
+    "src": "amb/rooftop-bed2.mp3",
+    "loop": 14,
+    "xf": 1.5,
+    "g": 0.3,
+    "near": [
+     [
+      121,
+      10
+     ],
+     [
+      154,
+      -30
+     ],
+     [
+      125,
+      -96
+     ],
+     [
+      24,
+      -40
+     ],
+     [
+      158,
+      50
+     ]
+    ],
+    "r": 45
+   },
+   {
+    "src": "amb/rooftop-bed3.mp3",
+    "loop": 9,
+    "xf": 1,
+    "g": 0.3,
+    "near": [
+     [
+      34,
+      -96
+     ]
+    ],
+    "r": 60
    }
   ],
   "fx": {
@@ -1444,14 +1486,14 @@
     12,
     28,
     6,
-    0.1
+    0.132
    ],
    [
     "siren",
     45,
     80,
     20,
-    0.1
+    0.132
    ]
   ]
  },

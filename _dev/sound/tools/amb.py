@@ -202,8 +202,9 @@ NEW = {
         beds=[(398078, 46, 2, 80, 0, 0, 0.363)],
         fx={'pins': (-24, loud(128969, 1, 2.6, fi=0.05, fo=0.8) + loud(441856, 1, 2.6, fi=0.05, fo=0.8) + loud(514385, 1, 1.2, fi=0.01, fo=0.5) + loud(766871, 1, 1.2, fi=0.01, fo=0.5)), 'cheer': (-28, loud(333404, 1, 3.6, fi=0.2, fo=1.2))},
         ev=[['pins', 6, 14, 2, 0.16], ['cheer', 24, 45, 12, 0.123]]),
-    'rooftop': lambda: dict(note='a city at night after the rain; a siren far off, car horns',
-        beds=[(532392, 46, 2, 80, 0, 0, 0.417)],
+    'rooftop': lambda: dict(note='a city at night after the rain; a siren far off, car horns; close by, the fans of the air conditioners and the flickering cat sign',
+        beds=[(532392, 46, 2, 80, 0, 0, 0.417), (515859, 14, 1.5, 150, 3000, 0, 0.3), (637729, 9, 1, 250, 7000, 0, 0.3)],
+        near={1: ([[121, 10], [154, -30], [125, -96], [24, -40], [158, 50]], 45), 2: ([[34, -96]], 60)},
         fx={'siren': (-30, loud(469363, 1, 12, fi=3, fo=4)), 'horn': (-30, loud(575262, 3, 1.6, fi=0.05, fo=0.6))},
         ev=[['horn', 12, 28, 6, 0.132], ['siren', 45, 80, 20, 0.132]]),
     'sushi': lambda: dict(note='a busy restaurant; dishes, the bell at the pass',
@@ -267,6 +268,7 @@ def build(game, wid, c):
         kb = mp3(seg, os.path.join(aud, name), 80) // 1024
         e = {'src': f'amb/{name}', 'loop': loop, 'xf': xf, 'g': g}
         if pan: e['pan'] = pan
+        if k in c.get('near', {}): e['near'], e['r'] = c['near'][k]  # heard only close to these places [x, z], within r
         beds.append(e); print(f'  {name}: from {src} @{a / SR:.1f}s, {loop}+{xf}s, {kb} KB')
     cuts = {}
     if c.get('fx'):

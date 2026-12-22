@@ -4,7 +4,7 @@ usage: python -E credits.py GAME_DIR
 Only two kinds of recording pass: CC0, and our own. An own recording lies in raw/own/ with a hand-written
 <name>.json: {"id": "own/ceramic", "title": "...", "user": "who recorded it", "license": "own recording"}."""
 import glob, json, os, re, sys
-from hits import sources
+import hits, liquids
 LAB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 game = sys.argv[1]
 meta = {}
@@ -32,7 +32,7 @@ for w, a in A.items():
     ids = [int(x) for x in re.findall(r'(?:loud|spans|hits)\((\d+)', fx)]
     if ids: files[f'amb/{w}-fx.mp3'] = list(dict.fromkeys(ids))
 
-files.update({f: [s if s.startswith('own/') else s.split('/')[1] for s in ids] for f, ids in sources().items()})  # recorded hits
+files.update({f: [s if s.startswith('own/') else s.split('/')[1] for s in ids] for f, ids in {**hits.sources(), **liquids.sources()}.items()})  # recorded hits, driving through liquids
 
 out = ['# Sound credits', '',
        'Recordings: Freesound previews released under CC0 1.0 (public domain dedication). Credit is not required by the',

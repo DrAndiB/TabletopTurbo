@@ -64,6 +64,9 @@ speaker, the seam, notes out of key, notes missing. Add `--encode ../..` for the
 - Hits and skids: `python -E tools/hit_scan.py raw/hits/ID.mp3` lists the separate hits in a recording (time, level, length,
   brightness, noise). Choose takes in `SETS` in `tools/hits.py`, then `python -E tools/hits.py ../..` writes `audio/fx/` and prints
   the numbers for `HITS` in `js/samples.js`. Match the levels with `_dev/tools/hit_levels.py`.
+- Driving through liquids: `python -E tools/liquids.py ../.. [name]` builds `audio/fx/liquid-<name>.mp3` from the layers in its `SETS` and
+  prints the numbers for `LIQUIDS` in `js/samples.js`. Match the levels with `_dev/tools/liquid_levels.py`.
+- A background bed with `near` and `r` (`near={...}` in `tools/amb.py`) is heard only while the camera is close to those places.
 - Our own recordings go in `raw/own/<name>.m4a` (or wav, mp3, flac), each with a `<name>.json` (see `tools/credits.py`).
 - `python -E tools/credits.py ../..` regenerates `audio/CREDITS.md` and refuses anything that is neither CC0 nor our own.
 - `-P` in the commands above needs Python 3.11 or newer; leave it out on 3.10.

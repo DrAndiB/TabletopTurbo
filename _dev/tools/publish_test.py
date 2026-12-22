@@ -14,7 +14,7 @@ for d in os.listdir(out) if os.path.isdir(out) else []:  # (the listening page i
     p = os.path.join(out, d)
     if d != 'samples': shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
 os.makedirs(out, exist_ok=True)
-for d in ('js', 'css', 'fonts', 'img', 'vendor'): shutil.copytree(os.path.join(GAME, d), os.path.join(out, d))
+for d in ('js', 'css', 'fonts', 'img', 'models', 'vendor'): shutil.copytree(os.path.join(GAME, d), os.path.join(out, d))
 own = []
 for r, _, fs in os.walk(os.path.join(GAME, 'audio')):
     for f in fs:

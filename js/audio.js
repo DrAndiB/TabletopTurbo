@@ -9,7 +9,7 @@
 // Muted or in the background, the AudioContext is suspended: nothing runs.
 import { MusicKit, Player, compileSong, pieceFor, mulberry } from './music.js';
 import { Ambience, CUES, EV, makeNoises } from './ambience.js';
-import { SampleLib, SampledPlayer, SampledAmbience, MENU, ENGINES, PILOT, JINGLES, HITS, SKIDS, WORLDS, prefetch } from './samples.js';
+import { SampleLib, SampledPlayer, SampledAmbience, MENU, ENGINES, PILOT, JINGLES, HITS, LIQUIDS, SKIDS, WORLDS, prefetch } from './samples.js';
 
 const LOOKAHEAD = 0.3;
 const MUSIC_LEVEL = 0.084; // race music sits ~8 dB under one engine at full throttle (see _dev/README.md, Audio)
@@ -129,8 +129,9 @@ export class Sound {
     this.lib = new SampleLib(ctx); this.lib.old = this.old; this.lib.ab = this.ab;
     this.menuLoad = this.lib.load(MENU.src);
     if (this.want) this.lib.preload(...this.want);
+    this.loadLiquids();
     this.shapers = new Map();
-    this.strikes = []; this.lastTake = {}; this.lastStrike = {};
+    this.strikes = []; this.lastTake = {}; this.lastStrike = {}; this.wades = []; this.lastWade = {};
   }
 
   setMuted(m) {
@@ -243,6 +244,7 @@ export class Sound {
   }
   stopEngines() {
     for (const e of this.engines) {
+      this.stopWade(e);
       for (const s of e.srcs) try { s.stop(); } catch (err) { /* already stopped */ }
       e.g.disconnect(); e.skg.disconnect(); if (e.skrG) e.skrG.disconnect(); if (e.crk) e.crk.disconnect(); if (e.pan) e.pan.disconnect();
     }
@@ -323,7 +325,9 @@ export class Sound {
     this.held = true;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    for (const e of this.engines) { e.g.gain.setTargetAtTime(0, t, 0.08); e.skg.gain.setTargetAtTime(0, t, 0.05); if (e.skrG) e.skrG.gain.setTargetAtTime(0, t, 0.05); if (e.fanG) e.fanG.gain.setTargetAtTime(0, t, 0.08); if (e.gurg) e.gurg.gain.setTargetAtTime(0, t, 0.08); if (e.svG) e.svG.gain.setTargetAtTime(0, t, 0.05); e.level = 0; }
+    for (const x of this.wades) { x.g.gain.setTargetAtTime(0, t, 0.05); x.s.stop(t + 0.3); }
+    this.wades = [];
+    for (const e of this.engines) { this.stopWade(e); e.g.gain.setTargetAtTime(0, t, 0.08); e.skg.gain.setTargetAtTime(0, t, 0.05); if (e.skrG) e.skrG.gain.setTargetAtTime(0, t, 0.05); if (e.fanG) e.fanG.gain.setTargetAtTime(0, t, 0.08); if (e.gurg) e.gurg.gain.setTargetAtTime(0, t, 0.08); if (e.svG) e.svG.gain.setTargetAtTime(0, t, 0.05); e.level = 0; }
   }
 
   // per frame (game.updateAudio): the game clock for music that keeps time with the world, and the duck
@@ -331,6 +335,7 @@ export class Sound {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, off = t - game.time;
     this.gameOff = this.gameOff == null || Math.abs(off - this.gameOff) > 0.1 ? off : this.gameOff + (off - this.gameOff) * 0.1;
+    if (this.race && this.race.amb && this.race.amb.follow) this.race.amb.follow(game.camX, game.camZ);
     let loud = 0;
     for (const e of this.engines) loud = Math.max(loud, e.level);
     const duck = 1 - 0.3 * Math.min(1, loud);
@@ -527,28 +532,98 @@ export class Sound {
     // a car grinding along something hits it many times a second: from the fourth on they fade to a rattle
     const run = L && t - L.t < 0.3 ? L.run + 1 : 0, level = v * Math.max(0.3, Math.pow(0.8, Math.max(0, run - 2)));
     // a pile-up: at most HITS.voices at once, the quietest one makes room
-    if (this.strikes.length >= HITS.voices) {
-      const q = this.strikes.reduce((a, b) => (b.now(t) < a.now(t) ? b : a));
-      if (q.now(t) >= level) return true;
-      q.g.gain.setTargetAtTime(0, t, 0.006); q.s.stop(t + 0.04); this.strikes.splice(this.strikes.indexOf(q), 1);
-    }
+    if (!this.room(this.strikes, HITS.voices, level)) return true;
     this.lastStrike[key] = { t, v, run };
-    // a random take, never the same one twice running
-    const tier = set.hard && strength >= set.split ? 'hard' : 'soft', takes = set[tier], id = key + tier;
+    const tier = set.hard && strength >= set.split ? 'hard' : 'soft';
+    this.strikes.push(this.playTake(HITS.src, set[tier], key + tier, level, pan));
+    return true;
+  }
+  // room for one more sound of this level among at most `max`? the quietest one gives way
+  room(list, max, level) {
+    if (list.length < max) return true;
+    const t = this.ctx.currentTime, q = list.reduce((a, b) => (b.now(t) < a.now(t) ? b : a));
+    if (q.now(t) >= level) return false;
+    q.g.gain.setTargetAtTime(0, t, 0.006); q.s.stop(t + 0.04); list.splice(list.indexOf(q), 1);
+    return true;
+  }
+  // a random take of a recording, never the same one twice running (id: which set they belong to)
+  playTake(src, takes, id, level, pan) {
     let k = Math.floor(Math.random() * (takes.length - (id in this.lastTake ? 1 : 0)));
     if (id in this.lastTake && k >= this.lastTake[id]) k++;
     this.lastTake[id] = k;
-    const [at, dur] = takes[k], rate = 0.96 + Math.random() * 0.08;
+    const ctx = this.ctx, t = ctx.currentTime, [at, dur] = takes[k], rate = 0.96 + Math.random() * 0.08;
     const s = ctx.createBufferSource(), g = ctx.createGain();
-    s.buffer = this.lib.get(HITS.src); s.playbackRate.value = rate; g.gain.value = level;
+    s.buffer = this.lib.get(src); s.playbackRate.value = rate; g.gain.value = level;
     let node = s.connect(g), p = null;
     if (ctx.createStereoPanner) { p = ctx.createStereoPanner(); p.pan.value = Math.max(-0.9, Math.min(0.9, pan)); node = node.connect(p); }
     node.connect(this.sfx);
-    s.start(t, this.lib.onset(HITS.src, at), dur);
+    s.start(t, this.lib.onset(src, at), dur);
     s.onended = () => { g.disconnect(); if (p) p.disconnect(); };
     const end = t + dur / rate;
-    this.strikes.push({ s, g, end, now: (x) => level * Math.exp(-6 * (x - t) / (end - t)) });
-    return true;
+    return { s, g, end, now: (x) => level * Math.exp(-6 * (x - t) / (end - t)) };
+  }
+
+  // ---------- driving through liquids (LIQUIDS in samples.js) ----------
+  // the names of the liquids on this table (game.js): their recordings load while the world builds
+  setLiquids(names) { this.pools = names; this.loadLiquids(); }
+  loadLiquids() { if (this.ctx) for (const n of this.pools || []) { const L = this.liquidSet(n); if (L) this.lib.load(L.src); } }
+  liquidSet(name) { return name && Object.hasOwn(LIQUIDS.sets, name) ? LIQUIDS.sets[name] : null; }
+  // no liquids behind the menus (no engines there), while paused, on the results, or as part of the old sound (?ab=1)
+  wading() { return this.engines.length > 0 && !this.held && !this.old && this.fx(); }
+  // a car crosses the edge of a liquid; phase: 'in' or 'out'. An unknown name is silent.
+  liquid(name, phase, speed, pan = 0, human = true) {
+    const L = this.liquidSet(name);
+    if (!L || !L[phase] || !this.wading()) return;
+    const k = human ? 1 : LIQUIDS.rival;
+    if (!this.lib.get(L.src)) { // no recording (yet): a soft burst of noise going in, nothing else
+      if (phase === 'in') this.noiseBurst(L.synth[1], { freq: L.synth[0], q: 1, type: 'bandpass', vol: L.synth[2] * k * Math.min(1, 0.4 + speed / 80), pan });
+      return;
+    }
+    this.wade(L, name, phase, speed, pan, k);
+  }
+  wade(L, name, phase, speed, pan, k) {
+    const S = L[phase], t = this.ctx.currentTime, id = name + phase, last = this.lastWade[id];
+    this.wades = this.wades.filter((x) => x.end > t);
+    const v = S.gain * k * Math.sqrt(Math.min(1, Math.max(0.15, speed / S.full))) * Math.pow(0.85, this.wades.length);
+    // several cars together: one splash stands for all, unless a clearly louder one (a player's) comes right after
+    if (last && t - last.t < LIQUIDS.again && v < last.v * 1.4) return;
+    if (!this.room(this.wades, LIQUIDS.voices, v)) return;
+    this.lastWade[id] = { t, v };
+    this.wades.push(this.playTake(L.src, S.takes, id, v, pan));
+  }
+  // every frame for every car (game.updateAudio): what is heard while it rolls through. name: the liquid it is in, or null,
+  // which ends the sound however the car got out (driven, jumped, fallen, off the screen)
+  updateLiquid(i, name, speed, pan, vol, human = true) {
+    const e = this.engines[i];
+    if (!e || (!name && !e.wade)) return;
+    const L = this.liquidSet(name), on = L && vol > 0 && this.wading() && this.lib.get(L.src);
+    if (e.wade && (!on || e.wade.name !== name)) this.stopWade(e);
+    if (!on) return;
+    const t = this.ctx.currentTime;
+    const w = e.wade || (e.wade = { name, t, way: 0, next: L.roll ? L.roll.step * 2 : 0, due: 0 }); // (the squelch going in comes first)
+    w.way += speed * Math.min(0.1, t - w.t); w.t = t;
+    if (L.roll && w.way >= w.next && t >= w.due) {
+      w.next = w.way + L.roll.step * (0.75 + 0.5 * Math.random()); w.due = t + L.roll.every;
+      this.wade(L, name, 'roll', speed, pan, vol * (human ? 1 : LIQUIDS.rival));
+    }
+    if (!L.loop) return;
+    if (!w.s) {
+      if (!human && this.engines.filter((x) => x.wade && x.wade.s).length >= LIQUIDS.loops) return;
+      const [at, len] = L.loop.at, ctx = this.ctx;
+      w.s = ctx.createBufferSource(); w.g = ctx.createGain(); w.g.gain.value = 0;
+      w.s.buffer = this.lib.get(L.src); w.s.loop = true; w.s.loopStart = at + len * 0.5; w.s.loopEnd = at + len * 1.5;
+      w.s.connect(w.g); w.g.connect(e.pan || this.engBus);
+      w.s.start(t, at + len * (0.5 + Math.random()));
+    }
+    const k = Math.min(1.1, speed / L.loop.full);
+    w.g.gain.setTargetAtTime(L.loop.gain * vol * (human ? 1 : LIQUIDS.rival) * Math.pow(k, 1.5), t, 0.02);
+    w.s.playbackRate.setTargetAtTime(0.8 + 0.25 * k, t, 0.05);
+  }
+  stopWade(e) {
+    const w = e.wade; e.wade = null;
+    if (!w || !w.s) return;
+    const t = this.ctx.currentTime;
+    w.g.gain.cancelScheduledValues(t); w.g.gain.setTargetAtTime(0, t, 0.05); w.s.stop(t + 0.35); w.s.onended = () => w.g.disconnect();
   }
   // car hits a wall or another car (other: 'car', or 'bounce' for bouncy cars, spec.carBounce: bumper cars);
   // the sound follows the vehicle type, or on tables with recorded hits what was hit (mat, from the collider)
