@@ -17,11 +17,12 @@ up to four players on one keyboard, plus gamepads and computer drivers.
   - Time Machine Cup (four toy sets from four ages, easy to expert): Dino Dash, Castle Siege, Pirate Cove, Robo Rumble
 - **Thirteen vehicle types:** sports cars, formula racers, rally cars, 4x4 trucks, Mars rovers, speedboats,
   hovercraft, snowmobiles, monster trucks, luxury SUVs, fairground bumper cars, drift coupés and dune buggies, each
-  with its own recorded engine sound (the drift coupé borrows the sports car's, the dune buggy the rally car's).
+  with its own recorded engine sound.
 - **Drifting (Drift Cup):** at speed, tap the brake while steering to kick the tail out; hold the slide through
   the corner to charge sparks (blue, then orange) and steer out of it for a boost.
 - **Music and sound:** an original piece for every world and the menu, with a layer added on the final lap, and
-  recorded background sounds for every world (the Drift, Mayhem, Pharaoh and Time Machine Cup tables still use synthesised music and backgrounds).
+  recorded background sounds for every world. Crashes, landings and skids are recordings that follow what was hit, and so is
+  driving through jam, honey, milk and rain puddles.
 - **Modes:** head-to-head (the screen follows the leader; drop off its edge and you're out), lap races,
   cup championships with gold/silver/bronze trophies, and time trial against your own ghost car.
 - **Playing alone:** with one human driver the camera looks about a second down the road and widens when the road
@@ -116,7 +117,7 @@ app/                Android app (Capacitor wrapper, built by GitHub Actions; see
 - Fonts [Lilita One](https://fonts.google.com/specimen/Lilita+One) and [Rubik](https://fonts.google.com/specimen/Rubik),
   SIL Open Font License (`fonts/LICENSE-*.txt`).
 - Recorded sounds: Freesound recordings released under CC0 1.0, edited for the game; each source is credited in
-  `audio/CREDITS.md`. Music: original compositions rendered with FluidSynth and the GeneralUser GS SoundFont by
-  S. Christian Collins.
+  `audio/CREDITS.md`. Music: original compositions, played by MuseScore with Muse Sounds, Surge XT and the Versilian Community
+  Sample Library, or by FluidSynth with the GeneralUser GS SoundFont by S. Christian Collins (which piece is which: `audio/CREDITS.md`).
 - Everything else (code, worlds, textures, cue sounds) is procedural and original to this project.
   No licence has been chosen for the project itself yet.

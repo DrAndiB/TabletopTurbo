@@ -76,14 +76,13 @@ Drift cars (`drift: true` in `VEHICLES`, physics.js) have a slide mode, tuned in
 
 ## Audio
 
-Engines, race music, the menu theme and each world's background are recordings in `audio/` (about 49 MB: music
-36 MB, backgrounds 14 MB, engines under 1 MB), listed with their loop points and levels in `js/samples.js`.
-`Game.loadWorld` waits behind the loading card for that world's files (about 2.5 MB, at most 4 s); the menu theme
-starts downloading while the title waits for the first click. Anything missing or not loaded in time falls back
-to the synthesised version below, from the next race on with the recording. Crashes, landings and
-skids are recorded on Breakfast Rush (`audio/fx/`) and synthesised elsewhere; jingles and cues are synthesised. Sources and licences: `audio/CREDITS.md` (Freesound, CC0). The music was composed and
-rendered (FluidSynth, GeneralUser GS) outside this repository, in a `sound-lab` folder on Andreas's computer
-(`sound-lab/scores/<id>.py`); to change a piece, render it there and replace the mp3.
+Engines, race music, the menu theme, the jingles, each world's background, crashes, landings, skids and driving through liquids are
+recordings in `audio/` (about 92 MB: music 65 MB, backgrounds 25 MB, engines and effects about 1 MB each), listed with their loop points and
+levels in `js/samples.js`. `Game.loadWorld` waits behind the loading card for that world's files (about 2.5 MB, at most 4 s); the menu
+theme starts downloading while the title waits for the first click. Anything missing or not loaded in time falls back to the
+synthesised version below, from the next race on with the recording. Beeps and other cues are synthesised. Sources and licences:
+`audio/CREDITS.md`. Scores, sources and build tools are in `_dev/sound/` (its README explains them). `?ab=1` shows a button in the race
+that flips between this sound and the one before December 2026.
 
 - `js/samples.js`: the recordings. Engine loops are stored twice back to back and pitched by the revs
   (`rate = (f / f0) ^ bend`); beds loop by crossfading two copies; music copies overlap so the reverb tail rings
