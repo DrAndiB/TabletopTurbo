@@ -22,17 +22,17 @@ let dirty = true, turn = 0;
 
 const vis = (o, on) => { if (o) { o.root.visible = on; if (o.extra) o.extra.visible = on; } };
 const drop = (o) => { if (o) { scene.remove(o.root); if (o.extra) scene.remove(o.extra); o.dispose?.(); } };
-const count = (root) => { let n = 0; root.traverse((o) => { if (o.isMesh) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(n); };
+const count = (root) => { let n = 0; root.traverse((o) => { if (o.isMesh) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(n); };
 
 const short = (n) => (n < 1000 ? n : `${(n / 1000).toFixed(1)}k`);
 
-// Daylight for single objects and the breakfast table; a night table brings its own light.
+// Daylight for single objects and the breakfast table; other tables bring their own light (OWN).
 const DAY = { sunColor: 0xfff1dc, sunIntensity: 2.4, hemiSky: 0xfff6e8, hemiGround: 0x6b5a48, hemiIntensity: 0.6, envIntensity: 0.55, exposure: 1, background: 0xcfc6b8, sunDir: [-0.45, 1, -0.35] };
 function light(cfg) {
   const L = { ...DAY, ...cfg }; sun.color.set(L.sunColor); sun.intensity = L.sunIntensity; hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = L.hemiIntensity;
   scene.environmentIntensity = L.envIntensity; r.toneMappingExposure = L.exposure; scene.background.set(L.background); return new THREE.Vector3(...L.sunDir);
 }
-const NIGHT = new Set(['rooftop']);
+const NIGHT = new Set(['rooftop']), OWN = new Set(['rooftop', 'garden']); // OWN: shown in the table's own light
 
 async function load(asset, keep = false) {
   const my = ++turn; $('#busy').hidden = false; $('#busy').textContent = 'Loading…';
@@ -41,7 +41,7 @@ async function load(asset, keep = false) {
     if (my !== turn) { drop(a); drop(b); return; }
     drop(show.old); drop(show.new); show.old = a; show.new = b;
     for (const o of [a, b]) { scene.add(o.root); if (o.extra) scene.add(o.extra); }
-    const dir = light(NIGHT.has(asset.world) ? (await world(asset.world)).lighting : null), at = b.at || [0, 0];
+    const dir = light(OWN.has(asset.world) ? (await world(asset.world)).lighting : null), at = b.at || [0, 0];
     S.asset = asset; scene.fog = asset.wide ? null : FOG; document.body.classList.toggle('night', NIGHT.has(asset.world));
     if (!keep) { S.zoom = 1; if (!S.race) S.el = asset.el ?? (asset.spot ? 0.75 : asset.wide ? 0.9 : asset.colors ? 0.36 : 0.5); if (asset.az != null) S.az = asset.az; }
     const d = asset.size * 1.7; Object.assign(sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 1, far: 40 + d * 6 }); sun.shadow.camera.far = 60 + d * 10; sun.shadow.camera.updateProjectionMatrix(); floor.visible = !asset.wide; sun.target.position.set(at[0], 0, at[1]); sun.position.copy(dir).multiplyScalar(40 * (0.5 + d / 14)).add(sun.target.position);

@@ -1300,7 +1300,7 @@ export default {
       };
       if (P) {
         const m = P.mesh(`neon_${key}`), k = key === 'cat' ? h / 6.5 : 1, W = N.W * k, H = N.H * k, cs = Math.cos(face), sn = Math.sin(face);
-        m.position.set(x, y, z); m.rotation.y = face; m.scale.setScalar(k); m.castShadow = false; if (flicker) m.material = A.flickNeon = new P.mat.constructor(); K.group.add(m);
+        m.position.set(x, y, z); m.rotation.y = face; m.scale.setScalar(k); m.castShadow = false; if (flicker) { m.material = A.flickNeon = new P.mat.constructor(); A.flickNeon.wear(m.geometry); } K.group.add(m);
         const hg = mk(W, H, N.u0, N.u1, N.v0, N.v1); hg.translate(N.mx * k, N.my * k, 0.35); hg.rotateY(face); hg.translate(x, y, z); (flicker ? flickParts : haloParts).push(prep(hg, [0.62, 0.62, 0.62], null));
         if (refl > 0) { // mirrored in the wet, drawn out towards the viewer
           const len = H * 1.5, from = Math.max(0.2, (y + N.my * k - H / 2 - gy0) * MIRROR), rg = mk(W, len, N.u0, N.u1, N.v1, N.v0);

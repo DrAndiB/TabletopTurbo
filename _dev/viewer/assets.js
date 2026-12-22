@@ -17,7 +17,7 @@ function table(id, set) {
     const def = await world(id), track = new Track(def.track.points, { width: def.track.width ?? 14 });
     const physics = new PhysicsWorld(track, { bounds: def.bounds, fallOffEdges: true, floorY: def.floorY ?? -70, offroad: null, gravity: 1 });
     const kit = makeKit({ scene: new THREE.Scene(), track, physics, quality: QUALITY.medium, seed: def.seed ?? 7 });
-    kit.simpleProps = set === 'old'; await def.build(kit, {}); def.animate?.(0, 0, { state: 'show', onScreen: () => false, sound: {} });
+    kit.simpleProps = set === 'old'; await def.build(kit, {}); def.animate?.(0, 0, { state: 'show', cars: [], onScreen: () => false, sound: {} });
     kit.group.updateMatrixWorld(true); return { kit, track };
   })());
   return tables.get(key);
@@ -69,4 +69,8 @@ export const ASSETS = [
     ['skybar', 'Sky Bar sign', 30, [60, -96], 6, 1.57, 0.4], ['ramen', 'Ramen sign', 26, [-112, -96], 6, 1.57, 0.4], ['cat', 'Neon cat', 16, [34, -95], 6, 1.57, 0.4],
     ['puddle', 'Puddle', 16, (kit, track) => onTrack(-110, 42, 5.2)(kit, track), 0], ['asphalt', 'Wet asphalt', 46, [-60, 80], 0]].map((a) => whole('rooftop', 'Neon Rooftop', ...a)),
   whole('rooftop', 'Neon Rooftop', 'rooftop', 'Whole table', 360),
+  ...[['gnome', 'Garden gnome', 26, [-76, -34], 7], ['tulips', 'Tulip bed', 44, [1, -22], 6], ['can', 'Watering can', 40, [70, -34], 5], ['mud', 'Mud', 24, { s: 484, off: 1.5 }], ['jump', 'Plank jump and puddle', 36, { s: 126, off: 0 }, 1],
+    ['sandpit', 'Sandpit', 46, [-150, 19], 2], ['pots', 'Flower pots', 40, [-96, 56], 6], ['rocks', 'Rockery', 38, [90, 36], 2], ['birdbath', 'Bird bath', 30, [-114, -46], 7], ['hose', 'Garden hose', 34, [106, -6], 1], ['sprinkler', 'Sprinkler', 32, [-37, -16], 1],
+    ['ladybird', 'Ladybird', 20, [58, 50], 1], ['snail', 'Snail', 16, [115, 20], 2], ['mushrooms', 'Mushrooms', 14, [-60, 60], 1], ['path', 'Path and stones', 34, { s: 60, off: 0 }], ['hedge', 'Hedge and lawn', 50, [-158, -50], 6]].map((a) => whole('garden', 'Garden', ...a)),
+  whole('garden', 'Garden', 'garden', 'Whole table', 330),
 ];

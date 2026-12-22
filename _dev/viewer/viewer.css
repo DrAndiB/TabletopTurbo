@@ -31,3 +31,4 @@ button:focus-visible { outline: 3px solid #2f6fe0; outline-offset: 2px; }
 footer, header { z-index: 3; }
 #busy { position: fixed; inset: 0; margin: auto; width: max-content; height: max-content; padding: 10px 16px; border-radius: 12px; background: rgba(31, 26, 23, .8); color: #fff; pointer-events: none; }
 @media (max-height: 480px) { h1 { font-size: 20px; } button { min-height: 40px; } footer { flex-flow: row nowrap; align-items: center; } #assets { flex: 1; margin-left: 0; } #colors button { width: 40px; } }
+body:not(.night) h1 { text-shadow: 0 0 6px #fff, 0 0 2px #fff; }

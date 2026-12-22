@@ -1,5 +1,8 @@
 // World 4: the back-garden lawn. A dirt path through mown grass, a plank jump over a puddle,
 // a hose bump, a sandpit S-bend, a tulip-bed hairpin and a watering can that spilt into mud.
+// The objects come from models/garden.props (_dev/props/garden.py); without that file simple ones are built here (`P` is null then).
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
 
 const TRACK = [
   [-100, 80], [60, 78], [110, 66], [138, 38], [145, 0], [138, -40], [118, -66], [86, -80], [56, -78],
@@ -13,6 +16,34 @@ let A = null; // per-frame animation state (set by build)
 // on the road side), the jets trail a wet band behind it. Pure function of time.
 const SPR = { x: -37.5, z: -16, R: 14, stub: 3.6, w: 0.9, phi0: 0.3, wet: 0.32 };
 function sprAngle(t) { return SPR.phi0 - SPR.w * t; }
+
+// Paints the path from above into the two textures: hard-packed earth with wheel ruts, cracks, tyre marks and embedded grit. One picture is 19.5 wide and 39 long.
+function paintPath(K, dirtT, dirtN, S = 1024) {
+  const { TX } = K, big = TX.noiseField(256, { seed: 21, period: 5, oct: 5 }), mid = TX.noiseField(256, { seed: 25, period: 14, oct: 4 }), fine = TX.noiseField(S, { seed: 22, period: 160, oct: 2 }), h = new Float32Array(S * S), rr = K.rng(8);
+  const bump = (d, w) => Math.exp(-((d / w) ** 2));
+  const c = TX.paint(S, S, (x, y, u, v, o) => {
+    const a = TX.sampleField(big, 256, u * 128, v * 256) - 0.5, m = TX.sampleField(mid, 256, u * 128, v * 256) - 0.5, b = fine[y * S + x] - 0.5, e = Math.min(u, 1 - u);
+    const du = 0.012 * Math.sin(v * 6.283) + 0.008 * Math.sin(v * 12.566 + 1), rut = bump(u - 0.365 - du, 0.05) + bump(u - 0.635 - du, 0.05), crown = bump(u - 0.5 - du, 0.07);
+    const lug = rut * (0.5 + 0.5 * Math.sin(v * 6.283 * 56 + 5 * Math.abs(((u - du - 0.365 + 0.5) % 0.27) - 0.135 + 0.0) * 30)) * Math.max(0, m + 0.15) * 2.2;
+    const crack = Math.max(0, 1 - Math.abs(TX.sampleField(mid, 256, u * 210 + 40, v * 420 + 9) - 0.5) / 0.012) * Math.max(0, a + 0.12) * 2;
+    const k = 0.93 + a * 0.22 + m * 0.20 + b * 0.24 - rut * 0.07 + crown * 0.04 - lug * 0.10 - crack * 0.22, soil = Math.max(0, 1 - e / (0.17 + m * 0.12));
+    const al = Math.max(0, Math.min(1, (e - 0.018 - (m + 0.5) * 0.045) / 0.05));
+    o[0] = 176 * k * (1 - soil * 0.42); o[1] = 139 * k * (1 - soil * 0.36); o[2] = 98 * k * (1 - soil * 0.45); o[3] = al * al * (3 - 2 * al) * 255;
+    h[y * S + x] = 0.5 + a * 0.35 + m * 0.4 + b * 0.35 - rut * 0.18 - lug * 0.12 - crack * 0.4;
+  });
+  const g = c.getContext('2d'), tones = [[128, 116, 100], [158, 142, 118], [104, 90, 74], [176, 162, 140], [140, 106, 80]];
+  for (let i = 0; i < 1500; i++) {
+    const x = (0.13 + rr() * 0.74) * S, y = rr() * S, rad = 1 + rr() ** 3 * 6.5, t = tones[(rr() * 5) | 0], sq = 0.7 + rr() * 0.3, an = rr() * 3;
+    for (const oy of [0, y < 12 ? S : y > S - 12 ? -S : null]) if (oy !== null) {
+      g.fillStyle = 'rgba(60,42,26,0.45)'; g.beginPath(); g.ellipse(x + rad * 0.3, y + oy + rad * 0.18, rad * 1.12, rad * 1.12 * sq * 0.5, an, 0, 6.3); g.fill(); // y counts double: the picture is longer than wide
+      g.fillStyle = `rgb(${t})`; g.beginPath(); g.ellipse(x, y + oy, rad, rad * sq * 0.5, 0, 0, 6.3); g.fill();
+      g.fillStyle = 'rgba(255,245,225,0.22)'; g.beginPath(); g.ellipse(x - rad * 0.25, y + oy - rad * 0.12, rad * 0.55, rad * 0.25, 0, 0, 6.3); g.fill();
+    }
+    const R = Math.ceil(rad); for (let yy = -R; yy <= R; yy++) for (let xx = -R; xx <= R; xx++) { const d = Math.hypot(xx, yy * 2) / rad; if (d < 1) { const k = (((y + yy) | 0) + S) % S * S + ((x + xx) | 0); h[k] = Math.max(h[k], 0.55 + 0.4 * Math.sqrt(1 - d * d)); } }
+  }
+  const n = TX.toTexture(TX.normalFromHeight(h, S, S, 3), { srgb: false });
+  dirtT.image = c; dirtT.needsUpdate = true; dirtN.image = n.image; dirtN.needsUpdate = true;
+}
 
 export default {
   id: 'garden',
@@ -33,6 +64,7 @@ export default {
     water: { color: 0xe8f4ff, size: 0.9, life: 0.45, up: 7, grav: 45, alpha: 0.85, grow: 1.4, rate: 3 },
     sticky: { color: 0x3a2614, size: 0.75, life: 0.5, up: 5, grav: 45, alpha: 0.95, grow: 1, rate: 2 },
   },
+  wetColors: { water: 0x5a432c, mud: 0x3b2716 }, // tracks that wheels carry out of the puddles
   lighting: {
     sunDir: [-0.6, 1.25, -0.32], sunColor: 0xfff3dc, sunIntensity: 3.1,
     hemiSky: 0xa8d4ff, hemiGround: 0x587a34, hemiIntensity: 0.8,
@@ -43,7 +75,12 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const Q = (K.quality && K.quality.grass) || 0.7;
     const V2 = (a, b = a) => new T.Vector2(a, b);
+    const P = K.simpleProps ? null : await loadProps('garden', K.group);
     A = { t: 0 };
+    // pebbles from Blender: three shapes in turn; list as for K.instances
+    const stones = (list, { cell = 50, cast = true } = {}) => { P.many(['pebble1', 'pebble2', 'pebble3'], list.map((o) => ({ x: o.x, y: -0.05 * (o.sz ?? o.s), z: o.z, ry: o.ry, s: o.sz ?? o.s, sy: Math.min(1.1, (o.sy ?? o.s) / (o.sz ?? o.s) * 1.6), color: o.color })), { cell, cast }); };
+    const gone = (...ms) => { for (const m of ms) { m.parent.remove(m); m.geometry.dispose(); } }; // simple shape that only gave the outline
+    const pools = { water: [], mud: [] }; // outlines on the road first, see the end of build()
 
     // ---------------- helpers ----------------
     // InstancedMeshes bucketed into grid cells so frustum culling skips what is off screen.
@@ -194,7 +231,7 @@ export default {
       const lawnT = TX.toTexture(c), lawnN = TX.toTexture(nrm, { srgb: false });
       const W = 720, D = 560;
       lawnT.repeat.set(W / 21, D / 21); lawnN.repeat.set(W / 21, D / 21);
-      const geo = new T.PlaneGeometry(W, D, 144, 112);
+      const geo = new T.PlaneGeometry(W, D, P ? 72 : 144, P ? 56 : 112);
       geo.rotateX(-Math.PI / 2);
       const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
       const nB = TX.noiseField(128, { seed: 9, period: 4, oct: 3 });
@@ -250,8 +287,15 @@ export default {
         }
       }
       const dirtT = TX.toTexture(c), dirtN = TX.toTexture(TX.normalFromHeight(h, S, S, 3.2), { srgb: false });
+      if (P) paintPath(K, dirtT, dirtN);
       const dirtMat = K.std({ map: dirtT, normalMap: dirtN, normalScale: V2(1.1), roughness: 0.96, transparent: true, depthWrite: false });
-      K.ribbon({ mat: dirtMat, y: 0.04, vScale: RW, widthFn: (w) => w + 5.5 });
+      if (P) dirtMat.onBeforeCompile = (sh) => { // large soft patches, so that the picture's repetition doesn't show
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <map_fragment>', `#include <map_fragment>
+          float patchy = sin(vAt.x * 0.11 + 1.9 * sin(vAt.y * 0.073)) + sin(vAt.y * 0.13 + 1.7 * sin(vAt.x * 0.061 + 1.0)) + 0.6 * sin((vAt.x + vAt.y) * 0.31);
+          diffuseColor.rgb *= 1.0 + 0.055 * patchy; diffuseColor.b *= 1.0 - 0.03 * patchy;`);
+      };
+      K.ribbon({ mat: dirtMat, y: 0.04, vScale: P ? RW * 2 : RW, widthFn: (w) => w + 5.5 });
       A.dirtMat = dirtMat;
     }
 
@@ -273,7 +317,7 @@ export default {
       return g;
     })();
     const gritGeo = new T.IcosahedronGeometry(1, 0);
-    const pebbleCols = [0x9c958b, 0xb5ab9c, 0xd9d3c7, 0x8a8178, 0xc4b49c, 0x7d756d, 0xe8e4dc, 0xa58f78];
+    const pebbleCols = P ? [0x8d867b, 0xa3998a, 0xbdb4a4, 0x746d66, 0xad9a80, 0x686159, 0xc9c1b2, 0x967f69] : [0x9c958b, 0xb5ab9c, 0xd9d3c7, 0x8a8178, 0xc4b49c, 0x7d756d, 0xe8e4dc, 0xa58f78];
     const skipEdge = []; // [s0, s1, side] ranges without edge stones
 
     const B = { minX: -162, maxX: 160, minZ: -97, maxZ: 97 };
@@ -290,7 +334,8 @@ export default {
       // east edge: bricks on edge, end to end
       const eGeo = new K.RoundedBoxGeometry(21.5, 10.2, 6.5, 1, 0.35);
       for (let z = B.minZ - 6; z < B.maxZ + 1; z += 22) list.push({ x: B.maxX + 3.6, y: 0.1, z, ry: Math.PI / 2 + r.range(-0.015, 0.015), sx: 1, sy: 1, sz: 1, color: r.pick([0xffffff, 0xf0d8cc, 0xe8c2b0]), geo: 1 });
-      K.instances(eGeo, brickMat, list.filter((b) => b.geo), { colors: true });
+      if (P) for (const k of [0, 1]) P.many(`brick${k + 1}`, list.filter((_, i) => i % 2 === k).map((b) => ({ ...b, color: null })), { cell: 90 });
+      else K.instances(eGeo, brickMat, list.filter((b) => b.geo), { colors: true });
       contact(B.maxX + 0.6, 0, 2.4, 110, 0.4);
       // sandstone patio slabs beyond the bricks
       const st = TX.mottledTextures({ size: 256, a: 0xd9c7a4, b: 0xbfa781, c: 0xe8dcc4, seed: 73, period: 6, bump: 2.5, speck: 0.25 });
@@ -349,6 +394,11 @@ export default {
       const huv = hedge.attributes.uv;
       for (let i = 0; i < p.count; i++) huv.setXY(i, p.getZ(i) / 10, (p.getX(i) + p.getY(i)) / 10);
       K.mesh(hedge, leafy, B.minX - 10, 11, 0);
+      if (P) {
+        const side = [], top = [], hr = K.rng(31);
+        for (let z = -102; z <= 102; z += 5.8) { for (let y = 1.5; y < 24; y += 5.6) side.push({ x: B.minX - 1.3, y, z, s: hr.range(0.95, 1.1) }); for (const x of [-179, -173.2, -167.4]) top.push({ x, y: 22.7, z, ry: hr.pick([0, 1, 2, 3]) * Math.PI / 2 }); }
+        P.many('hedgeside', side, { cell: 60, cast: false, mat: P.thin }); P.many('hedgetop', top, { cell: 60, cast: false, mat: P.thin });
+      }
       contact(B.minX - 1, 0, 3, 130, 0.5);
       const gr = TX.mottledTextures({ size: 256, a: 0xbab2a4, b: 0xa69e90, c: 0xcac2b4, seed: 93, period: 8, bump: 3, speck: 0.15, pebbles: 260, pebbleColor: 0xb0a898 });
       gr.map.repeat.set(4, 20); gr.normalMap.repeat.set(4, 20);
@@ -364,7 +414,7 @@ export default {
         const s = r.range(0.45, 0.62);
         line.push({ x: p.x, y: s * 0.32, z: p.z, ry: r() * 6.3, sx: s * 1.15, sy: s * 0.7, sz: s, color: r.pick([0xffffff, 0xf6f3ec, 0xeeeae2]) });
       }
-      K.instances(pebbleGeo, K.std({ color: 0xffffff, roughness: 0.5, normalMap: stoneMottle.normalMap }), line, { colors: true });
+      if (P) stones(line); else K.instances(pebbleGeo, K.std({ color: 0xffffff, roughness: 0.5, normalMap: stoneMottle.normalMap }), line, { colors: true });
       const flagT = TX.labelTexture(64, 64, (g) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? '#1c1c1c' : '#fafafa'; g.fillRect(x * 16, y * 16, 16, 16); } });
       const flagMat = K.std({ map: flagT, roughness: 0.8, side: T.DoubleSide });
       const twig = K.std({ color: 0x7a5a3a, roughness: 0.9 });
@@ -390,6 +440,7 @@ export default {
         const rad = r.range(4.2, 5.2);
         const onRoad = !K.offRoad(x, z, 1.5);
         const st = K.spill(x, z, rad, stepMat, { lump: 0.22, y: onRoad ? 0.32 : 0.55, thick: onRoad ? 0.3 : 0.55, n: 26 });
+        if (P) { const y = st.mesh.position.y; K.group.remove(st.mesh); st.mesh = P.dress(st.mesh.geometry, { color: 0xa9a193, rough: 0.9, code: 26 }, 0, y, 0); }
         st.mesh.castShadow = !onRoad;
         bareCircle(x, z, rad + 0.6);
       }
@@ -431,6 +482,7 @@ export default {
     })();
     const brass = K.metal(0xc9a24a, 0.3);
     const hoseMat = K.phys({ color: 0x2f9a3a, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.3 });
+    if (P) { hoseMat.color.set(0xffffff); hoseMat.map = TX.labelTexture(8, 128, (g) => { g.fillStyle = '#2a8a38'; g.fillRect(0, 0, 8, 128); for (const y of [10, 74]) { g.fillStyle = '#e8d23c'; g.fillRect(0, y, 8, 9); g.fillStyle = '#1d6a2a'; g.fillRect(0, y - 4, 8, 4); g.fillRect(0, y + 9, 8, 4); } }); }
     const plankWood = TX.woodTextures({ size: 512, seed: 141, planks: 1, base: 0x9a8264, dark: 0x6a5640, light: 0xb8a284, ringFreq: 12, gap: 0, roughBase: 0.75, grainContrast: 1.4 });
 
     // ---------------- the jump: plank on a brick over a puddle ----------------
@@ -455,17 +507,18 @@ export default {
       grp.rotation.order = 'YZX';
       grp.rotation.y = -ang;
       grp.rotation.z = Math.atan2(hgt, len);
-      K.add(grp);
+      if (P) P.place('jump', p.x, 0, p.z, { ry: -ang }); else K.add(grp);
       // the brick holding up the far end
       const bx = p.x + Math.cos(ang) * (len / 2 - 2.6), bz = p.z + Math.sin(ang) * (len / 2 - 2.6);
-      K.mesh(new K.RoundedBoxGeometry(6.4, hgt - 0.6, 10.5, 2, 0.3), A.brickMat, bx, (hgt - 0.6) / 2, bz, { ry: -ang + 0.06 });
+      if (!P) K.mesh(new K.RoundedBoxGeometry(6.4, hgt - 0.6, 10.5, 2, 0.3), A.brickMat, bx, (hgt - 0.6) / 2, bz, { ry: -ang + 0.06 });
       contact(p.x, p.z, 8, 6, 0.35, ang);
       contact(bx, bz, 4.5, 6.5, 0.45, ang);
       // puddle beyond, across the whole path (the jump clears it, the bypass gets wet)
       const mp = track.place(sR + 16, 0);
       const rim = K.spill(mp.x, mp.z, 8.6, wetMud, { lump: 0.25, stretch: 1.3, angle: mp.angle + Math.PI / 2, y: 0.07, thick: 0.08 });
       const pud = K.spill(mp.x, mp.z, 7.2, waterMat, { lump: 0.28, stretch: 1.3, angle: mp.angle + Math.PI / 2, y: 0.12, thick: 0.06 });
-      K.surface('water', { poly: pud.poly });
+      K.surface('water', P ? { poly: pud.poly, liquid: 'water' } : { poly: pud.poly });
+      if (P) { gone(rim.mesh, pud.mesh); pools.water.push({ poly: pud.poly, x: mp.x, z: mp.z, y: 0.07, h: 0.1 }); }
       barePoly(rim.poly);
       skipEdge.push([sR + 6, sR + 27, 0]);
       A.splash = { x: mp.x, z: mp.z };
@@ -476,7 +529,8 @@ export default {
       const mp = track.place(690, 3.5);
       const rim = K.spill(mp.x, mp.z, 7.4, wetMud, { lump: 0.35, stretch: 1.3, angle: mp.angle + 0.2, y: 0.07, thick: 0.08 });
       const pud = K.spill(mp.x, mp.z, 6.0, waterMat, { lump: 0.38, stretch: 1.3, angle: mp.angle + 0.2, y: 0.12, thick: 0.06 });
-      K.surface('water', { poly: pud.poly });
+      K.surface('water', P ? { poly: pud.poly, liquid: 'water' } : { poly: pud.poly });
+      if (P) { gone(rim.mesh, pud.mesh); pools.water.push({ poly: pud.poly, x: mp.x, z: mp.z, y: 0.07, h: 0.1 }); }
       barePoly(rim.poly);
       skipEdge.push([680, 702, 1]);
     }
@@ -520,13 +574,15 @@ export default {
       const n2 = new T.Mesh(new T.CylinderGeometry(0.62, 0.9, 3.6, 18), brass); n2.rotation.z = Math.PI / 2; n2.position.x = 3.7; noz.add(n2);
       const n3 = new T.Mesh(new T.CylinderGeometry(0.45, 0.6, 1.0, 16), brass); n3.rotation.z = Math.PI / 2; n3.position.x = 5.9; noz.add(n3);
       const ring = new T.Mesh(new T.TorusGeometry(0.85, 0.14, 8, 18), brass); ring.rotation.y = Math.PI / 2; ring.position.x = 2.2; noz.add(ring);
+      if (P) { noz.clear(); noz.add(P.mesh('nozzle')); }
       noz.position.set(p0.x, 1.0, p0.z); noz.rotation.y = -dir; noz.rotation.z = -0.25;
       K.add(noz);
       contact(cx, cz, 13, 13, 0.3);
       K.circle(cx, cz, 11.6, 1.6, { mat: 'rubber' });
       // drip puddle from the nozzle
       const np = { x: p0.x + Math.cos(dir) * 7, z: p0.z + Math.sin(dir) * 7 };
-      K.spill(np.x, np.z, 1.8, waterMat, { lump: 0.4, y: 0.1, thick: 0.05, n: 20 });
+      const drip = K.spill(np.x, np.z, 1.8, waterMat, { lump: 0.4, y: 0.1, thick: 0.05, n: 20 });
+      if (P) { gone(drip.mesh); pools.water.push({ poly: drip.poly, x: np.x, z: np.z, y: 0.07, h: 0.08 }); }
       bareCircle(cx, cz, 12);
       // tap on a little standpipe beyond the bricks
       const tx = 175, tz = -3;
@@ -545,8 +601,9 @@ export default {
       const yellow = K.plastic(0xf2c230, 0.35);
       const green = K.plastic(0x2f8a3a, 0.4);
       // sled base: two runners and a domed body
-      for (const a of [0.35, 0.35 + Math.PI / 2]) K.mesh(new K.RoundedBoxGeometry(7.5, 0.6, 1.0, 2, 0.25), green, sx, 0.3, sz, { ry: a });
-      K.mesh(K.lathe([[0.001, 0], [2.7, 0], [2.6, 0.7], [2.0, 1.5], [1.2, 1.9], [0.001, 2.0]], 32), green, sx, 0.3, sz);
+      if (P) P.place('spraybase', sx, 0, sz);
+      else for (const a of [0.35, 0.35 + Math.PI / 2]) K.mesh(new K.RoundedBoxGeometry(7.5, 0.6, 1.0, 2, 0.25), green, sx, 0.3, sz, { ry: a });
+      if (!P) K.mesh(K.lathe([[0.001, 0], [2.7, 0], [2.6, 0.7], [2.0, 1.5], [1.2, 1.9], [0.001, 2.0]], 32), green, sx, 0.3, sz);
       K.circle(sx, sz, 2.6, 2.2, { mat: 'metal' });
       contact(sx, sz, 4.6, 4.6, 0.45);
       bareCircle(sx, sz, 4.2);
@@ -569,6 +626,7 @@ export default {
         n.rotation.x = sgn * Math.PI / 2 - sgn * 0.5; n.position.set(sgn * len, 2.35, sgn * 0.75); head.add(n);
         const b = new T.Mesh(new T.SphereGeometry(0.55, 14, 10), green); b.position.set(sgn * len, 2.3, 0); head.add(b);
       }
+      if (P) { head.clear(); head.add(P.mesh('sprayhead')); }
       // the wet trail behind the arm: three stacked sectors, darkest right behind it
       const wetMat = (op) => new T.MeshBasicMaterial({ color: 0x0b1a10, transparent: true, opacity: op, depthWrite: false });
       for (const [len, op] of [[SPR.wet * 1.4, 0.1], [SPR.wet, 0.12], [SPR.wet * 0.5, 0.12]]) {
@@ -609,6 +667,7 @@ export default {
       const roseFace = new T.Mesh(new T.CircleGeometry(2.35, 20), K.std({ color: 0x8a6a2a, metalness: 0.9, roughness: 0.5, map: TX.labelTexture(64, 64, (g) => { g.fillStyle = '#d8b060'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#3a2a10'; for (let i = 0; i < 40; i++) { const a = i * 2.4, rr = Math.sqrt(i / 40) * 26; g.beginPath(); g.arc(32 + Math.cos(a) * rr, 32 + Math.sin(a) * rr, 1.6, 0, 6.3); g.fill(); } }) }));
       roseFace.position.copy(rTip).add(new T.Vector3(Math.sin(0.95) * 0.82, Math.cos(0.95) * 0.82, 0)); roseFace.rotation.set(0, 0, -0.95); roseFace.rotateX(-Math.PI / 2);
       can.add(roseFace);
+      if (P) { can.clear(); can.add(P.mesh('can'), body, rose); body.geometry.dispose(); body.geometry = rose.geometry = new T.BufferGeometry(); body.visible = rose.visible = false; } // body and rose still give the places below
       can.rotation.y = -0.28; // roll so the rose rests on the lawn
       const tilt = new T.Group(); tilt.add(can); tilt.rotation.x = Math.PI / 2;
       const outer = new T.Group(); outer.add(tilt);
@@ -624,12 +683,14 @@ export default {
       // water running from the rose to the path -> mud
       const mp = track.place(484, 1.5);
       const mud = K.spill(mp.x, mp.z, 7.0, wetMud, { lump: 0.42, stretch: 1.35, angle: mp.angle + 0.4, y: 0.1, thick: 0.08 });
-      K.surface('sticky', { poly: mud.poly });
+      K.surface('sticky', P ? { poly: mud.poly, liquid: 'mud' } : { poly: mud.poly });
+      if (P) { gone(mud.mesh); pools.mud.push({ poly: mud.poly, x: mp.x, z: mp.z, y: 0.07, h: 0.16 }); }
       barePoly(mud.poly, 1);
       for (let i = 0; i < 4; i++) {
         const t = (i + 0.6) / 4.4;
         const x = roseW.x - 2 + (mp.x - roseW.x + 2) * t, z = roseW.z + (mp.z - roseW.z) * t;
-        const s = K.spill(x + r.range(-1, 1), z + r.range(-1, 1), r.range(1.6, 2.6), i % 2 ? waterMat : wetMud, { lump: 0.4, stretch: 1.6, angle: 0.1, y: 0.1 + i * 0.005, thick: 0.06, n: 24 });
+        const at = [x + r.range(-1, 1), z + r.range(-1, 1)], s = K.spill(...at, r.range(1.6, 2.6), i % 2 ? waterMat : wetMud, { lump: 0.4, stretch: 1.6, angle: 0.1, y: 0.1 + i * 0.005, thick: 0.06, n: 24 });
+        if (P) { gone(s.mesh); pools[i % 2 ? 'water' : 'mud'].push({ poly: s.poly, x: at[0], z: at[1], y: 0.05 + i * 0.012, h: 0.08 }); }
         barePoly(s.poly, 0.5);
       }
       skipEdge.push([474, 494, 1]);
@@ -721,7 +782,8 @@ export default {
       for (let i = 0; i < n; i++) {
         const [x1, z1] = poly[i], [x2, z2] = poly[(i + 1) % n];
         const L = Math.hypot(x2 - x1, z2 - z1), a = Math.atan2(z2 - z1, x2 - x1);
-        K.mesh(new K.RoundedBoxGeometry(L + 0.9, h, 0.9, 1, 0.15), boardMat, (x1 + x2) / 2, h / 2, (z1 + z2) / 2, { ry: -a });
+        if (P) P.dress(new K.RoundedBoxGeometry(L + 0.9, h, 0.9, 1, 0.15), { color: i % 2 ? 0x8f7152 : 0x86694c, rough: 0.86, code: 28 }, (x1 + x2) / 2, h / 2, (z1 + z2) / 2, -a);
+        else K.mesh(new K.RoundedBoxGeometry(L + 0.9, h, 0.9, 1, 0.15), boardMat, (x1 + x2) / 2, h / 2, (z1 + z2) / 2, { ry: -a });
         K.capsule(x1, z1, x2, z2, 0.5, h);
         contact((x1 + x2) / 2, (z1 + z2) / 2, L / 2 + 1, 1.6, 0.4, a);
       }
@@ -774,7 +836,7 @@ export default {
           edge.push({ x: x1 + (x2 - x1) * t, y: s * 0.15, z: z1 + (z2 - z1) * t, ry: r() * 6, sx: s * 1.3, sy: s * 0.6, sz: s, color: r.pick([0xa8a092, 0x948c80, 0xbab2a4, 0x867e74]) });
         }
       }
-      K.instances(pebbleGeo, stoneMat, edge, { colors: true });
+      if (P) stones(edge); else K.instances(pebbleGeo, stoneMat, edge, { colors: true });
       for (let i = 0; i < 46; i++) {
         const x = -84 + r.range(-20, 20), z = -30 + r.range(-11, 11);
         if (!inPoly(x, z, poly) || Math.hypot(x + 78, z + 34) < 6) continue;
@@ -786,11 +848,17 @@ export default {
     }
 
     // instanced flower parts
-    bake(stemGeo1, vcMat, flowerList.stems);
-    bake(stemGeo1, vcMat, flowerList.daisyStems);
-    bake(tulipHead, vcGloss, flowerList.heads);
-    bake(leafGeo, vcMat, flowerList.leaves);
-    bake(daisyHeadGeo.geo, daisyHeadGeo.mat, flowerList.daisies);
+    if (P) {
+      const F = flowerList;
+      P.many(['tulip1', 'tulip2', 'tulip3'], F.stems.map((o, i) => ({ x: o.x, y: 0.2, z: o.z, ry: i * 2.4, s: F.heads[i].s / 1.5, sy: o.sy / 18 / (F.heads[i].s / 1.5), color: F.heads[i].color })), { cell: 26, mat: P.thin });
+      P.many('daisy', F.daisyStems.map((o, i) => ({ x: o.x, y: o.y, z: o.z, ry: F.daisies[i].ry, s: F.daisies[i].s / 2, sy: o.sy / 3 / (F.daisies[i].s / 2) })), { cell: 40, cast: false, mat: P.thin });
+    } else {
+      bake(stemGeo1, vcMat, flowerList.stems);
+      bake(stemGeo1, vcMat, flowerList.daisyStems);
+      bake(tulipHead, vcGloss, flowerList.heads);
+      bake(leafGeo, vcMat, flowerList.leaves);
+      bake(daisyHeadGeo.geo, daisyHeadGeo.mat, flowerList.daisies);
+    }
 
     // ---------------- sandpit in the west bay: timber frame, castle, spade and bucket ----------------
     {
@@ -798,6 +866,7 @@ export default {
       const st = TX.mottledTextures({ size: 256, a: 0xe2c58e, b: 0xd2b47c, c: 0xecd6a6, seed: 171, period: 5, bump: 2.2, speck: 0.35 });
       st.map.repeat.set(0.8, 0.8); st.normalMap.repeat.set(0.8, 0.8);
       const sandMat = K.std({ map: st.map, normalMap: st.normalMap, normalScale: V2(1.4), roughness: 1 });
+      const SAND = { color: 0xd6b57c, rough: 0.97, code: 29 };
       // sand surface with a gentle hump and tyre-rutted dip
       const sg = new T.PlaneGeometry(x1 - x0, z1 - z0, 24, 33); sg.rotateX(-Math.PI / 2);
       const sp = sg.attributes.position;
@@ -809,25 +878,28 @@ export default {
       sg.computeVertexNormals();
       const uvA = sg.attributes.uv;
       for (let i = 0; i < uvA.count; i++) uvA.setXY(i, sp.getX(i) / 10, sp.getZ(i) / 10);
-      K.mesh(sg, sandMat, (x0 + x1) / 2, 0, (z0 + z1) / 2, { cast: false });
+      if (P) P.dress(sg, SAND, (x0 + x1) / 2, 0, (z0 + z1) / 2).castShadow = false; else K.mesh(sg, sandMat, (x0 + x1) / 2, 0, (z0 + z1) / 2, { cast: false });
       const sides = [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]];
       for (const [ax, az, bx, bz] of sides) {
         const L = Math.hypot(bx - ax, bz - az), a = Math.atan2(bz - az, bx - ax);
-        K.mesh(new K.RoundedBoxGeometry(L + 1.6, h, 1.6, 1, 0.25), boardMat, (ax + bx) / 2, h / 2, (az + bz) / 2, { ry: -a });
+        if (P) P.dress(new K.RoundedBoxGeometry(L + 1.6, h, 1.6, 1, 0.25), { color: 0x8f7354, rough: 0.86, code: 28 }, (ax + bx) / 2, h / 2, (az + bz) / 2, -a);
+        else K.mesh(new K.RoundedBoxGeometry(L + 1.6, h, 1.6, 1, 0.25), boardMat, (ax + bx) / 2, h / 2, (az + bz) / 2, { ry: -a });
         K.capsule(ax, az, bx, bz, 0.8, h);
         contact((ax + bx) / 2, (az + bz) / 2, L / 2 + 1.4, 2, 0.45, a);
       }
       // corner seats
-      for (const [cx, cz] of [[x1, z0], [x1, z1]]) K.mesh(new K.RoundedBoxGeometry(5, 0.8, 5, 1, 0.2), boardMat, cx - 1.7, h + 0.4, cz + (cz === z0 ? 1.7 : -1.7), { ry: Math.PI / 4 });
+      for (const [cx, cz] of [[x1, z0], [x1, z1]]) if (P) P.dress(new K.RoundedBoxGeometry(5, 0.8, 5, 1, 0.2), { color: 0x9a7d5c, rough: 0.84, code: 28 }, cx - 1.7, h + 0.4, cz + (cz === z0 ? 1.7 : -1.7), Math.PI / 4); else K.mesh(new K.RoundedBoxGeometry(5, 0.8, 5, 1, 0.2), boardMat, cx - 1.7, h + 0.4, cz + (cz === z0 ? 1.7 : -1.7), { ry: Math.PI / 4 });
       barePoly([[x0 - 1, z0 - 1], [x1 + 1, z0 - 1], [x1 + 1, z1 + 1], [x0 - 1, z1 + 1]]);
       K.surface('slow', { poly: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] });
       // spilled sand trail onto the lawn by the path
       for (let i = 0; i < 4; i++) {
         const s = K.spill(x1 + 2 + i * 2.2, z1 - 6 - i * 3 + r.range(-1, 1), r.range(1.5, 2.8), sandMat, { lump: 0.5, y: 0.1, thick: 0.1, n: 22 });
+        if (P) { const y = s.mesh.position.y; K.group.remove(s.mesh); P.dress(s.mesh.geometry, SAND, 0, y, 0).castShadow = false; }
         barePoly(s.poly, 0.6);
       }
       // bucket-shaped sand castle with a twig flag
       const castle = (cx, cz, s) => {
+        if (P) { P.place('castle', cx, h - 0.45, cz, { ry: 0.6 + cx, scale: s }); contact(cx, cz, 3.8 * s, 3.8 * s, 0.3, 0, h - 0.4); return; }
         const g = K.lathe([[2.6, 0], [2.3, 3.6], [2.4, 3.6], [2.4, 4.2], [0, 4.2]].map(([a, b]) => [a * s, b * s]), 20);
         K.mesh(g, sandMat, cx, h - 0.2, cz);
         for (let k = 0; k < 6; k++) {
@@ -845,17 +917,20 @@ export default {
       const bg = K.lathe([[2.4, 0], [3.4, 6], [3.55, 6.1], [3.5, 6.3], [3.3, 6.2], [2.25, 0.25], [0, 0.25]], 28);
       const bm = new T.Mesh(bg, K.plastic(0x2a7de0, 0.35, { side: T.DoubleSide })); bucket.add(bm);
       const bh = new T.Mesh(new T.TorusGeometry(3.4, 0.17, 6, 20, Math.PI), K.plastic(0xffd23a, 0.4)); bh.position.y = 5.6; bh.rotation.y = 0.4; bucket.add(bh);
+      if (P) { bucket.clear(); bucket.add(P.mesh('bucket')); }
       bucket.rotation.set(0, 0, Math.PI / 2 - 0.12); bucket.position.set(-150, h + 2.9, 27);
       const bucketHolder = new T.Group(); bucketHolder.add(bucket); bucketHolder.rotation.y = 0;
       K.add(bucket);
       contact(-153, 27, 5, 3.6, 0.4, 0, h - 0.4);
       // sand that poured out of the bucket
-      K.spill(-145.5, 27, 2.6, sandMat, { lump: 0.4, stretch: 1.5, y: h + 0.1, thick: 0.4, n: 22 });
+      const poured = K.spill(-145.5, 27, 2.6, sandMat, { lump: 0.4, stretch: 1.5, y: h + 0.1, thick: 0.4, n: 22 });
+      if (P) { const y = poured.mesh.position.y; K.group.remove(poured.mesh); P.dress(poured.mesh.geometry, SAND, 0, y, 0); }
       // toy spade stuck in the sand at an angle
       const spade = new T.Group();
       const blade = new T.Mesh(new K.RoundedBoxGeometry(3.6, 4.4, 0.35, 2, 0.15), K.plastic(0xe8392a, 0.35)); blade.position.y = 2.2; spade.add(blade);
       const shaft = new T.Mesh(new T.CylinderGeometry(0.35, 0.35, 10, 10), K.plastic(0xe8392a, 0.35)); shaft.position.y = 9; spade.add(shaft);
       const grip = new T.Mesh(new T.TorusGeometry(1.0, 0.3, 8, 16), K.plastic(0xe8392a, 0.35)); grip.position.y = 14.6; spade.add(grip);
+      if (P) { spade.clear(); spade.add(P.mesh('spade')); }
       spade.position.set(-143.5, h - 1.6, 18); spade.rotation.set(0.15, 0.6, 0.38);
       K.add(spade);
       contact(-141, 18, 3, 2, 0.3, 0, h - 0.4);
@@ -864,6 +939,7 @@ export default {
       const rs = new T.Mesh(new T.CylinderGeometry(0.28, 0.28, 11, 8), K.plastic(0x31b25a, 0.35)); rs.rotation.z = Math.PI / 2; rake.add(rs);
       const rh = new T.Mesh(new K.RoundedBoxGeometry(0.8, 0.6, 5, 1, 0.2), K.plastic(0x31b25a, 0.35)); rh.position.x = 5.6; rake.add(rh);
       for (let k = -2; k <= 2; k++) { const t = new T.Mesh(new T.BoxGeometry(1.2, 0.3, 0.3), K.plastic(0x31b25a, 0.35)); t.position.set(6.3, -0.15, k); rake.add(t); }
+      if (P) { rake.clear(); rake.add(P.mesh('rake')); }
       rake.position.set(-152, h + 0.3, 20); rake.rotation.y = 0.5;
       K.add(rake);
     }
@@ -872,8 +948,8 @@ export default {
     const potProf = (s) => [[3.7, 0], [4.1, 0.2], [5.0, 8.6], [5.0, 8.7], [5.7, 8.8], [5.8, 10.8], [5.5, 11.0], [5.2, 10.9], [4.9, 9.2], [0, 9.2]].map(([a, b]) => [a * s, b * s]);
     const potGeo = K.lathe(potProf(1), 32);
     const pot = (x, z, s, plant) => {
-      K.mesh(potGeo, terracotta, x, 0, z, { scale: s });
-      K.mesh(new T.CircleGeometry(4.95 * s, 24), soilBed, x, 9.25 * s, z, { rx: -Math.PI / 2, cast: false });
+      if (P) P.place('pot', x, 0, z, { ry: x, scale: s }); else K.mesh(potGeo, terracotta, x, 0, z, { scale: s });
+      if (!P) K.mesh(new T.CircleGeometry(4.95 * s, 24), soilBed, x, 9.25 * s, z, { rx: -Math.PI / 2, cast: false });
       contact(x, z, 6.4 * s, 6.4 * s, 0.5);
       K.circle(x, z, 5.6 * s, 11 * s, { mat: 'ceramic' });
       bareCircle(x, z, 6.2 * s);
@@ -888,13 +964,15 @@ export default {
           const a = r() * 6.28, d = Math.sqrt(r()) * 3.8 * s;
           for (let k = 0; k < 7; k++) fl.push({ x: x + Math.cos(a) * d + r.range(-0.9, 0.9), y: top + r.range(5, 7) * s + r.range(-0.5, 0.5), z: z + Math.sin(a) * d + r.range(-0.9, 0.9), s: r.range(0.55, 0.75), color: r.pick([0xe0262e, 0xf0343a, 0xc81a24]) });
         }
-        geraniumLeaves.push(...lv); geraniumFlowers.push(...fl);
+        if (P) P.place('geranium', x, top - 0.6 * s, z, { ry: x, scale: s, mat: P.thin }); else { geraniumLeaves.push(...lv); geraniumFlowers.push(...fl); }
       } else if (plant === 'grass') {
         for (let i = 0; i < 26; i++) {
           const a = r() * 6.28;
-          strapLeaves.push({ x: x + Math.cos(a) * 1.2, y: top - 0.3, z: z + Math.sin(a) * 1.2, ry: a + Math.PI / 2, rx: 0, sx: r.range(0.5, 0.8), sy: r.range(9, 15) * s, sz: r.range(9, 15) * s, color: r.pick([0x6a9a3a, 0x86b048, 0x9cba5a, 0x5a8a34]) });
+          (P ? [] : strapLeaves).push({ x: x + Math.cos(a) * 1.2, y: top - 0.3, z: z + Math.sin(a) * 1.2, ry: a + Math.PI / 2, rx: 0, sx: r.range(0.5, 0.8), sy: r.range(9, 15) * s, sz: r.range(9, 15) * s, color: r.pick([0x6a9a3a, 0x86b048, 0x9cba5a, 0x5a8a34]) });
         }
+        if (P) P.place('grasspot', x, top - 0.2, z, { ry: x, scale: s, mat: P.thin });
       } else if (plant === 'box') {
+        if (P) { P.place('boxball', x, top + 4.4 * s, z, { scale: s, mat: P.thin }); return; }
         const ball = K.mesh(rockGeo(2, 0.08, 4), A.leafy, x, top + 4.8 * s, z, { scale: 5.6 * s });
         ball.scale.y *= 0.92;
       }
@@ -906,7 +984,7 @@ export default {
     {
       const g = new T.Group();
       const m = new T.Mesh(K.lathe(potProf(0.7).slice(0, 8).concat([[3.4, 7.4], [2.6, 0.5], [0, 0.5]]), 28), K.std({ map: terracotta.map, normalMap: terracotta.normalMap, roughness: 0.88, side: T.DoubleSide }));
-      g.add(m);
+      if (P) { const q = P.mesh('potempty'); q.scale.setScalar(0.7); g.add(q); } else g.add(m);
       g.position.set(96, 3.9, -30); g.rotation.set(0, 0.7, Math.PI / 2 - 0.04);
       K.add(g);
       contact(94, -30, 6, 4.5, 0.4, -0.7);
@@ -918,9 +996,9 @@ export default {
     }
     {
       const roundLeaf = new T.CircleGeometry(1, 8); roundLeaf.rotateX(-Math.PI / 2);
-      bake(roundLeaf, vcMat, geraniumLeaves);
-      bake(new T.IcosahedronGeometry(1, 0), vcMat, geraniumFlowers);
-      bake(leafGeo, vcMat, strapLeaves);
+      if (!P) bake(roundLeaf, vcMat, geraniumLeaves);
+      if (!P) bake(new T.IcosahedronGeometry(1, 0), vcMat, geraniumFlowers);
+      if (!P) bake(leafGeo, vcMat, strapLeaves);
     }
 
     // ---------------- garden gnome (original design: a round-bellied fellow with a lantern) ----------------
@@ -958,7 +1036,7 @@ export default {
       const lc = new T.Mesh(new T.ConeGeometry(1.1, 0.9, 6), K.metal(0x2a2a2a, 0.5)); lc.position.y = 1.4; lantern.add(lc);
       const lb = new T.Mesh(new T.CylinderGeometry(1.0, 1.0, 0.3, 6), K.metal(0x2a2a2a, 0.5)); lb.position.y = -1.0; lantern.add(lb);
       g.position.set(gx, 0.3, gz); g.rotation.y = 0.35; g.scale.setScalar(1.55);
-      K.add(g);
+      if (P) P.place('gnome', gx, 0, gz, { ry: 0.35 - Math.PI / 2, scale: 1.42 }); else K.add(g);
       contact(gx, gz, 6.5, 6.5, 0.55);
       A.gnome = g;
     }
@@ -973,31 +1051,38 @@ export default {
       const rocks = [[84, 34, 7.0, 3.6, 0.2, 0xffffff], [94, 44, 4.6, 2.6, 1.1, 0xe8e2d6], [75, 44, 4.0, 2.4, 2.1, 0xd8d0c2], [89, 25, 3.4, 2.0, 0.6, 0xf2ece2], [101, 33, 3.6, 1.8, 2.6, 0xe0d8ca]];
       const rg = rockGeo(3, 0.1, 2.3, 0.3), rg2 = rockGeo(3, 0.12, 5.1, 0.35);
       rocks.forEach(([x, z, rad, hh, ry, col], i) => {
+        if (P) P.place(`rock${i % 2 + 1}`, x, 0, z, { ry }).scale.set(rad / 5, hh * 1.2 / 3, rad * 0.8 / 4.1);
+        else {
         const m = K.mesh(i % 2 ? rg2 : rg, rockMat.clone(), x, hh * 0.25, z, { ry });
         m.material.color.set(col);
         m.scale.set(rad, hh, rad * 0.8);
+        }
         contact(x, z, rad * 1.25, rad * 1.1, 0.55);
         K.circle(x, z, rad * 0.85, hh * 1.2, { mat: 'stone' });
         bareCircle(x, z, rad * 0.9);
       });
       // alpine cushion plants: low mounds studded with tiny flowers
-      const mounds = [], fl = [];
+      const mounds = [], fl = [], low = [];
       for (const [x, z, s, c] of [[79, 36, 2.6, 0xd070c0], [96, 36, 2.2, 0xffffff], [86, 47, 2.4, 0x9a7ad8], [72, 38, 1.8, 0xf0a6d0], [102, 41, 1.9, 0xffe060], [92, 28, 1.6, 0xd070c0]]) {
+        low.push({ x, z, ry: x, s: s / 1.8, color: c });
         mounds.push({ x, y: 0, z, sx: s * 1.2, sy: s * 0.55, sz: s, color: r.pick([0x5f8f38, 0x6f9a40, 0x4f7f30]) });
         for (let k = 0; k < 26; k++) {
           const a = r() * 6.28, d = Math.sqrt(r()) * s;
           fl.push({ x: x + Math.cos(a) * d * 1.15, y: s * 0.55 * Math.sqrt(Math.max(0, 1 - (d / s) ** 2)) + 0.1, z: z + Math.sin(a) * d * 0.95, s: r.range(0.22, 0.34), color: c });
         }
       }
-      bake(new T.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), vcMat, mounds);
-      bake(new T.IcosahedronGeometry(1, 0), vcMat, fl, { cast: false });
+      if (P) P.many('cushion', low, { mat: P.thin });
+      else {
+        bake(new T.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), vcMat, mounds);
+        bake(new T.IcosahedronGeometry(1, 0), vcMat, fl, { cast: false });
+      }
     }
 
     // ---------------- stone birdbath in the north-west infield ----------------
     {
       const bx = -114, bz = -46;
       const bath = K.lathe([[5.2, 0], [5.4, 0.8], [3.0, 1.6], [2.0, 2.4], [1.7, 7], [1.9, 9.6], [2.6, 10.6], [7.2, 11.6], [8.6, 12.6], [8.8, 13.6], [8.2, 13.8], [7.6, 12.9], [0, 12.4]], 40);
-      K.mesh(bath, stepMat, bx, 0, bz);
+      if (P) P.place('bath', bx, 0, bz); else K.mesh(bath, stepMat, bx, 0, bz);
       K.mesh(new T.CircleGeometry(7.7, 36), waterMat, bx, 13.1, bz, { rx: -Math.PI / 2, cast: false });
       contact(bx, bz, 7.5, 7.5, 0.5);
       K.circle(bx, bz, 5.4, 14, { mat: 'stone' });
@@ -1020,14 +1105,14 @@ export default {
       };
       const clusters = [[70, 56, 4], [-146, -84, 5], [52, -20, 3], [-104, -6, 4], [124, 72, 3], [-60, 60, 3], [-40, -66, 3]];
       for (const [cx, cz, n] of clusters) for (let i = 0; i < n; i++) shroom(cx + r.range(-2.5, 2.5), cz + r.range(-2.5, 2.5), r.range(0.8, 1.5), r.pick([0xb8865a, 0xa06a40, 0xd8b890, 0xc8402a]));
-      bake(stalkG, vcMat, stalks);
-      bake(capG, vcGloss, caps);
+      if (P) for (const red of [0, 1]) P.many(red ? 'agaric' : 'shroom', caps.map((c, i) => ({ x: c.x, z: c.z, ry: i * 2.4, s: stalks[i].sx, sy: stalks[i].sy / 2.1 / stalks[i].sx, color: c.color })).filter((c) => (c.color === 0xc8402a) === !!red));
+      else { bake(stalkG, vcMat, stalks); bake(capG, vcGloss, caps); }
       for (const c of caps) if (c.color === 0xc8402a) { /* white dots on red caps */ }
       const dots = caps.filter((c) => c.color === 0xc8402a).flatMap((c) => Array.from({ length: 6 }, (_, k) => {
         const a = k / 6 * 6.28 + r(), d = c.sx * 0.55;
         return { x: c.x + Math.cos(a) * d, y: c.y + c.sy * 0.75, z: c.z + Math.sin(a) * d, s: 0.18 * c.sx, color: 0xffffff };
       }));
-      bake(new T.IcosahedronGeometry(1, 0), vcMat, dots, { cast: false });
+      if (!P) bake(new T.IcosahedronGeometry(1, 0), vcMat, dots, { cast: false });
       for (const [cx, cz] of clusters) contact(cx, cz, 4, 4, 0.25);
 
       // fallen leaves (curled shapes) mostly near the hedge and fence, a few on the lawn and path
@@ -1047,7 +1132,8 @@ export default {
       for (let i = 0; i < 70; i++) drop(r.range(-160, 158), r.range(-96, -88));
       for (let i = 0; i < 70; i++) { const x = r.range(-150, 150), z = r.range(-85, 90); if (!isBare(x, z)) drop(x, z); }
       for (let i = 0; i < 18; i++) { const p = track.place(r() * track.length, r.range(-6, 6)); drop(p.x, p.z); }
-      bake(lg, vcMat, leaves, { cast: false, cell: 120 });
+      if (P) for (let k = 0; k < 3; k++) P.many(`leaf${k + 1}`, leaves.filter((_, i) => i % 3 === k).map((o) => ({ ...o, s: o.s * 0.92 })), { cell: 90, cast: false, mat: P.thin });
+      else bake(lg, vcMat, leaves, { cast: false, cell: 120 });
 
       // scattered rocks and pebbles on the lawn
       const rocks = [];
@@ -1057,7 +1143,7 @@ export default {
         const s = r.range(0.6, 2.2);
         rocks.push({ x, y: s * 0.2, z, ry: r() * 6, s, sy: s * 0.6, color: r.pick(pebbleCols) });
       }
-      chunked(pebbleGeo, stoneMat, rocks, { colors: true }, 110);
+      if (P) stones(rocks); else chunked(pebbleGeo, stoneMat, rocks, { colors: true }, 110);
       for (const k of rocks) if (k.s > 1.6) K.circle(k.x, k.z, k.s * 0.8, k.s, { mat: 'stone' });
     }
 
@@ -1095,6 +1181,7 @@ export default {
         const st = new T.Mesh(new T.CylinderGeometry(0.08, 0.12, 1.8, 6), bodyMat); st.position.set(3.2, 2.7, sz); st.rotation.set(sz * 0.6, 0, -0.35); snail.add(st);
         const eye = new T.Mesh(new T.SphereGeometry(0.17, 8, 6), K.std({ color: 0x2a2018 })); eye.position.set(3.5, 3.55, sz * 1.5); snail.add(eye);
       }
+      if (P) { snail.clear(); foot.geometry = new T.BufferGeometry(); const sh = P.mesh('snailshell'), bodyM = P.mesh('snailbody'); sh.position.set(-0.45, 2.45, 0); snail.add(sh, bodyM); A.snailBody = bodyM; }
       snail.scale.setScalar(1.3);
       K.add(snail); keep.push(snail);
       // slime trail decal behind it (static path), snail inches along it and back
@@ -1110,7 +1197,7 @@ export default {
         snail.position.set(sp.x, 0, sp.z);
         snail.rotation.y = -Math.atan2(tg.z * dir, tg.x * dir);
         const pulse = 1 + Math.sin(t * 3) * 0.04;
-        foot.scale.set(1, pulse, 0.9);
+        if (A.snailBody) A.snailBody.scale.set(1, pulse, 1); else foot.scale.set(1, pulse, 0.9);
       });
       A.snail = snail;
       // ladybird: red domed wings with black dots, wandering on a big leaf near the rockery
@@ -1125,6 +1212,7 @@ export default {
       dome.scale.set(1.1, 0.85, 1); lb.add(dome);
       const head = new T.Mesh(new T.SphereGeometry(0.55, 14, 10), K.std({ color: 0x141210, roughness: 0.4 })); head.position.set(1.3, 0.25, 0); lb.add(head);
       for (const sz of [-0.3, 0.3]) { const w = new T.Mesh(new T.SphereGeometry(0.16, 8, 6), K.std({ color: 0xffffff })); w.position.set(1.55, 0.45, sz); lb.add(w); }
+      if (P) { lb.clear(); lb.add(P.mesh('ladybird')); }
       lb.position.y = 0.6;
       K.add(lb); keep.push(lb);
       // the big leaf it walks on
@@ -1144,8 +1232,8 @@ export default {
         for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + 8) / 16, (p.getZ(i) + 6) / 12);
         return new T.Mesh(g, K.std({ map: tex, roughness: 0.5, side: T.DoubleSide }));
       })();
-      bigLeaf.position.set(58, 0.1, 50); bigLeaf.rotation.y = 0.5;
-      K.add(bigLeaf);
+      if (P) P.place('hosta', 58, 0.05, 50, { ry: 0.5, mat: P.thin });
+      else { bigLeaf.position.set(58, 0.1, 50); bigLeaf.rotation.y = 0.5; K.add(bigLeaf); }
       bareCircle(58, 50, 7);
       contact(58, 50, 9, 6, 0.25, -0.5);
       A.anim.push((t) => {
@@ -1163,7 +1251,8 @@ export default {
     {
       const shrubs = [];
       for (let x = -170; x < 170; x += r.range(14, 22)) shrubs.push({ x, y: r.range(4, 8), z: -112 + r.range(-6, 4), ry: r() * 6, sx: r.range(10, 15), sy: r.range(10, 16), sz: r.range(8, 12), color: r.pick([0xffffff, 0xd8e8c8, 0xc8d8b8, 0xe8f0d8]) });
-      K.instances(rockGeo(2, 0.15, 7.7), A.leafy, shrubs, { colors: true });
+      if (P) P.many('boxball', shrubs.map((o) => ({ x: o.x, y: o.y, z: o.z, ry: o.ry, s: o.sx / 5.6, sy: o.sy / o.sx })), { cell: 90, cast: false, mat: P.thin });
+      else K.instances(rockGeo(2, 0.15, 7.7), A.leafy, shrubs, { colors: true });
       const blooms = [];
       for (const sh of shrubs) {
         if (r() < 0.45) continue;
@@ -1191,13 +1280,13 @@ export default {
           }
         }
       }
-      chunked(pebbleGeo, stoneMat, list, { colors: true }, 70);
+      if (P) stones(list); else chunked(pebbleGeo, stoneMat, list, { colors: true }, 70);
       // grit and small stones on the path itself
       const grit = [];
       for (let i = 0; i < 1100; i++) {
         const p = track.place(r() * track.length, r.range(-1, 1) * (r() < 0.6 ? 7.2 : 4));
         const s = r.range(0.12, 0.38);
-        grit.push({ x: p.x, y: 0.05, z: p.z, ry: r() * 6.28, s, sy: s * 0.6, color: r.pick(pebbleCols) });
+        grit.push({ x: p.x, y: 0.05, z: p.z, ry: r() * 6.28, s, sy: s * 0.6, color: P ? r.pick([0x5f574c, 0x7b6f5e, 0x8d7f6b, 0x4f4840, 0x8a7452, 0x4a443d, 0x9a8f7e, 0x6f5c48]) : r.pick(pebbleCols) });
       }
       chunked(gritGeo, stoneMat, grit, { colors: true, cast: false }, 110);
     }
@@ -1213,7 +1302,7 @@ export default {
         const h = 0.75 + tr() * 0.5, w = 0.2 + tr() * 0.1, rot = tr() * Math.PI * 2;
         const lean = 0.15 + tr() * 0.35, la = a + tr.range(-0.6, 0.6);
         const cr = Math.cos(rot), sr = Math.sin(rot);
-        const rows = [[0, w / 2], [0.5, w * 0.36], [1, 0]];
+        const rows = P && b > 0 ? [[0, w * 0.55], [1, 0]] : [[0, w / 2], [0.5, w * 0.36], [1, 0]]; // short of triangles: most blades are a single one
         const base = pos.length / 3;
         for (const [t, hw] of rows) {
           const y = t * h, bend = lean * t * t;
@@ -1226,7 +1315,8 @@ export default {
             col.push(k * 0.92, k, k * 0.85);
           }
         }
-        idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
+        if (rows.length === 2) idx.push(base, base + 1, base + 2);
+        else idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
       }
       const tuft = new T.BufferGeometry();
       tuft.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
@@ -1280,7 +1370,7 @@ export default {
           (wild ? tall : tufts).push({ x: px, y: 0, z: pz, ry: tr() * 6.283, s, sy: s * tr.range(0.8, 1.6) * (1 + nearEdge * 0.5 + wild), color: c.getHex() });
         }
       }
-      for (const m of chunked(tuft, grassMat, tufts.concat(tall), { colors: true, cast: false }, 44)) m.receiveShadow = true;
+      for (const m of chunked(tuft, grassMat, tufts.concat(tall), { colors: true, cast: false }, P ? 36 : 44)) m.receiveShadow = true;
       A.grassCount = tufts.length + tall.length;
 
       // lawn daisies, clover and the odd dandelion as tiny flat flowers
@@ -1338,8 +1428,10 @@ export default {
         }
       }
       const fm = (map) => K.std({ map, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.7 });
-      bake(flatGeo, fm(daisyT), daisies, { cast: false, cell: 120 });
-      bake(flatGeo, fm(dandT), dands, { cast: false, cell: 120 });
+      if (P) {
+        P.many('lawndaisy', daisies.map((o) => ({ x: o.x, y: o.y - 0.7 * o.s, z: o.z, ry: o.ry, s: o.s * 0.7 })), { cell: 60, cast: false, mat: P.thin });
+        P.many('dandelion', dands.map((o) => ({ x: o.x, y: o.y - 0.55 * o.s, z: o.z, ry: o.ry, s: o.s * 0.55 })), { cell: 120, cast: false, mat: P.thin });
+      } else { bake(flatGeo, fm(daisyT), daisies, { cast: false, cell: 120 }); bake(flatGeo, fm(dandT), dands, { cast: false, cell: 120 }); }
       bake(flatGeo, fm(cloverT), clovers, { cast: false, cell: 120 });
       // daisy and dandelion stems
       const stemGeo = new T.CylinderGeometry(0.05, 0.07, 1, 4, 1, true); stemGeo.translate(0, 0.5, 0);
@@ -1347,6 +1439,10 @@ export default {
       bake(stemGeo, vcMat, stems, { cast: false, cell: 120 });
     }
     flushBake();
+    if (P) {
+      const [jump, corner, ...small] = pools.water, look = { envMap: skyEnv, envMapIntensity: 0.6 };
+      pour(K, [jump, ...small], 'water', look); pour(K, [corner], 'water', look); pour(K, pools.mud, 'mud', { envMapIntensity: 0.25 });
+    }
 
     // ---------------- contact shadows: one instanced draw ----------------
     {
@@ -1368,7 +1464,7 @@ export default {
       const buckets = new Map();
       K.group.traverse((o) => {
         if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
-        if (o.material.transparent || o.renderOrder) return;
+        if (o.material.transparent || o.renderOrder || P && (o.material === P.mat || o.material === P.thin)) return;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
         if (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 60) return; // big things stay alone

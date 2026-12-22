@@ -7,6 +7,9 @@ import { pointInPoly, segDist } from './util.js';
 const LOOKS = {
   milk: { rim: 0xc9d6e6, deep: 0xe8e3d9, clear: 0.55, solid: 0.97, wave: 0.18, size: 5.5, depth: 2.0, rough: 0.06, soak: 0x4a4038, dark: 0.40, shade: 0.13 },
   jam: { rim: 0x9c0a14, deep: 0x4c030c, clear: 1, solid: 1, wave: 0.15, size: 3.6, depth: 3.2, rough: 0.12, soak: 0x4a0508, dark: 0.55, shade: 0.3 },
+  // rain puddle and mud on a dirt path; sky: clouds mirrored in it, more strongly than real water would from above
+  water: { rim: 0x6a4f34, deep: 0x40352a, clear: 0.25, solid: 0.90, wave: 0.02, size: 6, depth: 2.6, rough: 0.04, soak: 0x2e1f12, dark: 0.62, shade: 0.05, wide: 2.0, sky: 0.62 },
+  mud: { rim: 0x5c3a1c, deep: 0x3e220c, clear: 0.80, solid: 1, wave: 0.10, size: 2.7, depth: 1.8, rough: 0.30, soak: 0x3a2716, dark: 0.55, shade: 0.35, wide: 1.8 },
   honey: { rim: 0xe39418, deep: 0x984300, clear: 0.42, solid: 0.90, wave: 0.12, size: 5.5, depth: 4.2, rough: 0.05, soak: 0x5a3206, dark: 0.45, shade: 0.12 },
 };
 
@@ -24,7 +27,7 @@ function refine(poly) {
 
 // pools: [{ poly, x, z, y, h }]: outline around the centre x, z; y: table height, h: depth of the liquid.
 // The first pool is the one on the road: wheels stir it (Stir). Returns { mesh, top(pool, x, z), stir }.
-export function pour(K, pools, kind) {
+export function pour(K, pools, kind, extra = {}) { // extra: material settings
   const L = LOOKS[kind], rim = new THREE.Color(L.rim), deep = new THREE.Color(L.deep), soak = new THREE.Color(L.soak), c = new THREE.Color();
   const pos = [], col = [], idx = [], ePos = [], eCol = [], eIdx = [];
   const swell = (x, z) => { const k = 6.283 / L.size; return (Math.sin(x * k + 1.7 * Math.sin(z * k * 0.6)) + Math.sin(z * k * 1.13 + 1.4 * Math.sin(x * k * 0.7 + 2)) + 0.6 * Math.sin((x + z) * k * 1.7 + 1)) / 2.6; };
@@ -50,7 +53,7 @@ export function pour(K, pools, kind) {
       if (k === rows.length - 1) idx.push(a, mid, b); else idx.push(a, a + n, b, b, a + n, b + n);
     }
     // soaked edge: strongest under the rim, gone about a unit outside
-    const e0 = ePos.length / 3, wide = Math.min(1.15, 0.3 + min * 0.25);
+    const e0 = ePos.length / 3, wide = Math.min(1.15, 0.3 + min * 0.25) * (L.wide ?? 1);
     for (const [out, alpha] of [[-0.35, L.dark], [0.12, L.dark], [0.45, L.dark * 0.45], [1, 0]]) for (let i = 0; i < n; i++) {
       const o = out > 0 ? out * wide * (1 + 0.35 * Math.sin(i / n * 44 + p.x) * Math.sin(i / n * 19)) : out * Math.min(1, min * 0.5), s = (len[i] + o) / (len[i] - 0.2);
       ePos.push(p.x + (ring[i][0] - p.x) * s, p.y + 0.015, p.z + (ring[i][1] - p.z) * s); eCol.push(soak.r, soak.g, soak.b, alpha);
@@ -61,9 +64,9 @@ export function pour(K, pools, kind) {
   const edge = new THREE.Mesh(make(ePos, eCol, eIdx), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
   edge.renderOrder = 1; K.group.add(edge);
   const g = make(pos, col, idx); g.computeVertexNormals();
-  const mat = K.phys({ vertexColors: true, transparent: L.clear < 1, roughness: L.rough, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.3 }), stir = new Stir(pools[0], kind);
+  const mat = K.phys({ vertexColors: true, transparent: L.clear < 1, roughness: L.rough, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.3, ...extra }), stir = new Stir(pools[0], kind);
   mat.addEventListener('dispose', () => stir.tex.dispose());
-  mat.customProgramCacheKey = () => `stirred-${kind === 'milk' ? 'thin' : 'thick'}`;
+  mat.customProgramCacheKey = () => `stirred-${kind === 'milk' ? 'milk' : L.sky ? 'sky' : 'other'}`;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uStir: { value: stir.tex }, uBox: { value: stir.box }, uThin: { value: new THREE.Vector4(rim.r, rim.g, rim.b, L.clear) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPool;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPool = position.xz;');
@@ -72,7 +75,10 @@ export function pour(K, pools, kind) {
         vec3 st = texture2D(uStir, (vPool - uBox.xy) * uBox.zw).xyz - 128.0 / 255.0; vec2 slope = st.xy * ${(255 / 63).toFixed(4)};
         float thin = clamp(-2.0 * st.z, 0.0, 1.0); // wheel grooves: less liquid, so lighter and clearer
         diffuseColor = mix(diffuseColor, uThin, 0.6 * thin);
-        diffuseColor.rgb *= clamp(1.0 + ${kind === 'milk' ? '1.3' : '0.5'} * dot(slope, vec2(0.79, 0.61)), 0.6, 1.25);`)
+        diffuseColor.rgb *= clamp(1.0 + ${kind === 'milk' ? '1.3' : '0.5'} * dot(slope, vec2(0.79, 0.61)), 0.6, 1.25);${L.sky ? `
+        vec2 up = vPool + (vPool - cameraPosition.xz) / max(cameraPosition.y, 1.0) * 22.0 + slope * 26.0; // where the mirrored view meets the clouds
+        float cl = sin(up.x * 0.21 + 1.6 * sin(up.y * 0.17)) + sin(up.y * 0.31 + 1.4 * sin(up.x * 0.23 + 2.0)) + 0.5 * sin((up.x - up.y) * 0.62 + 1.3 * sin(up.y * 0.5)) + 0.25 * sin(up.x * 1.3 + up.y * 1.1 + 2.0 * sin(up.x * 0.7));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.13, 0.28, 0.50), vec3(0.74, 0.80, 0.86), smoothstep(0.1, 1.7, cl)), ${L.sky.toFixed(2)} * smoothstep(0.35, 0.85, diffuseColor.a));` : ''}`)
       .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
         normal = normalize(normal - normalMatrix * vec3(slope.x, 0.0, slope.y)); clearcoatNormal = normal;`);
   };
@@ -85,7 +91,7 @@ export function pour(K, pools, kind) {
 // What wheels do to a puddle, on a grid of heights: grooves that slowly close in jam and honey, ripples in milk.
 // Looks only. A puddle nobody has touched for a while costs nothing.
 const CELL = 0.2;
-const FLOW = { jam: { close: 2.6 }, honey: { close: 1.7 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
+const FLOW = { jam: { close: 2.6 }, honey: { close: 1.7 }, mud: { close: 5 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
 export class Stir {
   constructor(pool, kind) {
     const xs = pool.poly.map((p) => p[0]), zs = pool.poly.map((p) => p[1]), x0 = Math.min(...xs) - 0.6, z0 = Math.min(...zs) - 0.6;

@@ -234,13 +234,20 @@ Many copies: `P.many(name, list, { cell, plain, cast, mat })` draws them instanc
 what is out of sight costs nothing; `plain` lets only the first part of a model cast a shadow. In the Python file, `lit` on a part keeps
 long faces from turning dark when their corners are buried in another part, and `META` puts extra data into the file's header (Neon
 Rooftop: the strokes of its neon signs, from which the world file also draws the halos and reflections). `DBG=1` prints the big parts.
-Material codes (vh_lib.py, props.js): 20 glows, 21 and 22 are concrete, 24 is the view down into the atrium.
+Material codes (vh_lib.py, props.js): 20 glows, 21 and 22 are concrete, 24 is the view down into the atrium, 25 pebble (instance colour),
+26 stone, 27 fired clay, 28 weathered wood with its grain along X, 29 sand.
+The surfaces are pieces of shader in `RELIEF` and `TINT` (props.js); a material compiles only those its objects use, because all of them
+together keep Windows browsers busy for 20 seconds on the first visit. `mesh`, `place`, `many` and `dress` see to that; anything else that
+gets a `PropMaterial` needs `material.wear(geometry)`.
+Pass a list of names to `many` to get a different variant per square without extra draw calls. `mat: P.thin` draws leaves and petals from
+both sides. `P.dress(geometry, { color, rough, code }, x, y, z)` gives a mesh built in the world file one of these surfaces.
 
 Neon Rooftop keeps its wet ground in the world file: `roofMap` draws one picture of all roofs (red: brightness, green: wetness) after
 everything stands, and `damp` materials read it. The two puddles on the road use `Stir` with the liquid name `water`.
 
 Spilt liquids are not models: `js/liquids.js` (`pour`) builds them from the outlines `K.spill` returns, which stay the physics
-surface, and merges all puddles of one liquid into one mesh. Creases in the breakfast tablecloth are shading only.
+surface, and merges all puddles of one liquid into one mesh. `water` mirrors painted clouds, `mud` closes slowly behind the wheels (Garden);
+the last argument of `pour` takes extra material settings. Creases in the breakfast tablecloth are shading only.
 
 Driving through them (looks only, the driving is in physics.js): give the surface a name, `K.surface('sticky', { poly, liquid: 'jam' })`.
 Wheels then carry tracks out (`WetTracks`, fx.js; colour from the table's `wetColors`), droplets use `dust.<name>` if there is one, and a
@@ -254,7 +261,7 @@ engine and crashes), `liquid_live.py` (real races, pause, effects switch, missin
 
 `_dev/viewer/` is a page that shows old and new next to each other; its entries are in `assets.js`, `check.py` goes through all
 of them as a phone, `publish.py` copies it for the website (unlisted, `demos/tabletop-turbo-asset-viewer`).
-`whole` shows a place on the table itself: use it where objects are instanced or need the table's light (night tables are listed in `NIGHT`, viewer.js).
+`whole` shows a place on the table itself: use it where objects are instanced or need the table's light (tables shown in their own light are listed in `OWN`, viewer.js).
 
 ## Publishing to the website
 
