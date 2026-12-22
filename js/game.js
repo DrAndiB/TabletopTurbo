@@ -6,7 +6,7 @@ import { PhysicsWorld, Car, VEHICLES, DRIFT } from './physics.js';
 import { buildCar, syncCar, disposeCar, showCar, loadCarModel } from './cars.js';
 import { AIDriver } from './ai.js';
 import { makeKit } from './kit.js';
-import { SkidMarks, Particles } from './fx.js';
+import { SkidMarks, WetTracks, Particles } from './fx.js';
 import { PLAYER_COLORS, clamp, damp, smoothstep } from './util.js';
 import { loadBest, saveBest, clearBest, encodeGhost, decodeGhost, GHOST_HZ, formatTime, loadPace, savePace, awardStars } from './records.js';
 
@@ -118,6 +118,7 @@ export class Game {
     await def.build(kit, settings);
     this.skids = new SkidMarks(kit.group);
     if (def.skidColor) this.skids.setColor(def.skidColor);
+    this.wet = physics.surfaces.some((q) => q.liquid) ? new WetTracks(kit.group) : null;
     this.particles = new Particles(kit.group);
     this.updateParticleScale();
     this.world = def;
@@ -1213,12 +1214,14 @@ export class Game {
       }
     }
     this.updateGhost(dt);
+    this.wet?.update(dt);
     for (const e of this.cars) {
       const c = e.car, m = e.model;
       if (c.bog > 0 && c.state === 'drive') c.wheelSpin += dt * 70; // wheels spinning on the spot
       syncCar(m, c, this.time);
       // ghost blink after respawn
       if (c.ghost > 0 && c.state === 'drive') showCar(m, Math.floor(this.time * 14) % 2 === 0);
+      if (this.wet) this.wadeThrough(c, dt);
       if (c.state !== 'drive' || c.airborne) { this.skids.break(c.index + 'l'); this.skids.break(c.index + 'r'); continue; }
       const sp = c.speed;
       const cs = Math.cos(c.angle), sn = Math.sin(c.angle);
@@ -1274,13 +1277,31 @@ export class Game {
         this.skids.add(c.index + 'r', bx + sn * wz, c.y, bz - cs * wz, 0.45, skid);
       } else { this.skids.break(c.index + 'l'); this.skids.break(c.index + 'r'); }
       // surface particles
-      const dust = this.def.dust?.[c.surface] ?? (c.surface === 'normal' ? this.def.dust?.normal : null);
+      const dust = this.def.dust?.[c.liquid] ?? this.def.dust?.[c.surface] ?? (c.surface === 'normal' ? this.def.dust?.normal : null);
       if (dust && sp > 12 && Math.random() < dt * (sp / 6) * (dust.rate ?? 1)) {
         this.particles.emit(bx, 0.4, bz, { color: dust.color, size: dust.size ?? 1.2, life: dust.life ?? 0.6, spread: 4, up: dust.up ?? 2, grav: dust.grav ?? 3, grow: dust.grow ?? 1.8, alpha: dust.alpha ?? 0.5, vx: -c.vx * 0.15, vz: -c.vz * 0.15 });
       }
       if ((skid > 0.4 || c.bog > 0) && Math.random() < dt * (c.bog > 0 ? 40 : 20) && this.def.smoke !== false) {
         this.particles.emit(bx, 0.4, bz, { color: 0xdddddd, size: 1.4, life: 0.5, spread: 3, up: 1.5, grav: -1, grow: 2.2, alpha: 0.28 });
       }
+    }
+    for (const p of this.kit.liquids || []) p.update(dt);
+  }
+
+  // Jam, honey, milk: wheels stir the puddle and carry some of it out. Looks and sound only, the driving is in physics.js.
+  // c.liquid: name of the liquid the car's middle is in, or null.
+  wadeThrough(c, dt) {
+    const down = c.state === 'drive' && !c.airborne, was = c.liquid ?? null, P = this.physics;
+    c.liquid = down ? P.liquidAt(c.x, c.z) : null;
+    if (c.liquid !== was && down && this.onScreen(c.x, c.y, c.z, 0.2)) this.sound.liquid?.(c.liquid || was, c.liquid ? 'in' : 'out', c.speed, this.panOf(c.x, c.z));
+    const at = (c.wheelsAt ||= [null, null, null, null]);
+    if (!down || c.spec.hover || c.spec.boat) { for (let i = 0; i < 4; i++) { at[i] = null; this.wet.lift(c.index * 4 + i); } return; }
+    const cs = Math.cos(c.angle), sn = Math.sin(c.angle), ax = c.spec.axle * 1.1, wz = c.spec.wid * 0.42;
+    for (let i = 0; i < 4; i++) {
+      const f = i < 2 ? -ax : ax, q = i % 2 ? wz : -wz, x = c.x + cs * f - sn * q, z = c.z + sn * f + cs * q, liquid = P.liquidAt(x, z), old = at[i];
+      if (liquid && old) for (const p of this.kit.liquids || []) if (p.kind === liquid) p.wheel(old.x, old.z, x, z, dt);
+      if (i < 2) this.wet.roll(c.index * 4 + i, x, c.y + (this.kit.clothY?.(x, z) ?? 0) + 0.045, z, liquid ? this.def.wetColors?.[liquid] ?? 0xffffff : null);
+      if (old) { old.x = x; old.z = z; } else at[i] = { x, z };
     }
   }
 

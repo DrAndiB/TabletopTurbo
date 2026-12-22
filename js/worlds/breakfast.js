@@ -21,7 +21,9 @@ export default {
   floorY: -76,
   offCourse: 16,
   skidColor: 0x2a1c12,
-  dust: { normal: null, sticky: { color: 0xa0131c, size: 0.7, life: 0.4, up: 1, grav: 10, alpha: 0.9, grow: 1 }, slick: { color: 0xffffff, size: 0.8, life: 0.5, up: 3, grav: 25, alpha: 0.9, grow: 1, rate: 2 } },
+  dust: { normal: null, sticky: { color: 0xa0131c, size: 0.7, life: 0.4, up: 1, grav: 10, alpha: 0.9, grow: 1 }, slick: { color: 0xffffff, size: 0.8, life: 0.5, up: 3, grav: 25, alpha: 0.9, grow: 1, rate: 2 },
+    honey: { color: 0xd98a12, size: 0.7, life: 0.4, up: 1, grav: 10, alpha: 0.9, grow: 1 } }, // honey is a 'sticky' surface like the jam
+  wetColors: { jam: 0xa80c1a, honey: 0xe08c14, milk: 0xf2efe8 }, // tracks that wheels carry out of the puddles
   lighting: {
     sunDir: [-0.55, 1, -0.42], sunColor: 0xfff0da, sunIntensity: 2.7,
     hemiSky: 0xe3ecff, hemiGround: 0x8a6a4a, hemiIntensity: 0.55,
@@ -83,6 +85,7 @@ export default {
       return Math.abs(lx) < 110 && Math.abs(lz) < 75;
     };
     const gy = (x, z) => (onCloth(x, z) ? Y0 : 0);
+    K.clothY = gy; // for wheel tracks
     // spilt liquids: K.spill gives the outline (also for the physics); with models its flat mesh is replaced by pour() below
     const pools = { milk: [], jam: [], honey: [] };
     const spill = (kind, x, z, rad, mat, opts) => {
@@ -250,7 +253,7 @@ export default {
       const mp = track.place(s + 22, 0.5);
       const milkMat = K.phys({ color: 0xf3f6fa, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.0, transparent: true, opacity: 0.9, sheen: 0.6, sheenColor: new T.Color(0xdde8ff), envMapIntensity: 1.4 });
       const milk = spill('milk', mp.x, mp.z, 9.5, milkMat, { lump: 0.3, stretch: 1.5, angle: mp.angle, y: Y0 + 0.08, thick: 0.25 });
-      K.surface('slick', { poly: milk.poly });
+      K.surface('slick', { poly: milk.poly, liquid: 'milk' });
       // drip trail of milk
       for (let i = 0; i < 5; i++) {
         const q = track.place(s + 36 + i * 3.2, r.range(-4, 5));
@@ -339,7 +342,7 @@ export default {
       const hp = nearestS(track, -8, -8);
       const q = track.place(hp, -1);
       const jam = spill('jam', q.x, q.z, 8, jamMat, { lump: 0.45, stretch: 1.3, angle: q.angle + 0.6, y: Y0 + 0.1, thick: 0.25 });
-      K.surface('sticky', { poly: jam.poly });
+      K.surface('sticky', { poly: jam.poly, liquid: 'jam' });
       // a few strawberry chunks in it
       for (let i = 0; i < 4; i++) {
         const x = q.x + r.range(-4, 4), z = q.z + r.range(-4, 4), ry = r() * 6;
@@ -691,7 +694,7 @@ export default {
       const hs = track.distTo(-112, 48).s;
       const q = track.place(hs, 1.5);
       const puddle = spill('honey', q.x, q.z, 7.5, honey, { lump: 0.4, stretch: 1.6, angle: q.angle, y: (onCloth(q.x, q.z) ? Y0 : 0) + 0.1, thick: 0.25 });
-      K.surface('sticky', { poly: puddle.poly });
+      K.surface('sticky', { poly: puddle.poly, liquid: 'honey' });
       // honey drips leading to it from the pot
       for (let i = 1; i < 4; i++) spill('honey', cx + (q.x - cx) * i / 4 + r.range(-1, 1), cz + (q.z - cz) * i / 4 + r.range(-1, 1), r.range(0.7, 1.3), honey, { y: Y0 + 0.08, thick: 0.15, n: 18 });
     }

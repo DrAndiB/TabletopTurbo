@@ -330,6 +330,12 @@ export class PhysicsWorld {
     return 'normal';
   }
 
+  // Name of the liquid at a place ('jam', 'milk'...: `liquid` of a surface), for looks and sound only.
+  liquidAt(x, z) {
+    for (const s of this.surfaces) if (s.liquid && x >= s.bb[0] && x <= s.bb[2] && z >= s.bb[1] && z <= s.bb[3] && pointInPoly(x, z, s.poly)) return s.liquid;
+    return null;
+  }
+
   // Ground height under (x,z) and ramp slope information.
   groundAt(x, z) {
     let g = 0, ramp = null, slope = 0;

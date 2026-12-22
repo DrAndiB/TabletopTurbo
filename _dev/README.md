@@ -223,6 +223,11 @@ in both branches, so that the rest of the table stays the same. `?props=old` sho
 Spilt liquids are not models: `js/liquids.js` (`pour`) builds them from the outlines `K.spill` returns, which stay the physics
 surface, and merges all puddles of one liquid into one mesh. Creases in the breakfast tablecloth are shading only.
 
+Driving through them (looks only, the driving is in physics.js): give the surface a name, `K.surface('sticky', { poly, liquid: 'jam' })`.
+Wheels then carry tracks out (`WetTracks`, fx.js; colour from the table's `wetColors`), droplets use `dust.<name>` if there is one, and a
+puddle made with `pour` gets grooves or ripples (`Stir`, liquids.js). For sound: `car.liquid` is the name while a car is in it, and
+`sound.liquid(name, 'in' | 'out', speed, pan)` is called at the edge, if it exists.
+
 `_dev/viewer/` is a page that shows old and new next to each other; its entries are in `assets.js`, `check.py` goes through all
 of them as a phone, `publish.py` copies it for the website (unlisted, `demos/tabletop-turbo-asset-viewer`).
 
