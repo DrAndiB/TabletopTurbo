@@ -32,7 +32,7 @@ function light(cfg) {
   const L = { ...DAY, ...cfg }; sun.color.set(L.sunColor); sun.intensity = L.sunIntensity; hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = L.hemiIntensity;
   scene.environmentIntensity = L.envIntensity; r.toneMappingExposure = L.exposure; scene.background.set(L.background); return new THREE.Vector3(...L.sunDir);
 }
-const NIGHT = new Set(['rooftop', 'gingerbread']), OWN = new Set(['rooftop', 'garden', 'gingerbread']); // OWN: shown in the table's own light
+const NIGHT = new Set(['rooftop', 'gingerbread', 'toybox']), OWN = new Set(['rooftop', 'garden', 'gingerbread', 'toybox']); // OWN: shown in the table's own light
 
 async function load(asset, keep = false) {
   const my = ++turn; $('#busy').hidden = false; $('#busy').textContent = 'Loading…';

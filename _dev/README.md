@@ -236,7 +236,8 @@ long faces from turning dark when their corners are buried in another part, and 
 Rooftop: the strokes of its neon signs, from which the world file also draws the halos and reflections). `DBG=1` prints the big parts.
 Material codes (vh_lib.py, props.js): 20 glows, 21 and 22 are concrete, 24 is the view down into the atrium, 25 pebble (instance colour),
 26 stone, 27 fired clay, 28 weathered wood with its grain along X, 29 sand,
-30 gingerbread (times the instance's colour), 31 icing and sugar, 32 a sugar coat over the instance's colour. The relief of 30 to 32 is only worked out
+30 gingerbread (times the instance's colour), 31 icing and sugar, 32 a sugar coat over the instance's colour,
+33 fur and wool, 34 dinosaur skin, 35 and 36 toy wood with its grain along X and upright. The relief of 30 and above is only worked out
 really close up: they cover whole streets, and per-pixel relief there costs an Intel chip about 7 ms a frame.
 The surfaces are pieces of shader in `RELIEF` and `TINT` (props.js); a material compiles only those its objects use, because all of them
 together keep Windows browsers busy for 20 seconds on the first visit. `mesh`, `place`, `many` and `dress` see to that; anything else that
@@ -251,8 +252,12 @@ Gingerbread Village runs the old building code with a placer that does nothing (
 models with `put` (many copies) and `one`. Houses are stretched per axis (`sx`, `sy`, `sz` in `many`) to the size of the old ones. The snow keeps its
 plain coverage in the vertex alpha and draws its grainy edge in the shader; closed snow is a separate opaque mesh, which is cheaper.
 
+Toy Box Mayhem: letter blocks, books, playmat, marbles and curtains stay in the world file, with better pictures and normal maps when the models are
+there (`BL`). `softBlob` is its texture for contact shadows and glows; `TX.blobShadowTexture` keeps its falloff in alpha, which an alphaMap ignores.
+
 Spilt liquids are not models: `js/liquids.js` (`pour`) builds them from the outlines `K.spill` returns, which stay the physics
-surface, and merges all puddles of one liquid into one mesh. `water` mirrors painted clouds, `mud` closes slowly behind the wheels (Garden), `cocoa` a little faster (Gingerbread Village);
+surface, and merges all puddles of one liquid into one mesh. `water` mirrors painted clouds, `mud` closes slowly behind the wheels (Garden), `cocoa` a little faster (Gingerbread Village),
+`slime` in between, with a glowing rim (Toy Box Mayhem);
 the last argument of `pour` takes extra material settings. Creases in the breakfast tablecloth are shading only.
 
 Driving through them (looks only, the driving is in physics.js): give the surface a name, `K.surface('sticky', { poly, liquid: 'jam' })`.

@@ -3,6 +3,9 @@
 // Big wheels crunch over crayons, train track and micro cars; picture books make a jump over the printed river;
 // a sleeping cat swats the road with its tail and a battery wooden train trundles across the west straight.
 
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
+
 const TRACK = [
   [-70, 60], [48, 59], [82, 63], [106, 79], [136, 74], [151, 40], [143, -28], [124, -51], [90, -56], [56, -50],
   [43, -41], [38, -26], [37, -4], [28, 12], [10, 15], [-36, 15], [-54, 8], [-61, -8], [-64, -30], [-80, -44],
@@ -62,6 +65,7 @@ export default {
   offCourse: 18,
   skidColor: 0x1b1611,
   clackOnBump: true,
+  wetColors: { slime: 0x4fc22c }, // tracks that wheels carry out of the slime
   dust: {
     normal: null,
     slow: { color: 0xf4f1ff, size: 1.0, life: 0.55, up: 2.5, grav: 4, alpha: 0.55, grow: 1.8, rate: 1.2 },
@@ -78,8 +82,15 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const L = track.length;
     const V2 = (a, b = a) => new T.Vector2(a, b);
+    // the models made in Blender (_dev/props/toybox.py), or null: then the simple shapes below are built
+    const BL = K.simpleProps ? null : await loadProps('toybox', K.group);
     A = { t0: 0, crunch: [], keep: new Set() };
     const keep = A.keep;
+    const placed = {}; // copies of the models: name -> [{ x, y, z, ry, s, ... }]
+    const put = (name, o) => { if (BL) (placed[name] ||= []).push(o); };
+    const one = (name, x, y, z, ry = 0, mat = BL?.mat) => { if (!BL) return null; const m = BL.place(name, x, y, z, { ry, mat }); keep.add(m); return m; };
+    const blob = BL ? softBlob(TX) : TX.blobShadowTexture(); // contact shadows and glows that really fade out towards the edge
+    const wide = BL ? 1.3 : 1; // they look smaller for it
     const lowQ = K.quality && K.quality.tilt === false;
 
     // ------------------------------------------------------------------ small helpers
@@ -87,7 +98,7 @@ export default {
     const plas = (c, rough = 0.38, cc = 0.35) => { const k = 'p' + c + ':' + rough + ':' + cc; if (!matCache.has(k)) matCache.set(k, K.phys({ color: c, roughness: rough, clearcoat: cc, clearcoatRoughness: 0.3 })); return matCache.get(k); };
     const matte = (c, rough = 0.8) => { const k = 'm' + c + ':' + rough; if (!matCache.has(k)) matCache.set(k, K.std({ color: c, roughness: rough })); return matCache.get(k); };
     const contacts = [];
-    const ao = (x, z, rx, rz = rx, op = 0.35, ang = 0, y = 0.04) => contacts.push({ x, y, z, ry: -ang, sx: rx * 2, sy: op, sz: rz * 2 });
+    const ao = (x, z, rx, rz = rx, op = 0.35, ang = 0, y = 0.04) => contacts.push({ x, y, z, ry: -ang, sx: rx * 2 * wide, sy: Math.min(1, op * wide), sz: rz * 2 * wide });
     const gy = (x, z) => (onRug(x, z) ? RUG.y : 0);
     const place = (obj, x, y, z, rotY = 0) => { obj.position.set(x, y, z); obj.rotation.y = rotY; return K.add(obj); };
     const M = (geo, mat, x, y, z, o = {}) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); if (o.rx) m.rotation.x = o.rx; if (o.ry) m.rotation.y = o.ry; if (o.rz) m.rotation.z = o.rz; if (o.s) m.scale.set(...(Array.isArray(o.s) ? o.s : [o.s, o.s, o.s])); return m; };
@@ -121,9 +132,9 @@ export default {
     };
     const glows = [];
     function glowDecal(x, z, w, d, color, opacity, own = false) {
-      if (!own) { const c = new T.Color(color).multiplyScalar(opacity); glows.push({ x, y: gy(x, z) + 0.3, z, sx: w, sy: 1, sz: d, color: c.getHex() }); return null; }
-      const g = new T.PlaneGeometry(w, d); g.rotateX(-PI / 2);
-      const m = new T.Mesh(g, new T.MeshBasicMaterial({ color, alphaMap: TX.blobShadowTexture(), transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false }));
+      if (!own) { const c = new T.Color(color).multiplyScalar(opacity); glows.push({ x, y: gy(x, z) + 0.3, z, sx: w * wide, sy: 1, sz: d * wide, color: c.getHex() }); return null; }
+      const g = new T.PlaneGeometry(w * wide, d * wide); g.rotateX(-PI / 2);
+      const m = new T.Mesh(g, new T.MeshBasicMaterial({ color, alphaMap: blob, transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false }));
       m.position.set(x, gy(x, z) + 0.3, z); m.renderOrder = 2;
       K.group.add(m); keep.add(m);
       return m;
@@ -132,7 +143,7 @@ export default {
 
     // ================================================================== FLOORBOARDS, WALLS
     {
-      const oak = TX.woodTextures({ size: 1024, seed: 9, planks: 6, base: 0xb07a46, dark: 0x6a4123, light: 0xd8a66c, ringFreq: 13, gap: 0.0035, gapColor: 0x1e120a, roughBase: 0.42, lacquer: 0.35, varyPlanks: 0.16 });
+      const oak = TX.woodTextures({ size: 1024, seed: 9, planks: 6, base: 0xb07a46, dark: 0x6a4123, light: 0xd8a66c, ringFreq: 13, gap: 0.0035, gapColor: 0x1e120a, roughBase: 0.42, lacquer: 0.35, varyPlanks: 0.16, ...(BL ? { grainContrast: 0.42, poreContrast: 0.55, varyPlanks: 0.22, figure: 0.8 } : {}) }); // new: fine grain in place of dark dashes
       // butt joints across the boards
       const cv = oak.map.image, g = cv.getContext('2d');
       for (let p = 0; p < 6; p++) for (let k = 0; k < 2; k++) {
@@ -351,7 +362,7 @@ export default {
       });
       return TX.toTexture(c, { wrap: false });
     })();
-    const blockMat = K.phys({ map: atlas, roughness: 0.55, clearcoat: 0.45, clearcoatRoughness: 0.4 });
+    const blockMat = K.phys({ map: atlas, roughness: 0.55, clearcoat: 0.45, clearcoatRoughness: 0.4, ...(BL ? { normalMap: carved(TX, atlas.image), normalScale: V2(0.8) } : {}) });
     const blockGeo = (size, cells, seg = 2) => {
       const g = rbox(size, size, size, size * 0.09, seg);
       const uv = g.attributes.uv, idx = g.index;
@@ -415,10 +426,10 @@ export default {
         const sd = outsideSign(s);
         const q = track.place(s, sd * (W / 2 + 3.6));
         if (onRug(q.x, q.z, -2) || nearTrain(q.x, q.z)) continue;
-        cones.push({ x: q.x, y: 0, z: q.z, ry: r() * 6 });
+        cones.push({ x: q.x, y: 0, z: q.z, ry: r() * 6 }); put('cone', cones[cones.length - 1]);
         ao(q.x, q.z, 1.6, 1.6, 0.35);
       }
-      K.instances(coneGeo, coneMat, cones);
+      if (!BL) K.instances(coneGeo, coneMat, cones);
     }
 
     // ================================================================== NORTH EDGE: BED, NIGHT LIGHT, TOY CHEST, DOLL'S HOUSE, MARBLE RUN
@@ -452,13 +463,14 @@ export default {
       K.box((x0 + x1) / 2, zf - 15, (x1 - x0) / 2, 16, 0, 60, { solid: true });
       // bed leg peeking out and a lost sock
       K.add(M(cyl(1.6, 1.4, 8, 16), frame, x1 - 3, 4, zf - 1.5));
-      K.add(M(rbox(9, 1.6, 3.6, 0.8), fur(0xd84f6a), -70, 0.8, zf + 5, { ry: 0.5 }));
+      if (BL) one('sock', -70, 0, zf + 6, 0.5); else K.add(M(rbox(9, 1.6, 3.6, 0.8), fur(0xd84f6a), -70, 0.8, zf + 5, { ry: 0.5 }));
     }
     // ---- the night light: a little lamp with a fabric shade, warm glow (point light)
     const NL = { x: -40, z: -78 };
     {
       const wood = matte(0xc79a62, 0.55);
-      K.add(M(K.lathe([[0, 0], [5.5, 0], [5.8, 0.8], [5.2, 1.8], [1.2, 2.4], [1.0, 9], [0, 9]], 32), wood, NL.x, 0, NL.z));
+      one('lampbase', NL.x, 0, NL.z);
+      if (!BL) K.add(M(K.lathe([[0, 0], [5.5, 0], [5.8, 0.8], [5.2, 1.8], [1.2, 2.4], [1.0, 9], [0, 9]], 32), wood, NL.x, 0, NL.z));
       const shadeC = label(256, 128, (g) => { g.fillStyle = '#f6e3b8'; g.fillRect(0, 0, 256, 128); for (let i = 0; i < 22; i++) { g.fillStyle = 'rgba(255,190,90,0.9)'; star2d(g, (i * 47) % 256, 20 + ((i * 29) % 90), 6); } });
       const shade = K.std({ map: TX.toTexture(shadeC), color: 0xffffff, emissive: 0xffaa55, emissiveMap: TX.toTexture(shadeC), emissiveIntensity: 1.6, roughness: 0.9, side: T.DoubleSide });
       const sh = M(cyl(5.2, 7.8, 8.5, 32, true), shade, NL.x, 12.5, NL.z);
@@ -484,14 +496,17 @@ export default {
       });
       const front = K.std({ map: TX.toTexture(tc, { wrap: false }), roughness: 0.6 });
       const paint = matte(0x7fb7d6, 0.6);
+      one('chest', (x0 + x1) / 2, 0, (z0 + z1) / 2);
+      if (BL) { const m = M(new T.PlaneGeometry(53.6, 28.2), front, (x0 + x1) / 2, 17.2, z1 + 0.02); K.add(m, { cast: false }); keep.add(m); }
       const chest = new T.Mesh(new T.BoxGeometry(x1 - x0, h, z1 - z0), [paint, paint, paint, paint, front, paint]);
-      chest.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2); K.add(chest); keep.add(chest);
+      chest.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2); if (!BL) { K.add(chest); keep.add(chest); }
       const trim = matte(0xf4efe2, 0.5);
-      K.add(M(rbox(x1 - x0 + 1.5, 2.2, 1.6, 0.6), trim, (x0 + x1) / 2, 1.1, z1 + 0.3));
-      K.add(M(rbox(x1 - x0 + 1.5, 2.2, z1 - z0 + 1.5, 0.6), trim, (x0 + x1) / 2, h, (z0 + z1) / 2));
+      if (!BL) K.add(M(rbox(x1 - x0 + 1.5, 2.2, 1.6, 0.6), trim, (x0 + x1) / 2, 1.1, z1 + 0.3));
+      if (!BL) K.add(M(rbox(x1 - x0 + 1.5, 2.2, z1 - z0 + 1.5, 0.6), trim, (x0 + x1) / 2, h, (z0 + z1) / 2));
       ao((x0 + x1) / 2, z1, (x1 - x0) / 2 + 4, 5, 0.6);
       K.box((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, h, { solid: true });
       // toys sticking out of the top
+      if (!BL) {
       const ball = M(sph(7, 28, 18), plas(0xe8443a, 0.35, 0.6), 76, h + 2, (z0 + z1) / 2 + 2); K.add(ball);
       const rab = new T.Group();
       rab.add(M(sph(5, 20, 14), fur(0xf0e6da), 0, 0, 0, { s: [1, 1.1, 1] }));
@@ -499,6 +514,7 @@ export default {
       for (const sd of [-1, 1]) rab.add(M(sph(0.7, 10, 8), plas(0x111111, 0.2, 1), sd * 2, 1, 4.4));
       place(rab, 104, h + 4, (z0 + z1) / 2 + 3, -0.2);
       K.add(M(cyl(0.6, 0.6, 22, 10), matte(0xb8864f, 0.6), 92, h + 6, (z0 + z1) / 2, { rz: 0.5, rx: 0.2 }));
+      }
     }
     // ---- doll's house against the east wall, lit windows
     {
@@ -513,9 +529,11 @@ export default {
       const ec = label(512, 512, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#ffb860'; for (const [x, y] of [[60, 80], [320, 80], [60, 300]]) { g.fillRect(x, y, 110, 120); } });
       const facade = K.std({ map: TX.toTexture(fc, { wrap: false }), emissive: 0xffffff, emissiveMap: TX.toTexture(ec, { wrap: false }), emissiveIntensity: 0.9, roughness: 0.7 });
       const wallP = matte(0xf2d9c4, 0.7);
+      if (BL) one('dollhouse', (x0 + x1) / 2, 0, (z0 + z1) / 2); else {
       const house = new T.Mesh(new T.BoxGeometry(x1 - x0, h, z1 - z0), [wallP, wallP, wallP, wallP, facade, wallP]);
       house.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2); K.add(house); keep.add(house);
       K.add(M(gable(x1 - x0 + 4, 16, z1 - z0 + 3), matte(0xc8433a, 0.6), (x0 + x1) / 2, h, (z0 + z1) / 2));
+      }
       ao((x0 + x1) / 2, z1, (x1 - x0) / 2 + 3, 5, 0.6);
       K.box((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, h, { solid: true });
       glowDecal((x0 + x1) / 2, z1 + 8, 40, 16, 0xffb860, 0.16);
@@ -527,30 +545,33 @@ export default {
       const chuteMats = [plas(0xe8443a), plas(0x2f86d6), plas(0xf2b52c), plas(0x3daa52)];
       const tube = K.glass(0xcfe8ff, 0.28);
       const cxm = MR.x, czm = MR.z;
-      for (const [dx, dz] of [[-9, -5], [9, -5], [-9, 5], [9, 5]]) K.add(M(cyl(0.9, 0.9, 40, 12), post, cxm + dx, 20, czm + dz));
+      one('marblerun', cxm, 0, czm);
+      for (const [dx, dz] of [[-9, -5], [9, -5], [-9, 5], [9, 5]]) if (!BL) K.add(M(cyl(0.9, 0.9, 40, 12), post, cxm + dx, 20, czm + dz));
       const chutes = new T.Group();
       for (let k = 0; k < 5; k++) {
         const y = 34 - k * 6.5, dir = k % 2 ? 1 : -1;
         const g = new T.CylinderGeometry(1.6, 1.6, 20, 16, 1, true, 0, PI); g.rotateZ(PI / 2);
         chutes.add(M(g, chuteMats[k % 4], cxm, y, czm + (k % 2 ? 3.5 : -3.5), { rz: dir * 0.18 }));
       }
-      K.add(M(K.lathe([[1.2, 0], [1.4, 0.2], [7, 5], [7.4, 5.4]], 24), K.glass(0xffd0e0, 0.35), cxm, 38, czm), { cast: false });
+      if (!BL) K.add(M(K.lathe([[1.2, 0], [1.4, 0.2], [7, 5], [7.4, 5.4]], 24), K.glass(0xffd0e0, 0.35), cxm, 38, czm), { cast: false });
       // run-out chute down to the floor towards the road
       const dx = MR.exitX - cxm, dz = MR.exitZ - czm, len = Math.hypot(dx, dz), ang = Math.atan2(dz, dx);
       const g = new T.CylinderGeometry(1.7, 1.7, len, 16, 1, true, 0, PI); g.rotateZ(PI / 2);
       const ch = new T.Mesh(g, chuteMats[1]);
       ch.position.set(cxm + dx / 2, 4.2, czm + dz / 2); ch.rotation.order = 'YZX'; ch.rotation.y = -ang; ch.rotation.z = -Math.atan2(7, len);
       chutes.add(ch);
-      const cm = bake(chutes, K.phys({ vertexColors: true, roughness: 0.3, clearcoat: 0.6, side: T.DoubleSide }));
-      K.group.add(cm); keep.add(cm);
-      K.add(M(cyl(0.7, 0.7, 7, 10), post, cxm + dx * 0.25, 3.5, czm + dz * 0.25));
+      const cm = BL ? null : bake(chutes, K.phys({ vertexColors: true, roughness: 0.3, clearcoat: 0.6, side: T.DoubleSide }));
+      if (cm) { K.group.add(cm); keep.add(cm); }
+      if (!BL) K.add(M(cyl(0.7, 0.7, 7, 10), post, cxm + dx * 0.25, 3.5, czm + dz * 0.25));
       ao(cxm, czm, 13, 9, 0.5); ao(cxm + dx / 2, czm + dz / 2, len / 2, 3, 0.25, ang);
       K.box(cxm, czm, 10.5, 6.5, 0, 40, { solid: true });
       // marbles sitting in the chutes
       const mb = [];
       for (let i = 0; i < 9; i++) mb.push({ x: cxm + r.range(-8, 8), y: 34 - (i % 5) * 6.5 + 0.9, z: czm + (i % 2 ? 3.5 : -3.5), s: 0.85, color: r.pick([0xff5a7a, 0x4ab8ff, 0xffd34a, 0x5ae08a, 0xffffff]) });
-      A.marbleGeo = sph(1, 14, 10);
+      if (BL) mb.forEach((m, i) => { m.y = 34 - (i % 5) * 6.5 + (m.x - cxm) * Math.tan((i % 5) % 2 ? 0.18 : -0.18) - 0.7; m.z = czm + ((i % 5) % 2 ? 3.5 : -3.5); }); // rolling in the chutes
+      A.marbleGeo = sph(1, BL ? 18 : 14, BL ? 12 : 10);
       A.marbleMat = K.phys({ color: 0xffffff, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, transmission: 0, envMapIntensity: 1.6 });
+      if (BL) catsEye(A.marbleMat);
       K.instances(A.marbleGeo, A.marbleMat, mb, { colors: true });
     }
 
@@ -628,9 +649,9 @@ export default {
     }
 
     // ================================================================== GLOW-IN-THE-DARK STARS
-    const starGeo = (() => { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = PI / 2 + (i / 10) * PI * 2, rr = i % 2 ? 0.45 : 1; const x = Math.cos(a) * rr, y = Math.sin(a) * rr; if (i) s.lineTo(x, y); else s.moveTo(x, y); } s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 1 }); g.rotateX(-PI / 2); return g; })();
+    const starGeo = BL ? BL.mesh('star').geometry : (() => { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = PI / 2 + (i / 10) * PI * 2, rr = i % 2 ? 0.45 : 1; const x = Math.cos(a) * rr, y = Math.sin(a) * rr; if (i) s.lineTo(x, y); else s.moveTo(x, y); } s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 1 }); g.rotateX(-PI / 2); return g; })();
     const glowMat = K.std({ color: 0xe9ffc8, emissive: 0xb8ff7a, emissiveIntensity: 1.25, roughness: 0.6 });
-    A.glowMat = glowMat;
+    A.glowMat = glowMat; A.starGlow = BL ? 0.62 : 1.15; // lower, so that the raised edges stay visible
     {
       const list = [];
       for (let i = 0; i < 26; i++) {
@@ -663,8 +684,10 @@ export default {
         for (let i = 0; i < 20; i++) { g.fillStyle = '#fff'; star2d(g, 60 + (i * 53) % 400, 60 + (i * 37) % 160, 4); }
         g.fillStyle = '#2a2a2a'; g.font = '34px Georgia, serif'; g.fillText('Goodnight, little trucks...', 52, 430);
         g.fillStyle = '#ffd34a'; g.fillRect(552, 40, 432, 330);
+        if (BL) leapingTruck(g); else {
         g.fillStyle = '#e8443a'; g.beginPath(); g.moveTo(600, 300); g.lineTo(940, 120); g.lineTo(960, 160); g.lineTo(620, 330); g.fill();
         g.fillStyle = '#2a7fd0'; g.fillRect(700, 140, 150, 60); g.fillStyle = '#1b1b1b'; for (const x of [710, 840]) { g.beginPath(); g.arc(x, 220, 34, 0, PI * 2); g.fill(); }
+        }
         g.fillStyle = '#2a2a2a'; g.font = 'bold 44px "Lilita One", sans-serif'; g.fillText('JUMP!', 700, 440);
         g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(500, 0, 24, 512);
       });
@@ -674,28 +697,34 @@ export default {
       const half = (u0, u1) => { const m = K.std({ map: pagesT, roughness: 0.75 }); m.map = pagesT.clone(); m.map.repeat.set(u1 - u0, 1); m.map.offset.set(u0, 0); m.map.needsUpdate = true; return m; };
       // left half lies flat
       const g1 = new T.Group();
-      g1.add(M(new T.BoxGeometry(len, 0.3, bw + 0.6), coverMat, 0, 0.15, 0));
-      g1.add(M(new T.BoxGeometry(len - 0.4, 0.55, bw - 0.4), paper, 0, 0.55, 0));
+      const book = (parent, x, y, ry) => { const m = BL.mesh('halfbook'); m.position.set(x, y, 0); m.rotation.y = ry; parent.add(m); keep.add(m); };
+      if (BL) book(g1, len / 2, 0.84, PI); else {
+        g1.add(M(new T.BoxGeometry(len, 0.3, bw + 0.6), coverMat, 0, 0.15, 0));
+        g1.add(M(new T.BoxGeometry(len - 0.4, 0.55, bw - 0.4), paper, 0, 0.55, 0));
+      }
       const pg1 = new T.PlaneGeometry(len - 0.4, bw - 0.4); pg1.rotateX(-PI / 2);
       g1.add(M(pg1, half(0, 0.5), 0, 0.84, 0, { ry: PI / 2 + PI / 2 }));
       g1.position.set(pf.x, 0.02 + RUG.y, pf.z); g1.rotation.y = -ang; K.add(g1);
       // right half tilted up on a stack of blocks
       const g2 = new T.Group();
       const inner = new T.Group(); g2.add(inner);
-      inner.add(M(new T.BoxGeometry(len, 0.3, bw + 0.6), coverMat, len / 2, -0.75, 0));
-      inner.add(M(new T.BoxGeometry(len - 0.4, 0.55, bw - 0.4), paper, len / 2, -0.32, 0));
+      if (BL) book(inner, 0, -0.03, 0); else {
+        inner.add(M(new T.BoxGeometry(len, 0.3, bw + 0.6), coverMat, len / 2, -0.75, 0));
+        inner.add(M(new T.BoxGeometry(len - 0.4, 0.55, bw - 0.4), paper, len / 2, -0.32, 0));
+      }
       const pg2 = new T.PlaneGeometry(len - 0.4, bw - 0.4); pg2.rotateX(-PI / 2);
       inner.add(M(pg2, half(0.5, 1), len / 2, -0.03, 0, { ry: PI }));
       inner.rotation.z = Math.atan2(hgt, len);
       const ps = track.at(S.rampA);
       g2.position.set(ps.x, base + RUG.y, ps.z); g2.rotation.y = -ang; K.add(g2);
       // spine
-      K.add(M(cyl(0.7, 0.7, bw + 0.6, 12), coverMat, ps.x, base * 0.7, ps.z, { rx: PI / 2, ry: -ang }));
+      if (BL) one('spine', ps.x, RUG.y + 0.42, ps.z, -ang); else K.add(M(cyl(0.7, 0.7, bw + 0.6, 12), coverMat, ps.x, base * 0.7, ps.z, { rx: PI / 2, ry: -ang }));
       // blocks propping the high end
       const pe = track.at(S.rampB - 1.6);
       for (const lat of [-5.5, 0, 5.5]) {
         const q = track.place(S.rampB - 2.2, lat);
         const m = new T.Mesh(blockGeos[(lat + 6) & 7], blockMat); m.position.set(q.x, RUG.y + 2.2, q.z); m.rotation.y = -ang + r.range(-0.1, 0.1); K.add(m);
+        if (BL) { m.scale.setScalar(0.76); m.position.y = RUG.y + 4.4 * 0.38; } // low enough not to come through the page
       }
       ao(pa.x, pa.z, len / 2 + 2, bw / 2 + 1, 0.45, ang);
       // landing: a thick closed board book beyond the river
@@ -705,10 +734,10 @@ export default {
       const lb = new T.Group();
       const lc = label(512, 512, (g) => { g.fillStyle = '#3d9a4a'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#ffd34a'; g.beginPath(); g.arc(256, 230, 120, 0, PI * 2); g.fill(); g.fillStyle = '#1d1d1d'; g.font = '70px "Lilita One", sans-serif'; g.textAlign = 'center'; g.fillText('ABC', 256, 250); g.font = '40px Rubik, sans-serif'; g.fillStyle = '#fff'; g.fillText('my first book', 256, 440); });
       const lcm = K.phys({ map: TX.toTexture(lc, { wrap: false }), roughness: 0.4, clearcoat: 0.5 });
-      lb.add(M(rbox(llen + 1, 1.1, 18.5, 0.4), paper, 0, 0.55, 0));
-      const top = new T.PlaneGeometry(llen + 0.6, 18); top.rotateX(-PI / 2);
-      lb.add(M(top, lcm, 0, 1.12, 0, { ry: PI }));
-      lb.add(M(new T.BoxGeometry(1.2, 1.15, 18.6), plas(0x2d7a38, 0.4, 0.4), -llen / 2, 0.57, 0));
+      if (BL) { const m = BL.mesh('boardbook'); lb.add(m); keep.add(m); } else lb.add(M(rbox(llen + 1, 1.1, 18.5, 0.4), paper, 0, 0.55, 0));
+      const top = new T.PlaneGeometry(BL ? llen - 0.1 : llen + 0.6, BL ? 17.7 : 18); top.rotateX(-PI / 2);
+      lb.add(M(top, lcm, BL ? 0.12 : 0, 1.12, 0, { ry: PI }));
+      if (!BL) lb.add(M(new T.BoxGeometry(1.2, 1.15, 18.6), plas(0x2d7a38, 0.4, 0.4), -llen / 2, 0.57, 0));
       lb.position.set(pl.x, RUG.y, pl.z); lb.rotation.y = -pl.angle; K.add(lb);
       ao(pl.x, pl.z, llen / 2 + 1.5, 10.5, 0.4, pl.angle);
     }
@@ -775,10 +804,14 @@ export default {
       const wc = label(64, 64, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#222'; g.fillRect(0, 26, 64, 2); g.fillRect(0, 38, 64, 2); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, 0, 64, 6); g.fillRect(0, 58, 64, 6); });
       const waxM = K.phys({ color: 0xffffff, roughness: 0.55, clearcoat: 0.2 });
       const wrapM = K.std({ map: TX.toTexture(wc), roughness: 0.8, color: 0xffffff });
+      if (BL) {
+        for (const c of crayons) put('crayon', { x: c.x, y: gy(c.x, c.z) + 0.46, z: c.z, ry: -c.ang, color: c.col });
+        for (let i = 0; i < 6; i++) { const u = 5.4 + (i % 3) * 0.5, v = (i - 2.5) * 1.05; put('crayon', { x: -8 + u * Math.cos(0.3) + v * Math.sin(0.3), y: i % 2 ? 1.75 : 0.85, z: 84 - u * Math.sin(0.3) + v * Math.cos(0.3), ry: 0.3 + (i % 3 - 1) * 0.05, color: crayonCols[i] }); } // sticking out of the box
+      }
       const lst = crayons.map((c) => ({ x: c.x, y: gy(c.x, c.z) + 0.42, z: c.z, ry: -c.ang, rx: r() * 3, order: 'YXZ', color: c.col }));
-      K.instances(body, waxM, lst, { colors: true, cast: false });
-      K.instances(tip, waxM, lst, { colors: true, cast: false });
-      K.instances(wrapG, wrapM, lst.map((l) => ({ ...l, color: new T.Color(l.color).lerp(new T.Color(0xffffff), 0.35).getHex() })), { colors: true, cast: false });
+      if (!BL) K.instances(body, waxM, lst, { colors: true, cast: false });
+      if (!BL) K.instances(tip, waxM, lst, { colors: true, cast: false });
+      if (!BL) K.instances(wrapG, wrapM, lst.map((l) => ({ ...l, color: new T.Color(l.color).lerp(new T.Color(0xffffff), 0.35).getHex() })), { colors: true, cast: false });
       for (const c of crayons) ao(c.x, c.z, 4.6, 0.9, 0.3, c.ang);
     }
 
@@ -799,7 +832,7 @@ export default {
         const q = track.place(S.crush + (k % 2) * 1.2, lat);
         list.push({ x: q.x, y: RUG.y, z: q.z, ry: -p.angle + PI / 2 + r.range(-0.15, 0.15), color: cols[k % cols.length] });
       }
-      const im = K.instances(g, mat, list, { colors: true });
+      const im = BL ? BL.many('micro', list, { cell: 0 })[0] : K.instances(g, mat, list, { colors: true });
       keep.add(im);
       A.micro = { im, list: list.map((l) => ({ ...l, crushed: false, col: K.capsule(l.x - Math.cos(p.angle) * 0.1, l.z, l.x, l.z, 1.1, 1.0, { mat: 'metal' }) })), dirty: false };
       for (const l of list) ao(l.x, l.z, 2, 1.2, 0.3, p.angle + PI / 2);
@@ -818,11 +851,13 @@ export default {
         const x = p.x + 1 + Math.cos(a) * d * 8, z = p.z + Math.sin(a) * d * 11;
         mb.push({ x, y: gy(x, z) + 0.8, z, s: 0.8, ry: r() * 6, rx: r() * 6, color: r.pick([0xff5a7a, 0x4ab8ff, 0xffd34a, 0x5ae08a, 0xffffff, 0xb07aff]) });
       }
+      if (BL) spread(mb, 1.62); // none inside another
       K.instances(A.marbleGeo, A.marbleMat, mb, { colors: true });
       for (const m of mb) if (r() < 0.3) ao(m.x, m.z, 1.1, 1.1, 0.3);
       // rolling marbles that come out of the run every now and then (pushable)
       A.marbles = [];
       const mmats = [0xff5a7a, 0x4ab8ff, 0xffd34a, 0x5ae08a].map((c) => K.phys({ color: c, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.5 }));
+      if (BL) mmats.forEach(catsEye);
       for (let i = 0; i < 3; i++) {
         const m = new T.Mesh(A.marbleGeo, mmats[i]); m.scale.setScalar(1.0); m.castShadow = true; K.group.add(m); keep.add(m);
         const hx = MR.exitX + 1 + i * 0.4, hz = MR.exitZ + 1.5 + i * 0.3;
@@ -835,19 +870,25 @@ export default {
       const p = track.at(S.slime);
       const slime = K.phys({ color: 0x5fe03a, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.86, sheen: 0.5, sheenColor: new T.Color(0xc8ff9a) });
       const sl = K.spill(p.x, p.z, 7.8, slime, { lump: 0.45, stretch: 1.4, angle: p.angle + 0.5, y: 0.22, thick: 0.3 });
-      K.surface('sticky', { poly: sl.poly });
+      K.surface('sticky', BL ? { poly: sl.poly, liquid: 'slime' } : { poly: sl.poly });
       const sd = outsideSign(S.slime);
       const q = track.place(S.slime - 5, sd * (W / 2 + 6));
       const tub = new T.Group();
+      if (BL) { const m = BL.mesh('tub'); tub.add(m); keep.add(m); } else {
       tub.add(M(K.lathe([[0, 0], [4.2, 0], [4.6, 0.4], [4.8, 6], [4.4, 6], [4.2, 0.8], [0, 0.8]], 32), plas(0x9a4fd0, 0.3, 0.6), 0, 0, 0));
       tub.add(M(K.lathe([[0, 0], [3.4, 0], [3.9, 3]], 24), slime, 0, 0.8, 0));
+      }
       tub.rotation.z = PI / 2; tub.position.set(q.x, 4.8, q.z);
       const holder = new T.Group(); holder.add(tub); holder.rotation.y = -Math.atan2(p.z - q.z, p.x - q.x); holder.position.set(0, 0, 0);
       tub.position.set(0, 4.8, 0); holder.position.set(q.x, 0, q.z); K.add(holder);
-      K.add(M(K.lathe([[0, 0], [5.0, 0], [5.0, 1.0], [0, 1.0]], 32), plas(0x9a4fd0, 0.3, 0.6), q.x + 7, 0.5, q.z - 6, { rz: 0.15 }));
+      if (BL) { const m = one('lid', q.x + 7, 0.62, q.z - 6); m.rotation.z = 0.12; } else K.add(M(K.lathe([[0, 0], [5.0, 0], [5.0, 1.0], [0, 1.0]], 32), plas(0x9a4fd0, 0.3, 0.6), q.x + 7, 0.5, q.z - 6, { rz: 0.15 }));
       K.circle(q.x, q.z, 5, 9, { solid: true, mat: 'plastic' });
       ao(q.x, q.z, 6, 5, 0.4);
-      K.spill(q.x + (p.x - q.x) * 0.4, q.z + (p.z - q.z) * 0.4, 3, slime, { lump: 0.4, y: 0.2, thick: 0.25 });
+      const from = K.spill(q.x + (p.x - q.x) * 0.4, q.z + (p.z - q.z) * 0.4, 3, slime, { lump: 0.4, y: 0.2, thick: 0.25 });
+      if (BL) { // one liquid with a body in place of the flat shapes
+        const pools = [[sl, p.x, p.z, 0.36], [from, q.x + (p.x - q.x) * 0.4, q.z + (p.z - q.z) * 0.4, 0.42]].map(([o, x, z, h]) => { K.group.remove(o.mesh); o.mesh.geometry.dispose(); return { poly: o.poly, x, z, y: 0.045, h }; });
+        pour(K, pools, 'slime', { envMapIntensity: 2 });
+      }
     }
     {
       // fluffy round rug (sheepskin-like) under the south-east hump
@@ -859,12 +900,13 @@ export default {
       const g = new T.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.4, bevelSize: 1.2, bevelSegments: 3, curveSegments: 6 });
       g.rotateX(-PI / 2);
       const uvA = g.attributes.uv; for (let i = 0; i < uvA.count; i++) uvA.setXY(i, uvA.getX(i) / 20, uvA.getY(i) / 20);
-      const m = M(g, fm, fx, 0.05, fz); K.add(m, { cast: false }); keep.add(m);
+      const m = M(g, fm, fx, 0.05, fz); if (!BL) { K.add(m, { cast: false }); keep.add(m); }
+      { const w = one('sheepskin', fx, 0, fz); if (w) w.castShadow = false; }
       // shaggy tufts around the edge
       const tg = new T.ConeGeometry(0.9, 2.2, 6); tg.translate(0, 1.1, 0);
       const tufts = [];
       for (let i = 0; i < 130; i++) { const a = r() * PI * 2, d = fr * (0.92 + r() * 0.2) * Math.sqrt(i < 80 ? 1 : r()); tufts.push({ x: fx + Math.cos(a) * d, y: 0.2, z: fz + Math.sin(a) * d, rx: r.range(-0.6, 0.6), rz: r.range(-0.6, 0.6), ry: r() * 6, s: r.range(0.7, 1.3) }); }
-      K.instances(tg, fur(0xf3eee6), tufts, { cast: false });
+      if (!BL) K.instances(tg, fur(0xf3eee6), tufts, { cast: false });
       K.surface('slow', { x: fx, z: fz, r: fr });
     }
     {
@@ -874,15 +916,16 @@ export default {
       const ang = q.angle;
       const metal = K.metal(0xcfd3d8, 0.35);
       const fr = new T.Group();
-      for (const [x, z, w, d] of [[0, -4.6, 12, 1], [0, 4.6, 12, 1], [-5.6, 0, 1, 10.2], [5.6, 0, 1, 10.2]]) fr.add(M(rbox(w, 0.5, d, 0.2), metal, x, 0.25, z));
+      if (BL) { const m = BL.mesh('vent'); fr.add(m); keep.add(m); }
+      else for (const [x, z, w, d] of [[0, -4.6, 12, 1], [0, 4.6, 12, 1], [-5.6, 0, 1, 10.2], [5.6, 0, 1, 10.2]]) fr.add(M(rbox(w, 0.5, d, 0.2), metal, x, 0.25, z));
       const dark = new T.PlaneGeometry(11, 8.6); dark.rotateX(-PI / 2);
       fr.add(M(dark, K.std({ color: 0x050505, roughness: 1 }), 0, 0.03, 0));
       const duct = M(new T.BoxGeometry(10.6, 6, 8.2), K.std({ color: 0x1a1c20, roughness: 0.6, metalness: 0.6, side: T.BackSide }), 0, -3, 0);
       fr.add(duct);
       fr.position.set(q.x, 0, q.z); fr.rotation.y = -ang; K.add(fr, { cast: false });
       const cover = new T.Group();
-      cover.add(M(rbox(12, 0.4, 9.6, 0.2), metal, 0, 0.2, 0));
-      for (let k = -3; k <= 3; k++) cover.add(M(new T.BoxGeometry(10, 0.5, 0.35), K.metal(0x8a8f96, 0.4), 0, 0.42, k * 1.2, { rx: 0.5 }));
+      if (BL) { const m = BL.mesh('ventcover'); cover.add(m); keep.add(m); } else cover.add(M(rbox(12, 0.4, 9.6, 0.2), metal, 0, 0.2, 0));
+      for (let k = -3; k <= 3; k++) if (!BL) cover.add(M(new T.BoxGeometry(10, 0.5, 0.35), K.metal(0x8a8f96, 0.4), 0, 0.42, k * 1.2, { rx: 0.5 }));
       const c2 = track.place(S.vent + 12, sd * (W / 2 + 9));
       cover.position.set(c2.x, 0, c2.z); cover.rotation.y = -ang + 0.4; K.add(cover);
       K.hole(q.x, q.z, 4.4);
@@ -932,12 +975,14 @@ export default {
       const prism = gable(6.6, 3.4, 8.2); prism.rotateY(PI / 2);
       for (const [x, z, a] of [[-40, 37, 0.1], [14, 33, -0.2], [62, 28, 0.05], [64, -36, 0.3], [-75, 26, -0.1], [-74, 44, 0.2], [-75, -18, 0]]) {
         const k = Math.abs(Math.round(x + z)) % 4;
-        const h = new T.Group();
+        const h = new T.Group(); put(k % 2 ? 'house1' : 'house2', { x, y: RUG.y, z, ry: a, color: roofC[k] });
+        if (!BL) {
         h.add(M(rbox(7, 6, 6, 0.3), matte(wallC[k], 0.7), 0, 3, 0));
         h.add(M(prism, matte(roofC[k], 0.55), 0, 6, 0));
         h.add(M(new T.BoxGeometry(1.6, 2.6, 0.2), matte(0x6a3f2a, 0.6), 0, 1.3, 3.05));
         for (const sx of [-2.2, 2.2]) h.add(M(new T.BoxGeometry(1.4, 1.4, 0.2), K.std({ color: 0xffe2a0, emissive: 0xffb860, emissiveIntensity: 0.7 }), sx, 3.6, 3.05));
         place(h, x, RUG.y, z, a);
+        }
         ao(x, z, 5, 4.5, 0.4, -a);
         K.box(x, z, 3.6, 3.2, -a, 8, { solid: true });
       }
@@ -945,7 +990,7 @@ export default {
       const tg = K.BufferGeometryUtils.mergeGeometries([(() => { const g = cyl(0.35, 0.45, 2.4, 8).toNonIndexed(); g.translate(0, 1.2, 0); const c = new Float32Array(g.attributes.position.count * 3).fill(0); for (let i = 0; i < c.length; i += 3) c.set([0.45, 0.28, 0.14], i); g.setAttribute('color', new T.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g; })(), (() => { const g = sph(2.2, 12, 8).toNonIndexed(); g.scale(1, 1.25, 1); g.translate(0, 4.4, 0); const c = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < c.length; i += 3) c.set([1, 1, 1], i); g.setAttribute('color', new T.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g; })()]);
       const trees = [];
       for (const [x, z] of [[-30, 34], [24, 36], [-66, 34], [70, 12], [72, -16], [-90, 46], [-128, 10], [-155, 38], [-10, -10], [-46, -14]]) { if (K.offRoad(x, z, 3.5)) trees.push({ x, y: gy(x, z), z, s: r.range(0.9, 1.25), ry: r() * 6, color: r.pick([0x4f9a3e, 0x6fb54a, 0x3d8a3a]) }); }
-      K.instances(tg, K.phys({ vertexColors: true, roughness: 0.55, clearcoat: 0.3 }), trees, { colors: true });
+      if (BL) trees.forEach((t, i) => put(i % 3 === 1 ? 'tree2' : 'tree1', t)); else K.instances(tg, K.phys({ vertexColors: true, roughness: 0.55, clearcoat: 0.3 }), trees, { colors: true });
       for (const t of trees) { ao(t.x, t.z, 2.6, 2.6, 0.4); K.circle(t.x, t.z, 1.6, 6, { solid: true }); }
     }
 
@@ -953,6 +998,7 @@ export default {
     {
       const tx = -26, tz = -34;
       const g = new T.Group();
+      if (BL) one('teddy', tx, RUG.y, tz, 0.15, BL.thin); else {
       const brown = fur(0x9a6438, 0xffd6a8), light = fur(0xd9b58a, 0xfff0d8);
       g.add(M(sph(9, 28, 20), brown, 0, 10, 0, { s: [1, 1.12, 0.92] }));
       g.add(M(sph(6, 24, 16), light, 0, 9, 4.6, { s: [1, 1.15, 0.6] }));
@@ -972,11 +1018,15 @@ export default {
       g.add(M(new T.TorusGeometry(6.9, 0.9, 8, 32), bow, 0, 18.5, 0.3, { rx: PI / 2 }));
       for (const sd of [-1, 1]) g.add(M(new T.ConeGeometry(1.8, 3.6, 12), bow, sd * 2.2, 18.6, 7.4, { rz: sd * PI / 2 }));
       place(g, tx, RUG.y, tz, 0.15);
+      }
       ao(tx, tz + 2, 13, 12, 0.5);
       K.circle(tx, tz, 11, 34, { solid: true, mat: 'soft' });
     }
     // ---- the sleeping cat (east, on the floorboards), tail sweeps across the road
     {
+      const tail = new T.Group(); tail.position.set(TAIL.bx, TAIL.r, TAIL.bz);
+      const tipPivot = new T.Group(); tipPivot.position.set(17.5, 0, 0); tail.add(tipPivot);
+      if (BL) { A.catBody = one('cat', CAT.x, 0, CAT.z); tail.add(BL.mesh('tail1')); tipPivot.add(BL.mesh('tail2')); } else {
       const g = new T.Group();
       const ginger = new T.Color(0xe39042), dark = new T.Color(0x9e4d1a), cream = new T.Color(0xf7e6cc), c = new T.Color();
       const catMat = K.phys({ vertexColors: true, roughness: 0.95, sheen: 1, sheenColor: new T.Color(0xffd0a0), sheenRoughness: 0.5, normalMap: furN.normalMap, normalScale: V2(0.8) });
@@ -1023,8 +1073,6 @@ export default {
       head.add(M(sph(0.6, 10, 8), plas(0xd8707a, 0.3, 0.6), 0, -0.6, 5.45, { s: [1.2, 0.8, 1] }));
       place(g, CAT.x, 0, CAT.z, 0);
       body.position.set(CAT.x, 0, CAT.z); K.add(body); keep.add(body);
-      ao(CAT.x + 1, CAT.z + 2, CAT.R + 3, CAT.R + 2, 0.55);
-      K.circle(CAT.x, CAT.z, CAT.R - 1, 13, { solid: true, mat: 'soft' });
       // the tail: base segment + tip segment, both lathed tubes along +x, striped
       const tailGeo = (len, r0, r1, phase) => {
         const pr = [];
@@ -1036,10 +1084,11 @@ export default {
         lg.setAttribute('color', new T.BufferAttribute(lc, 3));
         return lg;
       };
-      const tail = new T.Group(); tail.position.set(TAIL.bx, TAIL.r, TAIL.bz);
       const t1 = M(tailGeo(17.5, 2.3, 1.9, 0), catMat, 0, 0, 0); tail.add(t1);
-      const tipPivot = new T.Group(); tipPivot.position.set(17.5, 0, 0); tail.add(tipPivot);
       tipPivot.add(M(tailGeo(10.5, 1.9, 1.5, 17.5), catMat, 0, 0, 0));
+      }
+      ao(CAT.x + 1, CAT.z + 2, CAT.R + 3, CAT.R + 2, 0.55);
+      K.circle(CAT.x, CAT.z, CAT.R - 1, 13, { solid: true, mat: 'soft' });
       K.add(tail); keep.add(tail);
       const tshadow = K.contact(TAIL.bx, TAIL.bz, 15, 2.6, 0.4); keep.add(tshadow);
       A.tail = { g: tail, tip: tipPivot, shadow: tshadow };
@@ -1053,6 +1102,7 @@ export default {
     // ---- toy dinosaurs: a long-neck in the east loop, a T-rex in the west infield
     {
       const dino = (x, z, rot, col, kind) => {
+        if (BL) one(kind === 0 ? 'longneck' : 'trex', x, gy(x, z), z, rot); else {
         const g = new T.Group(), m = plas(col, 0.32, 0.55), belly = plas(new T.Color(col).lerp(new T.Color(0xfff2c0), 0.4).getHex(), 0.35, 0.5);
         const tubeAlong = (pts, r0, r1, mat) => {
           const curve = new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p)));
@@ -1087,6 +1137,7 @@ export default {
           for (let k = 0; k < 5; k++) g.add(M(new T.ConeGeometry(0.7, 1.5, 5), belly, -6 + k * 2.4, 15.2 - k * 0.6, 0));
         }
         place(g, x, gy(x, z), z, rot);
+        }
         ao(x, z, kind === 0 ? 16 : 13, 8, 0.45, -rot);
         K.circle(x, z, 7.5, 20, { solid: true, mat: 'plastic' });
         if (kind === 0) K.circle(x + Math.cos(-rot) * -15, z + Math.sin(-rot) * -15, 3, 4, { solid: true, mat: 'plastic' });
@@ -1101,7 +1152,7 @@ export default {
       const p = g.attributes.position, col = new Float32Array(p.count * 3), cs = [new T.Color(0xe8443a), new T.Color(0xf2c12c), new T.Color(0x2f86d6), new T.Color(0xf4f1e8)];
       for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); const y = p.getY(i); const c = y > 7 ? cs[3] : cs[Math.floor(((a + PI) / (PI * 2)) * 8) % 4]; col.set([c.r, c.g, c.b], i * 3); }
       g.setAttribute('color', new T.BufferAttribute(col, 3));
-      const top = new T.Mesh(g, K.phys({ vertexColors: true, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08, metalness: 0.1 }));
+      const top = BL ? BL.mesh('spintop') : new T.Mesh(g, K.phys({ vertexColors: true, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08, metalness: 0.1 }));
       const holder = new T.Group(); holder.add(top); holder.position.set(66, 0, -18);
       K.add(holder); keep.add(holder);
       A.top = { holder, top, x: 66, z: -18 };
@@ -1111,6 +1162,7 @@ export default {
     // ---- bunny slippers south of Main Street
     {
       const slipper = (x, z, rot) => {
+        if (BL) one('slipper', x, 0, z, rot); else {
         const g = new T.Group();
         const pink = fur(0xf2a6c0, 0xffe4ee), white = fur(0xf8f2f0);
         g.add(M(sph(1, 24, 16), pink, 0, 3.4, 0, { s: [12, 4.2, 5.2] }));
@@ -1122,6 +1174,7 @@ export default {
         }
         g.add(M(sph(0.6, 10, 8), plas(0xff6f9a, 0.3, 0.5), 12, 4.6, 0));
         place(g, x, 0, z, rot);
+        }
         ao(x, z, 13, 6.5, 0.45, -rot);
       };
       slipper(-84, 86, 0.25); slipper(-104, 84, -0.1);
@@ -1152,10 +1205,13 @@ export default {
       const trackMat = K.std({ map: TX.toTexture(tc), roughness: 0.6 });
       const pos = [], uv = [], idx = [];
       const N = 240, hw = 2.1, ht = 0.8;
+      // cross-section [sideways, height, u]; the new one has real grooves for the wheels and doubled points, so that its edges stay sharp
+      const line = [[-hw, 0, 0], [-hw, 0.68, 0.01], [-hw + 0.12, ht, 0.03], [-1.18, ht, 0.215], [-1.1, 0.5, 0.23], [-0.62, 0.5, 0.32], [-0.54, ht, 0.335], [0.54, ht, 0.665], [0.62, 0.5, 0.68], [1.1, 0.5, 0.77], [1.18, ht, 0.785], [hw - 0.12, ht, 0.97], [hw, 0.68, 0.99], [hw, 0, 1]];
+      const rail = BL ? line.slice(1).flatMap((b, i) => [line[i], b]) : [[-hw - 0.05, 0, 0], [-hw, ht, 0.02], [hw, ht, 0.98], [hw + 0.05, 0, 1]];
       for (let i = 0; i <= N; i++) {
         const d = (i / N) * LP, p = at(d), nx = -Math.sin(p.angle), nz = Math.cos(p.angle);
-        for (const [o, y, u] of [[-hw - 0.05, 0, 0], [-hw, ht, 0.02], [hw, ht, 0.98], [hw + 0.05, 0, 1]]) { pos.push(p.x + nx * o, y, p.z + nz * o); uv.push(u, d / 10); }
-        if (i < N) { const a = i * 4; for (let k = 0; k < 3; k++) idx.push(a + k, a + k + 1, a + k + 4, a + k + 1, a + k + 5, a + k + 4); }
+        for (const [o, y, u] of rail) { pos.push(p.x + nx * o, y, p.z + nz * o); uv.push(u, d / 10); }
+        if (i < N) { const n = rail.length, a = i * n; for (let k = 0; k < n - 1; k++) if (!BL || k % 2 === 0) idx.push(a + k, a + k + 1, a + k + n, a + k + 1, a + k + n + 1, a + k + n); }
       }
       const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); tg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); tg.setIndex(idx); tg.computeVertexNormals();
       const tm = new T.Mesh(tg, trackMat); tm.receiveShadow = true; tm.castShadow = true; K.group.add(tm); keep.add(tm);
@@ -1184,10 +1240,12 @@ export default {
         const tp = track.at(c.s);
         for (const sd of [-1, 1]) {
           const q = track.place(c.s - sd * 5.5, sd * (W / 2 + 3.2));
-          const g = new T.Group();
+          const g = new T.Group(); put('signal', { x: q.x, y: 0, z: q.z, ry: -tp.angle + PI / 2 * sd });
+          if (!BL) {
           g.add(M(cyl(0.35, 0.4, 9, 10), postM, 0, 4.5, 0));
           for (const rz of [0.7, -0.7]) g.add(M(new T.BoxGeometry(5, 0.7, 0.2), matte(0xd8332c, 0.5), 0, 7.6, 0.3, { rz }));
           g.add(M(new T.BoxGeometry(2.4, 1.1, 0.8), matte(0x1d1d1d, 0.5), 0, 5.4, 0.3));
+          }
           for (const lx of [-0.65, 0.65]) g.add(M(sph(0.45, 10, 8), redLamp, lx, 5.4, 0.8));
           place(g, q.x, 0, q.z, -tp.angle + PI / 2 * sd);
           ao(q.x, q.z, 1.4, 1.4, 0.4);
@@ -1197,12 +1255,14 @@ export default {
       A.crossGlow = A.cross.map((c) => { const m = glowDecal(c.x, c.z, 12, 12, 0xff3020, 0, true); keep.add(m); return m; });
       // station platform at the west end
       const st = at(0);
+      if (BL) one('station', st.x + 5.6, 0, st.z); else {
       K.add(M(rbox(6, 2.4, 22, 0.4), matte(0xd9b48a, 0.6), st.x + 5.6, 1.2, st.z));
       K.add(M(new T.BoxGeometry(6, 0.4, 22), matte(0xc8433a, 0.6), st.x + 5.6, 2.6, st.z));
       const shed = new T.Group();
       shed.add(M(rbox(5, 7, 9, 0.3), matte(0x2f6fc4, 0.55), 0, 3.5, 0));
       shed.add(M(gable(6.4, 3, 10.4), matte(0xd8332c, 0.55), 0, 7, 0));
       place(shed, st.x + 6, 2.8, st.z - 4, 0);
+      }
       ao(st.x + 5.6, st.z, 5, 12, 0.45);
       K.box(st.x + 5.6, st.z, 3.2, 11.2, 0, 10, { solid: true });
       // the train: engine + two wagons, painted wood
@@ -1210,6 +1270,7 @@ export default {
       const vehicles = [];
       const trainMat = K.phys({ vertexColors: true, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 });
       const mkVehicle = (len, kind) => {
+        if (BL) { const m = BL.mesh(['loco', 'logcar', 'coach'][kind]); K.group.add(m); keep.add(m); return m; }
         const g = new T.Group();
         const bodyC = [0x3d9a4a, 0xf2b52c, 0x2f86d6][kind];
         g.add(M(rbox(len - 0.4, 1.6, 3.4, 0.4), matte(0xe8cfa0, 0.55), 0, 1.6, 0));
@@ -1269,14 +1330,15 @@ export default {
         else bits.push({ x, y: gy(x, z) + 0.3, z, ry: r() * 6, rx: r.range(-0.2, 0.2), s: r.range(0.5, 1.1), color: r.pick([0xe8443a, 0x2f86d6, 0xf2c12c, 0x3daa52, 0xf4f1e8, 0xff7a1a]) });
       }
       const brick = (() => { const parts = [rbox(2.4, 0.9, 1.2, 0.12, 1).toNonIndexed()]; for (const sx of [-0.6, 0.6]) { const s = cyl(0.32, 0.32, 0.3, 10).toNonIndexed(); s.translate(sx, 0.6, 0); parts.push(s); } return K.BufferGeometryUtils.mergeGeometries(parts.map((g) => { g.deleteAttribute('uv'); return g; })); })();
-      K.instances(brick, plas(0xffffff, 0.3, 0.6), bits, { colors: true, cast: false });
+      if (BL) { BL.many(['brick1', 'brick2'], bits.map((b) => ({ ...b, y: b.y - 0.3 + 0.45 * b.s, s: b.s })), { cast: false }); BL.many('puzzle', pz.map((q) => ({ ...q, y: q.y - 0.21 })), { cast: false }); }
+      if (!BL) K.instances(brick, plas(0xffffff, 0.3, 0.6), bits, { colors: true, cast: false });
       const puz = (() => { const s = new T.Shape(); s.moveTo(-1.5, -1.5); s.lineTo(-0.4, -1.5); s.absarc(0, -1.5, 0.45, PI, 0, true); s.lineTo(1.5, -1.5); s.lineTo(1.5, -0.4); s.absarc(1.5, 0, 0.45, -PI / 2, PI / 2, false); s.lineTo(1.5, 1.5); s.lineTo(-1.5, 1.5); s.lineTo(-1.5, 0.4); s.absarc(-1.5, 0, 0.45, PI / 2, -PI / 2, true); s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: 0.35, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 1 }); g.rotateX(-PI / 2); return g; })();
-      K.instances(puz, plas(0xffffff, 0.5, 0.2), pz, { colors: true, cast: false });
+      if (!BL) K.instances(puz, plas(0xffffff, 0.5, 0.2), pz, { colors: true, cast: false });
       for (const b of bits) if (r() < 0.4) ao(b.x, b.z, 1.4, 1.0, 0.25);
       // glitter dust near the slime corner and the start (sparkly flecks)
       const gl = [];
       for (let i = 0; i < 160; i++) { const p = track.place(S.slime + r.range(-30, 30), r.range(-W, W)); gl.push({ x: p.x, y: 0.12, z: p.z, ry: r() * 6, s: r.range(0.18, 0.35), color: r.pick([0xff7ad8, 0x9af0ff, 0xfff27a]) }); }
-      const gm = K.std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.35, metalness: 0.9, roughness: 0.2 });
+      const gm = K.std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: BL ? 0.03 : 0.35, metalness: BL ? 0.3 : 0.9, roughness: 0.2 }); // less glow, so that the flecks keep their colours
       const gim = K.instances(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), gm, gl, { colors: true, cast: false });
       keep.add(gim);
     }
@@ -1284,12 +1346,12 @@ export default {
     // ================================================================== contact-shadow batch, glow batch, merge static meshes
     if (glows.length) {
       const g = new T.PlaneGeometry(1, 1); g.rotateX(-PI / 2);
-      const im = K.instances(g, new T.MeshBasicMaterial({ color: 0xffffff, alphaMap: TX.blobShadowTexture(), transparent: true, blending: T.AdditiveBlending, depthWrite: false }), glows, { colors: true, cast: false, receive: false });
+      const im = K.instances(g, new T.MeshBasicMaterial({ color: 0xffffff, alphaMap: blob, transparent: true, blending: T.AdditiveBlending, depthWrite: false }), glows, { colors: true, cast: false, receive: false });
       im.renderOrder = 2; keep.add(im);
     }
     {
       const g = new T.PlaneGeometry(1, 1); g.rotateX(-PI / 2);
-      const mat = new T.MeshBasicMaterial({ color: 0x07060a, transparent: true, alphaMap: TX.blobShadowTexture(), depthWrite: false });
+      const mat = new T.MeshBasicMaterial({ color: 0x07060a, transparent: true, alphaMap: blob, depthWrite: false });
       mat.onBeforeCompile = (sh) => {
         sh.vertexShader = 'varying float vOp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvOp = length(instanceMatrix[1].xyz);\n#endif');
         sh.fragmentShader = 'varying float vOp;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\ndiffuseColor.a *= vOp;');
@@ -1298,8 +1360,8 @@ export default {
       const im = K.instances(g, mat, contacts, { cast: false, receive: false });
       im.renderOrder = 1; keep.add(im);
     }
+    for (const [name, list] of Object.entries(placed)) BL.many(name, list, { cell: 90, cast: name !== 'crayon', plain: name.startsWith('house') });
     mergeStatic(K, keep);
-
   },
 
   // ------------------------------------------------------------------ fixed-rate gameplay
@@ -1468,7 +1530,7 @@ export default {
       A.top.holder.rotation.x = Math.sin(time * 1.3) * 0.08; A.top.holder.rotation.z = Math.cos(time * 1.3) * 0.08;
     }
     // glow stars breathe a little
-    if (A.glowMat) A.glowMat.emissiveIntensity = 1.15 + Math.sin(time * 0.8) * 0.12;
+    if (A.glowMat) A.glowMat.emissiveIntensity = A.starGlow + Math.sin(time * 0.8) * 0.12;
     if (A.nightLight) A.nightLight.intensity = 1500 * (1 + Math.sin(time * 2.3) * 0.015);
     // dust motes drifting in the moonbeam
     if (A.motes) {
@@ -1516,6 +1578,60 @@ export default {
 };
 
 // ---------------------------------------------------------------------- module helpers
+// Soft round spot for contact shadows and glows. (blobShadowTexture keeps its falloff in alpha, which an alphaMap does not read.)
+function softBlob(TX) {
+  const n = 128;
+  return TX.toTexture(TX.paint(n, n, (x, y, u, v, o) => { const d = Math.min(1, Math.hypot(u - 0.5, v - 0.5) * 2), k = (1 - d * d) ** 2; o[0] = o[1] = o[2] = 255 * k; }), { srgb: false, wrap: false });
+}
+
+// Letters and frames cut into the wooden blocks: a normal map from the printed picture (colour lies lower than bare wood).
+function carved(TX, canvas) {
+  const n = canvas.width, d = canvas.getContext('2d').getImageData(0, 0, n, n).data, h = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) { const a = d[i * 4], b = d[i * 4 + 1], c = d[i * 4 + 2], bare = Math.abs(a - 232) + Math.abs(b - 207) + Math.abs(c - 160); h[i] = 1 - Math.min(1, Math.max(0, (bare - 60) / 90)) * 0.8; }
+  return TX.toTexture(TX.normalFromHeight(h, n, n, 2.2), { srgb: false, wrap: false });
+}
+
+// Glass marbles with a twisted ribbon of colour inside.
+function catsEye(mat) {
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBall = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBall;').replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 b = normalize(vBall); float a = atan(b.z, b.x) + b.y * 2.4, band = smoothstep(0.15, 0.55, sin(a * 3.0)) * smoothstep(0.98, 0.75, abs(b.y));
+        diffuseColor.rgb = mix(diffuseColor.rgb * 0.62 + vec3(0.03, 0.05, 0.06), mix(diffuseColor.rgb, vec3(1.0), 0.85 * smoothstep(0.75, 0.95, sin(a * 3.0))), band); }`);
+  };
+  mat.customProgramCacheKey = () => 'cats-eye';
+}
+
+// Picture for the ramp page: a red monster truck in the air over a dirt hill, in front of a big sun (page area 552..984 x 40..370).
+function leapingTruck(g) {
+  g.save(); g.beginPath(); g.rect(552, 40, 432, 330); g.clip();
+  const sky = g.createLinearGradient(0, 40, 0, 370); sky.addColorStop(0, '#ffb52e'); sky.addColorStop(1, '#ffe58a'); g.fillStyle = sky; g.fillRect(552, 40, 432, 330);
+  g.fillStyle = 'rgba(255,255,255,0.28)'; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; g.beginPath(); g.moveTo(768, 190); g.arc(768, 190, 420, a, a + 0.26); g.fill(); }
+  g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(768, 190, 104, 0, 7); g.fill();
+  g.fillStyle = '#7a9b3c'; g.beginPath(); g.moveTo(552, 330); g.quadraticCurveTo(660, 280, 768, 330); g.quadraticCurveTo(880, 290, 984, 320); g.lineTo(984, 370); g.lineTo(552, 370); g.fill();
+  g.fillStyle = '#8a5a30'; g.beginPath(); g.moveTo(552, 370); g.lineTo(552, 345); g.quadraticCurveTo(620, 340, 668, 292); g.lineTo(690, 296); g.lineTo(716, 370); g.fill();
+  g.fillStyle = '#c49a62'; for (const [x, y, q] of [[640, 262, 15], [664, 244, 10], [618, 282, 11], [690, 262, 8], [600, 262, 7]]) { g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); }
+  g.translate(784, 190); g.rotate(-0.24); g.lineJoin = 'round'; g.strokeStyle = '#1c1a1e'; g.lineWidth = 6;
+  const shape = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.stroke(); };
+  g.beginPath(); g.moveTo(-78, 52); g.lineTo(-20, 18); g.moveTo(78, 52); g.lineTo(20, 18); g.moveTo(-78, 52); g.lineTo(78, 52); g.stroke();
+  shape('#e03a2e', [[-118, 14], [-112, -24], [-46, -26], [-30, -70], [34, -70], [58, -26], [112, -18], [122, 14]]);
+  shape('#bfe4f5', [[-32, -28], [-20, -60], [2, -60], [2, -28]]); shape('#bfe4f5', [[12, -28], [12, -60], [30, -60], [46, -28]]);
+  g.fillStyle = '#ffd23c'; g.beginPath(); g.moveTo(118, -8); g.lineTo(40, -14); g.lineTo(66, -4); g.lineTo(-6, -8); g.lineTo(24, 4); g.lineTo(-40, 8); g.lineTo(118, 10); g.fill();
+  for (const x of [-78, 78]) { // big wheels with lugs
+    g.fillStyle = '#1c1a1e'; for (let k = 0; k < 14; k++) { g.save(); g.translate(x, 56); g.rotate(k * Math.PI / 7); g.fillRect(-7, -56, 14, 14); g.restore(); }
+    g.beginPath(); g.arc(x, 56, 48, 0, 7); g.fill(); g.fillStyle = '#d8dce2'; g.beginPath(); g.arc(x, 56, 24, 0, 7); g.fill(); g.fillStyle = '#e03a2e'; g.beginPath(); g.arc(x, 56, 10, 0, 7); g.fill();
+  }
+  g.restore();
+}
+
+// Pushes balls of diameter d apart that lie inside each other.
+function spread(list, d) {
+  for (let k = 0; k < 30; k++) for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) {
+    const a = list[i], b = list[j], x = a.x - b.x || 0.01, z = a.z - b.z, l = Math.hypot(x, z);
+    if (l < d) { const m = (d - l) / l / 2; a.x += x * m; a.z += z * m; b.x -= x * m; b.z -= z * m; }
+  }
+}
+
 function star2d(g, x, y, rad) {
   g.beginPath();
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * Math.PI * 2, rr = i % 2 ? rad * 0.45 : rad; const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; if (i) g.lineTo(px, py); else g.moveTo(px, py); }
