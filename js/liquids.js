@@ -27,6 +27,10 @@ const LOOKS = {
   acid: { rim: 0xdde8a8, deep: 0x9db84e, clear: 0.30, solid: 0.74, wave: 0.03, size: 5, depth: 3.0, rough: 0.02, soak: 0x3e4428, dark: 0.36, shade: 0.06, wide: 1.8 }, // dilute hydrochloric acid, yellowish
   potion: { rim: 0x8cff6a, deep: 0x18b83a, clear: 0.55, solid: 0.94, wave: 0.12, size: 4.6, depth: 3.2, rough: 0.03, soak: 0x0c3a14, dark: 0.45, shade: 0.24 }, // witch's brew
   wax: { rim: 0xf4ecd6, deep: 0xdccfae, clear: 0.72, solid: 1, wave: 0.12, size: 3.8, depth: 1.8, rough: 0.16, soak: 0x4a3420, dark: 0.36, shade: 0.12 }, // molten candle wax
+  ink: { rim: 0x24409c, deep: 0x070d38, clear: 0.80, solid: 0.99, wave: 0.03, size: 5, depth: 2.4, rough: 0.03, soak: 0x1c3088, dark: 0.60, shade: 0.08, wide: 1.5 }, // royal blue, soaking into paper
+  suds: { rim: 0xffdcf2, deep: 0xe58acb, clear: 0.50, solid: 0.88, wave: 0.12, size: 4.4, depth: 3.0, rough: 0.05, soak: 0x8a6a80, dark: 0.22, shade: 0.12, wide: 1.6 }, // pink bubble bath
+  lather: { rim: 0xffffff, deep: 0xdcecf4, clear: 0.34, solid: 0.62, wave: 0.10, size: 3.6, depth: 2.4, rough: 0.12, soak: 0x7a8890, dark: 0.18, shade: 0.12, wide: 1.6 }, // soapy smear
+  cola: { rim: 0x8a4a1c, deep: 0x210a03, clear: 0.55, solid: 0.95, wave: 0.03, size: 5, depth: 3.0, rough: 0.03, soak: 0x0a1a10, dark: 0.55, shade: 0.08, wide: 2.2 },
   honey: { rim: 0xe39418, deep: 0x984300, clear: 0.42, solid: 0.90, wave: 0.12, size: 5.5, depth: 4.2, rough: 0.05, soak: 0x5a3206, dark: 0.45, shade: 0.12 },
 };
 
@@ -40,6 +44,22 @@ function refine(poly) {
     out.push(b, [0, 1].map((k) => (9 * (b[k] + c[k]) - a[k] - d[k]) / 16));
   }
   return out;
+}
+
+// one outline around a puddle (the first one, around x, z) and the spills that run into it: each of them flows to the centre
+export function joined(polys, x, z, n = 110, wide = 1.3) {
+  const hull = (pts) => {
+    const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (q) => { const h = []; for (const c of q) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (c[1] - h.at(-2)[1]) <= (h.at(-1)[1] - h.at(-2)[1]) * (c[0] - h.at(-2)[0])) h.pop(); h.push(c); } return h.slice(0, -1); };
+    return [...half(p), ...half(p.reverse())];
+  };
+  const mouth = Array.from({ length: 16 }, (_, i) => [x + wide * Math.cos(i / 16 * 2 * Math.PI), z + wide * Math.sin(i / 16 * 2 * Math.PI)]), shapes = polys.map((p, i) => i ? hull([...p, ...mouth]) : p);
+  let far = Array.from({ length: n }, (_, i) => {
+    const dx = Math.cos(i / n * Math.PI * 2), dz = Math.sin(i / n * Math.PI * 2); let r = 0;
+    for (const p of shapes) p.forEach(([x1, z1], j) => { const [x2, z2] = p[(j + 1) % p.length], ex = x2 - x1, ez = z2 - z1, D = dx * ez - dz * ex; if (Math.abs(D) < 1e-9) return; const t = ((x1 - x) * ez - (z1 - z) * ex) / D, u = ((x1 - x) * dz - (z1 - z) * dx) / D; if (u >= 0 && u <= 1 && t > r) r = t; });
+    return r;
+  });
+  for (let k = 0; k < 2; k++) far = far.map((r, i) => 4 / (1 / far[(i + n - 1) % n] + 2 / r + 1 / far[(i + 1) % n])); // rounds the corners
+  return far.map((r, i) => [x + r * Math.cos(i / n * Math.PI * 2), z + r * Math.sin(i / n * Math.PI * 2)]);
 }
 
 // pools: [{ poly, x, z, y, h }]: outline around the centre x, z; y: table height, h: depth of the liquid.
@@ -110,7 +130,7 @@ export function pour(K, pools, kind, extra = {}) { // extra: material settings; 
 // What wheels do to a puddle, on a grid of heights: grooves that slowly close in jam, honey and cocoa, ripples in milk.
 // Looks only. A puddle nobody has touched for a while costs nothing.
 const CELL = 0.2;
-const FLOW = { jam: { close: 2.6 }, butter: { close: 0.9 }, oil: { close: 0.8 }, wine: { wave: 6, calm: 1.6 }, coffee: { wave: 6, calm: 1.5 }, acid: { wave: 6, calm: 1.5 }, potion: { close: 0.9 }, wax: { close: 0.5 }, syrup: { close: 2.2 }, glue: { close: 2.4 }, paint: { close: 1.9 }, honey: { close: 1.7 }, mud: { close: 5 }, cocoa: { close: 1.1 }, slime: { close: 3.2 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
+const FLOW = { jam: { close: 2.6 }, butter: { close: 0.9 }, oil: { close: 0.8 }, wine: { wave: 6, calm: 1.6 }, coffee: { wave: 6, calm: 1.5 }, acid: { wave: 6, calm: 1.5 }, potion: { close: 0.9 }, wax: { close: 0.5 }, syrup: { close: 2.2 }, glue: { close: 2.4 }, ink: { wave: 6, calm: 1.5 }, suds: { close: 0.9 }, lather: { close: 0.8 }, cola: { wave: 5.5, calm: 1.6 }, paint: { close: 1.9 }, honey: { close: 1.7 }, mud: { close: 5 }, cocoa: { close: 1.1 }, slime: { close: 3.2 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
 export class Stir {
   constructor(pool, kind) {
     const xs = pool.poly.map((p) => p[0]), zs = pool.poly.map((p) => p[1]), x0 = Math.min(...xs) - 0.6, z0 = Math.min(...zs) - 0.6;

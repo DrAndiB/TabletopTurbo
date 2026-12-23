@@ -1,5 +1,7 @@
 // World 2: a student's study desk in the evening. Dark walnut, a graph-paper road with highlighter
 // edges, a ruler ramp over spilt ink, a glue puddle, pencil shavings and a mug full of pens.
+import { loadProps } from '../props.js';
+import { pour, joined } from '../liquids.js';
 import { mergeByMaterial } from '../cars.js';
 import { wrapAngle, clamp } from '../util.js';
 
@@ -29,6 +31,7 @@ export default {
     sticky: { color: 0xf6f3ea, size: 0.75, life: 0.45, up: 1.5, grav: 10, alpha: 0.95, grow: 1 },
     slow: { color: 0xe2c592, size: 0.8, life: 0.6, up: 4, grav: 18, alpha: 0.95, grow: 1, rate: 2 },
   },
+  wetColors: { ink: 0x16296e, glue: 0xe8e3d6 }, // tracks that wheels carry out of the ink and the glue
   lighting: {
     sunDir: [-0.66, 0.62, -0.52], sunColor: 0xffc58a, sunIntensity: 2.7,
     hemiSky: 0x9fb2e0, hemiGround: 0x2a1a10, hemiIntensity: 0.42,
@@ -39,7 +42,10 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const L = track.length;
     const PI = Math.PI;
-    const warnRoad = (what, x, z, m = 0.5) => { if (!K.offRoad(x, z, m)) console.warn(`desk: ${what} on road at ${x.toFixed(1)},${z.toFixed(1)}`); };
+
+    const BL = K.simpleProps ? null : await loadProps('desk', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };    const warnRoad = (what, x, z, m = 0.5) => { if (!K.offRoad(x, z, m)) console.warn(`desk: ${what} on road at ${x.toFixed(1)},${z.toFixed(1)}`); };
 
     // ---------- batched contact shadows (one draw call per opacity class) ----------
     const aoLists = new Map();
@@ -275,6 +281,11 @@ export default {
       const lacquer = K.phys({ color: 0xffffff, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.25 });
       const woodMat = K.std({ color: 0xe0bd8c, roughness: 0.75 });
       const leadMat = K.std({ color: 0xffffff, roughness: 0.45, metalness: 0.15 });
+      if (BL) {
+        for (const p of pencils.graphite) if (!p.rz) note('pencil', p.x, p.y + 0.013, p.z, { ry: p.ry, s: p.s, color: p.color ?? 0xf3c21c });
+        for (const p of pencils.colour) if (!p.rz) note('cpencil', p.x, p.y + 0.013, p.z, { ry: p.ry, s: p.s, color: p.color });
+        return; // the ones in the mug belong to its model
+      }
       const all = [...pencils.graphite, ...pencils.colour];
       // bodies
       K.instances(hexAt(-6.75, 6.6), lacquer, pencils.graphite.map((p) => ({ ...p, color: p.color ?? 0xf3c21c })), { colors: true });
@@ -395,6 +406,7 @@ export default {
       const prof = [[0.001, 0], [2.9, 0], [3.2, 0.3], [3.2, 4.2], [2.6, 5.0], [1.3, 5.3], [1.3, 6.4], [1.1, 6.4], [1.1, 5.5], [2.5, 4.9], [2.95, 4.1], [2.95, 0.4], [0.001, 0.3]];
       const glass = new T.Mesh(K.lathe(prof, 36), K.glass(0xbcc8ff, 0.28));
       g.add(glass);
+      if (BL) g.add(BL.mesh('inkneck'));
       const inside = new T.Mesh(new T.CylinderGeometry(2.85, 2.85, 3.8, 28, 1, false, 0, PI), inkMat);
       inside.position.y = 2.2; g.add(inside);
       const lc = TX.makeCanvas(512, 64);
@@ -412,45 +424,50 @@ export default {
       AO(bp.x + Math.cos(ang) * 2.5, bp.z + Math.sin(ang) * 2.5, 4.5, 3.4, 0.5, ang);
       warnRoad('ink bottle', bp.x + Math.cos(ang) * 6.5, bp.z + Math.sin(ang) * 6.5, 1);
       // cap rolled away
-      K.mesh(new T.CylinderGeometry(1.5, 1.5, 1.6, 20), K.plastic(0x16161a, 0.4), bp.x - 5, 0.8, bp.z - 3);
+      if (BL) note('inkcap', bp.x - 5, 0, bp.z - 3); else K.mesh(new T.CylinderGeometry(1.5, 1.5, 1.6, 20), K.plastic(0x16161a, 0.4), bp.x - 5, 0.8, bp.z - 3);
       AO(bp.x - 5, bp.z - 3, 1.8, 1.8, 0.45);
       // the spill
       const sp = track.place(148.5, 2.6);
       const spill = K.spill(sp.x, sp.z, 3.9, inkMat, { lump: 0.25, stretch: 1.4, angle: sp.angle + PI / 2 + 0.12, y: 0.17, thick: 0.12 });
-      K.surface('slick', { poly: spill.poly });
-      rim(spill.poly, 0.7, 0.45, 0x2a4fc0, 0.065); // ink bleeding into the paper fibres
+      K.surface('slick', { poly: spill.poly, ...(BL && { liquid: 'ink' }) });
+      if (!BL) rim(spill.poly, 0.7, 0.45, 0x2a4fc0, 0.065); // ink bleeding into the paper fibres
       // trail from the bottle mouth
       const mx = bp.x + Math.cos(ang) * 6.5, mz = bp.z + Math.sin(ang) * 6.5;
-      const drops = [];
+      const drops = [], trail = [], dots = [];
       for (let i = 0; i <= 4; i++) {
         const t = i / 4;
-        drops.push(K.spill(mx + (sp.x - mx) * t * 0.7 + r.range(-0.6, 0.6), mz + (sp.z - mz) * t * 0.7 + r.range(-0.6, 0.6), r.range(1.6, 2.4), inkMat, { y: 0.15, thick: 0.1, n: 24 }).mesh);
+        trail.push(K.spill(mx + (sp.x - mx) * t * 0.7 + r.range(-0.6, 0.6), mz + (sp.z - mz) * t * 0.7 + r.range(-0.6, 0.6), r.range(1.6, 2.4), inkMat, { y: 0.15, thick: 0.1, n: 24 }));
+        drops.push(trail[i].mesh);
       }
       // a few splatters
       for (let i = 0; i < 7; i++) {
         const q = track.place(r.range(156, 178), r.range(-2, 7));
-        drops.push(K.spill(q.x, q.z, r.range(0.25, 0.7), inkMat, { y: 0.12, thick: 0.08, n: 14 }).mesh);
+        const d = K.spill(q.x, q.z, r.range(0.25, 0.7), inkMat, { y: 0.12, thick: 0.08, n: 14 });
+        drops.push(d.mesh); if (Math.hypot(q.x - sp.x, q.z - sp.z) > 8) dots.push({ poly: d.poly, x: q.x, z: q.z, y: 0.08, h: 0.12 });
       }
-      mergeMeshes(drops);
+      if (BL) {
+        for (const m of [spill.mesh, ...drops]) m.removeFromParent();
+        pour(K, [{ poly: joined([spill.poly, ...trail.map((d) => { const cx = d.poly.reduce((v, q) => v + q[0], 0) / d.poly.length, cz = d.poly.reduce((v, q) => v + q[1], 0) / d.poly.length; return d.poly.map(([x, z]) => [cx + (x - cx) * 0.5, cz + (z - cz) * 0.5]); })], sp.x, sp.z, 110, 3), x: sp.x, z: sp.z, y: 0.09, h: 0.24, near: true }, ...dots], 'ink', { envMapIntensity: 1.5 });
+      } else mergeMeshes(drops);
     }
 
     // ======================= glue bottle knocked over + glue puddle (sticky) =======================
-    {
+    (() => {
       const glueMat = K.phys({ color: 0xf1eee4, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.01, transparent: true, opacity: 0.84, envMapIntensity: 2.4, sheen: 0.6, sheenColor: new T.Color(0xd8e4ff) });
       const bp = track.place(803, -26);
       const ang = bp.angle + PI / 2 + 0.25; // nozzle pointing west, towards the road
       const g = new T.Group();
       const body = new T.Mesh(K.lathe([[0.001, 0], [2.4, 0], [2.7, 0.4], [2.7, 8.6], [2.3, 9.8], [1.2, 10.4], [0.001, 10.4]], 32), K.plastic(0xf7f7f2, 0.35));
-      g.add(body);
+      if (!BL) g.add(body);
       const lc = TX.makeCanvas(512, 128);
       const lg = lc.getContext('2d');
       lg.fillStyle = '#f7f7f2'; lg.fillRect(0, 0, 512, 128);
       lg.fillStyle = '#e3672b'; lg.fillRect(0, 10, 512, 26); lg.fillRect(0, 96, 512, 22);
       lg.fillStyle = '#204a9a'; lg.font = '44px "Lilita One", sans-serif'; lg.textAlign = 'center'; lg.fillText('WHITE GLUE', 256, 80);
-      const label = new T.Mesh(new T.CylinderGeometry(2.72, 2.72, 5.5, 32, 1, true), K.std({ map: TX.toTexture(lc, { wrap: false }), roughness: 0.5 }));
+      const label = new T.Mesh(new T.CylinderGeometry(BL ? 2.75 : 2.72, BL ? 2.75 : 2.72, 5.5, 32, 1, true), K.std({ map: TX.toTexture(lc, { wrap: false }), roughness: 0.5 }));
       label.position.y = 4.6; g.add(label);
       const cap = new T.Mesh(K.lathe([[1.5, 0], [1.5, 1.6], [0.9, 2.8], [0.35, 3.8], [0.2, 4.2], [0.001, 4.2]], 24), K.plastic(0xe86a24, 0.3));
-      cap.position.y = 10.2; g.add(cap);
+      cap.position.y = 10.2; if (BL) note('gluebottle', bp.x, 2.72, bp.z, { ry: -ang }); else g.add(cap);
       g.rotation.z = -PI / 2; g.position.y = 2.7;
       const holder = new T.Group(); holder.add(g);
       holder.position.set(bp.x, 0, bp.z); holder.rotation.y = -ang;
@@ -461,28 +478,33 @@ export default {
       AO(bp.x + Math.cos(ang) * 5, bp.z + Math.sin(ang) * 5, 7, 3.2, 0.5, ang);
       const sp = track.place(818, -3.3);
       const spill = K.spill(sp.x, sp.z, 4.6, glueMat, { lump: 0.28, stretch: 1.7, angle: sp.angle, y: 0.5, thick: 0.45 });
-      K.surface('sticky', { poly: spill.poly });
+      K.surface('sticky', { poly: spill.poly, ...(BL && { liquid: 'glue' }) });
       spill.mesh.castShadow = true;
-      rim(spill.poly, 0.55, 0.5, 0x3a3020);
+      if (!BL) rim(spill.poly, 0.55, 0.5, 0x3a3020);
       // glossy highlights on the wet surface
       const hlm = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false });
-      for (const [o, d, rr] of [[-2, -2.4, 1.3], [2.8, -1.8, 0.8], [-5, 0.6, 0.55], [1, 2.4, 0.5]]) { const q = track.place(818 + o, -3.3 + d * 0.7); const hm = K.mesh(new T.CircleGeometry(rr, 16), hlm, q.x, 0.93, q.z, { cast: false }); hm.rotation.order = 'YXZ'; hm.rotation.y = -q.angle + 0.5; hm.rotation.x = -PI / 2; hm.scale.set(2.2, 0.45, 1); }
+      if (!BL) for (const [o, d, rr] of [[-2, -2.4, 1.3], [2.8, -1.8, 0.8], [-5, 0.6, 0.55], [1, 2.4, 0.5]]) { const q = track.place(818 + o, -3.3 + d * 0.7); const hm = K.mesh(new T.CircleGeometry(rr, 16), hlm, q.x, 0.93, q.z, { cast: false }); hm.rotation.order = 'YXZ'; hm.rotation.y = -q.angle + 0.5; hm.rotation.x = -PI / 2; hm.scale.set(2.2, 0.45, 1); }
       // thicker centre of the puddle and a few trapped bubbles
-      K.spill(sp.x, sp.z, 2.9, glueMat, { lump: 0.3, stretch: 1.3, angle: sp.angle, y: 0.62, thick: 0.2 });
+      const mid = K.spill(sp.x, sp.z, 2.9, glueMat, { lump: 0.3, stretch: 1.3, angle: sp.angle, y: 0.62, thick: 0.2 });
       const bub = [];
       for (let i = 0; i < 9; i++) { const q = track.place(818 + r.range(-5, 5), -3.3 + r.range(-2.5, 2.5)); bub.push({ x: q.x, y: 0.5, z: q.z, s: r.range(0.12, 0.3) }); }
-      K.instances(new T.SphereGeometry(1, 10, 6, 0, PI * 2, 0, PI / 2), K.glass(0xffffff, 0.5), bub, { cast: false });
-      const drops = [], rims = [];
+      if (!BL) K.instances(new T.SphereGeometry(1, 10, 6, 0, PI * 2, 0, PI / 2), K.glass(0xffffff, 0.5), bub, { cast: false });
+      const drops = [], rims = [], trail = [];
       for (let i = 0; i <= 5; i++) {
         const t = i / 5;
         const d = K.spill(tipX + (sp.x - tipX) * t, tipZ + (sp.z - tipZ) * t, 1.2 + t * 1.2, glueMat, { y: 0.2, thick: 0.16, n: 24 });
-        drops.push(d.mesh);
+        drops.push(d.mesh); trail.push(d.poly);
         rims.push(rim(d.poly, 0.25, 0.2));
+      }
+      if (BL) {
+        for (const m of [spill.mesh, mid.mesh, ...drops, ...rims]) m.removeFromParent();
+        pour(K, [{ poly: joined([spill.poly, ...trail], sp.x, sp.z), x: sp.x, z: sp.z, y: 0.09, h: 0.55, near: true }], 'glue', { envMapIntensity: 1.5 });
+        return;
       }
       mergeMeshes(drops);
       for (const m of rims.slice(1)) m.material = rims[0].material;
       mergeMeshes(rims);
-    }
+    })();
 
     // ======================= pencil sharpener + shavings (slow) =======================
     const shavingGeo = (rim) => {
@@ -516,26 +538,28 @@ export default {
       const ang = sp.angle + 0.4;
       // classic metal wedge sharpener
       const grp = new T.Group();
-      const prof = new T.Shape();
-      prof.moveTo(-1.4, 0); prof.lineTo(1.4, 0); prof.lineTo(1.4, 1.1); prof.lineTo(0.9, 1.7); prof.lineTo(-1.4, 1.7); prof.closePath();
-      const bg = new T.ExtrudeGeometry(prof, { depth: 1.5, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 2 });
-      bg.translate(0, 0, -0.75);
-      const metal = K.metal(0xb9bec4, 0.32);
-      grp.add(new T.Mesh(bg, metal));
-      const blade = new T.Mesh(new T.BoxGeometry(2.2, 0.08, 1.3), K.metal(0xe9ecef, 0.12));
-      blade.position.set(-0.2, 1.75, 0); grp.add(blade);
-      const screw = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 0.14, 12), K.metal(0x9a8f78, 0.3));
-      screw.position.set(-0.6, 1.83, 0); grp.add(screw);
-      const hole = new T.Mesh(new T.CircleGeometry(0.5, 16), K.std({ color: 0x111111, roughness: 1 }));
-      hole.position.set(1.45, 0.85, 0); hole.rotation.y = PI / 2; grp.add(hole);
-      // grip ridges
-      for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
-        const rib = new T.Mesh(new T.BoxGeometry(0.12, 1.2, 0.1), metal);
-        rib.position.set(-1 + i * 0.35, 0.8, s * 0.82); grp.add(rib);
+      if (BL) { note('sharpener', sp.x, 0, sp.z, { ry: -ang }); } else {
+        const prof = new T.Shape();
+        prof.moveTo(-1.4, 0); prof.lineTo(1.4, 0); prof.lineTo(1.4, 1.1); prof.lineTo(0.9, 1.7); prof.lineTo(-1.4, 1.7); prof.closePath();
+        const bg = new T.ExtrudeGeometry(prof, { depth: 1.5, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 2 });
+        bg.translate(0, 0, -0.75);
+        const metal = K.metal(0xb9bec4, 0.32);
+        grp.add(new T.Mesh(bg, metal));
+        const blade = new T.Mesh(new T.BoxGeometry(2.2, 0.08, 1.3), K.metal(0xe9ecef, 0.12));
+        blade.position.set(-0.2, 1.75, 0); grp.add(blade);
+        const screw = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 0.14, 12), K.metal(0x9a8f78, 0.3));
+        screw.position.set(-0.6, 1.83, 0); grp.add(screw);
+        const hole = new T.Mesh(new T.CircleGeometry(0.5, 16), K.std({ color: 0x111111, roughness: 1 }));
+        hole.position.set(1.45, 0.85, 0); hole.rotation.y = PI / 2; grp.add(hole);
+        // grip ridges
+        for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
+          const rib = new T.Mesh(new T.BoxGeometry(0.12, 1.2, 0.1), metal);
+          rib.position.set(-1 + i * 0.35, 0.8, s * 0.82); grp.add(rib);
+        }
+        grp.scale.setScalar(1.25);
+        grp.position.set(sp.x, 0, sp.z); grp.rotation.y = -ang;
+        K.add(grp);
       }
-      grp.scale.setScalar(1.25);
-      grp.position.set(sp.x, 0, sp.z); grp.rotation.y = -ang;
-      K.add(grp);
       K.circle(sp.x, sp.z, 1.9, 2.2, { mat: 'metal' });
       AO(sp.x, sp.z, 2.4, 1.6, 0.5, ang);
       // the pencil that was being sharpened
@@ -588,8 +612,8 @@ export default {
       sg.fillStyle = '#fff'; sg.fillRect(0, 0, 256, 256);
       for (let i = 0; i < 900; i++) { sg.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '20,20,20'},${r.range(0.15, 0.5)})`; sg.beginPath(); sg.arc(r() * 256, r() * 256, r.range(0.6, 1.8), 0, 6.28); sg.fill(); }
       const mugMat = K.ceramic(0xffffff, { vertexColors: true, map: TX.toTexture(sc, { repeat: [3, 1] }), roughness: 0.3 });
-      K.mesh(g, mugMat, cx, 0, cz);
-      K.mesh(new T.TorusGeometry(2.4, 0.55, 12, 24, PI * 1.25), mugMat, cx + 4.6, 5.2, cz - 0.6, { rz: -PI * 0.62, ry: 0.15 });
+      if (BL) note('penmug', cx, 0, cz, { ry: 0.1 }); else K.mesh(g, mugMat, cx, 0, cz);
+      if (!BL) K.mesh(new T.TorusGeometry(2.4, 0.55, 12, 24, PI * 1.25), mugMat, cx + 4.6, 5.2, cz - 0.6, { rz: -PI * 0.62, ry: 0.15 });
       K.circle(cx, cz, 4.5, 10, { mat: 'ceramic' }); K.circle(cx + 6, cz - 0.7, 1.4, 8, { mat: 'ceramic' });
       AO(cx, cz, 5.4, 5.4, 0.55);
       // pens and pencils standing in it, leaning on the rim
@@ -609,10 +633,12 @@ export default {
         if (kind === 'pen') { bodiesP.push({ ...item, color: 0xe8ecef }); capsP.push(item); } else { bodiesM.push({ ...item, color: 0xf2f2f2 }); capsM.push(item); }
       });
       // rotate around the local z leans the +y axis towards +x; yaw by -a points it outward
-      K.instances(penBody, penMat, bodiesP, { colors: true });
-      K.instances(capG, penMat, capsP, { colors: true });
-      K.instances(markerB, penMat, bodiesM, { colors: true });
-      K.instances(markerC, penMat, capsM, { colors: true });
+      if (!BL) {
+        K.instances(penBody, penMat, bodiesP, { colors: true });
+        K.instances(capG, penMat, capsP, { colors: true });
+        K.instances(markerB, penMat, bodiesM, { colors: true });
+        K.instances(markerC, penMat, capsM, { colors: true });
+      }
       for (let i = 0; i < 3; i++) {
         const { a, tilt } = lean(i + pens.length, pens.length + 3);
         const x = cx + Math.cos(a) * 1.4, z = cz + Math.sin(a) * 1.4;
@@ -626,19 +652,21 @@ export default {
       const cx = -31, cz = -92;
       const prof = [[0.001, 0], [9.6, 0], [9.9, 0.3], [9.9, 1.7], [9.4, 2.4], [6.5, 3.1], [2.4, 3.6], [2.0, 4.2], [0.001, 4.2]];
       const baseMat = K.std({ color: 0x23262a, roughness: 0.42, metalness: 0.65 });
-      K.mesh(K.lathe(prof, 56), baseMat, cx, 0, cz);
-      const brass = K.metal(0xc8a25c, 0.25);
-      K.mesh(new T.CylinderGeometry(1.6, 1.9, 2.2, 24), brass, cx, 5.0, cz);
-      // switch
-      K.mesh(new K.RoundedBoxGeometry(2.2, 0.8, 1.4, 2, 0.3), K.plastic(0x111214, 0.4), cx + 5.6, 2.9, cz + 3.6, { ry: -0.6, rx: 0.12 });
-      // arm rising up and away out of view (it does not shadow its own light)
-      const arm = K.metal(0x2c2f33, 0.35);
-      const a1 = K.mesh(new T.CylinderGeometry(0.75, 0.75, 90, 16), arm, cx - 4, 49, cz - 8, { rx: -0.18, rz: 0.1 });
-      a1.castShadow = false;
-      const a2 = K.mesh(new T.CylinderGeometry(0.4, 0.4, 88, 10), arm, cx + 0.4, 48, cz - 6.5, { rx: -0.16, rz: 0.08 });
-      a2.castShadow = false;
-      const spring = K.mesh(new T.CylinderGeometry(0.55, 0.55, 14, 10), K.metal(0xb0b4b8, 0.3), cx - 0.6, 12, cz - 3.4, { rx: -0.17, rz: 0.09 });
-      spring.castShadow = false;
+      if (BL) { note('lampbase', cx, 0, cz); } else {
+        K.mesh(K.lathe(prof, 56), baseMat, cx, 0, cz);
+        const brass = K.metal(0xc8a25c, 0.25);
+        K.mesh(new T.CylinderGeometry(1.6, 1.9, 2.2, 24), brass, cx, 5.0, cz);
+        // switch
+        K.mesh(new K.RoundedBoxGeometry(2.2, 0.8, 1.4, 2, 0.3), K.plastic(0x111214, 0.4), cx + 5.6, 2.9, cz + 3.6, { ry: -0.6, rx: 0.12 });
+        // arm rising up and away out of view (it does not shadow its own light)
+        const arm = K.metal(0x2c2f33, 0.35);
+        const a1 = K.mesh(new T.CylinderGeometry(0.75, 0.75, 90, 16), arm, cx - 4, 49, cz - 8, { rx: -0.18, rz: 0.1 });
+        a1.castShadow = false;
+        const a2 = K.mesh(new T.CylinderGeometry(0.4, 0.4, 88, 10), arm, cx + 0.4, 48, cz - 6.5, { rx: -0.16, rz: 0.08 });
+        a2.castShadow = false;
+        const spring = K.mesh(new T.CylinderGeometry(0.55, 0.55, 14, 10), K.metal(0xb0b4b8, 0.3), cx - 0.6, 12, cz - 3.4, { rx: -0.17, rz: 0.09 });
+        spring.castShadow = false;
+      }
       // power cable over the back edge
       const curve = new T.CatmullRomCurve3([new T.Vector3(cx - 8, 0.35, cz - 3), new T.Vector3(cx - 14, 0.35, cz - 7), new T.Vector3(cx - 17, 0.35, BOUNDS.minZ + 0.3), new T.Vector3(cx - 18, -2, BOUNDS.minZ - 0.6), new T.Vector3(cx - 18, -40, BOUNDS.minZ - 1)]);
       K.mesh(new T.TubeGeometry(curve, 48, 0.32, 8), K.plastic(0x141416, 0.5), 0, 0, 0);
@@ -674,8 +702,8 @@ export default {
       const g = new T.Group();
       const cloth = K.phys({ color, roughness: 0.72, map: clothTex.map, normalMap: clothTex.normalMap, normalScale: new T.Vector2(0.6, 0.6), sheen: 0.5, sheenColor: new T.Color(0xffeedd), sheenRoughness: 0.6 });
       const bt = 0.22;
-      for (const y of [bt / 2, t - bt / 2]) { const b = new T.Mesh(new K.RoundedBoxGeometry(w, bt, d, 2, 0.08), cloth); b.position.y = y; g.add(b); }
-      const pg = new T.Mesh(new T.BoxGeometry(w - 0.7, t - bt * 2 + 0.02, d - 0.7), pagesMat); pg.position.set(-0.1, t / 2, -0.25); g.add(pg);
+      if (!BL) for (const y of [bt / 2, t - bt / 2]) { const b = new T.Mesh(new K.RoundedBoxGeometry(w, bt, d, 2, 0.08), cloth); b.position.y = y; g.add(b); }
+      const pg = new T.Mesh(new T.BoxGeometry(w - 0.7, t - bt * 2 + 0.02, d - 0.7), pagesMat); pg.position.set(-0.1, t / 2, -0.25); if (!BL) g.add(pg);
       // spine
       const sc = TX.makeCanvas(64, 512);
       const sg = sc.getContext('2d');
@@ -684,11 +712,12 @@ export default {
       sg.fillStyle = `#${cc.getHexString()}`; sg.fillRect(0, 0, 512, 64);
       sg.fillStyle = 'rgba(0,0,0,0.25)'; sg.fillRect(0, 0, 512, 6); sg.fillRect(0, 58, 512, 6);
       sg.fillStyle = '#e6c56a'; sg.fillRect(30, 8, 6, 48); sg.fillRect(476, 8, 6, 48); sg.fillRect(44, 8, 2, 48); sg.fillRect(466, 8, 2, 48);
-      sg.font = '700 30px Georgia, serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText(title, 230, 33);
-      sg.font = '20px Georgia, serif'; sg.fillText(subtitle, 400, 34);
+      sg.font = '700 30px Georgia, serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; BL ? sg.fillText(title, 212, 33, 290) : sg.fillText(title, 230, 33);
+      sg.font = '20px Georgia, serif'; BL ? sg.fillText(subtitle, 418, 34, 78) : sg.fillText(subtitle, 400, 34);
       const spineMat = K.phys({ map: TX.toTexture(sc, { wrap: false }), roughness: 0.7, sheen: 0.3 });
       const sp = new T.Mesh(new T.CylinderGeometry(t / 2, t / 2, w, 20, 1, true, -PI / 2, PI), spineMat);
       sp.rotation.z = PI / 2; sp.position.set(0, t / 2, d / 2 - 0.05);
+      if (BL) { sp.position.z = d / 2 - 0.55; sp.scale.set(1.005, (w - 0.12) / w, 1.075 / (t / 2)); } else
       sp.scale.set(1, 1, 0.5);
       g.add(sp);
       return g;
@@ -706,6 +735,7 @@ export default {
         const b = makeBook(w, t, d, col, title, sub);
         b.position.set(cx + r.range(-1, 1), y, cz + r.range(-0.8, 0.8));
         b.rotation.y = rot;
+        if (BL) note(`book${i}`, b.position.x, y, b.position.z, { ry: rot });
         mergeByMaterial(b);
         if (i === specs.length - 1) {
           const c = TX.makeCanvas(256, 192);
@@ -719,7 +749,8 @@ export default {
           b.add(art);
           // ribbon bookmark hanging out of the pages
           const rb = new T.Mesh(new T.BoxGeometry(0.6, 0.04, 4), K.std({ color: 0x8a1420, roughness: 0.6 }));
-          rb.position.set(w / 2 - 4, t * 0.55, d / 2 + 1.6); rb.rotation.x = 0.25; b.add(rb);
+          rb.position.set(w / 2 - 4, t * 0.55, d / 2 + 1.6); rb.rotation.x = 0.25;
+          if (BL) { const m = BL.mesh('ribbon'); m.position.set(w / 2 - 4, t * 0.55, d / 2 + 0.48); b.add(m); } else b.add(rb);
         }
         K.add(b);
         y += t;
@@ -803,13 +834,13 @@ export default {
       const pageMat = K.std({ map: TX.toTexture(c, { wrap: false }), roughness: 0.88 });
       const grp = new T.Group();
       const coverMat = K.std({ color: 0xb8352e, roughness: 0.65, map: clothTex.map });
-      const cover = new T.Mesh(new T.BoxGeometry(PW * 2 + 1.6, 0.3, PH + 1.0), coverMat); cover.position.y = 0.15; grp.add(cover);
-      const stackL = new T.Mesh(new T.BoxGeometry(PW, 0.45, PH), pagesMat); stackL.position.set(-PW / 2 - 0.35, 0.52, 0); grp.add(stackL);
-      const stackR = new T.Mesh(new T.BoxGeometry(PW, 0.75, PH), pagesMat); stackR.position.set(PW / 2 + 0.35, 0.67, 0); grp.add(stackR);
+      const cover = new T.Mesh(new T.BoxGeometry(PW * 2 + 1.6, 0.3, PH + 1.0), coverMat); cover.position.y = 0.15; if (!BL) grp.add(cover); else note('notebook', cx, 0, cz, { ry: ang });
+      const stackL = new T.Mesh(new T.BoxGeometry(PW, 0.45, PH), pagesMat); stackL.position.set(-PW / 2 - 0.35, 0.52, 0); if (!BL) grp.add(stackL);
+      const stackR = new T.Mesh(new T.BoxGeometry(PW, 0.75, PH), pagesMat); stackR.position.set(PW / 2 + 0.35, 0.67, 0); if (!BL) grp.add(stackR);
       // the two visible pages as one textured sheet (slight rise towards the gutter is faked by shading)
       const sheet = new T.Mesh(new T.PlaneGeometry(PW * 2 + 0.7, PH), pageMat); sheet.rotation.x = -PI / 2; sheet.position.y = 1.07; grp.add(sheet);
       grp.position.set(cx, 0, cz); grp.rotation.y = ang;
-      mergeByMaterial(grp, (o) => o === sheet);
+      if (!BL) mergeByMaterial(grp, (o) => o === sheet);
       K.add(grp);
       // wire coils
       const coilGeo = new T.TorusGeometry(0.62, 0.075, 6, 18);
@@ -818,7 +849,7 @@ export default {
         const lz = -PH / 2 + 0.6 + i * ((PH - 1.2) / 35);
         coils.push({ x: cx + lz * Math.sin(ang), z: cz + lz * Math.cos(ang), y: 0.95, ry: ang, rx: 0.22 });
       }
-      K.instances(coilGeo, K.metal(0xcfd3d8, 0.2), coils);
+      if (!BL) K.instances(coilGeo, K.metal(0xcfd3d8, 0.2), coils);
       AO(cx, cz, PW + 3, PH / 2 + 3, 0.4, ang);
       warnRoad('notebook', cx, cz, 26);
       // a pencil resting on the right page
@@ -831,7 +862,7 @@ export default {
       const W = 8.6, D = 16, Hc = 1.5;
       const grp = new T.Group();
       const bodyMat = K.plastic(0x2c3036, 0.55);
-      grp.add(new T.Mesh(new K.RoundedBoxGeometry(W, Hc, D, 3, 0.5), bodyMat));
+      if (BL) note('calc', cx, 0, cz, { ry: ang }); else grp.add(new T.Mesh(new K.RoundedBoxGeometry(W, Hc, D, 3, 0.5), bodyMat));
       // face plate
       const fc = TX.makeCanvas(256, 480);
       const fg = fc.getContext('2d');
@@ -868,7 +899,7 @@ export default {
       }));
       // rotate key positions into world space (local x right, local z down the calculator)
       for (const k of keys) { const c2 = Math.cos(ang), s2 = Math.sin(ang); k.x = cx + k.lx * c2 + k.lz * s2; k.z = cz - k.lx * s2 + k.lz * c2; k.ry = ang; }
-      K.instances(keyGeo, K.plastic(0xffffff, 0.45), keys, { colors: true });
+      if (BL) for (const k of keys) note('key', k.x, 1.605, k.z, { ry: ang, color: k.color }); else K.instances(keyGeo, K.plastic(0xffffff, 0.45), keys, { colors: true });
       const lm = K.std({ map: TX.toTexture(kc, { wrap: false }), transparent: true, depthWrite: false, roughness: 0.5 });
       const lp = new T.Mesh(new T.PlaneGeometry(W, 10.2), lm);
       lp.rotation.order = 'YXZ'; lp.rotation.y = ang; lp.rotation.x = -PI / 2;
@@ -884,7 +915,7 @@ export default {
     {
       const cx = 74, cz = 4, ang = 0.5;
       const grp = new T.Group();
-      grp.add(new T.Mesh(new K.RoundedBoxGeometry(7.3, 0.8, 15, 3, 0.4), K.metal(0x6c6f75, 0.3)));
+      if (BL) note('phone', cx, 0, cz, { ry: ang }); else grp.add(new T.Mesh(new K.RoundedBoxGeometry(7.3, 0.8, 15, 3, 0.4), K.metal(0x6c6f75, 0.3)));
       const sc = TX.makeCanvas(128, 256);
       const sg = sc.getContext('2d');
       const gr = sg.createLinearGradient(0, 0, 128, 256);
@@ -937,10 +968,12 @@ export default {
       const caseMat = K.std({ map: fab.map, normalMap: fab.normalMap, roughness: 0.95 });
       const body = new T.CapsuleGeometry(2.6, 15, 8, 16);
       body.rotateZ(PI / 2); body.scale(1, 0.85, 1.25);
-      const m = K.mesh(body, caseMat, cx, 2.2, cz, { ry: -ang });
-      // zip along the top
-      const zip = K.mesh(new T.BoxGeometry(17, 0.25, 0.5), K.std({ color: 0x1b1c1f, roughness: 0.6 }), cx, 4.45, cz, { ry: -ang });
-      const pull = K.mesh(new K.RoundedBoxGeometry(0.8, 0.25, 1.8, 2, 0.1), K.metal(0xc0c4ca, 0.3), cx + 6 * Math.cos(ang), 4.6, cz + 6 * Math.sin(ang), { ry: -ang + 0.5 });
+      if (BL) { note('pencilcase', cx, 0, cz, { ry: -ang }); } else {
+        const m = K.mesh(body, caseMat, cx, 2.2, cz, { ry: -ang });
+        // zip along the top
+        const zip = K.mesh(new T.BoxGeometry(17, 0.25, 0.5), K.std({ color: 0x1b1c1f, roughness: 0.6 }), cx, 4.45, cz, { ry: -ang });
+        const pull = K.mesh(new K.RoundedBoxGeometry(0.8, 0.25, 1.8, 2, 0.1), K.metal(0xc0c4ca, 0.3), cx + 6 * Math.cos(ang), 4.6, cz + 6 * Math.sin(ang), { ry: -ang + 0.5 });
+      }
       K.capsule(cx - 8.5 * Math.cos(ang), cz - 8.5 * Math.sin(ang), cx + 8.5 * Math.cos(ang), cz + 8.5 * Math.sin(ang), 3.2, 4.4, { mat: 'soft' });
       AO(cx, cz, 12.5, 4.5, 0.55, ang);
       // coloured pencils spilling out of the open end
@@ -948,7 +981,8 @@ export default {
       cols.forEach(([c, l], i) => {
         const a = ang + (i - 3) * 0.11 + r.range(-0.04, 0.04);
         const ex = cx + 8.5 * Math.cos(ang), ez = cz + 8.5 * Math.sin(ang);
-        const ox = ex + Math.cos(a) * (7 + (i % 2) * 2) - Math.sin(ang) * (i - 3) * 1.05, oz = ez + Math.sin(a) * (7 + (i % 2) * 2) + Math.cos(ang) * (i - 3) * 1.05;
+        const out = (BL ? 10.2 : 7) + (i % 2) * (BL ? 1.4 : 2);
+        const ox = ex + Math.cos(a) * out - Math.sin(ang) * (i - 3) * 1.05, oz = ez + Math.sin(a) * out + Math.cos(ang) * (i - 3) * 1.05;
         addPencil('colour', ox, LY, oz, -a, { color: c, lead: l, rx: (i % 3) * PI / 3 });
         AO(ox, oz, 9, 0.8, 0.3, a);
         warnRoad('colour pencil', ox + Math.cos(a) * 9, oz + Math.sin(a) * 9, 0);
@@ -989,24 +1023,26 @@ export default {
     {
       const cx = 26, cz = -18, ang = -0.6;
       const grp = new T.Group();
-      const blade = new T.Shape();
-      blade.moveTo(0, -0.35); blade.lineTo(7.5, -0.12); blade.quadraticCurveTo(8.4, 0.05, 7.6, 0.32); blade.lineTo(0, 0.7); blade.lineTo(-1.2, 0.5); blade.lineTo(-1.2, -0.3); blade.closePath();
-      const bg = new T.ExtrudeGeometry(blade, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.05, bevelSegments: 1 });
-      bg.rotateX(-PI / 2);
-      const bMat = K.metal(0xdfe3e8, 0.18);
-      for (const s of [-1, 1]) {
-        const b = new T.Mesh(bg, bMat); b.rotation.y = s * 0.09; b.position.y = s > 0 ? 0.42 : 0.24; if (s < 0) b.scale.z = -1; grp.add(b);
-        const ring = new T.Shape(); ring.absellipse(0, 0, 2.3, 1.5, 0, PI * 2, false, 0);
-        const hl = new T.Path(); hl.absellipse(0, 0, 1.6, 0.95, 0, PI * 2, true, 0); ring.holes.push(hl);
-        const rg = new T.ExtrudeGeometry(ring, { depth: 0.55, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2, curveSegments: 20 });
-        rg.rotateX(-PI / 2);
-        const rm = new T.Mesh(rg, K.plastic(0xff6a1c, 0.35));
-        rm.position.set(-3.3, 0.12, s * 1.55); rm.rotation.y = s * 0.15; grp.add(rm);
-        const neck = new T.Mesh(new T.BoxGeometry(1.6, 0.5, 0.7), rm.material); neck.position.set(-1.4, 0.35, s * 0.6); neck.rotation.y = -s * 0.5; grp.add(neck);
+      if (BL) { note('scissors', cx, 0, cz, { ry: -ang }); } else {
+        const blade = new T.Shape();
+        blade.moveTo(0, -0.35); blade.lineTo(7.5, -0.12); blade.quadraticCurveTo(8.4, 0.05, 7.6, 0.32); blade.lineTo(0, 0.7); blade.lineTo(-1.2, 0.5); blade.lineTo(-1.2, -0.3); blade.closePath();
+        const bg = new T.ExtrudeGeometry(blade, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.05, bevelSegments: 1 });
+        bg.rotateX(-PI / 2);
+        const bMat = K.metal(0xdfe3e8, 0.18);
+        for (const s of [-1, 1]) {
+          const b = new T.Mesh(bg, bMat); b.rotation.y = s * 0.09; b.position.y = s > 0 ? 0.42 : 0.24; if (s < 0) b.scale.z = -1; grp.add(b);
+          const ring = new T.Shape(); ring.absellipse(0, 0, 2.3, 1.5, 0, PI * 2, false, 0);
+          const hl = new T.Path(); hl.absellipse(0, 0, 1.6, 0.95, 0, PI * 2, true, 0); ring.holes.push(hl);
+          const rg = new T.ExtrudeGeometry(ring, { depth: 0.55, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2, curveSegments: 20 });
+          rg.rotateX(-PI / 2);
+          const rm = new T.Mesh(rg, K.plastic(0xff6a1c, 0.35));
+          rm.position.set(-3.3, 0.12, s * 1.55); rm.rotation.y = s * 0.15; grp.add(rm);
+          const neck = new T.Mesh(new T.BoxGeometry(1.6, 0.5, 0.7), rm.material); neck.position.set(-1.4, 0.35, s * 0.6); neck.rotation.y = -s * 0.5; grp.add(neck);
+        }
+        const pivot = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 0.7, 12), darkSteel); pivot.position.set(0, 0.35, 0.15); grp.add(pivot);
+        grp.position.set(cx, 0, cz); grp.rotation.y = -ang;
+        K.add(grp);
       }
-      const pivot = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 0.7, 12), darkSteel); pivot.position.set(0, 0.35, 0.15); grp.add(pivot);
-      grp.position.set(cx, 0, cz); grp.rotation.y = -ang;
-      K.add(grp);
       K.box(cx, cz, 6, 2.5, ang, 0.8, { mat: 'metal' });
       AO(cx, cz, 7.5, 3, 0.35, ang);
       warnRoad('scissors', cx, cz, 8);
@@ -1022,13 +1058,15 @@ export default {
       lg.fillStyle = '#7b3fbf'; lg.font = '30px "Lilita One", sans-serif'; lg.textAlign = 'center'; lg.fillText('GLUE STICK', 128, 78);
       const body = new T.CylinderGeometry(1.4, 1.4, 8.5, 24); body.rotateZ(PI / 2);
       const grp = new T.Group();
-      grp.add(new T.Mesh(body, K.plastic(0xffffff, 0.35, { map: TX.toTexture(lc, { wrap: false }) })));
-      const twist = new T.Mesh(new T.CylinderGeometry(1.3, 1.3, 1.4, 24).rotateZ(PI / 2), K.plastic(0x7b3fbf, 0.35)); twist.position.x = -4.9; grp.add(twist);
-      const glue = new T.Mesh(new T.CylinderGeometry(1.05, 1.05, 1.2, 20).rotateZ(PI / 2), K.std({ color: 0xf4f1e6, roughness: 0.4 })); glue.position.x = 4.7; grp.add(glue);
-      grp.position.set(cx, 1.4, cz); grp.rotation.y = -ang;
+      const lab = K.plastic(0xffffff, 0.35, { map: TX.toTexture(lc, { wrap: false }) });
+      grp.add(new T.Mesh(BL ? new T.CylinderGeometry(1.445, 1.445, 7.6, 28, 1, true).rotateZ(PI / 2) : body, lab));
+      const twist = new T.Mesh(new T.CylinderGeometry(1.3, 1.3, 1.4, 24).rotateZ(PI / 2), K.plastic(0x7b3fbf, 0.35)); twist.position.x = -4.9; if (!BL) grp.add(twist);
+      const glue = new T.Mesh(new T.CylinderGeometry(1.05, 1.05, 1.2, 20).rotateZ(PI / 2), K.std({ color: 0xf4f1e6, roughness: 0.4 })); glue.position.x = 4.7; if (!BL) grp.add(glue);
+      grp.position.set(cx, BL ? 1.44 : 1.4, cz); grp.rotation.y = -ang;
+      if (BL) note('gluestick', cx, 1.44, cz, { ry: -ang });
       mergeByMaterial(grp); K.add(grp);
       const capG = new T.CylinderGeometry(1.55, 1.55, 3.2, 24); capG.rotateZ(PI / 2);
-      K.mesh(capG, K.plastic(0x7b3fbf, 0.3), cx + 8, 1.55, cz + 3, { ry: -ang - 0.7 });
+      if (BL) note('gluecap', cx + 8, 1.56, cz + 3, { ry: -ang - 0.7 }); else K.mesh(capG, K.plastic(0x7b3fbf, 0.3), cx + 8, 1.55, cz + 3, { ry: -ang - 0.7 });
       K.capsule(cx - 4.8 * Math.cos(ang), cz - 4.8 * Math.sin(ang), cx + 5.3 * Math.cos(ang), cz + 5.3 * Math.sin(ang), 1.45, 2.8);
       AO(cx, cz, 5.8, 1.9, 0.45, ang);
       AO(cx + 8, cz + 3, 2.2, 1.8, 0.45, ang + 0.7);
@@ -1037,7 +1075,7 @@ export default {
     // ======================= pink eraser + crumbs =======================
     {
       const cx = -62, cz = 42, ang = 0.4;
-      K.mesh(new K.RoundedBoxGeometry(6, 1.3, 2.3, 2, 0.32), K.std({ color: 0xf29aac, roughness: 0.8 }), cx, 0.65, cz, { ry: -ang });
+      if (BL) note('eraser', cx, 0, cz, { ry: -ang }); else K.mesh(new K.RoundedBoxGeometry(6, 1.3, 2.3, 2, 0.32), K.std({ color: 0xf29aac, roughness: 0.8 }), cx, 0.65, cz, { ry: -ang });
       K.box(cx, cz, 3, 1.15, ang, 1.3, { mat: 'rubber' });
       AO(cx, cz, 3.8, 1.8, 0.45, ang);
       const crumbs = [];
@@ -1051,11 +1089,11 @@ export default {
       const hl = (x, z, ang, col) => {
         const grp = new T.Group();
         const b = new T.CylinderGeometry(1.0, 1.0, 9, 6); b.rotateZ(PI / 2); b.scale(1, 0.8, 1.3);
-        grp.add(new T.Mesh(b, K.plastic(col, 0.3)));
-        const tip = new T.Mesh(new T.BoxGeometry(1.4, 0.5, 0.9), K.std({ color: col, roughness: 0.6, emissive: col, emissiveIntensity: 0.15 })); tip.position.x = 5.1; grp.add(tip);
+        if (!BL) grp.add(new T.Mesh(b, K.plastic(col, 0.3)));
+        const tip = new T.Mesh(new T.BoxGeometry(1.4, 0.5, 0.9), K.std({ color: col, roughness: 0.6, emissive: col, emissiveIntensity: 0.15 })); tip.position.x = 5.1; if (!BL) grp.add(tip);
         const cap = new T.CylinderGeometry(1.08, 1.08, 3.6, 6); cap.rotateZ(PI / 2); cap.scale(1, 0.8, 1.3);
-        const cm = new T.Mesh(cap, K.plastic(col, 0.25)); cm.position.set(-6.5, 0, 0); grp.add(cm);
-        const clip = new T.Mesh(new K.RoundedBoxGeometry(3, 0.35, 0.6, 2, 0.15), K.plastic(col, 0.25)); clip.position.set(-6.2, 0.95, 0); grp.add(clip);
+        const cm = new T.Mesh(cap, K.plastic(col, 0.25)); cm.position.set(-6.5, 0, 0); if (!BL) grp.add(cm);
+        const clip = new T.Mesh(new K.RoundedBoxGeometry(3, 0.35, 0.6, 2, 0.15), K.plastic(col, 0.25)); clip.position.set(-6.2, 0.95, 0); if (!BL) grp.add(clip);
         const lc = TX.makeCanvas(256, 64);
         const lg = lc.getContext('2d');
         lg.fillStyle = '#fafafa'; lg.fillRect(0, 0, 256, 64);
@@ -1063,7 +1101,8 @@ export default {
         lg.fillStyle = '#222'; lg.font = '700 26px Rubik, sans-serif'; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.fillText('TEXT MARKER', 128, 33);
         const lb = new T.CylinderGeometry(1.03, 1.03, 4.6, 6, 1, true); lb.rotateZ(PI / 2); lb.scale(1, 0.8, 1.3);
         const lm = new T.Mesh(lb, K.std({ map: TX.toTexture(lc, { wrap: false }), roughness: 0.5 })); lm.position.x = -0.6; grp.add(lm);
-        grp.position.set(x, 1.0, z); grp.rotation.y = -ang;
+        grp.position.set(x, BL ? 0.76 : 1.0, z); grp.rotation.y = -ang;
+        if (BL) note('hiliter', x, 0.76, z, { ry: -ang, color: col });
         mergeByMaterial(grp);
         K.add(grp);
         K.capsule(x - Math.cos(ang) * 7, z - Math.sin(ang) * 7, x + Math.cos(ang) * 5, z + Math.sin(ang) * 5, 1.2, 2);
@@ -1075,13 +1114,15 @@ export default {
       // black marker near the start line
       const m = track.place(38, -13);
       const grp = new T.Group();
-      const body = new T.CylinderGeometry(0.85, 0.85, 11, 16); body.rotateZ(PI / 2);
-      grp.add(new T.Mesh(body, K.plastic(0x1a1a1d, 0.35)));
-      const cap = new T.CylinderGeometry(0.92, 0.92, 4, 16); cap.rotateZ(PI / 2);
-      const cm = new T.Mesh(cap, K.plastic(0x0e0e10, 0.3)); cm.position.x = 7; grp.add(cm);
-      const band = new T.Mesh(new T.CylinderGeometry(0.87, 0.87, 2.4, 16).rotateZ(PI / 2), K.std({ color: 0xe7e7e7, roughness: 0.5 })); band.position.x = -2; grp.add(band);
-      grp.position.set(m.x, 0.85, m.z); grp.rotation.y = -(m.angle - 0.3);
-      K.add(grp);
+      if (BL) { note('marker', m.x, 0.94, m.z, { ry: -(m.angle - 0.3) }); } else {
+        const body = new T.CylinderGeometry(0.85, 0.85, 11, 16); body.rotateZ(PI / 2);
+        grp.add(new T.Mesh(body, K.plastic(0x1a1a1d, 0.35)));
+        const cap = new T.CylinderGeometry(0.92, 0.92, 4, 16); cap.rotateZ(PI / 2);
+        const cm = new T.Mesh(cap, K.plastic(0x0e0e10, 0.3)); cm.position.x = 7; grp.add(cm);
+        const band = new T.Mesh(new T.CylinderGeometry(0.87, 0.87, 2.4, 16).rotateZ(PI / 2), K.std({ color: 0xe7e7e7, roughness: 0.5 })); band.position.x = -2; grp.add(band);
+        grp.position.set(m.x, 0.85, m.z); grp.rotation.y = -(m.angle - 0.3);
+        K.add(grp);
+      }
       AO(m.x, m.z, 7, 1.3, 0.45, m.angle - 0.3);
     }
 
@@ -1135,16 +1176,18 @@ export default {
     {
       const cx = 132, cz = 78, ang = 0.5;
       const grp = new T.Group();
-      const chrome = K.metal(0xe2e5ea, 0.12);
-      const legA = new T.CylinderGeometry(0.28, 0.22, 11, 10); legA.rotateZ(PI / 2);
-      const l1 = new T.Mesh(legA, chrome); l1.position.set(5.5, 0.55, -0.9); l1.rotation.y = 0.09; grp.add(l1);
-      const l2 = new T.Mesh(legA, chrome); l2.position.set(5.5, 0.55, 0.9); l2.rotation.y = -0.09; grp.add(l2);
-      const head = new T.Mesh(new K.RoundedBoxGeometry(1.6, 1.2, 2.6, 2, 0.35), K.metal(0x9aa1aa, 0.3)); head.position.set(-0.2, 0.75, 0); grp.add(head);
-      const grip = new T.Mesh(new T.CylinderGeometry(0.4, 0.4, 2.4, 12).rotateZ(PI / 2), K.plastic(0x1d1f24, 0.5)); grip.position.set(-2, 0.75, 0); grp.add(grip);
-      const needle = new T.Mesh(new T.ConeGeometry(0.1, 1.4, 6).rotateZ(-PI / 2), steel); needle.position.set(11.6, 0.4, -1.9); grp.add(needle);
-      const lead = new T.Mesh(new T.CylinderGeometry(0.16, 0.05, 1.2, 6).rotateZ(-PI / 2), K.std({ color: 0x2a2a2e, roughness: 0.5 })); lead.position.set(11.5, 0.4, 1.9); grp.add(lead);
-      grp.position.set(cx, 0, cz); grp.rotation.y = -ang;
-      K.add(grp);
+      if (BL) { note('compass', cx, 0, cz, { ry: -ang }); } else {
+        const chrome = K.metal(0xe2e5ea, 0.12);
+        const legA = new T.CylinderGeometry(0.28, 0.22, 11, 10); legA.rotateZ(PI / 2);
+        const l1 = new T.Mesh(legA, chrome); l1.position.set(5.5, 0.55, -0.9); l1.rotation.y = 0.09; grp.add(l1);
+        const l2 = new T.Mesh(legA, chrome); l2.position.set(5.5, 0.55, 0.9); l2.rotation.y = -0.09; grp.add(l2);
+        const head = new T.Mesh(new K.RoundedBoxGeometry(1.6, 1.2, 2.6, 2, 0.35), K.metal(0x9aa1aa, 0.3)); head.position.set(-0.2, 0.75, 0); grp.add(head);
+        const grip = new T.Mesh(new T.CylinderGeometry(0.4, 0.4, 2.4, 12).rotateZ(PI / 2), K.plastic(0x1d1f24, 0.5)); grip.position.set(-2, 0.75, 0); grp.add(grip);
+        const needle = new T.Mesh(new T.ConeGeometry(0.1, 1.4, 6).rotateZ(-PI / 2), steel); needle.position.set(11.6, 0.4, -1.9); grp.add(needle);
+        const lead = new T.Mesh(new T.CylinderGeometry(0.16, 0.05, 1.2, 6).rotateZ(-PI / 2), K.std({ color: 0x2a2a2e, roughness: 0.5 })); lead.position.set(11.5, 0.4, 1.9); grp.add(lead);
+        grp.position.set(cx, 0, cz); grp.rotation.y = -ang;
+        K.add(grp);
+      }
       AO(cx + 5 * Math.cos(ang), cz + 5 * Math.sin(ang), 7.5, 2.4, 0.4, ang);
       // transparent 45° set square
       const sq = new T.Shape(); sq.moveTo(0, 0); sq.lineTo(16, 0); sq.lineTo(0, 16); sq.closePath();
@@ -1254,9 +1297,11 @@ export default {
       const heads = [], pins = [];
       const tack = (x, z) => { const c = r.pick([0xd93a32, 0x2d6fd6, 0xf1c232, 0x3aa856, 0xc9a45a]); heads.push({ x, y: 0.05, z, color: c }); pins.push({ x, y: 0.1, z, rx: r.range(-0.12, 0.12), rz: r.range(-0.12, 0.12) }); };
       for (const [x, z] of [[146, 24], [155, 36], [142, 40], [-10, -90], [-18, -98], [60, -62], [-118, -82], [-132, 78], [108, -82]]) tack(x, z);
-      K.instances(new T.CylinderGeometry(0.55, 0.55, 0.09, 20), K.phys({ color: 0xffffff, roughness: 0.25, clearcoat: 0.8, metalness: 0.2 }), heads, { colors: true });
-      const pinG = new T.ConeGeometry(0.06, 0.95, 6); pinG.translate(0, 0.47, 0);
-      K.instances(pinG, steel, pins);
+      if (BL) { for (const q of heads) note('tack', q.x, 0, q.z, { color: q.color }); } else {
+        K.instances(new T.CylinderGeometry(0.55, 0.55, 0.09, 20), K.phys({ color: 0xffffff, roughness: 0.25, clearcoat: 0.8, metalness: 0.2 }), heads, { colors: true });
+        const pinG = new T.ConeGeometry(0.06, 0.95, 6); pinG.translate(0, 0.47, 0);
+        K.instances(pinG, steel, pins);
+      }
     }
 
     // ======================= dust on the dark walnut (macro realism) =======================
@@ -1278,10 +1323,12 @@ export default {
       const bladeMat = K.phys({ color: 0x9fd8e8, roughness: 0.2, transmission: 0, transparent: true, opacity: 0.88, clearcoat: 1, clearcoatRoughness: 0.05, side: T.DoubleSide });
       const { x: fx, z: fz } = FANP;
       // weighted base, three piano-key switches, chrome stem
-      const base = K.mesh(K.lathe([[0.001, 0], [5.4, 0], [5.7, 0.35], [5.6, 1.1], [4.6, 2.0], [2.2, 2.5], [1.1, 2.6], [0.001, 2.6]], 48), enamel, fx, 0, fz);
-      for (let i = 0; i < 3; i++) K.mesh(new K.RoundedBoxGeometry(1.0, 0.6, 1.5, 2, 0.2), cream, fx - 1.2 + i * 1.2, 1.95, fz + 4.1, { rx: -0.45 });
-      K.mesh(new T.CylinderGeometry(0.62, 0.75, 10.6, 18), chrome, fx, 7.6, fz);
-      K.mesh(new T.CylinderGeometry(1.25, 1.25, 0.9, 20), enamel, fx, 12.6, fz);
+      if (BL) { note('fanbase', fx, 0, fz); } else {
+        const base = K.mesh(K.lathe([[0.001, 0], [5.4, 0], [5.7, 0.35], [5.6, 1.1], [4.6, 2.0], [2.2, 2.5], [1.1, 2.6], [0.001, 2.6]], 48), enamel, fx, 0, fz);
+        for (let i = 0; i < 3; i++) K.mesh(new K.RoundedBoxGeometry(1.0, 0.6, 1.5, 2, 0.2), cream, fx - 1.2 + i * 1.2, 1.95, fz + 4.1, { rx: -0.45 });
+        K.mesh(new T.CylinderGeometry(0.62, 0.75, 10.6, 18), chrome, fx, 7.6, fz);
+        K.mesh(new T.CylinderGeometry(1.25, 1.25, 0.9, 20), enamel, fx, 12.6, fz);
+      }
       // USB cable to a little power bank lying beside it
       const pbx = fx - 15, pbz = fz + 9;
       const cord = new T.CatmullRomCurve3([new T.Vector3(fx - 4.6, 0.3, fz + 1.5), new T.Vector3(fx - 8, 0.3, fz + 3.5), new T.Vector3(fx - 9, 0.3, fz + 8.5), new T.Vector3(fx - 11, 0.3, fz + 10.5), new T.Vector3(pbx + 4.1, 0.6, pbz + 0.4)]);
@@ -1301,9 +1348,9 @@ export default {
       // the oscillating head: local +z is the direction it blows
       const head = new T.Group(); head.position.set(fx, 14.2, fz);
       const motor = new T.Mesh(K.lathe([[0.001, -5.6], [1.6, -5.4], [2.5, -4.6], [2.9, -3.0], [2.9, -0.6], [2.3, 0.4], [0.001, 0.6]], 32), enamel);
-      motor.rotation.x = Math.PI / 2; head.add(motor);
-      const nose = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 2.6, 12), chrome); nose.rotation.x = Math.PI / 2; nose.position.z = 1.4; head.add(nose);
-      const knob = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 1.2, 12), cream); knob.position.set(0, 3.2, -3.4); head.add(knob);
+      motor.rotation.x = Math.PI / 2; head.add(BL ? BL.mesh('fanmotor') : motor);
+      const nose = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 2.6, 12), chrome); nose.rotation.x = Math.PI / 2; nose.position.z = 1.4; if (!BL) head.add(nose);
+      const knob = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 1.2, 12), cream); knob.position.set(0, 3.2, -3.4); if (!BL) head.add(knob);
       // wire guard (front dome + flat back), merged into one chrome mesh
       const GZ = 3.9, GR = 6.4;
       const guard = new T.Group(); guard.position.z = GZ; head.add(guard);
@@ -1338,8 +1385,8 @@ export default {
       const bs = new T.Shape();
       bs.moveTo(0.7, -0.6); bs.bezierCurveTo(2.5, -1.6, 5.4, -1.9, 5.7, -0.2); bs.bezierCurveTo(5.9, 1.4, 3.6, 1.7, 0.7, 0.6); bs.closePath();
       const bladeGeo = new T.ExtrudeGeometry(bs, { depth: 0.08, bevelEnabled: false, curveSegments: 10 });
-      for (let i = 0; i < 4; i++) { const m = new T.Mesh(bladeGeo, bladeMat); m.rotation.set(0, 0, (i / 4) * Math.PI * 2); const piv = new T.Group(); piv.add(m); m.rotation.x = 0.38; piv.rotation.z = (i / 4) * Math.PI * 2; m.rotation.z = 0; rotor.add(piv); }
-      rotor.add(new T.Mesh(new T.CylinderGeometry(0.9, 0.9, 0.9, 16).rotateX(Math.PI / 2), cream));
+      if (BL) { const m = BL.mesh('rotor'); m.position.z = -0.35; rotor.add(m); } else for (let i = 0; i < 4; i++) { const m = new T.Mesh(bladeGeo, bladeMat); m.rotation.set(0, 0, (i / 4) * Math.PI * 2); const piv = new T.Group(); piv.add(m); m.rotation.x = 0.38; piv.rotation.z = (i / 4) * Math.PI * 2; m.rotation.z = 0; rotor.add(piv); }
+      if (!BL) rotor.add(new T.Mesh(new T.CylinderGeometry(0.9, 0.9, 0.9, 16).rotateX(Math.PI / 2), cream));
       const blur = new T.Mesh(new T.CircleGeometry(5.8, 40), new T.MeshBasicMaterial({ color: 0xcfeef5, transparent: true, opacity: 0.16, depthWrite: false }));
       blur.position.z = GZ - 0.2; head.add(blur);
       // two ribbon streamers tied to the top of the guard: they always show which way it blows
@@ -1356,6 +1403,12 @@ export default {
     }
 
     flushPencils();
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], { cell: 0, ...o }); };
+      set(['penmug', 'book0', 'book1', 'book2', 'book3', 'notebook', 'calc', 'phone', 'scissors', 'gluestick', 'gluecap', 'eraser', 'hiliter', 'marker', 'sharpener', 'inkcap', 'gluebottle', 'pencilcase', 'compass', 'fanbase', 'pencil', 'cpencil', 'tack']);
+      set(['lampbase'], { plain: true }); // the foot casts a shadow, the arms do not shadow their own light
+      set(['key'], { cast: false });
+    }
     flushAO();
   },
 
