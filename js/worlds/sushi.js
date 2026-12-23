@@ -5,6 +5,8 @@
 // Between the two it climbs onto the chef's side, where a bullet-train express tray shoots out of the kitchen
 // hatch across the road (chime + red lamps first), then drops back across the belt through the plate traffic.
 // A soy puddle sits wide of the NE hairpin, wasabi on the inside of the last corner; the east edge is a drop.
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
 import * as THREE from '../../vendor/three.bundle.js';
 import { Track } from '../track.js';
 
@@ -166,6 +168,7 @@ export default {
     slick: { color: 0x2a140a, size: 0.6, life: 0.45, up: 2.5, grav: 24, alpha: 0.85, grow: 1, rate: 1.6 },
     sticky: { color: 0x8fbf3a, size: 0.6, life: 0.4, up: 1, grav: 10, alpha: 0.9, grow: 1 },
   },
+  wetColors: { soy: 0x2a1006, wasabi: 0x8cbf3c }, // tracks carried out of the soy sauce and the wasabi
   lighting: {
     sunDir: [-0.34, 1, -0.4], sunColor: 0xffdcb0, sunIntensity: 2.05,
     hemiSky: 0xffdcb8, hemiGround: 0x4a2c1a, hemiIntensity: 0.5,
@@ -176,6 +179,11 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const BU = K.BufferGeometryUtils;
     const lowQ = K.quality && K.quality.tilt === false;
+
+    const BL = K.simpleProps ? null : await loadProps('sushi', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };
+    let quiet = false; // while set, the simple parts are left out
     const V2 = (a, b = a) => new T.Vector2(a, b);
     const G = beltGeo();
     const PLS = plates();
@@ -203,6 +211,7 @@ export default {
     };
     const bins = new Map();
     const put = (geo, c, o, mat, cast = true) => {
+      if (quiet) return;
       const g = prep(geo, c, o.isMatrix4 ? o : mtx(o));
       g.computeBoundingBox();
       const bx = (g.boundingBox.min.x + g.boundingBox.max.x) / 2, bz = (g.boundingBox.min.z + g.boundingBox.max.z) / 2;
@@ -505,19 +514,26 @@ export default {
     {
       const soy = K.phys({ color: 0x2a1206, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.94 });
       const sp = K.spill(110, -85.5, 6.4, soy, { lump: 0.35, stretch: 1.5, angle: 0.15, y: 0.1, thick: 0.22 });
-      K.surface('slick', { poly: sp.poly });
-      for (let i = 0; i < 5; i++) K.spill(120 + i * 2.6 + r.range(-0.6, 0.6), -90 - i * 1.4 + r.range(-0.6, 0.6), r.range(0.6, 1.2), soy, { y: 0.08, thick: 0.15, n: 18 });
+      K.surface('slick', { poly: sp.poly, ...(BL && { liquid: 'soy' }) });
+      const drops = [];
+      for (let i = 0; i < 5; i++) drops[i] = K.spill(120 + i * 2.6 + r.range(-0.6, 0.6), -90 - i * 1.4 + r.range(-0.6, 0.6), r.range(0.6, 1.2), soy, { y: 0.08, thick: 0.15, n: 18 });
       A.soyMat = soy;
+      if (BL) {
+        for (const m of [sp, ...drops]) m.mesh.removeFromParent();
+        const mid = (P, k) => P.reduce((v, p) => v + p[k], 0) / P.length;
+        pour(K, [{ poly: sp.poly, x: 110, z: -85.5, y: 0.09, h: 0.3, near: true }, ...drops.map((d) => ({ poly: d.poly, x: mid(d.poly, 0), z: mid(d.poly, 1), y: 0.08, h: 0.14 }))], 'soy', { envMapIntensity: 1.3 });
+      }
       const wasabi = K.phys({ color: 0x8cbf3c, roughness: 0.55, clearcoat: 0.3, normalMap: TX.mottledTextures({ size: 128, a: 0xffffff, b: 0xdddddd, seed: 66, period: 16, bump: 4 }).normalMap, normalScale: V2(1.2) });
       let sA = 0, kA = 0;
       for (let s0 = 880; s0 < 940; s0 += 1) { const k = track.at(s0).curv; if (k > kA) { kA = k; sA = s0; } } // apex of the last corner
       const wp = track.place(sA - 3, RW / 2 + 1.2);
       const ws = K.spill(wp.x, wp.z, 5.4, wasabi, { lump: 0.45, stretch: 1.8, angle: wp.angle, y: 0.14, thick: 0.45 });
-      K.surface('sticky', { poly: ws.poly });
+      K.surface('sticky', { poly: ws.poly, ...(BL && { liquid: 'wasabi' }) });
+      if (BL) { ws.mesh.removeFromParent(); pour(K, [{ poly: ws.poly, x: wp.x, z: wp.z, y: 0.1, h: 0.9, near: true }], 'wasabi', { envMapIntensity: 0.8 }); }
       A.wasabiAt = [wp.x, wp.z];
       // the little leaf dish it slid off
       const lf = frame(wp.x + wp.nx * 9, 0, wp.z + wp.nz * 9, -wp.angle);
-      lf(cyl(3.2, 2.8, 0.5, 6).scale(1.5, 1, 0.8), 0x4a7a3a, { y: 0.25 }, M.ceramic);
+      if (BL) note('leafdish', wp.x + wp.nx * 9, 0, wp.z + wp.nz * 9, { ry: -wp.angle }); else lf(cyl(3.2, 2.8, 0.5, 6).scale(1.5, 1, 0.8), 0x4a7a3a, { y: 0.25 }, M.ceramic);
       AO(wp.x + wp.nx * 9, wp.z + wp.nz * 9, 5, 3, 0.35, wp.angle);
     }
 
@@ -568,9 +584,10 @@ export default {
       const items = { plate: [], well: [], rice: [], fish: [], band: [], roll: [], fill: [], gun: [], roe: [], inari: [], dome: [], knob: [] };
       const FISH = { salmon: 0xff8a52, tuna: 0xc8222e, tamago: 0xf6cf3a, shrimp: 0xff9a7a };
       for (const p of PLS) {
-        const L = (key, o, color) => items[key].push({ p, M: mtx(o), color });
-        L('plate', {}, p.color); L('well', {});
-        if (p.kind === 'maki') {
+        const L = (key, o, color) => (items[key] ||= []).push({ p, M: mtx(o), color });
+        L('plate', {}, p.color); if (!BL) L('well', {});
+        if (BL) L(`d_${p.kind}`, {});
+        else if (p.kind === 'maki') {
           for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; L('roll', { x: Math.cos(a) * 2.6, y: 1.12 + 0.95, z: Math.sin(a) * 2.6 }); L('fill', { x: Math.cos(a) * 2.6, y: 1.12 + 1.92, z: Math.sin(a) * 2.6 }, k % 2 ? 0x5aa83a : 0xe23a3a); }
         } else if (p.kind === 'gunkan') {
           for (const z of [-1.8, 1.8]) { L('gun', { y: 1.12 + 0.95, z }); L('roe', { y: 1.12 + 1.9, z }); }
@@ -587,7 +604,7 @@ export default {
       }
       const mk = (key, geo, mat, colors = false, cast = true) => {
         const list = items[key];
-        if (!list.length) return null;
+        if (!list || !list.length) return null;
         const im = new T.InstancedMesh(geo, mat, list.length);
         list.forEach((it, i) => { im.setMatrixAt(i, it.M); if (colors) im.setColorAt(i, _c.set(it.color ?? 0xffffff)); });
         if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -595,7 +612,8 @@ export default {
         K.group.add(im);
         return { im, list };
       };
-      A.plateIM = [
+      const model = (name, colors) => { const m = BL.mesh(name); return mk(name, m.geometry, m.material, colors); };
+      A.plateIM = BL ? [model('plate', true), ...['salmon', 'tuna', 'tamago', 'shrimp', 'maki', 'gunkan', 'inari'].map((k) => model(`d_${k}`)), mk('dome', domeG, domeMat, false, false), mk('knob', knobG, K.glass(0xffffff, 0.4), false, false)].filter(Boolean) : [
         mk('plate', plateG, plateMat, true), mk('well', wellG, wellMat, false, false), mk('rice', riceG, riceMat), mk('fish', fishG, fishMat, true),
         mk('band', bandG, noriMat), mk('roll', rollG, rollMats), mk('fill', fillG, K.std({ roughness: 0.5 }), true, false), mk('gun', gunG, noriMat),
         mk('roe', roeG, roeMat, false, false), mk('inari', inariG, inariMat), mk('dome', domeG, domeMat, false, false), mk('knob', knobG, K.glass(0xffffff, 0.4), false, false),
@@ -619,9 +637,12 @@ export default {
       A.ledIM.instanceColor.needsUpdate = true; K.group.add(A.ledIM);
       // the pick-up station: buffer stop, a ticket rail and a small roof
       const st = frame(EX.x, 0, EX.zs + EX.hw + 2.6, 0);
+      if (BL) note('bufferstop', EX.x, 0, EX.zs + EX.hw + 2.6);
+      quiet = !!BL;
       st(rbox(8, 2.6, 1.8, 0.4), 0xd7dbe0, { y: 1.3 }, M.metal);
       st(rbox(5, 1.2, 0.8, 0.35), 0xd8342c, { y: 2.0, z: -1.2 }, M.paint);
       st(cyl(0.3, 0.3, 6, 8), 0xd7dbe0, { x: 5.2, y: 3, z: 0.2 }, M.metal);
+      quiet = false;
       const sg = canvas(256, 96, (g, w, h) => { g.fillStyle = '#1f5fd0'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '44px "Lilita One", sans-serif'; g.textAlign = 'center'; g.fillText('EXPRESS', w / 2, 62); g.fillStyle = '#ffd23a'; g.fillRect(0, h - 10, w, 10); });
       K.mesh(new T.PlaneGeometry(7, 2.6), K.std({ map: tex(sg, [1, 1], false), roughness: 0.5, side: T.DoubleSide }), EX.x + 5.2, 6.6, EX.zs + EX.hw + 2.8, { rx: -0.5, cast: true });
       AO(EX.x, EX.zs + EX.hw + 2.6, 5.5, 2.2, 0.4);
@@ -632,12 +653,15 @@ export default {
       A.lampPos = lamps;
       for (const [x, z] of lamps) {
         const f = frame(x, 0, z, 0);
+        note('signal', x, 0, z);
+        quiet = !!BL;
         f(cyl(0.45, 0.55, 7, 10), 0x2a2e33, { y: 3.5 }, M.metal);
         f(cyl(1.4, 1.5, 0.6, 18), 0x2a2e33, { y: 0.3 }, M.metal);
         f(cyl(1.25, 1.25, 1.4, 16).rotateX(PI / 2), 0x1a1c20, { y: 7.6 }, M.paint);
         f(cyl(1.5, 1.5, 0.9, 16, true).rotateX(PI / 2), 0x1a1c20, { y: 7.85, z: 0.9 }, M.paint);
         f(box(5.6, 1.2, 0.4), 0xf4f1ea, { y: 5.2, z: 0.3 }, M.paint);
         for (const sx of [-1, 1]) f(box(1.2, 1.2, 0.42), 0xd8342c, { x: sx * 1.4, y: 5.2, z: 0.31 }, M.paint);
+        quiet = false;
         K.mesh(sph(1.0, 16, 10).scale(1, 1, 0.55), A.lampMat, x, 7.6, z + 0.65, { cast: false });
         AO(x, z, 1.8, 1.8, 0.45);
         K.circle(x, z, 1.4, 9, { mat: 'metal' });
@@ -647,24 +671,26 @@ export default {
       const body = K.phys({ color: 0xf4f6f8, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.06 });
       const blue = K.phys({ color: 0x1f5fd0, roughness: 0.25, clearcoat: 1 });
       const dark = K.phys({ color: 0x14202c, roughness: 0.08, clearcoat: 1 });
-      const bodyG = (() => {
-        const prof = [];
-        for (let i = 0; i <= 12; i++) { const t = i / 12; prof.push([Math.max(0.01, 1.35 * Math.sqrt(Math.sin(t * PI / 2))), t * 6]); }
-        const nose = K.lathe(prof, 20); nose.rotateZ(-PI / 2); nose.scale(1, 1, 1.85); // points to +x
-        nose.translate(EX.hw - 6, 1.6, 0);
-        const mid = rbox(2 * EX.hw - 6, 2.7, 4.9, 1.1, 3); mid.translate(-3, 1.6, 0);
-        return [mid, nose];
-      })();
-      for (const g of bodyG) { const m = new T.Mesh(g, body); m.castShadow = true; tray.add(m); }
-      const stripe = new T.Mesh(box(2 * EX.hw - 4, 0.35, 5.0), blue); stripe.position.set(-2, 1.25, 0); tray.add(stripe);
-      const win = new T.Mesh(box(2 * EX.hw - 7, 0.55, 5.02), dark); win.position.set(-3, 2.2, 0); tray.add(win);
-      const wind = new T.Mesh(box(1.6, 0.9, 3.4), dark); wind.position.set(EX.hw - 5.6, 2.6, 0); wind.rotation.z = -0.5; tray.add(wind);
-      const tp = new T.Mesh(cyl(2.6, 2.2, 0.5, 24), K.ceramic(0x3fa05a)); tp.position.set(-3, 3.2, 0); tray.add(tp);
-      for (const zz of [-1.0, 1.0]) {
-        const rc = new T.Mesh(rbox(3.0, 1.1, 1.5, 0.5), K.phys({ color: 0xfbfaf4, roughness: 0.6 })); rc.position.set(-3, 3.9, zz); tray.add(rc);
-        const fc = new T.Mesh(rbox(3.4, 0.4, 1.7, 0.18), K.phys({ color: 0xff8a52, roughness: 0.25, clearcoat: 0.8 })); fc.position.set(-3, 4.55, zz); tray.add(fc);
+      if (BL) { tray.add(BL.mesh('bullet')); } else {
+        const bodyG = (() => {
+          const prof = [];
+          for (let i = 0; i <= 12; i++) { const t = i / 12; prof.push([Math.max(0.01, 1.35 * Math.sqrt(Math.sin(t * PI / 2))), t * 6]); }
+          const nose = K.lathe(prof, 20); nose.rotateZ(-PI / 2); nose.scale(1, 1, 1.85); // points to +x
+          nose.translate(EX.hw - 6, 1.6, 0);
+          const mid = rbox(2 * EX.hw - 6, 2.7, 4.9, 1.1, 3); mid.translate(-3, 1.6, 0);
+          return [mid, nose];
+        })();
+        for (const g of bodyG) { const m = new T.Mesh(g, body); m.castShadow = true; tray.add(m); }
+        const stripe = new T.Mesh(box(2 * EX.hw - 4, 0.35, 5.0), blue); stripe.position.set(-2, 1.25, 0); tray.add(stripe);
+        const win = new T.Mesh(box(2 * EX.hw - 7, 0.55, 5.02), dark); win.position.set(-3, 2.2, 0); tray.add(win);
+        const wind = new T.Mesh(box(1.6, 0.9, 3.4), dark); wind.position.set(EX.hw - 5.6, 2.6, 0); wind.rotation.z = -0.5; tray.add(wind);
+        const tp = new T.Mesh(cyl(2.6, 2.2, 0.5, 24), K.ceramic(0x3fa05a)); tp.position.set(-3, 3.2, 0); tray.add(tp);
+        for (const zz of [-1.0, 1.0]) {
+          const rc = new T.Mesh(rbox(3.0, 1.1, 1.5, 0.5), K.phys({ color: 0xfbfaf4, roughness: 0.6 })); rc.position.set(-3, 3.9, zz); tray.add(rc);
+          const fc = new T.Mesh(rbox(3.4, 0.4, 1.7, 0.18), K.phys({ color: 0xff8a52, roughness: 0.25, clearcoat: 0.8 })); fc.position.set(-3, 4.55, zz); tray.add(fc);
+        }
+        const head = new T.Mesh(sph(0.45, 10, 8), new T.MeshBasicMaterial({ color: 0xfff4c0, toneMapped: false })); head.position.set(EX.hw - 0.4, 1.5, 0); tray.add(head);
       }
-      const head = new T.Mesh(sph(0.45, 10, 8), new T.MeshBasicMaterial({ color: 0xfff4c0, toneMapped: false })); head.position.set(EX.hw - 0.4, 1.5, 0); tray.add(head);
       tray.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       K.group.add(tray);
       A.tray = tray;
@@ -725,44 +751,56 @@ export default {
     // ============================================================ scenery
     // ---- tea cups (yunomi) with green tea
     const teacup = (x, z, sc = 1) => {
-      const f = frame(x, 0, z, r() * TAU, sc);
-      f(lathe([[3.0, 0], [3.3, 0.3], [3.5, 1.2], [3.7, 8.2], [3.45, 8.3], [3.25, 1.3], [0.01, 1.1]], 28), r.pick([0xe8dcc4, 0x4a5a6a, 0x8a6a4a, 0x2a3a3a]), {}, M.ceramic);
+      const ry = r() * TAU, f = frame(x, 0, z, ry, sc), glaze = r.pick([0xe8dcc4, 0x4a5a6a, 0x8a6a4a, 0x2a3a3a]);
+      quiet = !!BL; note('teacup', x, 0, z, { ry, s: sc, color: glaze });
+      f(lathe([[3.0, 0], [3.3, 0.3], [3.5, 1.2], [3.7, 8.2], [3.45, 8.3], [3.25, 1.3], [0.01, 1.1]], 28), glaze, {}, M.ceramic);
       f(cyl(3.28, 3.28, 0.1, 24), 0x9cae4a, { y: 6.9 }, M.liquid, false);
       f(cyl(3.72, 3.72, 1.6, 24, true), 0xf4efe2, { y: 5.5 }, M.ceramic, false);
+      quiet = false;
       AO(x, z, 4.4 * sc, 4.4 * sc, 0.42);
       K.circle(x, z, 3.7 * sc, 9);
     };
     // ---- soy dish with soy and a dab of wasabi
     const soyDish = (x, z) => {
-      const f = frame(x, 0, z, r() * TAU);
-      f(lathe([[3.4, 0], [3.8, 0.2], [4.6, 0.9], [4.7, 1.2], [4.4, 1.15], [3.5, 0.55], [0.01, 0.5]], 32), r.pick([0xf2efe8, 0x2a3a66, 0xe8e0d0]), {}, M.ceramic);
+      const ry = r() * TAU, f = frame(x, 0, z, ry), glaze = r.pick([0xf2efe8, 0x2a3a66, 0xe8e0d0]);
+      quiet = !!BL; note('soydish', x, 0, z, { ry, color: glaze });
+      f(lathe([[3.4, 0], [3.8, 0.2], [4.6, 0.9], [4.7, 1.2], [4.4, 1.15], [3.5, 0.55], [0.01, 0.5]], 32), glaze, {}, M.ceramic);
       f(cyl(3.6, 3.6, 0.06, 24), 0x2a1206, { y: 0.72 }, M.liquid, false);
       f(sph(0.9, 12, 8).scale(1, 0.6, 1), 0x8cbf3c, { x: 1.6, y: 1.0 }, M.food, false);
+      quiet = false;
       AO(x, z, 5, 5, 0.35);
       K.circle(x, z, 4.6, 1.3);
     };
     // ---- chopsticks on a rest
     const chopsticks = (x, z, ry) => {
       const f = frame(x, 0, z, ry);
-      f(rbox(3.4, 1.0, 1.2, 0.45), r.pick([0x2a3a66, 0xd8342c, 0xe8dcc4]), { x: 6, y: 0.5 }, M.ceramic);
-      for (const s of [-0.55, 0.55]) f(cyl(0.38, 0.22, 23, 8).rotateZ(PI / 2), 0xd9b27a, { x: 0, y: 1.3, z: s }, M.paint);
+      const glaze = r.pick([0x2a3a66, 0xd8342c, 0xe8dcc4]);
+      if (BL) note('chopsticks', x, 0, z, { ry, color: glaze }); else f(rbox(3.4, 1.0, 1.2, 0.45), glaze, { x: 6, y: 0.5 }, M.ceramic);
+      if (!BL) for (const s of [-0.55, 0.55]) f(cyl(0.38, 0.22, 23, 8).rotateZ(PI / 2), 0xd9b27a, { x: 0, y: 1.3, z: s }, M.paint);
       AO(x, z, 12, 1.6, 0.3, ry);
     };
     // ---- a hot-water tap on the counter
     const tap = (x, z, ry) => {
       const f = frame(x, 0, z, ry);
+      note('tap', x, 0, z, { ry });
+      quiet = !!BL;
       f(cyl(2.2, 2.6, 1.2, 20), 0xd9dde2, { y: 0.6 }, M.metal);
       f(cyl(1.3, 1.3, 7, 16), 0xd9dde2, { y: 4.1 }, M.metal);
       f(rbox(2.4, 1.6, 4.6, 0.6), 0xd9dde2, { y: 7.6, z: 1.6 }, M.metal);
       f(cyl(0.5, 0.5, 1.4, 10), 0xd9dde2, { y: 6.6, z: 3.4 }, M.metal);
       f(cyl(0.9, 0.9, 0.6, 14), 0xd8342c, { y: 8.6, z: 0.4 }, M.paint);
+      quiet = false;
       AO(x, z, 3, 3, 0.45);
       K.circle(x, z, 2.6, 9, { mat: 'metal' });
     };
     // ---- plate stacks (a customer's tally)
     const stack = (x, z, n) => {
-      const f = frame(x, 0, z, r() * TAU);
-      for (let i = 0; i < n; i++) f(lathe([[3.4, 0], [3.8, 0.45], [5.4, 0.95], [6.6, 1.55], [6.75, 1.85], [6.55, 2.0], [5.6, 1.5], [0.01, 1.2]], 40), r.pick(PL_COL), { y: i * 1.55, ry: r() * 6 }, M.ceramic);
+      const ry = r() * TAU, f = frame(x, 0, z, ry);
+      for (let i = 0; i < n; i++) {
+        const glaze = r.pick(PL_COL), turn = r() * 6;
+        if (BL) note('plate', x, i * 1.55, z, { ry: ry + turn, color: glaze });
+        else f(lathe([[3.4, 0], [3.8, 0.45], [5.4, 0.95], [6.6, 1.55], [6.75, 1.85], [6.55, 2.0], [5.6, 1.5], [0.01, 1.2]], 40), glaze, { y: i * 1.55, ry: turn }, M.ceramic);
+      }
       AO(x, z, 7.5, 7.5, 0.45);
       K.circle(x, z, 6.8, n * 1.55 + 0.5);
     };
@@ -791,10 +829,13 @@ export default {
     const screenMat = K.std({ map: tabletTex, emissive: 0xffffff, emissiveMap: tabletTex, emissiveIntensity: 0.55, roughness: 0.25 });
     const tablet = (x, z, ry) => {
       const f = frame(x, 0, z, ry);
+      note('tablet', x, 0, z, { ry });
+      quiet = !!BL;
       f(rbox(7, 0.8, 6, 0.3), 0x2a2e33, { y: 0.4 }, M.metal);
       f(rbox(1.6, 7, 1.2, 0.4), 0x2a2e33, { y: 4, z: -1 }, M.metal);
+      quiet = false;
       const tl = new T.Group();
-      const shell = new T.Mesh(rbox(21, 14, 1.0, 0.6), K.phys({ color: 0x18191c, roughness: 0.3, clearcoat: 0.8 })); tl.add(shell);
+      const shell = new T.Mesh(rbox(21, 14, 1.0, 0.6), K.phys({ color: 0x18191c, roughness: 0.3, clearcoat: 0.8 })); if (!BL) tl.add(shell);
       const scr = new T.Mesh(new T.PlaneGeometry(19.4, 12.6), screenMat); scr.position.z = 0.52; tl.add(scr);
       tl.position.set(x - Math.sin(ry) * 0.3, 10.2, z - Math.cos(ry) * 0.3); tl.rotation.order = 'YXZ'; tl.rotation.y = ry; tl.rotation.x = -0.45;
       K.add(tl);
@@ -804,15 +845,20 @@ export default {
     // ---- call button box
     const callButton = (x, z, ry) => {
       const f = frame(x, 0, z, ry);
+      note('callbutton', x, 0, z, { ry });
+      quiet = !!BL;
       f(rbox(6, 2.4, 4.4, 0.6), 0xf4f1ea, { y: 1.2 }, M.paint);
       f(cyl(1.4, 1.5, 0.8, 20), 0xd8342c, { y: 2.6, x: -1 }, M.paint);
       f(cyl(0.6, 0.6, 0.6, 12), 0x2fae5a, { y: 2.5, x: 1.8 }, M.glow, false);
+      quiet = false;
       AO(x, z, 4, 3, 0.4, -ry);
       K.circle(x, z, 3, 2.6, { mat: 'plastic' });
     };
     // ---- condiment caddy: soy bottles, a gari box, a tea tin, chopstick box
     const caddy = (x, z, ry) => {
       const f = frame(x, 0, z, ry);
+      note('caddy', x, 0, z, { ry });
+      quiet = !!BL;
       f(rbox(18, 2, 8, 0.4), 0x6a3a1e, { y: 1 }, M.paint);
       for (const dx of [-6, -2]) {
         f(lathe([[2, 0], [2.1, 0.3], [2.1, 6], [1.7, 7.5], [0.9, 8.4], [0.9, 9.6], [0.01, 9.6]], 20), 0xeef2f6, { x: dx, y: 2 }, M.ceramic);
@@ -822,14 +868,17 @@ export default {
       f(rbox(5, 4.5, 5, 0.3), 0xb9884e, { x: 3, y: 2 + 2.25 }, M.paint);
       f(rbox(5.2, 0.6, 5.2, 0.25), 0x8a5a2e, { x: 3, y: 2 + 4.7 }, M.paint);
       f(cyl(2, 2, 6.5, 20), 0x3f6a3a, { x: 7.5, y: 2 + 3.25 }, M.metal);
+      quiet = false;
       AO(x, z, 10.5, 5.5, 0.5, -ry);
       K.box(x, z, 9.4, 4.2, -ry, 12, { mat: 'wood' });
     };
     // ---- gari (pickled ginger) dish
     const gari = (x, z) => {
-      const f = frame(x, 0, z, r() * TAU);
+      const ry = r() * TAU, f = frame(x, 0, z, ry);
+      quiet = !!BL; note('garidish', x, 0, z, { ry });
       f(lathe([[2.6, 0], [3.2, 0.6], [3.4, 1.4], [3.1, 1.4], [0.01, 0.5]], 24), 0xe8e0d0, {}, M.ceramic);
       for (let i = 0; i < 9; i++) f(cyl(1.0, 1.0, 0.12, 10).scale(1, 1, 0.7), 0xf5b8b0, { x: r.range(-1.6, 1.6), y: 0.9 + i * 0.12, z: r.range(-1.6, 1.6), rx: r.range(-0.4, 0.4), rz: r.range(-0.4, 0.4) }, M.food, false);
+      quiet = false;
       AO(x, z, 3.8, 3.8, 0.35);
       K.circle(x, z, 3.3, 1.5);
     };
@@ -866,18 +915,24 @@ export default {
     // a sake set on a lacquer tray and a rolled hot towel in its basket, inside the NE hairpin
     const sake = (x, z, ry) => {
       const f = frame(x, 0, z, ry);
+      note('sakeset', x, 0, z, { ry });
+      quiet = !!BL;
       f(rbox(16, 1.0, 10, 0.4), 0x2a0e0a, { y: 0.5 }, M.paint);
       f(box(15.2, 0.12, 9.2), 0xb01818, { y: 1.02 }, M.paint, false);
       f(lathe([[2.6, 0], [3.2, 0.5], [3.6, 3], [3.4, 6], [1.6, 8.6], [1.0, 10.4], [1.4, 11], [1.2, 11.2], [0.01, 11.2]], 28), 0xe8e2d4, { x: -4, y: 1.0 }, M.ceramic);
       for (const dx of [2.5, 6]) { f(lathe([[1.0, 0], [1.3, 0.3], [1.9, 2.3], [1.7, 2.4], [0.01, 0.6]], 20), 0xe8e2d4, { x: dx, y: 1.0, z: dx > 4 ? 2 : -2 }, M.ceramic); f(cyl(1.6, 1.6, 0.05, 16), 0xf2ead0, { x: dx, y: 2.9, z: dx > 4 ? 2 : -2 }, M.liquid, false); }
+      quiet = false;
       AO(x, z, 9, 6, 0.4, -ry);
       K.box(x, z, 8, 5, -ry, 11, { mat: 'wood' });
     };
     const towel = (x, z, ry) => {
       const f = frame(x, 0, z, ry);
+      note('oshibori', x, 0, z, { ry });
+      quiet = !!BL;
       f(rbox(13, 1.4, 6, 0.6), 0x8a6a3a, { y: 0.7 }, M.matte);
       f(cyl(2.0, 2.0, 11, 18).rotateZ(PI / 2), 0xf6f4ee, { y: 3.1 }, M.matte);
       f(cyl(2.02, 2.02, 1.2, 18).rotateZ(PI / 2), 0x2a3a66, { y: 3.1, x: 3.5 }, M.matte);
+      quiet = false;
       AO(x, z, 7.5, 4, 0.35, -ry);
       K.box(x, z, 6.5, 3, -ry, 5, { mat: 'soft' });
     };
@@ -887,14 +942,17 @@ export default {
     {
       const lab = canvas(256, 128, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a1a14'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#1a1410'; g.font = '34px "Lilita One", sans-serif'; g.textAlign = 'center'; g.fillText('KAWA', w / 2, 62); g.font = '700 16px Rubik, sans-serif'; g.fillText('RICE WINE · 1800', w / 2, 96); });
       const bx = 56, bz = -103;
-      K.mesh(lathe([[5, 0], [5.4, 0.5], [5.4, 22], [4.6, 26], [2.2, 31], [1.8, 37], [2.0, 38.5], [0.01, 38.5]], 32), K.phys({ color: 0x3a1c0c, roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.92 }), bx, 0, bz);
+      if (BL) note('isshobin', bx, 0, bz, { ry: 0.35 }); else K.mesh(lathe([[5, 0], [5.4, 0.5], [5.4, 22], [4.6, 26], [2.2, 31], [1.8, 37], [2.0, 38.5], [0.01, 38.5]], 32), K.phys({ color: 0x3a1c0c, roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.92 }), bx, 0, bz);
       K.mesh(cyl(5.45, 5.45, 9, 32, true), K.std({ map: tex(lab, [1, 1], false), roughness: 0.7 }), bx, 12, bz, { ry: PI - 0.35 }); // label to the player (it faced the wall)
-      K.mesh(cyl(2.05, 2.05, 2, 16), K.std({ color: 0xd8b27a, roughness: 0.6 }), bx, 38.6, bz);
+      if (!BL) K.mesh(cyl(2.05, 2.05, 2, 16), K.std({ color: 0xd8b27a, roughness: 0.6 }), bx, 38.6, bz);
       AO(bx, bz, 6.5, 6.5, 0.5);
       K.circle(bx, bz, 5.5, 39, { mat: 'glass' });
       const mf = frame(70, 0, -100, 0.3);
+      note('masu', 70, 0, -100, { ry: 0.3 });
+      quiet = !!BL;
       mf(box(7, 6.5, 7), 0xe2c99a, { y: 3.25 }, M.paint);
       mf(box(6, 0.2, 6), 0xf2ead0, { y: 5.6 }, M.liquid, false);
+      quiet = false;
       AO(70, -100, 4.6, 4.6, 0.4, -0.3);
       K.box(70, -100, 3.5, 3.5, -0.3, 6.5, { mat: 'wood' });
       stack(36, -100, 6); stack(24, -104, 4);
@@ -915,24 +973,28 @@ export default {
     {
       const hn = TX.woodTextures({ size: 512, seed: 21, planks: 1, base: 0xe9d2a6, dark: 0xcfb07c, light: 0xf6e6c4, ringFreq: 26, gap: 0, roughBase: 0.6 });
       const bx = -118, bz = -92, bry = 0.06;
-      K.mesh(rbox(46, 2.6, 27, 0.6), K.std({ map: hn.map, normalMap: hn.normalMap, normalScale: V2(0.3), roughness: 0.55 }), bx, 1.3, bz, { ry: bry });
+      if (BL) note('board', bx, 0, bz, { ry: bry }); else K.mesh(rbox(46, 2.6, 27, 0.6), K.std({ map: hn.map, normalMap: hn.normalMap, normalScale: V2(0.3), roughness: 0.55 }), bx, 1.3, bz, { ry: bry });
       AO(bx, bz, 25, 15, 0.45, -bry);
       K.box(bx, bz, 23, 13.5, -bry, 2.6, { mat: 'wood' });
       const f = frame(bx, 2.6, bz, bry);
       // yanagiba: long single-bevel blade, magnolia handle with a dark ferrule
       const blade = new T.Shape(); blade.moveTo(0, 0); blade.lineTo(25, 0.0); blade.quadraticCurveTo(28, 0.4, 29.5, 2.4); blade.lineTo(0, 3.1); blade.closePath();
       const bg = new T.ExtrudeGeometry(blade, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.08, bevelSegments: 1 }); bg.rotateX(-PI / 2);
+      quiet = !!BL;
       f(bg, 0xe8ecf0, { x: -6, y: 0.2, z: 7, ry: 0.18 }, M.metal);
       f(cyl(1.05, 1.15, 13, 8).rotateZ(PI / 2), 0xe2c99a, { x: -13.5, y: 1.15, z: 6.4, ry: 0.18 }, M.paint);
       f(cyl(1.18, 1.18, 1.8, 8).rotateZ(PI / 2), 0x1a1410, { x: -6.6, y: 1.15, z: 7.6, ry: 0.18 }, M.paint);
       // a salmon block and a tuna block (saku)
       const salC = canvas(128, 64, (g, w, h) => { g.fillStyle = '#ff8a52'; g.fillRect(0, 0, w, h); for (let i = -2; i < 12; i++) { g.strokeStyle = 'rgba(255,240,225,0.75)'; g.lineWidth = 3; g.beginPath(); g.moveTo(i * 13, 0); g.quadraticCurveTo(i * 13 + 10, h / 2, i * 13 + 2, h); g.stroke(); } });
       const salMat = K.phys({ map: tex(salC, [1, 1]), roughness: 0.2, clearcoat: 0.9, clearcoatRoughness: 0.1 });
-      K.mesh(rbox(13, 3.2, 5.5, 0.6), salMat, bx + 6, 4.2, bz - 4.5, { ry: bry - 0.1 });
-      K.mesh(rbox(10, 3, 4.6, 0.5), K.phys({ color: 0xb01828, roughness: 0.2, clearcoat: 0.8 }), bx - 9, 4.1, bz - 5, { ry: bry + 0.15 });
+      quiet = false;
+      if (!BL) K.mesh(rbox(13, 3.2, 5.5, 0.6), salMat, bx + 6, 4.2, bz - 4.5, { ry: bry - 0.1 });
+      if (!BL) K.mesh(rbox(10, 3, 4.6, 0.5), K.phys({ color: 0xb01828, roughness: 0.2, clearcoat: 0.8 }), bx - 9, 4.1, bz - 5, { ry: bry + 0.15 });
       // a few nigiri ready on a geta board
       const gx = -150, gz = -98;
       const gf = frame(gx, 0, gz, -0.08);
+      note('geta', gx, 0, gz, { ry: -0.08 });
+      quiet = !!BL;
       gf(rbox(28, 1.6, 13, 0.3), 0xd8b27a, { y: 3.0 }, M.paint);
       for (const s of [-9, 9]) gf(box(2, 2.2, 12), 0xb88e58, { x: s, y: 1.1 }, M.paint);
       ['salmon', 'tuna', 'tamago', 'shrimp'].forEach((k, i) => {
@@ -942,50 +1004,69 @@ export default {
       });
       gf(sph(1.4, 12, 8).scale(1, 0.5, 1.3), 0x8cbf3c, { x: 11, y: 4.2, z: 3 }, M.food);
       for (let i = 0; i < 6; i++) gf(cyl(1.1, 1.1, 0.12, 10).scale(1, 1, 0.7), 0xf5b8b0, { x: 11 + r.range(-1, 1), y: 4 + i * 0.14, z: -3 + r.range(-1, 1), rx: r.range(-0.3, 0.3) }, M.food, false);
+      quiet = false;
       AO(gx, gz, 15, 8, 0.45, 0.08);
       K.box(gx, gz, 14, 6.8, 0.08, 6, { mat: 'wood' });
       // the rice tub (hangiri) with copper bands and a paddle
       const tx = -157, tz = -62;
       const tf = frame(tx, 0, tz, 0.3);
+      note('hangiri', tx, 0, tz, { ry: 0.3 });
+      quiet = !!BL;
       tf(lathe([[14, 0], [15, 0.3], [15.2, 8.5], [14.2, 8.6], [14, 1.2], [0.01, 1.0]], 48), 0xd9b27a, {}, M.paint);
       for (const y of [2, 6.6]) tf(new T.TorusGeometry(15.25, 0.35, 8, 48).rotateX(PI / 2), 0xc87a3a, { y }, M.metal);
       tf(lathe([[0.01, 7.4], [8, 7.2], [12, 6.6], [14, 6.2], [14, 5.6], [0.01, 5.6]], 40), 0xfbfaf4, {}, M.food);
       tf(rbox(4.5, 0.5, 8, 0.25), 0xe2c99a, { x: 4, y: 7.6, z: 4, ry: 0.6, rx: 0.1 }, M.paint);
       tf(cyl(0.6, 0.6, 12, 8).rotateX(PI / 2), 0xe2c99a, { x: 8.5, y: 9.2, z: 10, ry: 0.6, rx: -0.3 }, M.paint);
+      quiet = false;
       AO(tx, tz, 17, 17, 0.5);
       K.circle(tx, tz, 15.3, 9, { mat: 'wood' });
       // bamboo rolling mat with a half-rolled maki
       const mc = canvas(128, 128, (g, w, h) => { for (let y = 0; y < h; y += 6) { const k = 190 + hash(y) * 30; g.fillStyle = `rgb(${k | 0},${k * 0.9 | 0},${k * 0.55 | 0})`; g.fillRect(0, y, w, 5); g.fillStyle = 'rgba(90,70,40,0.7)'; g.fillRect(0, y + 5, w, 1); } for (const x of [12, 40, 64, 88, 116]) { g.fillStyle = 'rgba(70,50,30,0.6)'; g.fillRect(x, 0, 2, h); } });
-      K.mesh(box(22, 0.5, 22), K.std({ map: tex(mc, [1, 1], false), roughness: 0.75 }), -88, 0.25, -84, { ry: 0.25 });
-      K.mesh(new T.PlaneGeometry(10, 16).rotateX(-PI / 2), K.std({ color: 0x1b2418, roughness: 0.7 }), -88, 0.52, -84, { ry: 0.25 });
-      K.mesh(cyl(2.4, 2.4, 15, 20).rotateX(PI / 2), K.std({ color: 0x1b2418, roughness: 0.7 }), -92, 2.9, -86, { ry: 0.25 });
+      if (BL) note('makisu', -88, 0, -84, { ry: 0.25 }); else K.mesh(box(22, 0.5, 22), K.std({ map: tex(mc, [1, 1], false), roughness: 0.75 }), -88, 0.25, -84, { ry: 0.25 });
+      if (!BL) K.mesh(new T.PlaneGeometry(10, 16).rotateX(-PI / 2), K.std({ color: 0x1b2418, roughness: 0.7 }), -88, 0.52, -84, { ry: 0.25 });
+      if (!BL) K.mesh(cyl(2.4, 2.4, 15, 20).rotateX(PI / 2), K.std({ color: 0x1b2418, roughness: 0.7 }), -92, 2.9, -86, { ry: 0.25 });
       AO(-88, -84, 12, 12, 0.3, 0.25);
       // wasabi root with a grater, a bowl of hand water, a folded towel
       const wf = frame(-72, 0, -103, 0.4);
+      note('wasabiroot', -72, 0, -103, { ry: 0.4 });
+      quiet = !!BL;
       wf(rbox(4, 0.6, 12, 0.25), 0xd9dde2, { y: 0.4 }, M.metal);
       wf(cyl(1.4, 1.1, 9, 12).rotateZ(PI / 2), 0x7aa84a, { x: 5, y: 1.4, z: 3 }, M.food);
       wf(cyl(2.4, 2.4, 1.6, 12).rotateZ(PI / 2), 0x5a8a3a, { x: 10.5, y: 2.4, z: 3 }, M.food);
+      quiet = false;
       AO(-70, -102, 8, 6, 0.35, 0.4);
       const bowl = frame(-100, 0, -104, 0);
+      note('handbowl', -100, 0, -104);
+      quiet = !!BL;
       bowl(lathe([[3.5, 0], [4, 0.3], [5.6, 3.5], [5.3, 3.6], [3.8, 0.9], [0.01, 0.8]], 32), 0x2a3a66, {}, M.ceramic);
       bowl(cyl(5.2, 5.2, 0.08, 24), 0xcfe0e8, { y: 2.8 }, M.liquid, false);
+      quiet = false;
       AO(-100, -104, 6, 6, 0.4);
       K.circle(-100, -104, 5.4, 3.6);
       // a lidded miso bowl and a board of rolled omelette, ready for the pass
       const mb = frame(-64, 0, -76, 0.3);
+      note('misobowl', -64, 0, -76, { ry: 0.3 });
+      quiet = !!BL;
       mb(lathe([[2.4, 0], [3.0, 0.4], [4.6, 2.6], [5.0, 4.4], [4.7, 4.5], [0.01, 4.5]], 32), 0x5a0e0a, {}, M.paint);
       mb(lathe([[0.01, 4.4], [4.9, 4.4], [4.4, 6.0], [2.0, 6.9], [1.4, 7.0], [1.4, 7.6], [0.01, 7.6]], 32), 0x1a0a08, {}, M.paint);
+      quiet = false;
       AO(-64, -76, 5.6, 5.6, 0.45);
       K.circle(-64, -76, 5, 7.5, { mat: 'wood' });
       const tb = frame(-80, 0, -64, -0.2);
+      note('tamagoboard', -80, 0, -64, { ry: -0.2 });
+      quiet = !!BL;
       tb(rbox(16, 1.2, 8, 0.3), 0xd9b27a, { y: 0.6 }, M.paint);
       for (let i = 0; i < 4; i++) tb(rbox(3.2, 2.4, 5.2, 0.5), 0xf6cf3a, { x: -5.4 + i * 3.6, y: 2.4 }, M.food);
       tb(cyl(0.25, 0.25, 15, 6).rotateZ(PI / 2), 0xe2c99a, { y: 1.5, z: 3.2 }, M.paint);
+      quiet = false;
       AO(-80, -64, 9, 5, 0.4, 0.2);
       K.box(-80, -64, 8, 4, 0.2, 4, { mat: 'wood' });
       const tw = frame(-166, 0, -102, 0.1);
+      note('foldtowel', -166, 0, -102, { ry: 0.1 });
+      quiet = !!BL;
       tw(rbox(14, 1.6, 9, 0.7), 0xf2efe8, { y: 0.8 }, M.matte);
       tw(box(14.1, 1.62, 1.2), 0x2a3a66, { y: 0.8, z: 2.5 }, M.matte);
+      quiet = false;
       AO(-166, -102, 8, 5.5, 0.35, 0.1);
     }
 
@@ -993,6 +1074,8 @@ export default {
     {
       const bx = -78, bz = 4;
       const f = frame(bx, 0, bz, 0.3);
+      note('bamboopot', bx, 0, bz, { ry: 0.3 });
+      quiet = !!BL;
       f(rbox(13, 7, 13, 1.2), 0x6a6a66, { y: 3.5 }, M.matte);
       f(box(11.5, 0.4, 11.5), 0x3a2a1e, { y: 6.9 }, M.matte);
       for (let i = 0; i < 12; i++) f(sph(0.7, 8, 6), r.pick([0xe8e4dc, 0x8a8a84, 0x3a3a38]), { x: r.range(-4.6, 4.6), y: 7.2, z: r.range(-4.6, 4.6) }, M.matte, false);
@@ -1010,17 +1093,21 @@ export default {
           f(lf, 0x5f9a3a, { x: sx, y: 7 + h - k * 5, z: sz, ry: r() * TAU, rz: -0.35 }, leafMat);
         }
       }
+      quiet = false;
       AO(bx, bz, 9, 9, 0.5, 0.3);
       K.box(bx, bz, 6.6, 6.6, 0.3, 40, { mat: 'stone' });
       stack(-104, -14, 8);
       stack(-108, 12, 5);
       // a big teapot (kyusu) with two cups
       const tp = frame(-36, 0, -4, 0.8);
+      note('kyusu', -36, 0, -4, { ry: 0.8 });
+      quiet = !!BL;
       tp(lathe([[4.5, 0], [6.5, 0.5], [8.2, 3], [8.6, 5.5], [7.8, 8], [5.4, 9.4], [0.01, 9.6]], 36), 0x3a2a24, {}, M.ceramic);
       tp(cyl(4.2, 4.4, 1.2, 28), 0x3a2a24, { y: 9.8 }, M.ceramic);
       tp(sph(1.1, 12, 8), 0x3a2a24, { y: 10.9 }, M.ceramic);
       tp(cyl(0.9, 1.6, 7, 12).rotateZ(-1.0), 0x3a2a24, { x: 9.5, y: 6.5 }, M.ceramic);
       tp(cyl(1.4, 1.4, 10, 12).rotateZ(PI / 2), 0x3a2a24, { x: -11, y: 5.5, ry: 0 }, M.ceramic);
+      quiet = false;
       AO(-36, -4, 9.5, 9.5, 0.5);
       K.circle(-36, -4, 8.6, 11);
       teacup(-50, 12, 0.8); teacup(-24, 14, 0.8);
@@ -1089,6 +1176,13 @@ export default {
     }
 
     flushBins();
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], o); };
+      // things that stood inside each other: a little apart
+      const shift = (n, x, z, dx, dz) => { for (const o of placed[n] || []) if (Math.hypot(o.x - x, o.z - z) < 2.5) { o.x += dx; o.z += dz; } };
+      shift('leafdish', 109, 63, 5, -8.5); shift('oshibori', 106, -22, -4.2, -2.2); shift('garidish', 98, -44, -2.4, 0); shift('garidish', 32, 60, -1.5, -2.4); shift('handbowl', -100, -104, 5, -1);
+      set(['plate', 'teacup', 'soydish', 'garidish', 'chopsticks', 'tap', 'tablet', 'callbutton', 'caddy', 'sakeset', 'oshibori', 'isshobin', 'masu', 'board', 'geta', 'hangiri', 'makisu', 'wasabiroot', 'handbowl', 'misobowl', 'tamagoboard', 'foldtowel', 'leafdish', 'bamboopot', 'kyusu', 'signal', 'bufferstop']);
+    }
     // contact shadows and light pools
     {
       const g = new T.PlaneGeometry(1, 1).rotateX(-PI / 2);

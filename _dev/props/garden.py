@@ -56,6 +56,11 @@ def paint(p, base, layers):      # areas with crisp edges: (fn, colour) where fn
     p.C = np.repeat(c[:, None], 3, 1); return p
 
 
+def area(p, fns, c):      # recolours the area where every fn > 0, cut out along each of them: no jagged corners; the part keeps its other colours
+    for fn in fns: p = split(p, fn)
+    x, y, z = p.V[p.F].mean(1).T; p.C[np.all([fn(x, y, z) > 0 for fn in fns], 0)] = c; return p
+
+
 def cut_base(p, y):      # leaves out what lies in the ground
     k = p.V[p.F][:, :, 1].max(1) > y; q = Part(p.V, p.F[k], p.N[k], p.mat); q.C = None if p.C is None else p.C[k]; return q
 
