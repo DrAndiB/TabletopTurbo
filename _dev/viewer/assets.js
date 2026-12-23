@@ -10,7 +10,7 @@ import { QUALITY } from '../../js/render.js';
 
 export const world = async (id) => (await import(`../../js/worlds/${id}.js`)).default;
 // A whole table as the game builds it, once with the old and once with the new objects.
-const SHOWN_AT = { grund: 41 }; // seconds: a moment at which the trains can be seen
+const SHOWN_AT = { grund: 41, nile: 1.5 }; // seconds: a moment at which the trains, or the crocodile and the hippo, can be seen
 const tables = new Map();
 function table(id, set) {
   const key = `${id} ${set}`;
@@ -127,4 +127,8 @@ export const ASSETS = [
   ...[['pyramids', 'Pyramids', 90, [-30, -46], 6, 1.45, 0.6], ['sphinx', 'Sphinx', 44, [-46, -26], 4, 1.45, 0.5], ['castle', 'Sand castle', 34, [-4, 27], 3, 1.45, 0.55], ['oasis', 'Oasis and boat', 46, [62, 4], 1, 1.45, 0.75],
     ['camels', 'Camel caravan', 44, [-50, 40], 2, 1.45, 0.55], ['can', 'Watering can and mud', 44, [-10, -98], 4, 1.45, 0.6], ['river', 'River and jump', 50, [30, -79], 0, 1.45, 0.8], ['road', 'Road and shells', 26, { s: 60 }, 0.4, 1.45, 0.75]].map((a) => whole('giza', 'Giza Sandpit', ...a)),
   whole('giza', 'Giza Sandpit', 'giza', 'Whole table', 330),
+  // Nile Cruise
+  ...[['temple', 'Temple', 66, [-88, -90], 8, 1.45, 0.5], ['colossus', 'Seated colossus', 26, [-96.6, -91], 8, 1.45, 0.35], ['cataract', 'Cataract', 60, { s: 540 }, 0, 1.45, 0.85], ['harbour', 'Harbour and feluccas', 50, { s: 226 }, 2, 1.45, 0.75], ['croc', 'Crocodile', 22, { s: 72 }, 0, 1.45, 0.7],
+    ['hippo', 'Hippo', 30, { s: 800 }, 0, 1.45, 0.7], ['village', 'Village', 40, [60, 38], 2, 1.45, 0.65], ['quarry', 'Quarry with obelisk', 58, [150, 0], 5, 1.45, 0.7], ['bank', 'River bank', 34, { s: 20 }, 0, 1.45, 0.75]].map((a) => whole('nile', 'Nile Cruise', ...a)),
+  whole('nile', 'Nile Cruise', 'nile', 'Whole table', 400),
 ];

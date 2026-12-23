@@ -10,6 +10,8 @@
 // with a splash that sends a wave across the river, pushing boats towards the inside of the bend (and the water
 // hyacinth there). A sandstone quarry with an unfinished obelisk fills the east bend.
 
+import { loadProps } from '../props.js';
+
 const TRACK = [
   [-120, 64, 18], [-80, 66, 18], [-40, 64, 17], [-8, 58, 16], [20, 50, 16], [46, 52, 17], [72, 62, 22], [102, 68, 26],
   [132, 64, 24], [158, 52, 20], [180, 30, 20], [190, 0, 20], [184, -28, 20], [164, -50, 18], [134, -62, 18], [106, -66, 17],
@@ -135,7 +137,10 @@ export default {
     const L = track.length;
     const Q = (K.quality && K.quality.grass) || 0.7;
     const V2 = (a, b = a) => new T.Vector2(a, b);
-    A = { t0: 0, prevState: null, prevCountT: 0, uTime: { value: 0 }, track, crocs: [], fels: [], rocks: [], jars: [], L };
+
+    const BL = K.simpleProps ? null : await loadProps('nile', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };    A = { t0: 0, prevState: null, prevCountT: 0, uTime: { value: 0 }, track, crocs: [], fels: [], rocks: [], jars: [], L };
     const keep = [];
     const wrapS = (s) => mod(s, L);
     const dS = (a, b) => { let d = wrapS(a - b); if (d > L / 2) d -= L; return d; };
@@ -371,7 +376,8 @@ export default {
       const t = TX.toTexture(c, { wrap: false }); t.mapping = T.EquirectangularReflectionMapping;
       return t;
     })();
-    const detail = TX.mottledTextures({ size: 512, a: 0xf2efe8, b: 0xc9c4b8, c: 0xffffff, seed: 893, period: 16, speck: 0.35, bump: 3.4, pebbles: 160, pebbleColor: 0xb8b0a0 });
+    const detail = BL ? TX.mottledTextures({ size: 1024, a: 0xf4f1ea, b: 0xdcd7cb, c: 0xffffff, seed: 893, period: 48, speck: 0.16, bump: 2.6, pebbles: 220, pebbleColor: 0xc4bcab })
+      : TX.mottledTextures({ size: 512, a: 0xf2efe8, b: 0xc9c4b8, c: 0xffffff, seed: 893, period: 16, speck: 0.35, bump: 3.4, pebbles: 160, pebbleColor: 0xb8b0a0 });
     const graniteTex = (() => {
       const rr = K.rng(77), f = TX.noiseField(256, { seed: 94, period: 8, oct: 4 });
       return TX.toTexture(TX.paint(256, 256, (x, y, u, v, o) => {
@@ -500,13 +506,18 @@ export default {
               vec3 wc = mix(uShallow, uMid, smoothstep(0.0, 0.6, kd));
               wc = mix(wc, uDeep, smoothstep(0.6, 1.0, kd));
               float alpha = 0.1 + 0.8 * kd;
+              ${BL ? `vec2 up = vWXZ + (vWXZ - cameraPosition.xz) / max(cameraPosition.y, 1.0) * 30.0;
+              float cl = sin(up.x * 0.09 + 1.7 * sin(up.y * 0.07)) + sin(up.y * 0.13 + 1.5 * sin(up.x * 0.10 + 2.0)) + 0.5 * sin((up.x - up.y) * 0.27 + 1.4 * sin(up.y * 0.19)) + 0.25 * sin(up.x * 0.6 + up.y * 0.5 + 2.0 * sin(up.x * 0.3));
+              wc = mix(wc, mix(vec3(0.02, 0.17, 0.25), vec3(0.62, 0.66, 0.60), smoothstep(0.1, 2.0, cl)), 0.22 * smoothstep(0.5, 1.0, kd));
+              float c1 = texture2D(uNoiseT, vWXZ * 0.055 + vec2(uTime * 0.012, uTime * 0.008)).g, c2 = texture2D(uNoiseT, vWXZ * 0.061 - vec2(uTime * 0.010, -uTime * 0.009) + 0.37).g;
+              float ca = smoothstep(0.90, 1.0, 1.0 - abs(c1 - c2) * 1.6) * smoothstep(0.02, 0.25, kd) * (1.0 - smoothstep(0.45, 0.8, kd)); wc += ca * vec3(0.17, 0.20, 0.14); alpha += ca * 0.06;` : ''}
               vec2 fp = vWXZ;
               float fnz = texture2D(uNoiseT, fp * 0.09 + vec2(uTime * 0.03, -uTime * 0.02)).g;
               float fnz2 = texture2D(uNoiseT, fp * 0.21 - vec2(uTime * 0.05, uTime * 0.04)).r;
               float lap = 0.5 + 0.5 * sin(uTime * 1.7 + fp.x * 0.23 + fp.y * 0.31 + fnz * 6.0);
               float band = gShore * (1.0 - smoothstep(0.05, 1.25, gDepth));
               float fs = length(gFlow);
-              float foam = smoothstep(0.62, 0.8, band * 0.88 + fnz2 * 0.35 - 0.12 + lap * 0.12) * 0.5;
+              float foam = ${BL ? 'smoothstep(0.66, 1.05, band * 0.88 + fnz2 * 0.35 - 0.12 + lap * 0.12) * 0.55' : 'smoothstep(0.62, 0.8, band * 0.88 + fnz2 * 0.35 - 0.12 + lap * 0.12) * 0.5'};
               // rapids: white water round the rocks and streaks drawn along by the current
               foam = max(foam, smoothstep(0.35, 0.8, gShore) * smoothstep(6.0, 12.0, fs) * (0.6 + 0.4 * fnz2));
               vec3 sn = flowN(fp * 0.6, gFlow, 0.11, 0.21);
@@ -521,7 +532,7 @@ export default {
               vec3 a = flowN(p, gFlow + vec2(0.6, 0.4), 0.085, 0.0);
               vec3 b = texture2D(uWN, p * 0.041 + vec2(-0.016, 0.021) * uTime).xyz * 2.0 - 1.0;
               vec3 c = texture2D(uWN, p * 0.19 + vec2(0.031, 0.012) * uTime + 0.5).xyz * 2.0 - 1.0;
-              vec2 d = a.xy * 0.5 + b.xy * 0.5 + c.xy * 0.2;
+              vec2 d = ${BL ? 'a.xy * 0.32 + b.xy * 0.62 + c.xy * 0.07' : 'a.xy * 0.5 + b.xy * 0.5 + c.xy * 0.2'};
               d *= 0.5 + 0.4 * smoothstep(0.0, 1.5, gDepth) + 0.9 * smoothstep(3.0, 14.0, length(gFlow));
               vec3 nW = normalize(vec3(d.x, 3.2, d.y));
               gNW = nW;
@@ -542,7 +553,7 @@ export default {
             #endif
             gl_FragColor = vec4(totalDiffuse + totalEmissiveRadiance + (totalSpecular + spk) / max(aOut, 0.05), aOut);`);
       };
-      mat.customProgramCacheKey = () => 'nile-water';
+      mat.customProgramCacheKey = () => 'nile-water' + (BL ? 2 : '');
       const g = new T.PlaneGeometry(GW + 1, GH + 1, 1, 1); g.rotateX(-PI / 2);
       const m = K.mesh(g, mat, (TRAY.x0 + TRAY.x1) / 2, 0, (TRAY.z0 + TRAY.z1) / 2, { cast: false, receive: false });
       m.receiveShadow = false; keep.push(m);
@@ -667,6 +678,7 @@ export default {
     const sailMat = K.std({ map: sailTex, side: T.DoubleSide, roughness: 0.85 });
     const felHullGeo = hullGeo(8.8, 2.9, 1.5, 0.9, (cc, h, u) => cc.setHex(h > 0.86 ? 0x2f6fb0 : h > 0.78 ? 0xf3ead8 : h > 0.2 ? 0xe9dcc0 : 0x8a3a24));
     const makeFelucca = (furled) => {
+      if (BL) { const root = new T.Group(), rig = new T.Group(); rig.position.set(1.6, 0, 0); if (furled) rig.rotation.y = 0.2; root.add(BL.mesh('felucca'), rig); rig.add(BL.mesh(furled ? 'felroll' : 'felsail')); return { root, rig }; }
       const g = new T.Group();
       g.add(new T.Mesh(felHullGeo, hullMat));
       for (const x of [-2.4, 0.2, 2.2]) { const th = new T.Mesh(new T.BoxGeometry(0.4, 0.12, 2.3 - Math.abs(x) * 0.3), woodLight); th.position.set(x, 0.45, 0); g.add(th); }
@@ -702,7 +714,7 @@ export default {
         A.rocks.push({ x: rk.x, z: rk.z, r: rk.r });
       }
       for (const b of bankRocks) rl.push({ x: b.x, y: hAt(b.x, b.z) * 0.4 - b.r * 0.15, z: b.z, sx: b.r, sy: b.r * rr.range(0.7, 1.0), sz: b.r * rr.range(0.8, 1.1), ry: b.ry, color: rr.pick([0xd6c2b8, 0xbfa9a0, 0xa89490, 0xe0d0c4]) });
-      K.instances(rockGeo, graniteMat, rl, { colors: true });
+      if (BL) rl.forEach((p, i) => note(`granite${1 + (i % 3)}`, p.x, p.y, p.z, { ry: p.ry, sx: p.sx ?? p.s, sy: (p.sy ?? p.s) * 0.92, sz: p.sz ?? p.s, color: p.color })); else K.instances(rockGeo, graniteMat, rl, { colors: true });
     }
 
     // ============================================================================
@@ -732,6 +744,7 @@ export default {
       const rr = K.rng(505);
       const eul = new T.Euler(), v = new T.Vector3();
       const clump = (x, z, n, hMax) => {
+        note(`papyrus${1 + (n % 2)}`, x, Math.max(-0.2, hAt(x, z)) - 0.1, z, { ry: x * 7 + z, s: hMax / 5.6, sx: 1 + n * 0.06, sz: 1 + n * 0.06 });
         for (let i = 0; i < n; i++) {
           const a = rr() * TAU, d = Math.sqrt(rr()) * 1.6, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
           const h = rr.range(0.55, 1) * hMax, rx = rr.range(-0.16, 0.16), rz = rr.range(-0.16, 0.16), ry = rr() * 6;
@@ -760,7 +773,7 @@ export default {
         }
       }
       const stemGeo = new T.CylinderGeometry(0.05, 0.075, 1, 4, 1, true); stemGeo.translate(0, 0.5, 0);
-      K.instances(stemGeo, swayMat(K.std({ color: 0x6f9a38, roughness: 0.7 })), stems, { cast: true });
+      if (!BL) K.instances(stemGeo, swayMat(K.std({ color: 0x6f9a38, roughness: 0.7 })), stems, { cast: true });
       const umbelTex = (() => {
         const c = TX.makeCanvas(128, 128), g = c.getContext('2d');
         const rr2 = K.rng(66);
@@ -771,7 +784,7 @@ export default {
       const ug = new T.ConeGeometry(1.0, 0.75, 10, 1, true); ug.rotateX(PI); ug.translate(0, 0.37, 0);
       // map the cone as seen from above: radial uv
       { const p = ug.attributes.position, uv = ug.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) * 0.5, 0.5 + p.getZ(i) * 0.5); }
-      K.instances(ug, swayMat(K.std({ color: 0xffffff, map: umbelTex, alphaTest: 0.4, side: T.DoubleSide, roughness: 0.8 })), heads, { colors: true, cast: true });
+      if (!BL) K.instances(ug, swayMat(K.std({ color: 0xffffff, map: umbelTex, alphaTest: 0.4, side: T.DoubleSide, roughness: 0.8 })), heads, { colors: true, cast: true });
     }
     {
       // static model grass in tufts
@@ -795,7 +808,7 @@ export default {
         const s = rr.range(0.7, 1.5);
         tufts.push({ x, y: hAt(x, z) - 0.05, z, ry: rr() * 6, sx: s, sy: s * rr.range(0.8, 1.4), sz: s, color: rr.pick([0x6e9a30, 0x8fb040, 0x5e8a2a, 0xa6b450, 0x7fa83a]) });
       }
-      K.instances(tg, K.std({ color: 0xffffff, roughness: 0.85, side: T.DoubleSide }), tufts, { colors: true, cast: false });
+      if (BL) tufts.forEach((p, i) => note(`tuft${1 + (i % 2)}`, p.x, p.y, p.z, { ry: p.ry, sx: p.sx * 1.15, sy: p.sy, sz: p.sz * 1.15, color: p.color })); else K.instances(tg, K.std({ color: 0xffffff, roughness: 0.85, side: T.DoubleSide }), tufts, { colors: true, cast: false });
     }
     {
       // lily pads with lotus flowers, floating leaves: calm water near the banks
@@ -812,15 +825,19 @@ export default {
         pads.push({ x: q.x, y: 0.03, z: q.z, ry: rr() * 6, s: sc, color: rr.pick([0x4f8a2e, 0x5f9a36, 0x3f7a28, 0x6aa040]) });
         if (rr() < 0.18) flowers.push({ x: q.x + 0.2, y: 0.05, z: q.z, ry: rr() * 6, s: sc * 0.9, color: rr.pick([0xf4c6d6, 0xffffff, 0xe8a0c0, 0xa8c8f0]) });
       }
-      K.instances(padG, K.std({ color: 0xffffff, roughness: 0.45, side: T.DoubleSide }), pads, { colors: true, cast: false });
+      if (BL) { // no two pads on top of each other
+        const lie = [];
+        pads.forEach((p, i) => { if (lie.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < (o.s + p.s) * 0.85)) return; lie.push(p); note('lilypad', p.x, 0.04, p.z, { ry: p.ry, s: p.s * 0.7 }); });
+        flowers.forEach((p, i) => { if (lie.some((o) => Math.hypot(o.x + 0.2 - p.x, o.z - p.z) < 0.01)) note(`lotus${1 + (i % 2)}`, p.x, 0.1, p.z, { ry: p.ry, s: p.s * 0.85 }); });
+      } else K.instances(padG, K.std({ color: 0xffffff, roughness: 0.45, side: T.DoubleSide }), pads, { colors: true, cast: false });
       const fl = new T.ConeGeometry(0.42, 0.6, 7, 1, true); fl.translate(0, 0.3, 0); fl.rotateX(PI); fl.translate(0, 0.62, 0);
-      K.instances(fl, K.std({ color: 0xffffff, roughness: 0.55, side: T.DoubleSide }), flowers, { colors: true, cast: false });
+      if (!BL) K.instances(fl, K.std({ color: 0xffffff, roughness: 0.55, side: T.DoubleSide }), flowers, { colors: true, cast: false });
       const lg = (() => { const s = new T.Shape(); s.moveTo(-1, 0); s.quadraticCurveTo(0, 0.6, 1.1, 0); s.quadraticCurveTo(0, -0.6, -1, 0); const g = new T.ShapeGeometry(s, 5); g.rotateX(-PI / 2); return g; })();
       for (let i = 0; i < 60; i++) {
         const s = rr() * L, p = track.at(s), q = track.place(s, rr.range(-p.w / 2, p.w / 2));
         leaves.push({ x: q.x, y: 0.035, z: q.z, ry: rr() * 6, s: rr.range(0.6, 1.2), color: rr.pick([0x8aa03a, 0xb8a040, 0x9c7a34, 0x6a8a2e]) });
       }
-      K.instances(lg, K.std({ color: 0xffffff, roughness: 0.6, side: T.DoubleSide }), leaves, { colors: true, cast: false });
+      if (BL) leaves.forEach((p, i) => note(`leaf${1 + (i % 2)}`, p.x, 0.05, p.z, { ry: p.ry, s: p.s * 0.5, color: p.color })); else K.instances(lg, K.std({ color: 0xffffff, roughness: 0.6, side: T.DoubleSide }), leaves, { colors: true, cast: false });
       // water hyacinth on the weed bed: leafy rosettes with lilac flowers
       const wb = SHALLOWS[1], ros = [], spikes = [];
       for (let i = 0; i < 70; i++) {
@@ -829,8 +846,8 @@ export default {
         ros.push({ x: q.x, y: 0.1, z: q.z, sx: rr.range(0.6, 1.0), sy: 0.35, sz: rr.range(0.6, 1.0), ry: rr() * 6, color: rr.pick([0x3f7a2a, 0x4f8a30, 0x5a9a38]) });
         if (rr() < 0.35) spikes.push({ x: q.x, y: 0.3, z: q.z, s: rr.range(0.25, 0.4), color: rr.pick([0xb49ae0, 0xc8aef0, 0x9c84d0]) });
       }
-      K.instances(new T.SphereGeometry(1, 10, 6), K.std({ color: 0xffffff, roughness: 0.5 }), ros, { colors: true, cast: false });
-      K.instances(new T.ConeGeometry(0.6, 1.8, 6), K.std({ color: 0xffffff, roughness: 0.6 }), spikes, { colors: true, cast: false });
+      if (BL) ros.forEach((p, i) => note(`hyacinth${1 + (i % 3 === 0)}`, p.x, 0.02, p.z, { ry: p.ry, s: p.sx * 1.35 })); else K.instances(new T.SphereGeometry(1, 10, 6), K.std({ color: 0xffffff, roughness: 0.5 }), ros, { colors: true, cast: false });
+      if (!BL) K.instances(new T.ConeGeometry(0.6, 1.8, 6), K.std({ color: 0xffffff, roughness: 0.6 }), spikes, { colors: true, cast: false });
     }
 
     // ============================================================================
@@ -912,6 +929,7 @@ export default {
         };
         fig(80, 1, '#a24a2a', '#c9a227'); fig(176, -1, '#9a4426', '#2a5a9a');
         glyphColumns(g, 6, 20, 40, 260, 2, 18, rr); glyphColumns(g, 210, 20, 40, 260, 2, 18, rr);
+        if (BL) { g.strokeStyle = 'rgba(96,66,34,0.38)'; g.lineWidth = 1; for (let j = 1; j < 16; j++) { g.beginPath(); g.moveTo(0, j * 18 + 0.5); g.lineTo(256, j * 18 + 0.5); g.stroke(); for (let i = 0; i < 6; i++) { const x = i * 48 + (j % 2) * 24 + 6.5; g.beginPath(); g.moveTo(x, j * 18); g.lineTo(x, j * 18 + 18); g.stroke(); } } } // courses of stone
         g.fillStyle = 'rgba(80,50,20,0.08)'; for (let i = 0; i < 300; i++) g.fillRect(rr() * 256, rr() * 288, 2 + rr() * 3, 1 + rr() * 2);
         return TX.toTexture(c, { wrap: false });
       })();
@@ -939,24 +957,25 @@ export default {
       for (const sx of [-1, 1]) {
         const x = tx + sx * 10.5;
         K.mesh(battered(PW, PH, PD), [sideM, sideM, topM, topM, relief, sideM], x, y0, tz);
-        K.mesh(new K.RoundedBoxGeometry(PW * 0.86, 1.4, PD * 0.84, 2, 0.3), cornM, x, y0 + PH + 0.5, tz);
+        if (BL) note('tower', x, y0, tz); else K.mesh(new K.RoundedBoxGeometry(PW * 0.86, 1.4, PD * 0.84, 2, 0.3), cornM, x, y0 + PH + 0.5, tz);
         // flagpoles with pennants in the niches
         for (const dx of [-3.6, 3.6]) {
-          K.mesh(new T.CylinderGeometry(0.16, 0.2, 26, 6), woodMat, x + dx, y0 + 13, tz + PD * 0.42);
-          const pen = new T.Mesh(new T.PlaneGeometry(4.2, 1.1), SM(rr.pick([0xb83a24, 0x2a5a9a, 0xe8dcc0]), 0.8, { side: T.DoubleSide }));
+          if (!BL) K.mesh(new T.CylinderGeometry(0.16, 0.2, 26, 6), woodMat, x + dx, y0 + 13, tz + PD * 0.42);
+          const penC = rr.pick([0xb83a24, 0x2a5a9a, 0xe8dcc0]); if (BL) { note('mast', x + dx, y0 + 0.4, tz + 4.35, { ry: 0.15, color: penC }); continue; }
+          const pen = new T.Mesh(new T.PlaneGeometry(4.2, 1.1), SM(penC, 0.8, { side: T.DoubleSide }));
           pen.position.set(x + dx + 2.1, y0 + 24.6, tz + PD * 0.42); pen.rotation.y = 0.25; K.add(pen);
         }
         AO(x, tz, PW * 0.65, PD * 0.75, 0.5, 0, y0 + 0.05);
       }
       // the gate between the towers, its dark doorway and a winged disc over it
       K.mesh(battered(6, 13.5, 6, 0.95, 0.95), [sideM, sideM, topM, topM, sideM, sideM], tx, y0, tz);
-      K.mesh(new K.RoundedBoxGeometry(7.4, 1.4, 6.6, 2, 0.3), cornM, tx, y0 + 14, tz);
-      K.mesh(new T.BoxGeometry(3.2, 8, 0.4), SM(0x2a1c12, 1), tx, y0 + 4, tz + 3.05, { cast: false });
+      if (BL) note('gate', tx, y0, tz); else K.mesh(new K.RoundedBoxGeometry(7.4, 1.4, 6.6, 2, 0.3), cornM, tx, y0 + 14, tz);
+      if (!BL) K.mesh(new T.BoxGeometry(3.2, 8, 0.4), SM(0x2a1c12, 1), tx, y0 + 4, tz + 3.05, { cast: false });
       const wd = TX.makeCanvas(256, 64), wg = wd.getContext('2d');
       wg.fillStyle = '#c9a227'; wg.beginPath(); wg.arc(128, 32, 18, 0, TAU); wg.fill();
       for (const sxx of [-1, 1]) for (let i = 0; i < 6; i++) { wg.fillStyle = i % 2 ? '#2a5a9a' : '#2f8a6a'; wg.beginPath(); wg.moveTo(128 + sxx * 20, 24 + i * 3); wg.lineTo(128 + sxx * (110 - i * 10), 14 + i * 7); wg.lineTo(128 + sxx * (104 - i * 10), 22 + i * 7); wg.lineTo(128 + sxx * 20, 30 + i * 3); wg.fill(); }
       const disc = new T.Mesh(new T.PlaneGeometry(6, 1.5), K.std({ map: TX.toTexture(wd, { wrap: false }), transparent: true, alphaTest: 0.3, roughness: 0.7 }));
-      disc.position.set(tx, y0 + 11, tz + 3.0 + 0.02); K.add(disc, { cast: false });
+      disc.position.set(tx, y0 + 11, tz + 3.0 + 0.02); if (!BL) K.add(disc, { cast: false });
       // forecourt paving and the stone quay with steps down to the water
       const flagTex = (() => {
         const c = stoneCanvas(512, 128, [214, 186, 142], 101), g = c.getContext('2d');
@@ -964,7 +983,7 @@ export default {
         for (let j = 0; j < 4; j++) { g.beginPath(); g.moveTo(0, j * 32); g.lineTo(512, j * 32); g.stroke(); for (let i = 0; i < 12; i++) { const x = i * 44 + (j % 2) * 22 + rr() * 8; g.beginPath(); g.moveTo(x, j * 32); g.lineTo(x, j * 32 + 32); g.stroke(); } }
         return TX.toTexture(c, { wrap: false });
       })();
-      K.mesh(new T.BoxGeometry(72, 0.6, 14), [sandstone, sandstone, K.std({ map: flagTex, roughness: 0.9 }), sandstone, sandstone, sandstone], tx, y0 + 0.05, tz + 10.5, { cast: false });
+      if (BL) note('paving', tx, y0 + 0.05, tz + 10.5); else K.mesh(new T.BoxGeometry(72, 0.6, 14), [sandstone, sandstone, K.std({ map: flagTex, roughness: 0.9 }), sandstone, sandstone, sandstone], tx, y0 + 0.05, tz + 10.5, { cast: false });
       const quay = [];
       for (let s = quaySpan.s0; s < quaySpan.s1; s += 2.6) {
         const p = track.at(s);
@@ -973,13 +992,14 @@ export default {
           quay.push({ x: q.x, y, z: q.z, ry: -p.angle, sx: 2.5, sy: 1.05, sz: 1.7, color: rr.pick([0xffffff, 0xf0e4d0, 0xe4d2b8]) });
         }
       }
-      K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.08), sandstone, quay, { colors: true });
+      if (BL) quay.forEach((p, i) => note(`block${1 + (i % 3 === 1)}`, p.x, p.y, p.z, { ry: p.ry })); else K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.08), sandstone, quay, { colors: true });
       for (let i = 0; i < 4; i++) K.mesh(new T.BoxGeometry(8 + i * 0.6, 0.45, 1.1), sandstone, tx, 2.1 - i * 0.55, tz + 17.6 + i * 1.0, { cast: false });
       // the two seated colossi (painted clay)
       const skin = PL(0xb5643a, 0.6), kilt = PL(0xf0e8d6, 0.6), throneM = triMat(sandstoneTex, 0xe8d0a8), dark = PL(0x1e1612, 0.4);
       const nemesTex = (() => { const c = TX.makeCanvas(64, 64), g = c.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#2a4f96' : '#d8b03a'; g.fillRect(0, i * 8, 64, 8); } return TX.toTexture(c); })();
       const nemes = K.std({ map: nemesTex, roughness: 0.55 });
       const colossus = (x, z) => {
+        if (BL) { note('colossus', x, y0, z); AO(x, z, 4.5, 5.2, 0.45, 0, y0 + 0.06); return; }
         const g = new T.Group();
         const add = (geo, m, px, py, pz, rx = 0, ry = 0, rz = 0) => { const o = new T.Mesh(geo, m); o.position.set(px, py, pz); o.rotation.set(rx, ry, rz); g.add(o); return o; };
         add(new T.BoxGeometry(6.4, 1.4, 7.6), throneM, 0, 0.7, 0);
@@ -1022,6 +1042,7 @@ export default {
       }
       // sphinx-like lions? no: a pair of offering stands and pots by the gate
       for (const sx of [-1, 1]) {
+        if (BL) { note('brazier', tx + sx * 3.8, y0 + 0.3, tz + 6.5); continue; }
         K.mesh(new T.CylinderGeometry(0.7, 0.9, 2.2, 10), sandstoneDark, tx + sx * 3.8, y0 + 1.1, tz + 6.5);
         K.mesh(new T.SphereGeometry(0.8, 10, 8), PL(0xc06a3a, 0.6), tx + sx * 3.8, y0 + 2.6, tz + 6.5);
       }
@@ -1033,15 +1054,17 @@ export default {
     {
       const qx = QUARRY.x, qz = QUARRY.z, y0 = 2.0;
       const blk = (w, h, d, x, y, z, m = sandstone) => K.mesh(new K.RoundedBoxGeometry(w, h, d, 2, 0.35), m, x, y + h / 2, z);
-      blk(38, 3.2, 30, qx, y0, qz);
-      blk(30, 2.6, 22, qx + 2, y0 + 3.2, qz - 2);
-      blk(14, 2.2, 12, qx + 7, y0 + 5.8, qz - 5);
-      // stepped cuts down the south-west face
-      for (let i = 0; i < 4; i++) blk(6 - i, 0.9, 3.2, qx - 15 + i * 1.2, y0 + i * 0.8, qz + 14 - i * 1.6, sandstoneDark);
-      // the trench with the unfinished obelisk lying in it
-      K.mesh(new T.BoxGeometry(24, 0.4, 6), SM(0x9a7a52, 0.95), qx - 1, y0 + 5.62, qz + 3, { cast: false });
-      const ob = new T.CylinderGeometry(1.2, 1.7, 22, 4, 1); ob.rotateY(PI / 4); ob.rotateZ(PI / 2);
-      K.mesh(ob, sandstoneDark, qx - 1, y0 + 6.6, qz + 3);
+      if (BL) { note('quarry', qx, y0 - 0.1, qz); } else {
+        blk(38, 3.2, 30, qx, y0, qz);
+        blk(30, 2.6, 22, qx + 2, y0 + 3.2, qz - 2);
+        blk(14, 2.2, 12, qx + 7, y0 + 5.8, qz - 5);
+        // stepped cuts down the south-west face
+        for (let i = 0; i < 4; i++) blk(6 - i, 0.9, 3.2, qx - 15 + i * 1.2, y0 + i * 0.8, qz + 14 - i * 1.6, sandstoneDark);
+        // the trench with the unfinished obelisk lying in it
+        K.mesh(new T.BoxGeometry(24, 0.4, 6), SM(0x9a7a52, 0.95), qx - 1, y0 + 5.62, qz + 3, { cast: false });
+        const ob = new T.CylinderGeometry(1.2, 1.7, 22, 4, 1); ob.rotateY(PI / 4); ob.rotateZ(PI / 2);
+        K.mesh(ob, sandstoneDark, qx - 1, y0 + 6.6, qz + 3);
+      }
       // cut blocks, a wooden sledge with rollers, rope
       const rr = K.rng(909), blocks = [];
       for (let i = 0; i < 14; i++) {
@@ -1050,12 +1073,15 @@ export default {
         blocks.push({ x, y: groundY(x, z) + 0.7, z, sx: rr.range(2.2, 3.4), sy: 1.4, sz: rr.range(1.6, 2.4), ry: rr() * 3, color: rr.pick([0xffffff, 0xf0dcc0, 0xe0c8a8]) });
         AO(x, z, 2.2, 1.8, 0.3, 0, groundY(x, z) + 0.05);
       }
-      K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.1), sandstone, blocks, { colors: true });
+      if (BL) { const lie = []; blocks.forEach((p, i) => { if (Math.hypot(p.x - (qx - 22), p.z - (qz - 6)) < 9 || lie.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 3.6)) return; lie.push(p); note(`block${1 + (i % 2)}`, p.x, p.y, p.z, { ry: p.ry, sx: p.sx / 2.5, sy: 1.33, sz: p.sz / 1.7 }); }); }
+      else K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.1), sandstone, blocks, { colors: true });
       const sx = qx - 22, sz = qz - 6, sy = groundY(sx, sz);
-      K.mesh(new T.BoxGeometry(7, 0.5, 3), woodMat, sx, sy + 1.4, sz);
-      for (const dx of [-2.5, 0, 2.5]) K.mesh(new T.CylinderGeometry(0.5, 0.5, 4, 10), woodLight, sx + dx, sy + 0.5, sz, { rx: PI / 2 });
-      K.mesh(new K.RoundedBoxGeometry(4.5, 2.2, 2.4, 2, 0.2), sandstone, sx, sy + 2.75, sz);
-      K.mesh(new T.TorusGeometry(1.0, 0.18, 6, 18), SM(0xc8a870, 0.9), sx - 5, sy + 0.2, sz + 2.4, { rx: PI / 2 });
+      if (BL) { note('sledge', sx, sy, sz, { ry: PI / 2 }); } else {
+        K.mesh(new T.BoxGeometry(7, 0.5, 3), woodMat, sx, sy + 1.4, sz);
+        for (const dx of [-2.5, 0, 2.5]) K.mesh(new T.CylinderGeometry(0.5, 0.5, 4, 10), woodLight, sx + dx, sy + 0.5, sz, { rx: PI / 2 });
+        K.mesh(new K.RoundedBoxGeometry(4.5, 2.2, 2.4, 2, 0.2), sandstone, sx, sy + 2.75, sz);
+        K.mesh(new T.TorusGeometry(1.0, 0.18, 6, 18), SM(0xc8a870, 0.9), sx - 5, sy + 0.2, sz + 2.4, { rx: PI / 2 });
+      }
       AO(qx, qz, 22, 18, 0.45, 0, y0 + 0.05);
       AO(sx, sz, 4.5, 2.5, 0.4, 0, sy + 0.05);
     }
@@ -1133,6 +1159,7 @@ export default {
           const yaw = -ry + PI / 2;
           const y = groundY(x, z) - 0.3;
           const col = rr.pick([0x9c6b43, 0xa8794c, 0x8e5f3a, 0xb38a5c, 0xe6dac0, 0xc9a070]);
+          note(`house${1 + (bodies.length % 4)}`, x, y, z, { ry: yaw, sx: w / 4.8, sy: h / 3.6, sz: d / 4.2, color: new T.Color(col).lerp(new T.Color(0xffffff), 0.18).getHex() });
           bodies.push({ x, y, z, sx: w, sy: h, sz: d, ry: yaw, color: col });
           roofs.push({ x, y: y + h, z, sx: w + 0.3, sy: 0.35, sz: d + 0.3, ry: yaw, color: col });
           const fx = Math.sin(yaw), fz = Math.cos(yaw); // local +z in world
@@ -1147,10 +1174,10 @@ export default {
       }
       const box = new T.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
       const mud = K.std({ color: 0xffffff, map: detail.map, roughness: 0.95 });
-      K.instances(box, mud, bodies, { colors: true });
-      K.instances(box, mud, roofs, { colors: true });
-      K.instances(new T.BoxGeometry(1, 1, 1), K.std({ color: 0xffffff, roughness: 0.7 }), [...doors, ...wins], { colors: true, cast: false });
-      if (domes.length) K.instances(new T.SphereGeometry(1, 14, 8, 0, TAU, 0, PI / 2), mud, domes, { colors: true });
+      if (!BL) K.instances(box, mud, bodies, { colors: true });
+      if (!BL) K.instances(box, mud, roofs, { colors: true });
+      if (!BL) K.instances(new T.BoxGeometry(1, 1, 1), K.std({ color: 0xffffff, roughness: 0.7 }), [...doors, ...wins], { colors: true, cast: false });
+      if (domes.length && !BL) K.instances(new T.SphereGeometry(1, 14, 8, 0, TAU, 0, PI / 2), mud, domes, { colors: true });
     }
     // paper palm trees
     {
@@ -1184,7 +1211,7 @@ export default {
         if (FLATS.some((f) => x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1)) return false;
         occupied.push([x, z, 2.2]);
         const ry = rr() * TAU, y = groundY(x, z) - 0.2;
-        trunks.push({ x, y, z, sx: 1, sy: h, sz: 1, ry });
+        note(`palm${1 + (trunks.length % 3)}`, x, y, z, { ry, s: (h + 0.6) / 15 }); trunks.push({ x, y, z, sx: 1, sy: h, sz: 1, ry });
         const top = { x: x + Math.cos(ry) * 1.3, y: y + h, z: z - Math.sin(ry) * 1.3 };
         const nf = 8;
         for (let i = 0; i < nf; i++) fronds.push({ x: top.x, y: top.y, z: top.z, ry: (i / nf) * TAU + rr.range(-0.25, 0.25), rz: rr.range(-0.2, 0.35), s: rr.range(4.2, 5.6), color: rr.pick([0xffffff, 0xe8f0d8, 0xd8e8c0]) });
@@ -1202,11 +1229,11 @@ export default {
       }
       for (const [gx, gz] of [[70, 30], [140, 26], [-128, 10], [-60, 40], [-90, -40], [100, -30], [-30, 34]]) for (let i = 0; i < 4; i++) tryPalm(gx + rr.range(-10, 10), gz + rr.range(-6, 6), rr.range(8, 12));
       const trunkM = K.std({ map: trunkTex, roughness: 0.85 });
-      K.instances(trunkG, trunkM, trunks);
+      if (!BL) K.instances(trunkG, trunkM, trunks);
       const frondM = K.std({ color: 0xffffff, map: frondTex, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.75 });
-      K.instances(frondG, frondM, fronds, { colors: true });
-      K.instances(new T.SphereGeometry(1, 8, 6), SM(0x6a4a24, 0.6), nuts);
-      if (ground.length) K.instances(frondG, frondM, ground, { colors: true, cast: false });
+      if (!BL) K.instances(frondG, frondM, fronds, { colors: true });
+      if (!BL) K.instances(new T.SphereGeometry(1, 8, 6), SM(0x6a4a24, 0.6), nuts);
+      if (BL) ground.forEach((p) => note('frond', p.x, p.y - 0.1, p.z, { ry: p.ry, s: p.s / 4 })); else if (ground.length) K.instances(frondG, frondM, ground, { colors: true, cast: false });
     }
     // clay pots and jars by the houses and on the quay; fishing boats pulled up on the banks and in the bay
     {
@@ -1220,14 +1247,16 @@ export default {
         const n = 1 + Math.floor(rr() * 3);
         for (let i = 0; i < n; i++) {
           const x = q.x + rr.range(-1.4, 1.4), z = q.z + rr.range(-1.4, 1.4), sc = rr.range(0.55, 0.95);
+          if (BL && (!free(x, z, sc) || pots.some((o) => Math.hypot(o.x - x, o.z - z) < (o.s + sc) * 1.12))) { rr(); rr(); continue; } // not inside one another
           pots.push({ x, y: groundY(x, z) - 0.05, z, s: sc, ry: rr() * 6, color: rr.pick([0xc0663a, 0xa8552e, 0xd08050, 0x8a4a2a]) });
           AO(x, z, sc * 1.4, sc * 1.4, 0.35, 0, groundY(x, z) + 0.05);
         }
       }
-      K.instances(potG, K.std({ color: 0xffffff, roughness: 0.75 }), pots, { colors: true });
+      if (BL) pots.forEach((p, i) => note(`pot${1 + (i % 3)}`, p.x, p.y, p.z, { ry: p.ry, s: p.s, color: p.color })); else K.instances(potG, K.std({ color: 0xffffff, roughness: 0.75 }), pots, { colors: true });
       const boatCols = [[0x2f7ab8, 0xf2ece0], [0x3a9a5a, 0xf0d860], [0xc84a2a, 0xf2ece0], [0xe8c040, 0x2f6fb0]];
       const boatG = boatCols.map(([a, b]) => hullGeo(4.6, 1.7, 0.95, 0.35, (cc, h) => cc.setHex(h > 0.8 ? a : h > 0.3 ? b : 0x6a3a22)));
       const placeBoat = (x, z, y, ry, k, tilt = 0) => {
+        if (BL) { const m = BL.mesh(`rowboat${k % 4}`); m.position.set(x, y + 0.1, z); m.rotation.set(tilt, ry, 0, 'YXZ'); K.add(m); AO(x, z, 2.6, 1.2, 0.3, -ry, Math.max(0, y) + 0.05); return; }
         const g = new T.Group(); g.add(new T.Mesh(boatG[k % 4], hullMat));
         const seat = new T.Mesh(new T.BoxGeometry(0.35, 0.1, 1.3), woodLight); seat.position.set(0.2, 0.3, 0); g.add(seat);
         for (const sz of [-0.55, 0.55]) { const oar = new T.Mesh(new T.BoxGeometry(3.6, 0.08, 0.25), woodLight); oar.position.set(-0.2, 0.42, sz * 0.6); oar.rotation.y = sz * 0.15; g.add(oar); }
@@ -1292,7 +1321,7 @@ export default {
         add(jaw, new T.BoxGeometry(2.3, 0.08, 0.9), pink, 1.2, -0.02, 0);
         for (let i = 0; i < 6; i++) for (const sz of [-0.42, 0.42]) add(jaw, new T.ConeGeometry(0.07, 0.2, 4), wht, 0.5 + i * 0.36, -0.12, sz, 1, 1, 1, PI);
         for (const sz of [-0.18, 0.18]) add(jaw, sph, skin, 2.35, 0.42, sz, 0.12, 0.1, 0.12);
-        const bodyM = mergeGroup(body), jawM = mergeGroup(jaw);
+        const bodyM = BL ? BL.mesh('croc') : mergeGroup(body), jawM = BL ? BL.mesh('crocjaw') : mergeGroup(jaw);
         const jawPivot = new T.Group(); jawPivot.position.set(-0.1, 0.15, 0); jawM.position.set(0.1, -0.15, 0); jawPivot.add(jawM);
         root.add(bodyM, jawPivot);
         K.add(root); keep.push(root);
@@ -1330,7 +1359,7 @@ export default {
       add(jawG, new K.RoundedBoxGeometry(2.6, 0.7, 2.3, 2, 0.3), hm, 1.3, -0.35, 0, 1, 1, 1);
       add(jawG, new T.BoxGeometry(2.2, 0.1, 1.9), pk, 1.3, 0.02, 0, 1, 1, 1);
       for (const sz of [-0.85, 0.85]) add(jawG, new T.ConeGeometry(0.18, 0.7, 6), wh, 2.3, 0.35, sz, 1, 1, 1);
-      const body = mergeGroup(g), jaw = mergeGroup(jawG);
+      const body = BL ? BL.mesh('hippo') : mergeGroup(g), jaw = BL ? BL.mesh('hippojaw') : mergeGroup(jawG);
       const root = new T.Group(), pivot = new T.Group(); pivot.position.set(0.7, 0.1, 0); jaw.position.set(-0.7, -0.1, 0); pivot.add(jaw);
       root.add(body, pivot);
       // at the pool's edge, facing the road and the boats coming down it
@@ -1345,13 +1374,24 @@ export default {
         return { x1: hx, z1: hz, x2: hx2, z2: hz2, h: up > 0.5 ? 2.4 : 0 };
       });
     }
+    // herons at the water's edge, buffaloes in the grass, camels in the sand
+    if (BL) {
+      const rr = K.rng(4242), put = (names, n, e0, e1, h, rad, s) => {
+        for (let t = 0, made = 0; t < 1500 && made < n; t++) {
+          const x = rr.range(TRAY.x0 + 6, TRAY.x1 - 6), z = rr.range(TRAY.z0 + 6, TRAY.z1 - 6), e = eAt(x, z);
+          if (e < e0 || e > e1 || hAt(x, z) < 0.12 || inCat(track.distTo(x, z).s, 6) && e < 4 || !clearView(x, z, h, rad) || !free(x, z, rad + 0.6) || FLATS.some((f) => flatW(f, x, z) > 0) || CROCS.some((c) => { const q = track.place(c.s, c.side * (track.at(c.s).w / 2 + 6)); return Math.hypot(q.x - x, q.z - z) < 13; })) continue;
+          occupied.push([x, z, rad]); note(names[made % names.length], x, groundY(x, z) - 0.05, z, { ry: rr() * TAU, s: s * rr.range(0.9, 1.1) }); AO(x, z, rad * 0.9, rad * 0.8, 0.35, 0, groundY(x, z) + 0.06); made++;
+        }
+      };
+      put(['egret1', 'egret2'], 16, 0.9, 2.6, 2.4, 0.8, 1); put(['buffalo1', 'buffalo2'], 9, 4.5, 9, 2.4, 2.4, 1.15); put(['camel'], 3, 12, 40, 4.5, 3, 0.58);
+    }
     // floating water jars to bump around
     {
       const jm = K.std({ color: 0xc0663a, roughness: 0.7 });
       const jg = K.lathe([[0, 0], [0.8, 0.1], [1.15, 0.7], [1.1, 1.3], [0.6, 1.8], [0.5, 2.1], [0.6, 2.2], [0, 2.2]], 16);
       for (const [s, lat] of [[40, 4], [262, -6], [700, 5], [880, -5]]) {
         const p = track.place(s, lat);
-        const mesh = new T.Mesh(jg, jm); K.add(mesh); mesh.position.set(p.x, -0.6, p.z);
+        const mesh = BL ? BL.mesh('jar') : new T.Mesh(jg, jm); K.add(mesh); mesh.position.set(p.x, -0.6, p.z);
         const d = K.physics.addDynamic({ x: p.x, z: p.z, r: 1.2, m: 0.7, h: 2.5, mesh, friction: 4.5, baseY: -0.6, slide: true, spin: 0.05, mat: 'ceramic' });
         d.respawn = 5;
         A.jars.push({ d, mesh, ph: r() * 6 }); keep.push(mesh);
@@ -1373,6 +1413,10 @@ export default {
       // classroom table (light laminate) and the floor far below
       const lam = TX.woodTextures({ size: 1024, seed: 43, planks: 1, base: 0xd8c4a0, dark: 0xb8a07a, light: 0xeadcc0, ringFreq: 14, gap: 0, roughBase: 0.45 });
       for (const t of Object.values(lam)) t.repeat.set(4, 3);
+      if (BL) { // pale laminate with a soft, even grain
+        const g1 = TX.noiseField(512, { seed: 431, period: 24, oct: 3, sx: 0.12, sy: 1 }), g2 = TX.noiseField(512, { seed: 432, period: 64, oct: 2, sx: 0.06, sy: 1 });
+        lam.map = TX.toTexture(TX.paint(512, 512, (x, y, u, v, o) => { const k = 0.90 + 0.13 * g1[y * 512 + x] + 0.07 * g2[y * 512 + x]; o[0] = 214 * k; o[1] = 193 * k; o[2] = 156 * k; }), { repeat: [4, 3] });
+      }
       K.mesh(new T.BoxGeometry(620, 4, 400), K.std({ map: lam.map, normalMap: lam.normalMap, roughnessMap: lam.roughnessMap, normalScale: V2(0.4) }), 0, TABLE_Y - 2, cz, { cast: false });
       K.mesh(new T.BoxGeometry(620, 3, 400), SM(0x6a6a70, 0.5), 0, TABLE_Y - 5.5, cz, { cast: false });
       const fl = TX.paint(256, 256, (x, y, u, v, o) => { const t = ((Math.floor(u * 4) + Math.floor(v * 4)) % 2) ? 0.9 : 1; o[0] = 160 * t; o[1] = 168 * t; o[2] = 150 * t; });
@@ -1380,6 +1424,7 @@ export default {
       AO(cx, cz, wx + 6, wz + 6, 0.5, 0, TABLE_Y + 0.05);
       // coloured pencils
       const pencil = (x, z, ry, col, len = 17) => {
+        if (BL) { note('pencil', x, TABLE_Y + 0.45, z, { ry, color: col }); AO(x, z, len / 2 + 1, 0.9, 0.35, -ry, TABLE_Y + 0.03); return; }
         const g = new T.Group();
         const b = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, len, 6), PL(col, 0.4)); b.rotation.z = PI / 2; g.add(b);
         const cone = new T.Mesh(new T.CylinderGeometry(0.45, 0.12, 2.2, 6), SM(0xe0c090, 0.8)); cone.rotation.z = -PI / 2; cone.position.x = len / 2 + 1.1; g.add(cone);
@@ -1397,7 +1442,7 @@ export default {
       const gc = new T.Mesh(new T.CylinderGeometry(1.9, 1.9, 3.2, 24), PL(0x7a3ac8, 0.35)); gc.position.y = 10.4; gs.add(gc);
       gs.rotation.z = PI / 2; gs.position.set(244, TABLE_Y + 1.8, 8); gs.rotation.y = 0.5; K.add(gs);
       AO(240, 8, 7, 2.4, 0.4, 0.5, TABLE_Y + 0.03);
-      K.mesh(new K.RoundedBoxGeometry(5, 1.6, 2.6, 2, 0.3), PL(0xf08aa0, 0.7), 228, TABLE_Y + 0.8, 60, { ry: 0.6 });
+      if (BL) note('eraser', 228, TABLE_Y + 0.8, 60, { ry: 0.6 }); else K.mesh(new K.RoundedBoxGeometry(5, 1.6, 2.6, 2, 0.3), PL(0xf08aa0, 0.7), 228, TABLE_Y + 0.8, 60, { ry: 0.6 });
       const rc = TX.makeCanvas(1024, 64), rg = rc.getContext('2d');
       rg.fillStyle = '#e2c48a'; rg.fillRect(0, 0, 1024, 64); rg.fillStyle = '#3a2a1a'; rg.font = '20px Rubik, sans-serif'; rg.textAlign = 'center';
       for (let i = 0; i <= 300; i++) { const x = 12 + i * 3.333; rg.fillRect(x, 0, 1.4, i % 10 === 0 ? 22 : i % 5 === 0 ? 15 : 9); if (i % 10 === 0) rg.fillText(String(i / 10), x, 42); }
@@ -1421,6 +1466,31 @@ export default {
       AO(-244, 6, 19, 6, 0.35, -0.2, TABLE_Y + 0.03);
     }
 
+    if (BL) {
+      const leafy = BL.thin.clone(); leafy.clearcoat = 0; // leaves are seen from both sides, but have no lacquer
+      const reed = leafy.clone(); // stems that sway in the wind, the tips most
+      reed.onBeforeCompile = function (sh) {
+        Object.getPrototypeOf(this).onBeforeCompile.call(this, sh); sh.uniforms.uTime = A.uTime;
+        sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+          vec4 mvPosition = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+          mvPosition = instanceMatrix * mvPosition;
+          { float hy = max(0.0, mvPosition.y); float ph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.23;
+            float sw = sin(uTime * 1.5 + ph) * 0.014 + sin(uTime * 2.6 + ph * 1.7) * 0.006; mvPosition.x += sw * hy * hy; mvPosition.z += sw * 0.5 * hy * hy; }
+          #endif
+          mvPosition = modelViewMatrix * mvPosition;
+          gl_Position = projectionMatrix * mvPosition;`);
+      };
+      reed.customProgramCacheKey = function () { return Object.getPrototypeOf(this).customProgramCacheKey.call(this) + ' reed'; };
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], o); };
+      const mixed = (names, o) => { const all = names.flatMap((n) => placed[n] || []); if (all.length) BL.many(names, all, o); }; // one variant per square: fewer draw calls
+      set(['quarry', 'sledge', 'tower', 'gate', 'brazier', 'mast'], { cell: 0 }); set(['colossus'], { cell: 0, plain: true }); set(['paving', 'pencil', 'eraser'], { cell: 0, cast: false });
+      mixed(['granite1', 'granite2', 'granite3'], { cell: 70 }); mixed(['block1', 'block2'], { cell: 70, plain: true }); mixed(['pot1', 'pot2', 'pot3'], { cell: 70, plain: true });
+      set(['camel', 'buffalo1', 'buffalo2'], { cell: 80, plain: true }); mixed(['egret1', 'egret2'], { cell: 90, plain: true }); set(['house1', 'house2', 'house3', 'house4'], { cell: 140, plain: true });
+      mixed(['palm1', 'palm2', 'palm3'], { cell: 70, mat: leafy }); mixed(['papyrus1', 'papyrus2'], { cell: 70, mat: reed }); mixed(['tuft1', 'tuft2'], { cell: 70, cast: false, mat: leafy });
+      set(['lilypad'], { cell: 90, cast: false, mat: leafy }); set(['lotus1', 'lotus2', 'leaf1', 'leaf2', 'frond', 'hyacinth1', 'hyacinth2'], { cell: 0, cast: false, mat: leafy });
+    }
+
     // ---------------- contact shadows: one instanced draw ----------------
     {
       const g = new T.PlaneGeometry(1, 1); g.rotateX(-PI / 2);
@@ -1442,7 +1512,7 @@ export default {
       const buckets = new Map();
       K.group.traverse((o) => {
         if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
-        if (o.material.transparent || o.renderOrder) return;
+        if (o.material.transparent || o.renderOrder || o.geometry.attributes.aCol) return;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
         if (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 70) return;
