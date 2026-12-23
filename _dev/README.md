@@ -271,6 +271,8 @@ Fouer Frenzy: one function (`stall`) makes all nine kinds of stall from a table 
 
 Grund Prix: houses come in one size per kind (`town`, `shop`, `cottage`; `upper` is the light version for the row on the cliffs) and are stretched to the length, depth and height the world file asks for. Houses that would touch are narrowed there, and trees are moved off the walls. `SHOWN_AT` in `_dev/viewer/assets.js` picks the moment the viewer shows of tables with moving things.
 
+Old Town Jigsaw: while `quiet` is set, `part` and `partW` in the world file build nothing; the lines between are the simple version of the model noted just before.
+
 Objects without any lacquer get `matte` instead of `mat` by themselves (`fit` in `js/props.js`): the same picture without the clearcoat step, up to 1.5 ms
 less on an Intel chip. Merge passes must leave out whatever has the attribute `aCol`.
 

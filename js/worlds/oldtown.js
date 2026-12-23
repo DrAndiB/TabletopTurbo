@@ -5,6 +5,9 @@
 // Adolphe Bridge. Pop-up paper landmarks, missing pieces you can drop into, loose pieces to shove about, a cup of
 // coffee and a pair of reading glasses.
 
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
+
 const PI = Math.PI, TAU = PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -103,6 +106,7 @@ export default {
     rough: { color: 0xcbb994, size: 0.6, life: 0.4, up: 3, grav: 18, alpha: 0.7, grow: 1.2, rate: 1.4 },
     slick: { color: 0x4a2a14, size: 0.7, life: 0.5, up: 3, grav: 25, alpha: 0.9, grow: 1, rate: 2 },
   },
+  wetColors: { coffee: 0x4a2a14 }, // tracks that wheels carry out of the coffee
   lighting: {
     sunDir: [-0.52, 1, -0.4], sunColor: 0xfff0dc, sunIntensity: 2.6,
     hemiSky: 0xe4ecff, hemiGround: 0x7a5c44, hemiIntensity: 0.55,
@@ -114,6 +118,10 @@ export default {
     const BU = K.BufferGeometryUtils;
     const lowQ = K.quality && K.quality.tilt === false;
     A = { steam: [], flags: [], jumpRespawnS: 0, gapZ: [TN.z1, TS.z0] };
+    const BL = K.simpleProps ? null : await loadProps('oldtown', K.group); // objects made in Blender
+    // models: noted here, set up at the end; quiet: the simple parts they replace are left out
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };
+    let quiet = false;
 
     // ================================================================== helpers
     const V2 = (a, b = a) => new T.Vector2(a, b);
@@ -133,6 +141,7 @@ export default {
     // merge everything that shares a material into one mesh (vertex-coloured parts)
     const bakeQ = new Map();
     const part = (geo, mat, o = {}, c = 0xffffff, cast = true) => {
+      if (quiet) return;
       const key = mat.uuid + (cast ? 'c' : 'n');
       if (!bakeQ.has(key)) bakeQ.set(key, { mat, cast, parts: [] });
       bakeQ.get(key).parts.push(tidy(xf(geo.clone(), o), c));
@@ -806,6 +815,7 @@ export default {
       return g;
     };
     const partW = (geo, mat, o, c = 0xffffff, sc = 5, cast = true) => {
+      if (quiet) return;
       const key = mat.uuid + (cast ? 'c' : 'n');
       if (!bakeQ.has(key)) bakeQ.set(key, { mat, cast, parts: [] });
       bakeQ.get(key).parts.push(tidy(wuv(xf(geo.clone(), o), sc), c));
@@ -999,6 +1009,7 @@ export default {
       part(box(w - 0.6, 0.02, 0.08), paperMat, { x, y: PY + 0.075, z: z + d / 2 - 0.5 }, 0xc9bfa8, false);
     };
     const lamp = (x, y, z, hgt = 3.6) => {
+      if (BL) { note('lamp', x, y, z, { s: (hgt + 1.35) / 6.6 }); return; }
       part(cyl(0.12, 0.16, hgt, 6), ironMat, { x, y: y + hgt / 2, z }, 0x2a2826);
       part(cyl(0.34, 0.2, 0.2, 6), ironMat, { x, y: y + hgt + 0.05, z }, 0x2a2826);
       part(cyl(0.3, 0.22, 0.7, 6), glowMat, { x, y: y + hgt + 0.5, z });
@@ -1008,6 +1019,7 @@ export default {
     // ================================================================== Grand Ducal Palace with the striped sentry box
     {
       const x0 = 27, x1 = 63, zf = -36.6, d = 8.4, h = 9.5, cx = (x0 + x1) / 2, cz = zf - d / 2;
+      note('palace', cx, PY, cz, { color: 0xf0d9a4 }); quiet = !!BL;
       part(fBox(x1 - x0, h, d, { pz: 'palace' }, 'stoneP'), popMat, { x: cx, y: PY + h / 2, z: cz });
       partW(roofPrism(x1 - x0, d, 4.4), slateMat, { x: cx, y: PY + h, z: cz }, 0xffffff, 4);
       // stepped Renaissance gables on the front of the roof
@@ -1021,6 +1033,7 @@ export default {
         part(cyl(0.05, 0.05, 1.4, 4), ironMat, { x: ox, y: PY + 14.3, z: zf + 0.6 }, 0xc9a640);
         K.circle(ox, zf + 0.6, 1.5, 14);
       }
+      quiet = false;
       K.box(cx, cz, (x1 - x0) / 2, d / 2, 0, 15);
       card(cx, cz + 1.0, x1 - x0 + 4.2, d + 1.2); // the pop-up's glued base card
       AO(cx, cz + 0.5, (x1 - x0) / 2 + 1.5, d / 2 + 1.5, 0.5);
@@ -1032,24 +1045,29 @@ export default {
       K.group.add(fl); A.flags.push({ m: fl, base: fl.geometry.attributes.position.array.slice(), ph: 0 });
       // sentry box and the guard
       const sx = 30.6, sz = -34.1;
+      note('sentry', sx, PY, sz); quiet = !!BL;
       part(fBox(1.9, 3.3, 1.9, { pz: 'sentry', px: 'sentry', nx: 'sentry' }, 'paper'), popMat, { x: sx, y: PY + 1.65, z: sz });
       part(new T.ConeGeometry(1.6, 1.2, 4), paperMat, { x: sx, y: PY + 3.9, z: sz, ry: PI / 4 }, 0xb52a26);
       part(cyl(0.06, 0.06, 0.8, 4), ironMat, { x: sx, y: PY + 4.7, z: sz }, 0xc9a640);
+      quiet = false;
       K.circle(sx, sz, 1.2, 4.6);
       AO(sx, sz, 1.6, 1.6, 0.5);
       const gx = 33.2, gz = -34.2;
+      note('guard', gx, PY, gz); quiet = !!BL;
       for (const s of [-1, 1]) part(cyl(0.14, 0.13, 1.0, 6), paperMat, { x: gx + s * 0.16, y: PY + 0.5, z: gz }, 0x1e2430);
       part(cyl(0.3, 0.26, 1.0, 8), paperMat, { x: gx, y: PY + 1.45, z: gz }, 0x283246);
       part(box(0.62, 0.1, 0.5), paperMat, { x: gx, y: PY + 1.1, z: gz }, 0xf4f0e6);
       part(new T.SphereGeometry(0.22, 10, 8), paperMat, { x: gx, y: PY + 2.15, z: gz }, 0xe6b894);
       part(cyl(0.24, 0.26, 0.3, 10), paperMat, { x: gx, y: PY + 2.38, z: gz }, 0x1e2430);
       part(cyl(0.04, 0.04, 1.4, 4), ironMat, { x: gx + 0.34, y: PY + 1.7, z: gz + 0.12, rz: 0.1 }, 0x3a3430);
+      quiet = false;
       K.circle(gx, gz, 0.5, 2.6);
     }
 
     // ================================================================== Cathédrale Notre-Dame with its three slender spires
     {
       const zc = -11, x0 = 0, x1 = 29, wN = 9, hN = 8.5;
+      note('cathedral', 0, PY, zc, { color: 0xecdcb8 }); quiet = !!BL;
       part(fBox(x1 - x0, hN, wN, { pz: 'nave' }, 'stoneP'), popMat, { x: (x0 + x1) / 2, y: PY + hN / 2, z: zc });
       partW(roofPrism(x1 - x0, wN, 5.6, 0.4), slateMat, { x: (x0 + x1) / 2, y: PY + hN, z: zc }, 0xffffff, 4);
       part(flatUV(new T.CylinderGeometry(4.4, 4.4, hN, 8, 1, false, 0, PI), 'stoneP'), popMat, { x: x1, y: PY + hN / 2, z: zc });
@@ -1069,6 +1087,7 @@ export default {
         part(cyl(0.04, 0.04, 1.2, 4), ironMat, { x: x1 + 0.4, y: PY + 24.6, z: tz }, 0xd8b850);
         K.circle(x1 + 0.4, tz, 2.1, 24);
       }
+      quiet = false;
       K.box((x0 + x1) / 2, zc, (x1 - x0) / 2, wN / 2, 0, 15); K.box(wx, zc, 2.8, 2.8, 0, 30); K.circle(x1, zc, 4.4, 10);
       card(13.5, zc, 41.5, 12.4);
       AO((x0 + x1) / 2 - 1, zc + 0.6, (x1 - x0) / 2 + 5, wN / 2 + 2, 0.5);
@@ -1077,6 +1096,7 @@ export default {
     // ================================================================== Gëlle Fra: the golden lady on her obelisk, Place de la Constitution
     {
       const gx = -79.5, gz = 3;
+      note('gellefra', gx, PY, gz); quiet = !!BL;
       partW(box(7, 0.8, 7), stoneMat, { x: gx, y: PY + 0.4, z: gz }, 0xf0e8da, 3);
       partW(box(5.4, 0.8, 5.4), stoneMat, { x: gx, y: PY + 1.2, z: gz }, 0xe8e0d0, 3);
       partW(box(3.4, 2.6, 3.4), stoneMat, { x: gx, y: PY + 2.9, z: gz }, 0xe0d8c8, 3);
@@ -1095,6 +1115,7 @@ export default {
       part(cyl(0.3, 0.38, 1.1, 8), bronzeMat, { x: gx - 0.6, y: PY + 2.15, z: gz + 2.4 }, 0x4a5c4c);
       part(new T.SphereGeometry(0.25, 10, 8), bronzeMat, { x: gx - 0.6, y: PY + 2.9, z: gz + 2.4 }, 0x4a5c4c);
       part(box(1.9, 0.38, 0.6), bronzeMat, { x: gx + 0.6, y: PY + 1.8, z: gz + 2.55, ry: 0.2 }, 0x4a5c4c);
+      quiet = false;
       K.box(gx, gz, 3.5, 3.5, 0, 26);
       AO(gx, gz, 5, 5, 0.5);
     }
@@ -1102,6 +1123,7 @@ export default {
     // ================================================================== Place Guillaume II: William II on horseback and the Saturday market
     {
       const kx = -79.5, kz = -30.5;
+      note('william', kx, PY, kz); quiet = !!BL;
       partW(box(6.4, 0.6, 4.6), stoneMat, { x: kx, y: PY + 0.3, z: kz }, 0xeee6d8, 3);
       partW(box(5.2, 2.9, 3.4), stoneMat, { x: kx, y: PY + 2.05, z: kz }, 0xe2d8c8, 3);
       partW(box(5.9, 0.4, 4.0), stoneMat, { x: kx, y: PY + 3.7, z: kz }, 0xeee6d8, 3);
@@ -1116,25 +1138,28 @@ export default {
       part(box(1.2, 0.3, 0.42), bronzeMat, { x: kx + 0.25, y: hy + 5.42, z: kz }, B);
       for (const s of [-1, 1]) part(cyl(0.16, 0.14, 1.5, 6), bronzeMat, { x: kx + 0.35, y: hy + 2.9, z: kz + s * 0.78, rz: 0.4 }, B);
       part(cyl(0.1, 0.1, 1.3, 6), bronzeMat, { x: kx + 0.9, y: hy + 4.3, z: kz - 0.4, rz: -0.9 }, B);
+      quiet = false;
       K.box(kx, kz, 3.2, 2.3, 0, 10);
       AO(kx, kz, 4.2, 3.2, 0.5);
       // market stalls round the statue
       const stalls = [[-90.5, -41.2, 0], [-79.5, -41.2, 1], [-68.5, -41.2, 2], [-90.5, -19.6, 3], [-79.5, -19.6, 0], [-68.5, -19.6, 1], [-91.2, -30.5, 2]];
-      const produce = [];
+      const produce = []; let stands = 0;
       for (const [sx, sz, k] of stalls) {
         const rot = sx < -90 && Math.abs(sz + 30.5) < 1 ? PI / 2 : 0;
         const pl = (lx, lz) => [sx + lx * Math.cos(rot) + lz * Math.sin(rot), sz - lx * Math.sin(rot) + lz * Math.cos(rot)];
+        note(`stall${1 + (++stands) % 4}`, sx, PY, sz, { ry: rot, color: [0xd83c30, 0x2f8a4c, 0x2f63b4, 0xe8b428][k] }); quiet = !!BL;
         part(box(6, 1.3, 2.2), paperMat, { x: sx, y: PY + 0.65, z: sz, ry: rot }, 0x9a6a3e);
         part(box(6.2, 0.15, 2.4), paperMat, { x: sx, y: PY + 1.37, z: sz, ry: rot }, 0xe9dcc0);
         for (const [lx, lz] of [[-2.9, -1.5], [2.9, -1.5], [-2.9, 1.5], [2.9, 1.5]]) { const [px, pz] = pl(lx, lz); part(cyl(0.08, 0.08, 3.6, 5), paperMat, { x: px, y: PY + 1.8, z: pz }, 0x6a4a30); }
         part(fBox(6.8, 0.12, 4.0, { py: 'awn' + k, pz: 'awn' + k }, 'paper'), popMat, { x: sx, y: PY + 3.55, z: sz, ry: rot, rx: rot ? 0 : 0.2, rz: rot ? -0.2 : 0 });
         const cols = [[0xf08a1c, 0xe2501c], [0xc8241c, 0x9a1810], [0x7ab03c, 0x4e8a2c], [0xf2d23a, 0xe0a82a], [0x8a3c8a, 0x5a2a6a]][k % 5];
         for (let n = 0; n < 14; n++) { const [px, pz] = pl(-2.5 + (n % 7) * 0.8 + hash(n + sx) * 0.2, -0.5 + Math.floor(n / 7) * 0.9); produce.push({ x: px, y: PY + 1.62, z: pz, s: 0.6 + hash(n * 3 + sz) * 0.3, color: cols[n % 2] }); }
+        quiet = false;
         const [cx, cz] = pl(0, 0);
         K.box(cx, cz, rot ? 1.9 : 3.15, rot ? 3.15 : 1.9, 0, 3.8);
         AO(cx, cz, rot ? 2.4 : 3.6, rot ? 3.6 : 2.4, 0.4);
       }
-      K.instances(new T.SphereGeometry(0.42, 8, 6), K.std({ roughness: 0.5 }), produce, { colors: true, cast: false });
+      if (!BL) K.instances(new T.SphereGeometry(0.42, 8, 6), K.std({ roughness: 0.5 }), produce, { colors: true, cast: false });
     }
 
     // ================================================================== Chemin de la Corniche: ramparts at the very edge, the Spanish turret, houses
@@ -1148,19 +1173,23 @@ export default {
         AO(wx, zm, 1.6, len / 2 + 0.4, 0.45);
       }
       const tx = 149.1, tz = -51.8;
+      note('turret', tx, PY, tz, { s: 0.97 }); quiet = !!BL;
       partW(cyl(1.6, 1.8, 6.2, 14), stoneMat, { x: tx, y: PY + 3.1, z: tz }, 0xf2e8d2, 3);
       partW(cyl(0, 2.2, 4.4, 14), slateMat, { x: tx, y: PY + 6.2 + 2.2, z: tz }, 0xffffff, 3);
       part(box(0.5, 0.9, 0.12), paperMat, { x: tx - 1.1, y: PY + 3.6, z: tz + 1.25, ry: -0.6 }, 0x2e2824);
+      quiet = false;
       K.circle(tx, tz, 1.8, 10);
       AO(tx, tz, 2.3, 2.3, 0.5);
       // a row of tall narrow houses between the Corniche and the Bock hairpin
       const hz = [-57, -52.2, -47.4, -42.6];
       hz.forEach((z, k) => {
+        note(`narrow${k + 1}`, 126, PY, z, { ry: PI / 2, sy: [1.0, 1.1, 0.95, 1.05][k], color: [0xf3e6c4, 0xe9b9a0, 0xf2ead8, 0xf0d28c][k] }); quiet = !!BL;
         const h1 = 5.6 + hash(k * 3.3) * 1.6, h2 = h1 + 3.6;
         part(capPrism([[-4.5, 0], [4.5, 0], [4.5, h1], [0, h2], [-4.5, h1]], 4.5, 'house' + (k % 6)), popMat, { x: 126, y: PY, z });
         const sl = Math.hypot(4.5, h2 - h1), a = Math.atan2(h2 - h1, 4.5);
         for (const s of [-1, 1]) partW(box(sl + 0.5, 0.25, 4.9), slateMat, { x: 126 + s * 2.25, y: PY + (h1 + h2) / 2 + 0.12, z, rz: -s * a }, 0xffffff, 3);
         part(box(0.6, 1.4, 0.6), paperMat, { x: 126 + 1.4, y: PY + h2 - 0.4, z: z - 0.8 }, 0x8a5a44);
+        quiet = false;
       });
       K.box(126, -49.8, 4.7, 9.7, 0, 12);
       card(126, -49.6, 10.8, 20.6);
@@ -1179,12 +1208,14 @@ export default {
       const rs = new T.Shape(rock.map(([x, y]) => V2(x, y)));
       const rg = new T.ExtrudeGeometry(rs, { depth: 2.8, bevelEnabled: true, bevelThickness: 0.5, bevelSize: 0.5, bevelSegments: 1 });
       rg.rotateX(-PI / 2);
+      note('bock', bx, PY, bz); quiet = !!BL;
       partW(rg, stoneMat, { x: bx, y: PY, z: bz }, 0xa49680, 2.5);
       part(fBox(7, 2.6, 0.3, { pz: 'bock' }, 'stoneP'), popMat, { x: bx, y: PY + 1.4, z: bz + 4.15 });
       partW(box(5.5, 2.4, 0.9), stoneMat, { x: bx - 0.8, y: PY + 3.3 + 1.2, z: bz - 0.6 }, 0xd8ccb0, 3);
       for (let k = 0; k < 4; k++) partW(box(0.7, 0.6, 0.9), stoneMat, { x: bx - 3.1 + k * 1.5, y: PY + 5.0, z: bz - 0.6 }, 0xd8ccb0, 3);
       partW(cyl(1.15, 1.25, 4.6, 12), stoneMat, { x: bx + 2.6, y: PY + 3.3 + 2.3, z: bz + 0.4 }, 0xe0d4b8, 3);
       for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; partW(box(0.5, 0.6, 0.5), stoneMat, { x: bx + 2.6 + Math.cos(a) * 1.0, y: PY + 8.2, z: bz + 0.4 + Math.sin(a) * 1.0 }, 0xe0d4b8, 3); }
+      quiet = false;
       part(cyl(0.06, 0.06, 4, 5), ironMat, { x: bx + 2.6, y: PY + 9.9, z: bz + 0.4 }, 0xd8d0c0);
       const fl = new T.Mesh(remap(new T.PlaneGeometry(2.4, 1.6, 6, 1).translate(1.2, 0, 0), 'flag'), flagMat);
       fl.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(fl.geometry.attributes.position.count * 3).fill(1), 3));
@@ -1220,7 +1251,7 @@ export default {
     };
     const balustrade = (x, z0, z1, h0, h1) => {
       const L = Math.abs(z1 - z0), n = Math.floor(L / 1.1);
-      for (let k = 0; k <= n; k++) { const t = k / n, z = lerp(z0, z1, t), y = PY + lerp(h0, h1, t); partW(cyl(0.16, 0.2, 1.1, 6), stoneMat, { x, y: y + 0.55, z }, 0xf0e6d0, 2); }
+      for (let k = 0; k <= n; k++) { const t = k / n, z = lerp(z0, z1, t), y = PY + lerp(h0, h1, t); if (BL) note('baluster', x, y, z); else partW(cyl(0.16, 0.2, 1.1, 6), stoneMat, { x, y: y + 0.55, z }, 0xf0e6d0, 2); }
       const a = Math.atan2(h1 - h0, z1 - z0);
       partW(box(0.55, 0.3, Math.hypot(L, h1 - h0) + 0.4), stoneMat, { x, y: PY + (h0 + h1) / 2 + 1.25, z: (z0 + z1) / 2, rx: -a }, 0xf4ead6, 2);
       partW(box(0.6, 0.35, Math.hypot(L, h1 - h0) + 0.4), stoneMat, { x, y: PY + (h0 + h1) / 2 + 0.1, z: (z0 + z1) / 2, rx: -a }, 0xe8dcc2, 2);
@@ -1339,6 +1370,12 @@ export default {
           if (len < 0.2) continue;
           hedges.push({ x: (a[0] + b[0]) / 2, y: PY + 1.25, z: (a[1] + b[1]) / 2, ry: -Math.atan2(b[1] - a[1], b[0] - a[0]), sx: len + 0.45, sy: 1.4, sz: 1.3 });
         }
+        if (BL) { // hedge pieces of one length along the rim
+          const at = [0]; for (let i = 0; i < rim.length; i++) { const a = rim[i], b = rim[(i + 1) % rim.length]; at.push(at[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+          const total = at[rim.length], n = Math.round(total / 2.2);
+          const spot = (d) => { d = (d + total) % total; let i = 0; while (at[i + 1] < d) i++; const a = rim[i], b = rim[(i + 1) % rim.length], t = (d - at[i]) / Math.max(1e-6, at[i + 1] - at[i]); return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]; };
+          for (let k = 0; k < n; k++) { const a = spot(k / n * total), b = spot((k + 1) / n * total), len = Math.hypot(b[0] - a[0], b[1] - a[1]); note(`hedge${1 + (k % 2)}`, (a[0] + b[0]) / 2, PY + 0.02, (a[1] + b[1]) / 2, { ry: -Math.atan2(b[1] - a[1], b[0] - a[0]), sx: (len + 0.35) / 2.5, sz: 1.25, color: 0x6fae48 }); }
+        }
         // flower beds inside
         let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of bed) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
         const R = K.rng(71 + ch.ax * 3 + ch.side), cols = [0xe23a3a, 0xf6d23c, 0xffffff, 0xd25aa0, 0xf08a2a, 0x7a5ad8];
@@ -1346,33 +1383,39 @@ export default {
           const x = lerp(x0, x1, R()), z = lerp(z0, z1, R());
           if (!pip(x, z, bed) || (ch.kind === 'houses' ? Math.abs(x - ch.mx) < 7.6 && Math.abs(z - ch.mz) < 3.6 : Math.hypot(x - ch.mx, z - ch.mz) < ch.mr)) continue;
           const c = cols[Math.floor(R() * cols.length)];
+          note(`posy${1 + (n % 2)}`, x, PY + 0.55, z, { ry: n, s: 0.9 + hash(n) * 0.35, color: c });
           for (let m = 0; m < 4; m++) flowers.push({ x: x + R.gauss() * 0.4, y: PY + 0.62, z: z + R.gauss() * 0.4, s: 0.2 + R() * 0.12, color: c });
           n++;
         }
       }
-      K.instances(new T.DodecahedronGeometry(1, 0), K.std({ roughness: 0.6, flatShading: true }), flowers, { colors: true, cast: false });
-      K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.3), hedgeMat, hedges);
+      if (!BL) K.instances(new T.DodecahedronGeometry(1, 0), K.std({ roughness: 0.6, flatShading: true }), flowers, { colors: true, cast: false });
+      if (!BL) K.instances(new K.RoundedBoxGeometry(1, 1, 1, 1, 0.3), hedgeMat, hedges);
       // Gare island: a round fountain; the pencil lying from the flower bed over the table edge closes the way round it
       {
         const [fx, fz] = [ISL[0].mx, ISL[0].mz], y = PY + 0.55;
+        note('fountain', fx, y, fz, { s: 1.2, sy: 1.05 }); quiet = !!BL;
         part(K.lathe([[0, 0], [3.3, 0], [3.4, 0.9], [3.05, 0.95], [2.95, 0.35], [0, 0.35]], 32), stoneMat, { x: fx, y, z: fz }, 0xf2ead8);
         part(K.lathe([[0.55, 0], [0.4, 0.8], [0.3, 1.5], [0.95, 1.7], [1.0, 1.85], [0.2, 1.9], [0.15, 2.6], [0.4, 2.8], [0, 3.0]], 16), stoneMat, { x: fx, y: y + 0.35, z: fz }, 0xeee4d0);
-        K.mesh(new T.CircleGeometry(2.97, 32), K.liquid(0x6fa6c8, { roughness: 0.05, transparent: true, opacity: 0.85 }), fx, y + 0.75, fz, { rx: -PI / 2, cast: false });
-        A.fountain = K.mesh(new T.CylinderGeometry(0.06, 1.0, 1.9, 12, 1, true), K.std({ color: 0xe4f2ff, transparent: true, opacity: 0.4, roughness: 0.1, depthWrite: false, side: T.DoubleSide }), fx, y + 4.2, fz, { cast: false });
+        if (!BL) K.mesh(new T.CircleGeometry(2.97, 32), K.liquid(0x6fa6c8, { roughness: 0.05, transparent: true, opacity: 0.85 }), fx, y + 0.75, fz, { rx: -PI / 2, cast: false });
+        if (!BL) A.fountain = K.mesh(new T.CylinderGeometry(0.06, 1.0, 1.9, 12, 1, true), K.std({ color: 0xe4f2ff, transparent: true, opacity: 0.4, roughness: 0.1, depthWrite: false, side: T.DoubleSide }), fx, y + 4.2, fz, { cast: false });
+        quiet = false;
         AO(fx, fz, 4, 4, 0.4, 0, y + 0.02);
         const pen = { x: 12.6, y: PY + 0.42, z: 93.7, ry: -PI / 2 - 0.04 };
         const pfr = (g, o) => xf(xf(g, o), pen);
+        note('pencil', pen.x, pen.y, pen.z, { ry: pen.ry }); quiet = !!BL;
         part(pfr(cyl(0.42, 0.42, 14, 6), { rz: PI / 2 }), paperMat, {}, 0xf2b81c);
         part(pfr(new T.ConeGeometry(0.42, 1.6, 6), { rz: -PI / 2, x: 7.8 }), paperMat, {}, 0xe0c08a);
         part(pfr(new T.ConeGeometry(0.13, 0.4, 6), { rz: -PI / 2, x: 8.45 }), paperMat, {}, 0x3a3a3a);
         part(pfr(cyl(0.44, 0.44, 1.2, 10), { rz: PI / 2, x: -7.6 }), paperMat, {}, 0xe88a8a);
         part(pfr(cyl(0.45, 0.45, 0.6, 10), { rz: PI / 2, x: -6.8 }), ironMat, {}, 0xc8c8c0);
+        quiet = false;
         K.capsule(12.6, 84.6, 12.6, 96, 0.5, 1.1, { mat: 'wood' });
         AO(12.6, 89.5, 1.1, 5, 0.35);
       }
       // Krautmaart island: a bronze grand duchess on a low plinth
       {
         const [sx, sz] = [ISL[1].mx, ISL[1].mz], y0 = PY + 0.55;
+        note('duchess', sx, y0, sz); quiet = !!BL;
         partW(box(3.4, 0.9, 3.4), stoneMat, { x: sx, y: y0 + 0.45, z: sz }, 0xf0e8da, 3);
         partW(box(2.2, 1.7, 2.2), stoneMat, { x: sx, y: y0 + 0.9 + 0.85, z: sz }, 0xe6ded0, 3);
         partW(box(2.5, 0.3, 2.5), stoneMat, { x: sx, y: y0 + 2.75, z: sz }, 0xf0e8da, 3);
@@ -1382,17 +1425,20 @@ export default {
         part(new T.SphereGeometry(0.27, 10, 8), bronzeMat, { x: sx, y: y + 3.05, z: sz }, Bz);
         part(cyl(0.08, 0.1, 1.0, 6), bronzeMat, { x: sx + 0.35, y: y + 2.5, z: sz + 0.2, rz: -0.5, rx: 0.4 }, Bz);
         part(cyl(0.3, 0.32, 0.12, 10), bronzeMat, { x: sx, y: y + 3.3, z: sz }, Bz);
+        quiet = false;
         AO(sx, sz, 2.6, 2.6, 0.4, 0, y0 + 0.02);
       }
       // Rue Chimay island, inside the hairpin: a terrace of three narrow town houses behind the hedge (low, so they hide no road)
       {
         const I = ISL[2], y0 = PY + 0.55;
         [-37.2, -32.6, -28.0].forEach((hx, k) => {
+          note(`gabled${k + 1}`, hx, y0, I.mz, { sy: [1.0, 1.08, 0.96][k], color: [0xf4ead2, 0xf0d39a, 0xdfe6e0][k] }); quiet = !!BL;
           const h1 = 3.5 + hash(k * 5.7) * 0.8, h2 = h1 + 2.3, dz = 6.2;
           part(capPrism([[-2.2, 0], [2.2, 0], [2.2, h1], [0, h2], [-2.2, h1]], dz, 'house' + ((k + 3) % 6)), popMat, { x: hx, y: y0, z: I.mz });
           const sl = Math.hypot(2.2, h2 - h1), a = Math.atan2(h2 - h1, 2.2);
           for (const sd of [-1, 1]) partW(box(sl + 0.4, 0.22, dz + 0.5), slateMat, { x: hx + sd * 1.1, y: y0 + (h1 + h2) / 2 + 0.1, z: I.mz, rz: -sd * a }, 0xffffff, 3);
           part(box(0.5, 1.1, 0.5), paperMat, { x: hx + 0.9, y: y0 + h2 - 0.2, z: I.mz - 1.5 }, 0x8a5a44);
+          quiet = false;
         });
         AO(-32.6, I.mz + 0.5, 8.5, 4.2, 0.45, 0, y0 + 0.02);
       }
@@ -1421,7 +1467,8 @@ export default {
         K.circle(x, z, 0.45 * s, 6 * s);
         AO(x, z, 1.8 * s, 1.5 * s, 0.35);
       }
-      K.instances(tg, K.std({ vertexColors: true, roughness: 0.85, flatShading: true }), list, { colors: true });
+      if (BL) list.forEach((t, i) => note(`tree${1 + (i % 2)}`, t.x, t.y, t.z, { ry: t.ry, s: t.s * 0.66, color: [0x8cc25c, 0x79b04c, 0xa2cc62, 0xb6cf5e][i % 4] }));
+      else K.instances(tg, K.std({ vertexColors: true, roughness: 0.85, flatShading: true }), list, { colors: true });
     }
 
     // ================================================================== loose pieces: the ones that fell out, the pile in the box, the pushable strays
@@ -1500,11 +1547,13 @@ export default {
     {
       const cx = 140.5, cz = -5, y0 = TOP;
       const porcelainV = K.ceramic(0xffffff, { vertexColors: true });
+      note('coffeecup', cx, y0, cz); quiet = !!BL;
       part(K.lathe([[0, 0], [4.2, 0], [4.6, 0.25], [6.4, 0.55], [6.9, 0.85], [6.7, 0.98], [6.1, 0.72], [4.2, 0.46], [2.8, 0.44], [0, 0.44]], 48), porcelainV, { x: cx, y: y0, z: cz }, 0xfbf8f2);
       part(K.lathe([[0, 0.44], [2.3, 0.44], [2.5, 0.62], [3.3, 2.0], [3.85, 4.2], [4.0, 5.6], [3.8, 5.66], [3.62, 4.2], [3.1, 2.0], [2.3, 0.95], [0, 0.85]], 48), porcelainV, { x: cx, y: y0, z: cz }, 0xfbf8f2);
       part(new T.TorusGeometry(3.98, 0.07, 6, 48), porcelainV, { x: cx, y: y0 + 5.15, z: cz, rx: PI / 2 }, 0x1f4f9a);
       part(new T.TorusGeometry(6.55, 0.06, 6, 48), porcelainV, { x: cx, y: y0 + 0.86, z: cz, rx: PI / 2 }, 0x1f4f9a);
       part(new T.TorusGeometry(1.25, 0.34, 10, 20, PI * 1.25), porcelainV, { x: cx + 4.5, y: y0 + 3.3, z: cz, rz: -PI * 0.62 }, 0xfbf8f2);
+      quiet = false;
       const crema = TX.toTexture(cv(256, 256, (g, w) => {
         const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, '#5a3218'); gr.addColorStop(0.6, '#7a4622'); gr.addColorStop(0.85, '#b07a44'); gr.addColorStop(1, '#8a5a30');
         g.fillStyle = gr; g.fillRect(0, 0, w, w);
@@ -1514,17 +1563,18 @@ export default {
       // teaspoon on the saucer
       const steel = K.metal(0xdde0e4, 0.15);
       const spoon = BU.mergeGeometries([tidy(xf(new T.SphereGeometry(1, 16, 8, 0, TAU, PI / 2, PI / 2), { y: 0.3, sx: 0.9, sy: 0.3, sz: 0.6 }), 0xffffff), tidy(xf(box(4.6, 0.12, 0.36), { x: 2.9, y: 0.36 }), 0xffffff)], false);
-      K.mesh(spoon, steel, cx - 2.2, y0 + 0.75, cz + 4.9, { ry: 0.35, rz: 0.06 });
+      if (BL) note('teaspoon', cx - 1.6, y0 + 1.02, cz + 5.0, { ry: 0.3 }); else K.mesh(spoon, steel, cx - 2.2, y0 + 0.75, cz + 4.9, { ry: 0.35, rz: 0.06 });
       K.circle(cx, cz, 6.9, 1.0, { mat: 'ceramic' }); K.circle(cx, cz, 4.05, 6.2, { mat: 'ceramic' }); K.circle(cx + 5.2, cz, 1.3, 4.6, { mat: 'ceramic' });
       AO(cx, cz, 8, 8, 0.5, 0, TOP + 0.03);
       // the spill: on the outside of the corner onto the Corniche, run wide and you skate off the table
       const coffee = K.phys({ color: 0x3a1c0c, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.9 });
       const n = track.distTo(134.3, -29.7), q = track.place(n.s + 6, track.w[n.i] / 2 + 1.4);
       const sp1 = K.spill(q.x, q.z, 4.3, coffee, { lump: 0.35, stretch: 1.5, angle: q.angle, y: PY + 0.12, thick: 0.1 });
-      K.surface('slick', { poly: sp1.poly });
+      K.surface('slick', { poly: sp1.poly, ...(BL && { liquid: 'coffee' }) });
+      const pools = [{ poly: sp1.poly, x: q.x, z: q.z, y: PY + 0.03, h: 0.2 }]; sp1.mesh.visible = !BL;
       const drips = [];
-      for (let k = 1; k < 6; k++) { const t = k / 6, dm = K.spill(lerp(q.x, cx, t) + (hash(k) - 0.5), lerp(q.z, cz - 7, t), 0.45 + hash(k * 3) * 0.5, coffee, { y: (t > 0.6 ? TOP : PY) + 0.1, thick: 0.08, n: 16 }).mesh; dm.updateMatrix(); drips.push(dm.geometry.clone().applyMatrix4(dm.matrix)); K.group.remove(dm); dm.geometry.dispose(); }
-      { const m = new T.Mesh(BU.mergeGeometries(drips, false), coffee); m.receiveShadow = true; K.group.add(m); }
+      for (let k = 1; k < 6; k++) { const t = k / 6, sp = K.spill(lerp(q.x, cx, t) + (hash(k) - 0.5), lerp(q.z, cz - 7, t), 0.45 + hash(k * 3) * 0.5, coffee, { y: (t > 0.6 ? TOP : PY) + 0.1, thick: 0.08, n: 16 }), dm = sp.mesh; pools.push({ poly: sp.poly, x: lerp(q.x, cx, t) + (hash(k) - 0.5), z: lerp(q.z, cz - 7, t), y: (t > 0.6 ? TOP : PY) + 0.03, h: 0.12 }); dm.updateMatrix(); drips.push(dm.geometry.clone().applyMatrix4(dm.matrix)); K.group.remove(dm); dm.geometry.dispose(); }
+      if (BL) pour(K, pools, 'coffee'); else { const m = new T.Mesh(BU.mergeGeometries(drips, false), coffee); m.receiveShadow = true; K.group.add(m); }
       // coffee ring stains
       const ringC = cv(128, 128, (g) => { g.strokeStyle = 'rgba(100,55,20,0.5)'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 56, 0.4, 5.8); g.stroke(); g.strokeStyle = 'rgba(100,55,20,0.22)'; g.lineWidth = 11; g.beginPath(); g.arc(64, 64, 50, 0.1, 2.6); g.stroke(); });
       const ringMat = K.std({ map: tex(ringC), transparent: true, depthWrite: false, roughness: 0.9 });
@@ -1564,8 +1614,8 @@ export default {
         fr.push(tidy(xf(box(0.22, 0.2, 9.2), { x: s * 2.1, y: 0.62, z: -3.6, ry: -s * 1.32, rz: s * 0.06 }), 0xffffff));
       }
       fr.push(tidy(xf(new T.TorusGeometry(0.42, 0.13, 6, 12, PI), { y: 0.32, z: -0.3 }), 0xffffff));
-      K.mesh(BU.mergeGeometries(fr, false), frame, lx - 6, TOP + LH, lz + 1.5, { ry: 0.35 });
-      K.mesh(BU.mergeGeometries(ln, false), K.glass(0xeaf2ff, 0.2), lx - 6, TOP + LH, lz + 1.5, { ry: 0.35, cast: false });
+      if (BL) note('spectacles', lx - 6, TOP + LH, lz + 1.5, { ry: 0.35 }); else K.mesh(BU.mergeGeometries(fr, false), frame, lx - 6, TOP + LH, lz + 1.5, { ry: 0.35 });
+      K.mesh(BU.mergeGeometries(ln, false), K.glass(0xeaf2ff, BL ? 0.3 : 0.2), lx - 6, TOP + LH, lz + 1.5, { ry: 0.35, cast: false });
       // sticky note on the south table's west end (the pencil lies by the Gare chicane)
       K.mesh(remap(new T.PlaneGeometry(7.4, 7.4), 'note'), popMat, -130.5, TOP + 0.04, 70, { rx: -PI / 2, cast: false }).geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(12).fill(1), 3));
     }
@@ -1594,15 +1644,21 @@ export default {
         if (add(q.x, q.z, false)) k++;
       }
       const bodyGeo = new T.CapsuleGeometry(0.3, 0.75, 3, 8).translate(0, 0.68, 0);
-      K.instances(bodyGeo, K.std({ roughness: 0.8 }), people, { colors: true });
-      K.instances(new T.SphereGeometry(0.25, 8, 6), K.std({ roughness: 0.7 }), heads, { colors: true });
+      if (BL) people.forEach((p, i) => note(i % 2 ? 'folkB' : 'folkA', p.x, p.y, p.z, { ry: p.ry, s: p.s, color: p.color }));
+      else {
+        K.instances(bodyGeo, K.std({ roughness: 0.8 }), people, { colors: true });
+        K.instances(new T.SphereGeometry(0.25, 8, 6), K.std({ roughness: 0.7 }), heads, { colors: true });
+      }
       // café terrace on the Constitution and in the Place d'Armes
       const tops = [], poles = [];
       const cols = [0xf4efe4, 0xc8382c, 0x2f7d4a, 0xf4efe4, 0x2d5f9e];
       const parasol = (x, z, k) => { if (blocked(x, z, 1.7) || roadD(x, z) < 2) return; tops.push({ x, y: PY + 2.7, z, ry: k, color: cols[k % cols.length] }); poles.push({ x, y: PY + 1.35, z }); K.circle(x, z, 0.3, 2.6); AO(x, z, 1.4, 1.4, 0.25); };
       [[-93, -0.5], [-88, 0.4], [-71, -0.5], [-66, 0.4], [-59, -76], [-52, -80], [-42, -77], [-36, -81], [83, -40], [78, -44]].forEach(([x, z], k) => parasol(x, z, k));
-      K.instances(new T.ConeGeometry(1.55, 0.6, 8), K.std({ roughness: 0.75 }), tops, { colors: true });
-      K.instances(cyl(0.06, 0.06, 2.7, 5), K.std({ color: 0x3a3430, roughness: 0.5, metalness: 0.5 }), poles);
+      if (BL) for (const t of tops) { note('sunshade', t.x, PY, t.z, { ry: t.ry, s: 0.95, color: [0xd8433a, 0xc8382c, 0x2f7d4a, 0xe0a63a, 0x2d5f9e][t.ry % 5] }); note('ctable', t.x, PY, t.z, { ry: t.ry * 2 }); }
+      else {
+        K.instances(new T.ConeGeometry(1.55, 0.6, 8), K.std({ roughness: 0.75 }), tops, { colors: true });
+        K.instances(cyl(0.06, 0.06, 2.7, 5), K.std({ color: 0x3a3430, roughness: 0.5, metalness: 0.5 }), poles);
+      }
       // fine scatter: cardboard flecks and puzzle dust near the unfinished edges, biscuit crumbs by the cup
       const flecks = [];
       const spray = (cx, cz, sx, sz, n, y, cols2) => { for (let k = 0; k < n; k++) flecks.push({ x: cx + R.gauss() * sx, y, z: cz + R.gauss() * sz, ry: R() * TAU, rx: R() * 0.3, s: 0.12 + R() * 0.25, color: cols2[Math.floor(R() * cols2.length)] }); };
@@ -1624,6 +1680,13 @@ export default {
       for (const [a, b] of spans) { const n = Math.ceil((b - a) / 12); for (let k = 0; k < n; k++) { const x0 = a + (b - a) * k / n, x1 = a + (b - a) * (k + 1) / n; K.trapdoor((x0 + x1) / 2, z, (x1 - x0) / 2, hd, 0, true); } }
     }
 
+    if (BL) {
+      const leafy = BL.thin.clone(); leafy.clearcoat = 0; // leaves are seen from both sides, but have no lacquer
+      const once = ['palace', 'cathedral', 'gellefra', 'william', 'duchess', 'turret', 'bock', 'narrow1', 'narrow2', 'narrow3', 'narrow4', 'gabled1', 'gabled2', 'gabled3', 'stall1', 'stall2', 'stall3', 'stall4', 'sunshade'];
+      for (const [name, o] of [...once.map((n) => [n, { cell: 0, plain: true }]), ...['fountain', 'sentry', 'guard', 'ctable', 'coffeecup', 'teaspoon', 'spectacles', 'pencil'].map((n) => [n, { cell: 0 }]), ['lamp', { cell: 0 }], ['baluster', { cell: 0 }],
+        ...['posy1', 'posy2'].map((n) => [n, { cell: 60, cast: false, mat: leafy }]), ...['hedge1', 'hedge2'].map((n) => [n, { cell: 60, plain: true, mat: leafy }]), ...['tree1', 'tree2'].map((n) => [n, { cell: 90, plain: true, mat: leafy }])]) if (placed[name]) BL.many(name, placed[name], o);
+      BL.many([0, 1, 2, 3, 4].map((k) => `folk${k}`), placed.folkA, { cell: 90, plain: true }); BL.many([3, 0, 4, 1, 2].map((k) => `folk${k}`), placed.folkB, { cell: 90, plain: true });
+    }
     flush();
     flushAO();
   },

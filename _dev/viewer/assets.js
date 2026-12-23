@@ -118,4 +118,9 @@ export const ASSETS = [
     ['abbey', 'Neimënster abbey', 60, [-72, -4], 4, 1.45, 0.75], ['clausen', 'St Cunegonde and its houses', 54, [60, 10], 4, 1.45, 0.75], ['barracks', 'Barracks on the Rham', 48, [60, 60], 10, 1.45, 0.65], ['tower', 'Hairpin tower', 44, [24, 10], 8, 1.45, 0.7], ['glue', 'Spilt glue and brush', 34, [62, 78], 8, 1.45, 0.85],
     ['river', 'Alzette and ford', 50, [118, -50], 0, 1.45, 0.75], ['weir', 'Weir', 34, [104, -45], 0, 1.45, 0.7], ['trees', 'Trees, bushes and a hedge', 44, [-88, 46], 3, 1.45, 0.6], ['bock', 'Castle bridge and rock', 60, [0, -66], 6, 1.45, 0.6]].map((a) => whole('grund', 'Grund Prix', ...a)),
   whole('grund', 'Grund Prix', 'grund', 'Whole table', 360),
+  // Old Town Jigsaw
+  ...[['palace', 'Palace and guard', 50, [45, -36], 4, 1.45, 0.5], ['cathedral', 'Cathedral', 62, [13, -10], 9, 1.45, 0.4], ['lady', 'Golden lady', 60, [-79, 3], 11, 1.45, 0.3], ['market', 'Market and horseman', 44, [-79, -30], 3, 1.45, 0.65], ['corniche', 'Houses on the Corniche', 40, [126, -50], 4, 0.9, 0.55],
+    ['bock', 'Bock and turret', 40, [134, -62], 4, 1.45, 0.6], ['fountain', 'Fountain and flowers', 32, [12, 72], 1, 1.45, 0.7], ['duchess', 'Grand duchess', 32, [23, -53], 2, 1.45, 0.6], ['houses', 'Rue Chimay', 28, [-33, -8], 3, 1.45, 0.55], ['trees', 'Trees, parasols and people', 36, [-78, 10], 2, 1.45, 0.55],
+    ['coffee', 'Spilt coffee', 34, [139, -24], 0, 1.45, 0.85], ['cup', 'Cup and spoon', 30, [140, -4], 2, 1.45, 0.6], ['glasses', 'Glasses on the lid', 30, [113, 72], 3, 1.45, 0.75], ['bridge', 'Adolphe bridge', 50, [-106, 26], 2, 1.45, 0.6]].map((a) => whole('oldtown', 'Old Town Jigsaw', ...a)),
+  whole('oldtown', 'Old Town Jigsaw', 'oldtown', 'Whole table', 340),
 ];
