@@ -6,6 +6,8 @@
 // honey drip lie just off the line. Cookie cutters and chocolate chunks are there to be knocked about.
 import * as THREE from '../../vendor/three.bundle.js';
 import { rng } from '../util.js';
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
 
 const TRACK = [
   [-104.7, 65.6], [-44.2, 71], [1.1, 71], [59.8, 71], [113.3, 67.2], [131.2, 46.5], [133.8, 4.8], [128.9, -59.2],
@@ -172,6 +174,7 @@ export default {
   floorY: -92,
   offCourse: 16,
   skidColor: 0x5a4430,
+  wetColors: { honey: 0xe08c14, butter: 0xe6bf52 }, // tracks that wheels carry out of the puddles
   clackOnBump: true,
   dust: {
     normal: null,
@@ -191,6 +194,11 @@ export default {
     const PH = K.physics;
     const L = track.length;
     const lowQ = K.quality && K.quality.tilt === false;
+    // the models made in Blender (_dev/props/butter.py), or null: then the simple shapes below are built
+    const BL = K.simpleProps ? null : await loadProps('butter', K.group);
+    const placed = {}; // copies of the models: name -> [{ x, y, z, ry, s, ... }]
+    const put = (name, o) => { if (BL) (placed[name] ||= []).push(o); };
+    const one = (name, x, y, z, ry = 0, mat = BL?.mat) => (BL ? BL.place(name, x, y, z, { ry, mat }) : null);
     A = { beater: null, timerDial: null };
 
     // ================================================================== helpers
@@ -235,6 +243,9 @@ export default {
     };
     const B = (grp, o = {}) => { grp.userData.cast = o.cast ?? true; pending.push(grp); return grp; };
     const SP = (...args) => { const sp = K.spill(...args); K.group.remove(sp.mesh); sp.mesh.userData.cast = false; pending.push(sp.mesh); return sp; };
+    // the simple shapes: built in any case, so that the random numbers stay the same, but not shown when there is a model for them
+    const Mo = BL ? (geo, mat) => new T.Mesh(geo, mat) : M, Bo = BL ? (grp) => grp : B;
+    const SPo = BL ? (...args) => { const sp = K.spill(...args); K.group.remove(sp.mesh); sp.mesh.geometry.dispose(); return sp; } : SP;
     const flush = () => {
       for (const o of pending) {
         o.updateMatrixWorld(true);
@@ -393,9 +404,20 @@ export default {
     const fnT = TX.mottledTextures({ size: 128, a: 0xffffff, b: 0xeeeae2, seed: 61, period: 24, bump: 6 });
     const flourMound = K.std({ color: 0xfcfaf5, roughness: 0.97, normalMap: fnT.normalMap, normalScale: V2(0.8) });
     const heapG = [];
+    // new look: flour thins out into grains at the edge (the vertex colours carry the thickness as alpha)
+    const flourSoft = !BL ? null : (() => {
+      const S = 128, h = new Float32Array(S * S), rr = K.rng(13); for (let i = 0; i < h.length; i++) h[i] = rr();
+      const m = K.std({ color: 0xfdfaf2, vertexColors: true, transparent: true, roughness: 0.95, normalMap: TX.toTexture(TX.normalFromHeight(h, S, S, 1.6), { srgb: false }), normalScale: V2(0.45), envMapIntensity: 0.85 });
+      m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 gu = vNormalMapUv; float grain = 0.5 * texture2D(normalMap, gu * 0.05).r + 0.3 * texture2D(normalMap, gu * 0.17 + 0.3).g + 0.2 * texture2D(normalMap, gu * 0.6).r - 0.5;
+        diffuseColor.a = smoothstep(0.16, 0.42, diffuseColor.a + grain * 0.7 * (1.0 - diffuseColor.a));`); };
+      return m;
+    })();
+    const lumpy = (x, z) => 0.5 * Math.sin(x * 0.9 + Math.sin(z * 0.7) * 1.4) * Math.sin(z * 1.1 + Math.sin(x * 0.5)) + 0.3 * Math.sin(x * 2.1 + z * 0.8) * Math.sin(z * 2.4 - x * 0.6) + 0.2 * Math.sin(x * 4.3 - z * 1.7) * Math.sin(z * 4.9 + x);
+    const alphaRGBA = (a) => { const c = new Float32Array(a.length * 4).fill(1); a.forEach((v, i) => { c[i * 4 + 3] = v; }); return new T.BufferAttribute(c, 4); };
     // a soft heap of flour (polar grid, lumpy rim), merged with the corner drifts at the end
     const heap = (cx, cz, rx, rz, h, ang = 0) => {
-      const NR = 6, NA = 26, k1 = r() * TAU, k2 = r() * TAU;
+      const NR = BL ? 9 : 6, NA = BL ? 36 : 26, al = [], k1 = r() * TAU, k2 = r() * TAU;
       const pos = [], uv = [], idx = [];
       const ca = Math.cos(ang), sa = Math.sin(ang);
       for (let i = 0; i <= NR; i++) {
@@ -404,13 +426,15 @@ export default {
           const a = (j / NA) * TAU, lump = 1 + 0.16 * Math.sin(a * 3 + k1) + 0.1 * Math.sin(a * 5 + k2);
           const lx = Math.cos(a) * rr * rx * lump, lz = Math.sin(a) * rr * rz * lump;
           const x = cx + lx * ca - lz * sa, z = cz + lx * sa + lz * ca;
-          pos.push(x, 0.03 + h * Math.pow(Math.max(0, 1 - rr * rr), 1.4) * (1 + 0.1 * Math.sin(a * 7 + k2 + rr * 4)), z);
+          pos.push(x, 0.03 + h * Math.pow(Math.max(0, 1 - rr * rr), 1.4) * (BL ? 1 + 0.28 * lumpy(x, z) : 1 + 0.1 * Math.sin(a * 7 + k2 + rr * 4)), z);
+          al.push(Math.min(1, (1 - rr) * 2.4));
           uv.push(x / 6, z / 6);
         }
       }
       for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const q = i * (NA + 1) + j, q2 = q + NA + 1; idx.push(q, q2, q + 1, q + 1, q2, q2 + 1); }
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+      if (BL) g.setAttribute('color', alphaRGBA(al));
       g.setIndex(idx); g.computeVertexNormals();
       heapG.push(g.toNonIndexed());
     };
@@ -520,8 +544,18 @@ export default {
           (side < 0 ? cur.l : cur.r).push({ x, z, y: gAt(x, z) + 0.01 });
         }
       }
+      if (BL) for (const side of [-1, 1]) { // shells of icing, one after the other
+        let gap = 0, q = null;
+        for (let s = 0; s < L; s += 0.1) {
+          if (skipIcing(s)) { q = null; gap = 1.4; continue; }
+          const p = track.at(s), off = side * (p.w / 2 + 0.8), x = p.x + p.nx * off, z = p.z + p.nz * off;
+          if (q) gap += Math.hypot(x - q[0], z - q[1]);
+          if (q && gap >= 2.02) { gap -= 2.02; put('pipe', { x, y: gAt(x, z), z, ry: -Math.atan2(z - q[1], x - q[0]) + PI }); }
+          q = [x, z];
+        }
+      }
       for (const run of runs) {
-        if (run.l.length < 3) continue;
+        if (BL || run.l.length < 3) continue;
         const g = BU.mergeGeometries([pipedGeometry(T, run.l, { R: 0.82, H: 0.95, seg: 8 }), pipedGeometry(T, run.r, { R: 0.82, H: 0.95, seg: 8 })], false);
         g.computeBoundingSphere();
         const m = new T.Mesh(g, icingMat);
@@ -550,7 +584,8 @@ export default {
       // icing blobs where the line stops and starts again round the jump
       for (const s of [S.jumpLow + 33, S.land - 1.8]) for (const side of [-1, 1]) {
         const p = track.place(s, side * (W / 2 + 0.8));
-        M(new T.SphereGeometry(1.05, 16, 10, 0, TAU, 0, PI / 2), icingMat, p.x, gAt(p.x, p.z), p.z, { cast: true });
+        Mo(new T.SphereGeometry(1.05, 16, 10, 0, TAU, 0, PI / 2), icingMat, p.x, gAt(p.x, p.z), p.z, { cast: true });
+        put('rosette', { x: p.x, y: gAt(p.x, p.z), z: p.z, ry: s });
       }
     }
 
@@ -609,7 +644,7 @@ export default {
       for (const sz of [-1, 1]) panG.push(xf(new T.CylinderGeometry(0.42, 0.42, hl * 2, 10), { x: cx, y: rim - 0.42, z: cz + sz * (hw - 0.15), rz: PI / 2 }));
       for (const sx of [-1, 1]) panG.push(xf(new T.CylinderGeometry(0.42, 0.42, hw * 2, 10), { x: cx + sx * (hl - 0.15), y: rim - 0.42, z: cz, rx: PI / 2 }));
       const pan = new T.Mesh(BU.mergeGeometries(panG.map((g) => g.index ? g.toNonIndexed() : g), false), panMat);
-      B(pan);
+      Bo(pan); put('tray', { x: cx, z: cz });
       AO(cx, cz, hl + 2, hw + 2, 0.45);
       // wooden boards over the short rims (top faces = the physics ramps)
       const boardG = [];
@@ -622,7 +657,7 @@ export default {
       board(cx - hl - ramp, 0, cx - hl, crest); board(cx - hl, crest, cx - hl + ramp, fl);
       board(cx + hl - ramp, fl, cx + hl, crest); board(cx + hl, crest, cx + hl + ramp, 0);
       const bmesh = new T.Mesh(BU.mergeGeometries(boardG, false), K.std({ map: wt.map, normalMap: wt.normalMap, roughnessMap: wt.roughnessMap, roughness: 1, color: 0xf6ead8 }));
-      B(bmesh);
+      Bo(bmesh); put('saddle', { x: cx - hl, z: cz }); put('saddle', { x: cx + hl, z: cz, ry: PI });
       AO(cx - hl - ramp * 0.6, cz, ramp * 0.6, gap + 1, 0.3); AO(cx + hl + ramp * 0.6, cz, ramp * 0.6, gap + 1, 0.3);
       // unbaked cookie-dough balls in rows beside the road on the pan
       const doughTex = TX.mottledTextures({ size: 128, a: 0xefd7a6, b: 0xe2c58e, seed: 12, period: 12, bump: 4 });
@@ -631,13 +666,12 @@ export default {
       const dough = [], dchips = [];
       for (const sz of [-1, 1]) for (let i = 0; i < 6; i++) {
         const x = cx - hl + 7 + i * 8.4, z = cz + sz * (hw - 4.6);
-        dough.push({ x, y: fl + 1.5, z, ry: r() * TAU, sx: 2.3, sy: 1.85, sz: 2.3 });
+        dough.push({ x, y: fl + 1.5, z, ry: r() * TAU, sx: 2.3, sy: 1.85, sz: 2.3 }); put(`dough${1 + i % 2}`, { x, y: fl + 0.05, z, ry: i * 2.4 + sz, s: 0.98 });
         K.circle(x, z, 2.2, fl + 2.6, { mat: 'soft' });
         for (let k = 0; k < 4; k++) { const a = r() * TAU, d = r() * 1.5; dchips.push({ x: x + Math.cos(a) * d, y: fl + 1.5 + 1.85 * Math.sqrt(Math.max(0, 1 - (d / 2.3) ** 2)) - 0.4, z: z + Math.sin(a) * d, ry: r() * TAU, rx: r.range(-0.6, 0.6), s: 0.8 }); }
         AO(x, z, 2.6, 2.6, 0.35, 0, fl + 0.06);
       }
-      K.instances(new T.SphereGeometry(1, 18, 12), doughMat, dough);
-      K.instances(chipGeo, chocMat, dchips);
+      if (!BL) { K.instances(new T.SphereGeometry(1, 18, 12), doughMat, dough); K.instances(chipGeo, chocMat, dchips); }
     }
 
     // ================================================================== the jump: a cookie sheet propped on the rolling pin
@@ -655,7 +689,7 @@ export default {
         }
       });
       const bm = TX.brushedMetalTextures({ size: 256, seed: 19 });
-      const sheetMat = K.std({ map: tex(stainC), metalness: 0.55, roughness: 0.5, roughnessMap: bm.roughnessMap, normalMap: bm.normalMap, normalScale: V2(0.35) });
+      const sheetMat = K.std({ map: tex(stainC), metalness: 0.55, roughness: 0.5, roughnessMap: bm.roughnessMap, normalMap: bm.normalMap, normalScale: V2(BL ? 0.1 : 0.35) });
       const grp = new T.Group();
       const sh = new T.Mesh(new K.RoundedBoxGeometry(wid, 0.3, len + 0.6, 2, 0.12), sheetMat);
       sh.position.y = -0.15; grp.add(sh);
@@ -684,7 +718,7 @@ export default {
         });
         return TX.toTexture(c);
       })();
-      M(pinGeo, K.std({ map: pinTex, roughness: 0.55 }), jx, pinR, zHigh - 0.3);
+      Mo(pinGeo, K.std({ map: pinTex, roughness: 0.55 }), jx, pinR, zHigh - 0.3); one('pin', jx, pinR, zHigh - 0.3);
       AO(jx, zHigh - 0.5, bl + 8, pinR + 1.5, 0.45);
       // a little flour where the pin has been rolling
       for (let i = 0; i < 4; i++) heap(jx + r.range(-24, 24), zHigh - 9 - r() * 5, r.range(2, 3.6), r.range(1.4, 2.4), 0.22, r() * 3);
@@ -746,13 +780,28 @@ export default {
         g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
         g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
         g.setIndex(idx); g.computeVertexNormals();
-        flourG.push(g);
+        if (!BL) flourG.push(g); else { // the same drift, finer, with lumps and a thin edge
+          const N = n * 2, U = 14, P = [], C = [], I = [];
+          for (let i = 0; i <= N; i++) {
+            const t = i / N, s = a + len * t, p = track.at(s), env = Math.pow(Math.sin(PI * Math.min(1, t * 1.15)), 0.5);
+            const wid = 1.5 + wMax * env * (0.8 + 0.12 * Math.sin(s * 0.31) + 0.1 * Math.sin(s * 1.37 + wMax));
+            for (let j = 0; j <= U; j++) {
+              const u = j / U, off = side * (p.w / 2 + 1.2 + u * (wid + 1.2));
+              const x = Math.min(BOUNDS.maxX - 1.5, Math.max(BOUNDS.minX + 1.5, p.x + p.nx * off)), z = Math.min(BOUNDS.maxZ - 1.5, Math.max(BOUNDS.minZ + 1.5, p.z + p.nz * off));
+              P.push(x, 0.03 + Math.max(0, 0.66 * Math.pow(Math.max(0, Math.sin(PI * u)), 0.9) * (0.25 + 0.75 * env) * (1 + 0.55 * lumpy(x, z))), z);
+              C.push(Math.min(1, u * 9, (1 - u) * 2.6) * Math.min(1, t * 7, (1 - t) * 7));
+            }
+          }
+          for (let i = 0; i < N; i++) for (let j = 0; j < U; j++) { const q = i * (U + 1) + j, q2 = q + U + 1; if (side > 0) I.push(q, q + 1, q2, q + 1, q2 + 1, q2); else I.push(q, q2, q + 1, q + 1, q2, q2 + 1); }
+          const f = new T.BufferGeometry(); f.setAttribute('position', new T.Float32BufferAttribute(P, 3)); f.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2));
+          f.setAttribute('color', alphaRGBA(C)); f.setIndex(I); f.computeVertexNormals(); flourG.push(f);
+        }
         K.surface('slow', { poly: inner.concat(outer.reverse()) });
       }
       // triplanar-ish: give the mound uvs from world xz
       for (const g of flourG) { const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) uv.setXY(k, p.getX(k) / 6, p.getZ(k) / 6); }
       for (const g of flourG) heapG.push(g.toNonIndexed());
-      K.instances(new T.DodecahedronGeometry(1, 0), flourMound, puffs, { cast: false });
+      if (!BL) K.instances(new T.DodecahedronGeometry(1, 0), flourMound, puffs, { cast: false });
       A.dustSpots = dustSpots;
     }
 
@@ -761,13 +810,15 @@ export default {
       const spots = [[S.trayOut + 18, -6.3, 2.7, 0.2], [sAt(-82, -71), -6.0, 2.6, 2.5]];
       for (const [s, off, rad, ang] of spots) {
         const q = track.place(s, off);
-        const sp = SP(q.x, q.z, rad, meltMat, { lump: 0.35, stretch: 1.5, angle: q.angle + ang * 0.1, y: 0.13, thick: 0.1 });
-        K.surface('slick', { poly: sp.poly });
+        const sp = SPo(q.x, q.z, rad, meltMat, { lump: 0.35, stretch: 1.5, angle: q.angle + ang * 0.1, y: 0.13, thick: 0.1 });
+        const pools = [{ poly: sp.poly, x: q.x, z: q.z, y: 0.1, h: 0.16, near: true }];
+        K.surface('slick', BL ? { poly: sp.poly, liquid: 'butter' } : { poly: sp.poly });
         // a softening pat of butter at the outer edge of the puddle
         const pt = track.place(s + 1.5, off + Math.sign(off) * 2.4);
         const pat = M(new K.RoundedBoxGeometry(2.8, 0.8, 2.2, 2, 0.35), butterMat, pt.x, 0.3, pt.z, { ry: r() * 3 });
         pat.scale.y = 0.75;
-        for (let i = 0; i < 4; i++) SP(q.x + r.range(-6, 6), q.z + r.range(-6, 6), r.range(0.3, 0.7), meltMat, { y: 0.1, thick: 0.06, n: 14 });
+        for (let i = 0; i < 4; i++) { const x = q.x + r.range(-6, 6), z = q.z + r.range(-6, 6); pools.push({ poly: SPo(x, z, r.range(0.3, 0.7), meltMat, { y: 0.1, thick: 0.06, n: 14 }).poly, x, z, y: 0.09, h: 0.12, near: true }); }
+        if (BL) pour(K, pools, 'butter');
       }
     }
 
@@ -775,13 +826,15 @@ export default {
     {
       const jx = 37, jz = -31;
       const s = sAt(48, -26), q = track.place(s, 6.2);
-      const sp = SP(q.x, q.z, 3.6, honeyMat, { lump: 0.4, stretch: 1.5, angle: q.angle, y: 0.14, thick: 0.18 });
-      K.surface('sticky', { poly: sp.poly });
-      for (let i = 1; i < 5; i++) SP(jx + (q.x - jx) * i / 5 + r.range(-0.6, 0.6), jz + (q.z - jz) * i / 5 + r.range(-0.6, 0.6), r.range(0.5, 1.0), honeyMat, { y: 0.1, thick: 0.12, n: 16 });
+      const sp = SPo(q.x, q.z, 3.6, honeyMat, { lump: 0.4, stretch: 1.5, angle: q.angle, y: 0.14, thick: 0.18 });
+      const pools = [{ poly: sp.poly, x: q.x, z: q.z, y: 0.12, h: 0.3, near: true }];
+      K.surface('sticky', BL ? { poly: sp.poly, liquid: 'honey' } : { poly: sp.poly });
+      for (let i = 1; i < 5; i++) { const x = jx + (q.x - jx) * i / 5 + r.range(-0.6, 0.6), z = jz + (q.z - jz) * i / 5 + r.range(-0.6, 0.6), poly = SPo(x, z, r.range(0.5, 1.0), honeyMat, { y: 0.1, thick: 0.12, n: 16 }).poly; if (Math.hypot(x - jx, z - jz) > 5) pools.push({ poly, x, z, y: 0.1, h: 0.24, near: true }); }
+      if (BL) { pour(K, pools, 'honey'); one('honeyfill', jx, 0, jz); one('lid', jx - 8.2, 0, jz - 3.6); one('dipper', jx + 5.6, 0, jz + 5.4, 0.28); }
       // glass jar, two-thirds full
       const glass = glassMat;
       M(K.lathe([[3.6, 0], [4.2, 0.4], [4.3, 1.2], [4.3, 8.0], [3.7, 8.8], [3.6, 9.8], [3.9, 10.0], [3.9, 10.6], [3.4, 10.6], [3.3, 8.9], [3.9, 8.0], [3.95, 1.2], [3.6, 0.6], [0.001, 0.5]], 36), glass, jx, 0, jz, { cast: false });
-      M(new T.CylinderGeometry(3.9, 3.9, 6.6, 32), honeyMat, jx, 3.85, jz);
+      Mo(new T.CylinderGeometry(3.9, 3.9, 6.6, 32), honeyMat, jx, 3.85, jz);
       M(new T.TorusGeometry(3.65, 0.22, 8, 32), glassMat, jx, 10.4, jz, { rx: PI / 2, cast: false });
       const lc = cv(512, 96, (g, w, h) => {
         g.fillStyle = '#f6e7c2'; g.fillRect(0, 0, w, h);
@@ -790,13 +843,13 @@ export default {
       });
       M(new T.CylinderGeometry(4.36, 4.36, 3, 32, 1, true), K.std({ map: tex(lc), roughness: 0.75 }), jx, 4.4, jz, { ry: 0.3 });
       // lid off, lying beside; a dipper resting on the rim
-      M(new T.CylinderGeometry(4.0, 4.0, 1.1, 24), K.metal(0xc89a3a, 0.3), jx - 7, 0.55, jz - 3);
+      Mo(new T.CylinderGeometry(4.0, 4.0, 1.1, 24), K.metal(0xc89a3a, 0.3), jx - 7, 0.55, jz - 3);
       const dip = new T.Group();
       const stick = new T.Mesh(new T.CylinderGeometry(0.35, 0.35, 13, 10), woodMat); stick.position.y = 6.5; dip.add(stick);
       for (let i = 0; i < 4; i++) { const ring = new T.Mesh(new T.CylinderGeometry(1.1 - i * 0.12, 1.1 - i * 0.12, 0.5, 14), woodMat); ring.position.y = 0.6 + i * 0.75; dip.add(ring); }
       const glob = new T.Mesh(new T.SphereGeometry(1.3, 14, 10), honeyMat); glob.position.y = 1.4; glob.scale.set(1, 1.4, 1); dip.add(glob);
       dip.position.set(jx + 5.5, 1.6, jz + 2.5); dip.rotation.set(0.1, 0.5, 1.35);
-      B(dip);
+      Bo(dip);
       AO(jx, jz, 5.2, 5.2, 0.45); AO(jx - 7, jz - 3, 4.4, 4.4, 0.35);
       K.circle(jx, jz, 4.4, 9.5, { mat: 'glass' }); K.circle(jx - 7, jz - 3, 4, 1.2, { mat: 'glass' });
     }
@@ -808,13 +861,13 @@ export default {
       const enamel = K.phys({ color: 0x9ad6c4, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 });
       const chrome = steel;
       // base plate
-      M(slab(roundRect(22, 32, 7), 4.2, 0.9, 16), enamel, mx, 0, mz);
+      Mo(slab(roundRect(22, 32, 7), 4.2, 0.9, 16), enamel, mx, 0, mz);
       // column: side silhouette extruded across x
       const col = new T.Shape();
       col.moveTo(15, 3); col.lineTo(5.5, 3); col.bezierCurveTo(4.6, 10, 5.4, 20, 7.2, 29); col.lineTo(15.5, 31.5); col.bezierCurveTo(16.4, 22, 16.2, 10, 15, 3);
       const cg = new T.ExtrudeGeometry(col, { depth: 10, bevelEnabled: true, bevelThickness: 1.8, bevelSize: 1.6, bevelSegments: 4, curveSegments: 14 });
       cg.translate(0, 0, -5); cg.rotateY(PI / 2);
-      M(cg, enamel, mx, 0, mz);
+      Mo(cg, enamel, mx, 0, mz);
       // head: a rounded body along z
       const head = new T.Group();
       const hp = [[0.001, 0], [4.6, 0.3], [6.4, 2], [7.5, 6], [7.8, 14], [7.4, 22], [6.3, 27], [4.0, 29.5], [0.001, 30.3]];
@@ -823,17 +876,17 @@ export default {
       const band = new T.Mesh(new T.TorusGeometry(7.82, 0.32, 8, 40), chrome); band.scale.set(0.84, 1, 1); band.position.z = 12; head.add(band);
       const nose = new T.Mesh(new T.CylinderGeometry(2.4, 2.6, 1.2, 24), chrome); nose.rotation.x = PI / 2; nose.position.z = 30.2; head.add(nose);
       head.position.set(mx, 35.5, mz - 16.5);
-      B(head);
+      Bo(head);
       // speed lever
-      M(new K.RoundedBoxGeometry(0.6, 0.6, 5, 2, 0.25), chrome, mx + 7.2, 31, mz - 9, { rx: 0.2 });
+      Mo(new K.RoundedBoxGeometry(0.6, 0.6, 5, 2, 0.25), chrome, mx + 7.2, 31, mz - 9, { rx: 0.2 });
       // chrome bowl on the base
       const bowlZ = mz + 7;
       const bp = [[0.001, 0], [5.2, 0], [6, 0.4], [8.4, 3], [10.2, 7], [11, 11], [11.3, 14], [11.8, 14.4], [11.5, 14.8], [10.8, 14.3], [10.5, 11], [9.7, 7], [7.9, 3.4], [5.5, 1], [0.001, 1]];
-      M(K.lathe(bp, 48), steel, mx, 4.2, bowlZ);
-      M(new T.TorusGeometry(2.4, 0.45, 8, 20, PI), chrome, mx + 10.6, 13, bowlZ + 3.5, { ry: -0.9, rz: 0 });
+      Mo(K.lathe(bp, 48), steel, mx, 4.2, bowlZ);
+      Mo(new T.TorusGeometry(2.4, 0.45, 8, 20, PI), chrome, mx + 10.6, 13, bowlZ + 3.5, { ry: -0.9, rz: 0 });
       // batter with a swirl
       const swirl = batterTex('#f2dcab', 'rgba(255,246,222,0.5)', 'rgba(196,150,84,0.3)', 33);
-      M(new T.CircleGeometry(10.3, 40), K.phys({ map: tex(swirl), roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.3 }), mx, 14.1, bowlZ, { rx: -PI / 2 });
+      Mo(new T.CircleGeometry(10.3, 40), K.phys({ map: tex(swirl), roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.3 }), mx, 14.1, bowlZ, { rx: -PI / 2 });
       // flat beater on its shaft (turns in animate)
       const beater = new T.Group();
       const bsh = new T.Shape();
@@ -845,6 +898,7 @@ export default {
       bgeo.translate(0, 0, -0.25);
       const bmesh = new T.Mesh(bgeo, K.phys({ color: 0xf4f3ee, roughness: 0.3, clearcoat: 0.6 })); bmesh.position.y = 6.5; beater.add(bmesh);
       const shaft = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 12, 10), chrome); shaft.position.y = 21; beater.add(shaft);
+      if (BL) { beater.clear(); beater.add(BL.mesh('beater')); one('mixer', mx, 0, mz); }
       beater.position.set(mx, 0, bowlZ);
       K.add(beater);
       A.beater = beater;
@@ -877,21 +931,23 @@ export default {
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
       }
       g.setAttribute('color', new T.BufferAttribute(col, 3));
-      M(g, K.ceramic(0xffffff, { vertexColors: true }), bx, 0, bz);
+      Mo(g, K.ceramic(0xffffff, { vertexColors: true }), bx, 0, bz);
       const bat = batterTex('#5a321b', 'rgba(140,92,60,0.35)', 'rgba(30,14,6,0.3)', 34);
-      M(new T.CircleGeometry(13.9, 48), K.phys({ map: tex(bat), roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.15 }), bx, 9.4, bz, { rx: -PI / 2 });
+      Mo(new T.CircleGeometry(13.9, 48), K.phys({ map: tex(bat), roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.15 }), bx, 9.4, bz, { rx: -PI / 2 });
       // silicone spatula: red head in the batter, white handle over the rim
       const sp = new T.Group();
       const head = new T.Mesh(new K.RoundedBoxGeometry(5.2, 0.5, 4, 3, 0.24), K.phys({ color: 0xe3473a, roughness: 0.45, clearcoat: 0.3 })); sp.add(head);
       const hnd = new T.Mesh(new K.RoundedBoxGeometry(17, 0.9, 1.3, 2, 0.4), K.plastic(0xf6f4ef, 0.35)); hnd.position.x = 10.5; sp.add(hnd);
       const smear = new T.Mesh(new K.RoundedBoxGeometry(3.4, 0.3, 3.2, 2, 0.14), K.phys({ color: 0x5a321b, roughness: 0.2, clearcoat: 1 })); smear.position.set(-0.4, 0.32, 0); sp.add(smear);
       sp.position.set(bx + 4, 10.4, bz + 3); sp.rotation.set(0, -0.55, 0.42);
-      B(sp);
+      Bo(sp); one('bowl', bx, 0, bz);
       AO(bx, bz, 13, 13, 0.56);
       K.circle(bx, bz, 15.2, 13, { mat: 'ceramic' });
       // drips of batter on the worktop
       const batMat = K.phys({ color: 0x5a321b, roughness: 0.2, clearcoat: 1 });
-      for (let i = 0; i < 5; i++) { const a = r.range(0.2, 1.4), d = r.range(16.5, 20); SP(bx + Math.cos(a) * d, bz + Math.sin(a) * d, r.range(0.5, 1.2), batMat, { y: 0.1, thick: 0.12, n: 16 }); }
+      const drips = [];
+      for (let i = 0; i < 5; i++) { const a = r.range(0.2, 1.4), d = r.range(16.5, 20); const x = bx + Math.cos(a) * d, z = bz + Math.sin(a) * d; drips.push({ x, z, y: 0.08, h: 0.26, near: true, poly: SPo(x, z, r.range(0.5, 1.2), batMat, { y: 0.1, thick: 0.12, n: 16 }).poly }); }
+      if (BL) pour(K, drips, 'cocoa');
     }
 
     // ---- balloon whisk lying between the bowl and the mixer (balloon on the worktop, handle end resting)
@@ -915,7 +971,7 @@ export default {
       const cap = new T.Mesh(new T.SphereGeometry(1.0, 14, 10), steel); cap.position.set(-11, 0, 0); grp.add(cap);
       const ring = new T.Mesh(new T.TorusGeometry(1.2, 0.25, 8, 16), steel); ring.rotation.y = PI / 2; ring.position.set(-11.9, 0, 0); grp.add(ring);
       grp.position.set(wx, 2.3, wz); grp.rotation.order = 'YXZ'; grp.rotation.y = -wa; grp.rotation.z = 0.115;
-      B(grp);
+      Bo(grp); if (BL) { const m = one('whisk', wx, 2.3, wz); m.rotation.copy(grp.rotation); }
       AO(wx + 1, wz, 13, 4, 0.3, wa);
       K.capsule(wx - 10 * Math.cos(wa), wz - 10 * Math.sin(wa), wx + 11 * Math.cos(wa), wz + 11 * Math.sin(wa), 3.0, 6.5);
     }
@@ -948,6 +1004,7 @@ export default {
       const wrapped = new T.Mesh(new K.RoundedBoxGeometry(8.4, 6.6, 8.8, 2, 0.35), wrapMat); wrapped.position.set(-5.4, 3.3, 0); blk.add(wrapped);
       // knife marks: a few butter curls on top
       for (let i = 0; i < 3; i++) { const cu = new T.Mesh(new T.TorusGeometry(0.7, 0.32, 8, 14, PI * 1.4), butterMat); cu.position.set(4 + i * 1.6, 6.4, r.range(-2.5, 2.5)); cu.rotation.set(PI / 2, 0, r() * 3); blk.add(cu); }
+      if (BL) { blk.clear(); blk.add(wrapped); one('butter', bx + 0.1 * Math.cos(ba), 0.1, bz, ba); one('knife', bx + 6, 0.55, bz + 9, 0.5); }
       blk.position.set(bx, 0.06, bz); blk.rotation.y = ba;
       B(blk);
       // butter knife resting against it
@@ -956,7 +1013,7 @@ export default {
       const kh = new T.Mesh(new K.RoundedBoxGeometry(8.5, 0.9, 1.3, 3, 0.4), woodMat); kh.position.x = -4; knife.add(kh);
       const smear = new T.Mesh(new K.RoundedBoxGeometry(3.5, 0.2, 1.3, 2, 0.1), butterMat); smear.position.set(6.5, 0.2, 0); knife.add(smear);
       knife.position.set(bx + 6, 0.5, bz + 9); knife.rotation.y = 0.5;
-      B(knife);
+      Bo(knife);
       AO(bx, bz, 9.5, 6.5, 0.45, -ba);
       K.box(bx, bz, 9.6, 4.8, -ba, 6.5, { mat: 'soft' });
     }
@@ -984,7 +1041,7 @@ export default {
     })();
     const cookies = [], cchips = [];
     const addCookie = (x, y, z, rad = 3.6, tilt = 0) => {
-      cookies.push({ x, y, z, ry: r() * TAU, rx: tilt, sx: rad, sy: rad * 0.8, sz: rad });
+      cookies.push({ x, y, z, ry: r() * TAU, rx: tilt, sx: rad, sy: rad * 0.8, sz: rad }); put(`cookie${1 + cookies.length % 2}`, { x, y, z, ry: cookies.length * 1.9, s: rad / 3.6 });
       for (let k = 0; k < 5; k++) { const a = r() * TAU, d = Math.sqrt(r()) * rad * 0.7; cchips.push({ x: x + Math.cos(a) * d, y: y + rad * 0.3, z: z + Math.sin(a) * d, ry: r() * TAU, rx: r.range(-0.4, 0.4), s: 0.75 }); }
     };
     {
@@ -997,7 +1054,7 @@ export default {
       for (const sx of [-1, 1]) wg.push(xf(new T.CylinderGeometry(0.3, 0.3, hd * 2, 6), { x: rx0 + sx * hw, y: ry, z: rz0, rx: PI / 2 }));
       for (const sz of [-1, 1]) wg.push(xf(new T.CylinderGeometry(0.3, 0.3, hw * 2, 6), { x: rx0, y: ry, z: rz0 + sz * hd, rz: PI / 2 }));
       for (const sx of [-1, 1]) for (const sz of [-1, 0.33, -0.33, 1]) wg.push(xf(new T.CylinderGeometry(0.25, 0.25, ry, 5), { x: rx0 + sx * (hw - 1), y: ry / 2, z: rz0 + sz * (hd - 1) }));
-      B(new T.Mesh(BU.mergeGeometries(wg.map((g) => g.toNonIndexed()), false), wire));
+      Bo(new T.Mesh(BU.mergeGeometries(wg.map((g) => g.toNonIndexed()), false), wire)); one('rack', rx0, 0, rz0);
       for (let i = 0; i < 2; i++) for (let j = 0; j < 5; j++) addCookie(rx0 - 6 + i * 12 + r.range(-0.6, 0.6), ry + 0.2, rz0 - 17 + j * 8.6 + r.range(-0.6, 0.6));
       AO(rx0, rz0, hw + 1.5, hd + 1.5, 0.3);
       K.box(rx0, rz0, hw + 0.3, hd + 0.3, 0, 2.6);
@@ -1007,7 +1064,7 @@ export default {
 
     // ---- second sheet pan (dark non-stick) of dough balls in the east infield
     {
-      const cx = 96, cz = 5, hl = 27, hw = 19.5, rim = 2.4;
+      const cx = 90.5, cz = 5, hl = 27, hw = 19.5, rim = 2.4; // clear of the rolling pin's handle
       const dark = K.phys({ color: 0x3a3d42, roughness: 0.38, metalness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.3 });
       const g = [];
       g.push(xf(new T.BoxGeometry(hw * 2, 0.25, hl * 2), { x: cx, y: 0.125, z: cz }));
@@ -1017,7 +1074,7 @@ export default {
         g.push(xf(new T.CylinderGeometry(0.42, 0.42, hw * 2, 10), { x: cx, y: rim - 0.42, z: cz + s * (hl - 0.15), rz: PI / 2 }));
         g.push(xf(new T.CylinderGeometry(0.42, 0.42, hl * 2, 10), { x: cx + s * (hw - 0.15), y: rim - 0.42, z: cz, rx: PI / 2 }));
       }
-      B(new T.Mesh(BU.mergeGeometries(g.map((q) => q.index ? q.toNonIndexed() : q), false), dark));
+      Bo(new T.Mesh(BU.mergeGeometries(g.map((q) => q.index ? q.toNonIndexed() : q), false), dark)); one('tray2', cx, 0, cz);
       // parchment lining
       const lg = new T.PlaneGeometry(hw * 2 - 3, hl * 2 - 3, 8, 10); lg.rotateX(-PI / 2);
       const uv = lg.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 1.1 + 0.3, uv.getY(k) * 1.5);
@@ -1025,11 +1082,10 @@ export default {
       const dough = [], dchips = [];
       for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) {
         const x = cx - 11 + i * 11, z = cz - 18 + j * 12;
-        dough.push({ x, y: 1.9, z, ry: r() * TAU, sx: 2.6, sy: 2.0, sz: 2.6 });
+        dough.push({ x, y: 1.9, z, ry: r() * TAU, sx: 2.6, sy: 2.0, sz: 2.6 }); put(`dough${1 + (i + j) % 2}`, { x, y: 0.28, z, ry: i * 1.7 + j * 2.3, s: 1.1 });
         for (let k = 0; k < 4; k++) { const a = r() * TAU, d = r() * 1.7; dchips.push({ x: x + Math.cos(a) * d, y: 1.9 + 2.0 * Math.sqrt(Math.max(0, 1 - (d / 2.6) ** 2)) - 0.4, z: z + Math.sin(a) * d, ry: r() * TAU, rx: r.range(-0.6, 0.6), s: 0.8 }); }
       }
-      K.instances(new T.SphereGeometry(1, 18, 12), A.doughMat, dough);
-      K.instances(chipGeo, chocMat, dchips);
+      if (!BL) { K.instances(new T.SphereGeometry(1, 18, 12), A.doughMat, dough); K.instances(chipGeo, chocMat, dchips); }
       AO(cx, cz, hw + 2, hl + 2, 0.45);
       const rh = rim + 0.1;
       K.box(cx, cz - hl + 0.4, hw, 0.5, 0, rh); K.box(cx, cz + hl - 0.4, hw, 0.5, 0, rh);
@@ -1040,7 +1096,7 @@ export default {
 
     // ---- egg box (east infield, north end), two eggs used, shells about
     {
-      const ex = 96, ez = -44;
+      const ex = 96.5, ez = -38.6; // the lid clear of the icing
       const pulpT = TX.mottledTextures({ size: 128, a: 0xcfc6b8, b: 0xc2b9aa, seed: 23, period: 16, bump: 5, speck: 0.08 });
       const pulp = K.std({ color: 0xc9c0b1, normalMap: pulpT.normalMap, normalScale: V2(1.2), roughness: 0.95 });
       const grp = new T.Group();
@@ -1060,10 +1116,10 @@ export default {
       const eggMat = K.phys({ color: 0xe2b98e, roughness: 0.55, clearcoat: 0.15 });
       for (const [x, z] of eggs) { const e = new T.Mesh(new T.SphereGeometry(2.55, 22, 16), eggMat); e.scale.set(1, 1.3, 1); e.position.set(x, 5.6, z); grp.add(e); }
       grp.position.set(ex, 0, ez); grp.rotation.y = 0.08;
-      B(grp);
+      Bo(grp); one('eggbox', ex, 0, ez, 0.08);
       AO(ex - 0.5, ez - 7, 12, 14, 0.4, -0.08);
       K.box(ex, ez, 10.6, 7.2, -0.08, 8, { mat: 'paper' }); K.box(ex - 1.1, ez - 14.1, 10.6, 6.8, -0.08, 2.7, { mat: 'paper' });
-      A.shellSpots = [[ex + 16, ez + 4], [ex - 15, ez + 8], [11 + 18, -27 + 10]];
+      A.shellSpots = [[ex + 20, ez + 4], [ex - 16, ez + 8], [33, -9]];
     }
 
     // ---- flour bag spilling at the outside of the south-east corner
@@ -1092,7 +1148,22 @@ export default {
         bag.add(f);
       }
       bag.position.set(fx, 0, fz); bag.rotation.y = -fa;
-      B(bag);
+      Bo(bag);
+      if (BL) { // the print is laid over the paper
+        const m = one('flourbag', fx, 0, fz, -fa, BL.thin); m.updateMatrixWorld(true);
+        const pc = cv(512, 410, (g) => {
+          g.fillStyle = '#c23326'; for (const y of [10, 372]) { g.fillRect(24, y, 440, 28); g.fillRect(24, y === 10 ? 44 : 362, 440, 4); }
+          g.translate(0, 77);
+          g.textAlign = 'center'; g.fillStyle = '#b32c20'; g.font = '118px "Lilita One", Impact, sans-serif'; g.fillText('FLOUR', 300, 138);
+          g.fillStyle = '#7a5a2a'; g.font = '700 25px Rubik, sans-serif'; g.fillText('GOLDEN MILL  ·  TYPE 550  ·  1 kg', 268, 196);
+          g.strokeStyle = '#b8902e'; g.lineWidth = 6; g.lineCap = 'round';
+          for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(52 + k * 7, 160); g.quadraticCurveTo(38 + k * 10, 100, 40 + k * 14, 44); g.stroke(); g.fillStyle = '#b8902e'; for (let j = 0; j < 5; j++) { g.beginPath(); g.ellipse(39 + k * 13.5 + (j % 2 ? 4 : -4), 40 + j * 10, 3.4, 6.5, j % 2 ? 0.5 : -0.5, 0, TAU); g.fill(); } }
+        });
+        const g = new T.PlaneGeometry(15.5, 12.4, 18, 16); g.rotateX(-PI / 2); g.rotateY(PI); g.translate(-1.2, 0, 0);
+        const ray = new T.Raycaster(), P = g.attributes.position, v = new T.Vector3(), down = new T.Vector3(0, -1, 0);
+        for (let k = 0; k < P.count; k++) { v.set(P.getX(k), 20, P.getZ(k)).applyMatrix4(m.matrixWorld); ray.set(v, down); const hit = ray.intersectObject(m)[0]; P.setY(k, (hit ? hit.point.y : 8.7) + 0.07); }
+        g.computeVertexNormals(); const t = new T.Mesh(g, K.std({ map: tex(pc), transparent: true, depthWrite: false, roughness: 0.9 })); t.position.copy(m.position); t.rotation.y = -fa; t.receiveShadow = true; K.group.add(t);
+      }
       AO(fx, fz, 11.5, 8.5, 0.5, fa);
       K.box(fx, fz, 10.5, 7.5, fa, 9, { mat: 'paper' });
       // flour pouring out towards the corner
@@ -1108,7 +1179,7 @@ export default {
     {
       const tx = 148, tz = -86;
       const body = K.phys({ color: 0xd8463a, roughness: 0.25, clearcoat: 0.8 });
-      M(K.lathe([[0.001, 0], [4.2, 0], [4.6, 0.6], [4.7, 3.4], [4.4, 4.2], [3.8, 4.6], [0.001, 4.7]], 40), body, tx, 0, tz);
+      Mo(K.lathe([[0.001, 0], [4.2, 0], [4.6, 0.6], [4.7, 3.4], [4.4, 4.2], [3.8, 4.6], [0.001, 4.7]], 40), body, tx, 0, tz);
       const dc = cv(256, 256, (g) => {
         g.fillStyle = '#fbf8f0'; g.beginPath(); g.arc(128, 128, 126, 0, TAU); g.fill();
         g.fillStyle = '#222'; g.textAlign = 'center'; g.font = '700 26px Rubik, sans-serif';
@@ -1121,11 +1192,12 @@ export default {
       });
       const dial = new T.Group();
       const face = new T.Mesh(new T.CircleGeometry(3.7, 40), K.std({ map: tex(dc), roughness: 0.4 })); face.rotation.x = -PI / 2; dial.add(face);
-      const knob = new T.Mesh(new K.RoundedBoxGeometry(5.6, 1.2, 1.1, 2, 0.4), K.plastic(0xf4f1ea, 0.3)); knob.position.y = 0.6; dial.add(knob);
+      const knob = new T.Mesh(new K.RoundedBoxGeometry(5.6, 1.2, 1.1, 2, 0.4), K.plastic(0xf4f1ea, 0.3)); knob.position.y = 0.6; dial.add(BL ? BL.mesh('timerknob') : knob);
+      one('timer', tx, 0, tz);
       dial.position.set(tx, 4.72, tz);
       K.add(dial);
       A.timerDial = dial;
-      M(new T.ConeGeometry(0.5, 1.2, 3), K.std({ color: 0x222222 }), tx, 4.8, tz + 4.3, { rx: PI / 2 });
+      Mo(new T.ConeGeometry(0.5, 1.2, 3), K.std({ color: 0x222222 }), tx, 4.8, tz + 4.3, { rx: PI / 2 });
       AO(tx, tz, 5.2, 5.2, 0.5);
       K.circle(tx, tz, 4.7, 5, { mat: 'plastic' });
     }
@@ -1139,22 +1211,23 @@ export default {
         grp.add(c);
         const hd = new T.Mesh(new K.RoundedBoxGeometry(rad * 1.6, 0.22, 1.5, 2, 0.1), cupMat); hd.position.set(rad + rad * 0.75, h - 0.1, 0); grp.add(hd);
         grp.position.set(x, tip ? rad * 0.98 : 0, z); grp.rotation.order = 'YXZ'; grp.rotation.y = ry; grp.rotation.z = tip;
-        B(grp);
+        Bo(grp); if (BL) { const m = one('cup', x, grp.position.y, z); m.rotation.copy(grp.rotation); m.scale.set(rad, h / 0.82, rad); }
         AO(x, z, rad + 0.8, rad + 0.8, 0.4);
       };
       cup(-80, 44, 4.4, 3.6, 0, 0.3); cup(-68.5, 46, 3.5, 3, 0, 2.2); cup(-74, 34, 2.9, 2.6, PI / 2 - 0.15, -0.6);
       K.circle(-80, 44, 4.5, 4); K.circle(-68.5, 46, 3.6, 3.4); K.circle(-74, 34, 3.2, 5.8);
       // spoons on a ring, fanned out (flat: no collider)
       const sx = -64, sz = -46;
-      M(new T.TorusGeometry(1.6, 0.18, 6, 20), steel, sx, 0.18, sz, { rx: PI / 2 });
+      Mo(new T.TorusGeometry(1.6, 0.18, 6, 20), steel, sx, 0.18, sz, { rx: PI / 2 });
       for (let i = 0; i < 4; i++) {
         const a = -0.6 + i * 0.42, rad = 1.2 + i * 0.25;
         const sg = new T.Group();
         const h = new T.Mesh(new K.RoundedBoxGeometry(8, 0.2, 1.0, 2, 0.08), steel); h.position.x = 4.5; sg.add(h);
         const b = new T.Mesh(new T.SphereGeometry(1, 16, 8, 0, TAU, PI / 2, PI / 2), steel); b.scale.set(rad, 0.55 * rad, rad); b.position.set(9 + rad, 0.55 * rad, 0); b.rotation.x = PI; sg.add(b);
         sg.position.set(sx, 0.1, sz); sg.rotation.y = a;
-        B(sg);
+        Bo(sg);
       }
+      one('spoons', sx, 0, sz);
       AO(sx + 7, sz - 2, 8, 5, 0.25, -0.1);
     }
 
@@ -1172,15 +1245,15 @@ export default {
 
     // ---- a rolled-up silicone baking mat and a wooden spoon (west infield, north)
     {
-      const sx = -80, sz = -24;
+      const sx = -75.5, sz = -28.5; // the handle clear of the icing
       const spoon = new T.Group();
       const hnd = new T.Mesh(new T.CylinderGeometry(0.6, 0.75, 24, 12), woodMat); hnd.rotation.z = PI / 2; hnd.position.x = -12; spoon.add(hnd);
       const bowl = new T.Mesh(new T.SphereGeometry(1, 20, 12), woodMat); bowl.scale.set(3.8, 0.9, 2.8); bowl.position.x = 3; spoon.add(bowl);
       spoon.position.set(sx, 0.9, sz); spoon.rotation.y = 0.9;
-      B(spoon);
+      Bo(spoon); one('woodspoon', sx - 3, 0, sz - 2, 0.9);
       AO(sx - 6, sz + 7, 13, 3, 0.3, 0.9);
       // the box the parchment came from, lying in the infield with the roll poking out
-      const ma = 1.42, mx = -64, mz = -14, dx = Math.cos(ma), dz = Math.sin(ma);
+      const ma = 1.42, mx = -55, mz = -14, /* beside the cooling rack, not in it */ dx = Math.cos(ma), dz = Math.sin(ma);
       const boxC = cv(512, 128, (g, w, h) => {
         g.fillStyle = '#f7f5ef'; g.fillRect(0, 0, w, h);
         g.fillStyle = '#2f6fb0'; g.fillRect(0, 0, w, 18); g.fillRect(0, h - 18, w, 18);
@@ -1225,7 +1298,7 @@ export default {
       const stack = [];
       for (let i = 0; i < 5; i++) stack.push({ x: 78, y: i * 0.35, z: 49, s: 1, ry: i, color: caseCols[1] });
       stack.push({ x: 88.5, y: 0, z: 54, s: 1, color: caseCols[0] }, { x: 84.5, y: 0, z: 44, s: 1, ry: 1, color: caseCols[2] }, { x: 71.5, y: 0, z: 55, s: 0.95, color: caseCols[3] });
-      K.instances(caseG, caseMat, stack, { colors: true });
+      if (!BL) K.instances(caseG, caseMat, stack, { colors: true }); else for (const c of stack) put('case', c);
       for (const [x, z] of [[78, 49], [88.5, 54], [84.5, 44], [71.5, 55]]) { AO(x, z, 3.6, 3.6, 0.35); K.circle(x, z, 3.2, 3, { mat: 'soft' }); }
       // pastry brush
       const br = new T.Group();
@@ -1233,7 +1306,7 @@ export default {
       const fer = new T.Mesh(new K.RoundedBoxGeometry(2.2, 1.4, 3.0, 2, 0.4), steel); fer.position.x = 1; br.add(fer);
       const bri = new T.Mesh(new K.RoundedBoxGeometry(3.6, 1.0, 3.2, 2, 0.35), K.std({ color: 0xf1e2b8, roughness: 0.95 })); bri.position.x = 3.8; br.add(bri);
       br.position.set(64, 0.75, 47); br.rotation.y = 0.35;
-      B(br);
+      Bo(br); one('brush', 64, 0, 47, 0.35);
       AO(60, 48.5, 9, 2.4, 0.3, -0.35);
     }
 
@@ -1254,14 +1327,14 @@ export default {
       const body = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 15, 6), K.std({ color: 0x2f6fb0, roughness: 0.5 })); body.rotation.z = PI / 2; pen.add(body);
       const tip = new T.Mesh(new T.ConeGeometry(0.42, 1.8, 6), K.std({ color: 0xe8c99a, roughness: 0.7 })); tip.rotation.z = -PI / 2; tip.position.x = 8.4; pen.add(tip);
       pen.position.set(-66, 0.42, -90); pen.rotation.y = -0.4;
-      B(pen);
+      Bo(pen); one('pencil', -66, 0.42, -90, -0.4); one('lemon', -144, 0, -14, 0.6); one('lemonhalf', -141, 0, -2, 0.3);
       // lemon and a lemon half
       const lemon = K.phys({ color: 0xf2d230, roughness: 0.42, clearcoat: 0.4, normalMap: sugarN.normalMap, normalScale: V2(0.6) });
-      const lm = M(new T.SphereGeometry(3.4, 24, 16), lemon, -144, 2.6, -14, { ry: 0.6 }); lm.scale.set(1.3, 0.78, 0.86);
-      M(new T.ConeGeometry(0.8, 1.2, 10), lemon, -144 + Math.cos(0.6) * 4.6, 2.6, -14 - Math.sin(0.6) * 4.6, { rz: -PI / 2, ry: 0.6 });
-      M(new T.SphereGeometry(3.2, 24, 12, 0, TAU, 0, PI / 2), lemon, -141, 0, -2, { rx: PI });
+      const lm = Mo(new T.SphereGeometry(3.4, 24, 16), lemon, -144, 2.6, -14, { ry: 0.6 }); lm.scale.set(1.3, 0.78, 0.86);
+      Mo(new T.ConeGeometry(0.8, 1.2, 10), lemon, -144 + Math.cos(0.6) * 4.6, 2.6, -14 - Math.sin(0.6) * 4.6, { rz: -PI / 2, ry: 0.6 });
+      Mo(new T.SphereGeometry(3.2, 24, 12, 0, TAU, 0, PI / 2), lemon, -141, 0, -2, { rx: PI });
       const cut = cv(256, 256, (g) => { g.fillStyle = '#f7f0b8'; g.beginPath(); g.arc(128, 128, 126, 0, TAU); g.fill(); g.fillStyle = '#f4dc5a'; for (let i = 0; i < 9; i++) { g.save(); g.translate(128, 128); g.rotate((i / 9) * TAU); g.beginPath(); g.moveTo(10, -4); g.lineTo(100, -26); g.quadraticCurveTo(112, 0, 100, 26); g.lineTo(10, 4); g.fill(); g.restore(); } });
-      M(new T.CircleGeometry(3.15, 28), K.phys({ map: tex(cut), roughness: 0.3, clearcoat: 0.6 }), -141, 3.2, -2, { rx: -PI / 2 });
+      Mo(new T.CircleGeometry(3.15, 28), K.phys({ map: tex(cut), roughness: 0.3, clearcoat: 0.6 }), -141, 3.2, -2, { rx: -PI / 2 });
       AO(-144, -14, 5, 3.6, 0.4, -0.6); AO(-141, -2, 3.8, 3.8, 0.4);
       K.circle(-144, -14, 4, 5, { mat: 'soft' }); K.circle(-141, -2, 3.4, 3.4, { mat: 'soft' });
     }
@@ -1318,8 +1391,8 @@ export default {
         ['flower', sAt(-108, 0) + 6, -6.8], ['star', sAt(124, 58) - 4, -6.0], ['heart', sAt(-35, -40), -5.6],
       ];
       for (const [kind, s, off] of cut) {
-        const q = track.place(s, off);
-        const m = new T.Mesh(cutterGeo(shapes[kind]()), tin);
+        const room = track.at(s).w / 2 - 2.9, q = track.place(s, Math.sign(off) * Math.min(Math.abs(off), room)); // beside the icing, not in it
+        const m = BL ? BL.mesh(kind) : new T.Mesh(cutterGeo(shapes[kind]()), tin);
         m.position.set(q.x, 0.02, q.z); m.rotation.y = r() * TAU;
         K.add(m);
         K.physics.addDynamic({ x: q.x, z: q.z, r: 2.7, m: 0.45, h: 2.2, mesh: m, slide: true, friction: 22, baseY: 0.02 });
@@ -1334,12 +1407,12 @@ export default {
       const chunkGeo = new K.RoundedBoxGeometry(3.4, 1.3, 3.4, 2, 0.3);
       const chunkSpots = [[sAt(66, -30), -6.4], [sAt(-118, 30), 6.6], [S.start + 4 + 140, 6.5], [sAt(104, -72), -6.2]];
       for (const [s, off] of chunkSpots) {
-        const q = track.place(s, off);
-        const m = K.mesh(chunkGeo, chunkMat, q.x, 0.65, q.z, { ry: r() * 6 });
+        const room = track.at(s).w / 2 - 2.3, q = track.place(s, Math.sign(off) * Math.min(Math.abs(off), room));
+        const ry = r() * 6, m = BL ? one('chunk', q.x, 0.65, q.z, ry) : K.mesh(chunkGeo, chunkMat, q.x, 0.65, q.z, { ry });
         K.physics.addDynamic({ x: q.x, z: q.z, r: 2.0, m: 0.4, h: 1.3, mesh: m, slide: true, friction: 24, baseY: 0.65, mat: 'sugar' });
       }
       // a broken bar lying in the west infield
-      for (let i = 0; i < 3; i++) M(chunkGeo, chunkMat, -92 + i * 3.6, 0.65, 52 + (i % 2) * 0.4, { ry: 0.1 });
+      for (let i = 0; i < 3; i++) { Mo(chunkGeo, chunkMat, -92 + i * 3.6, 0.65, 52 + (i % 2) * 0.4, { ry: 0.1 }); put('chunk', { x: -92 + i * 3.7, y: 0.65, z: 52 + (i % 2) * 0.5, ry: [0.1, -0.06, 0.2][i] }); }
       AO(-88.4, 52, 6.5, 2.5, 0.35);
     }
 
@@ -1384,21 +1457,26 @@ export default {
       K.instances(new T.BoxGeometry(1, 1, 1), K.phys({ color: 0xffffff, roughness: 0.15, transparent: true, opacity: 0.85, clearcoat: 1 }), sugar, { cast: false });
       K.instances(new T.CylinderGeometry(1, 1, 1, 10), K.std({ vertexColors: false, color: 0xffffff, roughness: 0.85 }), oats, { colors: true, cast: false });
       K.instances(new T.DodecahedronGeometry(1, 0), K.std({ color: 0xffffff, roughness: 0.9 }), crumbs, { colors: true, cast: false });
-      K.instances(new T.SphereGeometry(1, 10, 6, 0, 1.3, 0, 1.0), K.std({ color: 0xffffff, roughness: 0.6, side: T.DoubleSide }), shells, { colors: true });
+      K.instances(new T.SphereGeometry(1, 10, 6, 0, 1.3, 0, 1.0), K.std({ color: 0xffffff, roughness: 0.6, side: T.DoubleSide }), BL ? [] : shells, { colors: true });
+      if (BL) for (let k = 0; k < 40; k++) for (const a of shells) for (const b of shells) { // side by side, not in each other
+        const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, miss = (a.s + b.s) * 1.12 - d;
+        if (a !== b && miss > 0) { a.x -= dx / d * miss / 2; a.z -= dz / d * miss / 2; b.x += dx / d * miss / 2; b.z += dz / d * miss / 2; }
+      }
+      for (const o of shells) put('eshell', { x: o.x, y: 0, z: o.z, ry: o.ry, s: o.s, color: o.color });
       // instanced in patches so that off-screen ones are culled
       const byKey = (list) => { const m = new Map(); for (const it of list) { const k = it.ck || ('q' + Math.floor((it.x + 160) / 107) + Math.floor((it.z + 98) / 98)); if (!m.has(k)) m.set(k, []); m.get(k).push(it); } return m.values(); };
       for (const l of byKey(sprinkles)) K.instances(sprinkleGeo, sprinkleMat, l, { colors: true, cast: false });
-      for (const l of byKey(chips)) K.instances(chipGeo, chocMat, l, { cast: false });
-      K.instances(cookieGeo, cookieMat, cookies);
-      K.instances(chipGeo, chocMat, cchips, { cast: false });
+      if (BL) for (const o of chips) put('chip', { x: o.x, y: 0, z: o.z, ry: o.ry, s: o.s }); else for (const l of byKey(chips)) K.instances(chipGeo, chocMat, l, { cast: false });
+      if (!BL) { K.instances(cookieGeo, cookieMat, cookies); K.instances(chipGeo, chocMat, cchips, { cast: false }); }
     }
 
     {
-      const hm = new T.Mesh(BU.mergeGeometries(heapG, false), flourMound);
+      const hm = new T.Mesh(BU.mergeGeometries(heapG, false), flourSoft || flourMound);
       hm.castShadow = true; hm.receiveShadow = true; K.group.add(hm);
     }
     flush();
     flushAO();
+    for (const [name, list] of Object.entries(placed)) BL.many(name, list, { cast: name !== 'pipe' && name !== 'chip', mat: name === 'case' || name === 'eshell' ? BL.thin : BL.mat });
   },
 
   animate(time, dt) {

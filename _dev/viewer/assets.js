@@ -83,4 +83,10 @@ export const ASSETS = [
     ['microcars', 'Little cars', 28, { s: 644, off: 0 }, 1, 1.2, 0.7], ['blocks', 'Letter blocks', 36, [87, -28], 8, 1.2, 0.4], ['chest', 'Toy chest', 80, [92, -84], 14, 1.45, 0.35], ['dollhouse', "Doll's house", 80, [152, -80], 18, 1.75, 0.3],
     ['lamp', 'Night light', 32, [-40, -78], 6, 1.65, 0.6], ['slippers', 'Bunny slippers', 44, [-94, 90], 3, 1.4, 0.7], ['sheepskin', 'Sheepskin', 50, [114, 76], 1, 1.4, 0.75], ['crayons', 'Crayons', 26, { s: 128, off: 0 }, 0, 1.2, 0.8]].map((a) => whole('toybox', 'Toy Box Mayhem', ...a)),
   whole('toybox', 'Toy Box Mayhem', 'toybox', 'Whole table', 360),
+  ...[['mixer', 'Stand mixer', 48, [11, -78], 11, 1.35, 0.4], ['bowl', 'Mixing bowl', 32, [11, -27], 4, 1.45, 0.75], ['butterblock', 'Butter and knife', 34, [-26, 50], 2, 1.45, 0.7], ['cookies', 'Cookies on the rack', 50, [-72, 6], 2, 1.45, 0.8],
+    ['dough', 'Tray of cookie dough', 58, [90, 5], 1, 1.45, 0.8], ['eggs', 'Egg box', 38, [96, -46], 2, 1.45, 0.7], ['flour', 'Bag of flour', 44, [138, 81], 4, 1.45, 0.7], ['pin', 'Rolling-pin jump', 56, [134, 6], 2, 1.45, 0.7],
+    ['boards', 'Baking tray and boards', 78, [22, 71], 1, 1.45, 0.8], ['icing', 'Piped icing', 24, { s: 60, off: 6 }, 0, 1.45, 0.8], ['drift', 'Flour drift', 44, { s: 425, off: 13 }, 0, 1.45, 0.9], ['honey', 'Honey jar and honey', 34, [41, -29], 2, 1.45, 0.7],
+    ['melted', 'Melted butter', 22, { s: 184, off: -4 }, 0, 1.45, 0.8], ['timer', 'Kitchen timer', 22, [148, -86], 2, 1.45, 0.6], ['cups', 'Measuring spoons', 28, [-60, -44], 1, 1.45, 0.8], ['cutters', 'Cutter and chocolate', 24, { s: 188, off: 6 }, 0, 1.45, 0.8],
+    ['cases', 'Cake cases and brush', 40, [72, 46], 1, 1.45, 0.8], ['lemon', 'Lemons', 26, [-143, -8], 1, 1.45, 0.7]].map((a) => whole('butter', 'Butter Slide', ...a)),
+  whole('butter', 'Butter Slide', 'butter', 'Whole table', 350),
 ];

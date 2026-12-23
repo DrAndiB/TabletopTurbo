@@ -255,9 +255,13 @@ plain coverage in the vertex alpha and draws its grainy edge in the shader; clos
 Toy Box Mayhem: letter blocks, books, playmat, marbles and curtains stay in the world file, with better pictures and normal maps when the models are
 there (`BL`). `softBlob` is its texture for contact shadows and glows, a little softer than the shared `TX.blobShadowTexture`.
 
+Butter Slide builds its old shapes in any case and leaves them out (`Mo`, `Bo`, `SPo`) when there is a model, again for the random numbers. The icing
+border is one shell (`pipe`) repeated along both edges; the flour thins out into grains like the sugar snow (`flourSoft`).
+
 Spilt liquids are not models: `js/liquids.js` (`pour`) builds them from the outlines `K.spill` returns, which stay the physics
 surface, and merges all puddles of one liquid into one mesh. `water` mirrors painted clouds, `mud` closes slowly behind the wheels (Garden), `cocoa` a little faster (Gingerbread Village),
-`slime` in between, with a glowing rim (Toy Box Mayhem);
+`slime` in between, with a glowing rim (Toy Box Mayhem); `butter` is thin and closes fastest (Butter Slide). `near: true` on a pool colours it by the
+distance to the nearest edge, which looks calmer in puddles with deep lobes;
 the last argument of `pour` takes extra material settings. Creases in the breakfast tablecloth are shading only.
 
 Driving through them (looks only, the driving is in physics.js): give the surface a name, `K.surface('sticky', { poly, liquid: 'jam' })`.

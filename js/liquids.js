@@ -13,6 +13,7 @@ const LOOKS = {
   cocoa: { rim: 0x7a4326, deep: 0x32150a, clear: 1, solid: 1, wave: 0.12, size: 4.2, depth: 2.6, rough: 0.10, soak: 0x3a1c10, dark: 0.50, shade: 0.25 },
   // toy slime: glows through at the thin rim, slow to close again
   slime: { rim: 0x8df04a, deep: 0x46bd1e, clear: 0.62, solid: 0.95, wave: 0.16, size: 4.6, depth: 3.4, rough: 0.05, soak: 0x1c3a0c, dark: 0.45, shade: 0.22 },
+  butter: { rim: 0xf2cc50, deep: 0xd99416, clear: 0.62, solid: 0.92, wave: 0.14, size: 4, depth: 2.4, rough: 0.04, soak: 0x9a7430, dark: 0.32, shade: 0.10, wide: 1.6 }, // melted
   honey: { rim: 0xe39418, deep: 0x984300, clear: 0.42, solid: 0.90, wave: 0.12, size: 5.5, depth: 4.2, rough: 0.05, soak: 0x5a3206, dark: 0.45, shade: 0.12 },
 };
 
@@ -29,6 +30,7 @@ function refine(poly) {
 }
 
 // pools: [{ poly, x, z, y, h }]: outline around the centre x, z; y: table height, h: depth of the liquid.
+// near: colour by the distance to the nearest edge instead of along the ray from the centre (calmer in lobed puddles).
 // The first pool is the one on the road: wheels stir it (Stir). Returns { mesh, top(pool, x, z), stir }.
 export function pour(K, pools, kind, extra = {}) { // extra: material settings
   const L = LOOKS[kind], rim = new THREE.Color(L.rim), deep = new THREE.Color(L.deep), soak = new THREE.Color(L.soak), c = new THREE.Color();
@@ -41,8 +43,9 @@ export function pour(K, pools, kind, extra = {}) { // extra: material settings
     for (let k = 0; k <= 5; k++) rows.push([w * (1 - Math.cos(k / 5 * Math.PI / 2)), 0]); // distance from the rim, share of the rest
     for (let k = 1; k < inner; k++) rows.push([w, k / inner]);
     const start = pos.length / 3;
+    const nearest = (x, z) => { let m = 1e9; for (let i = 0; i < n; i++) m = Math.min(m, segDist(x, z, ...ring[i], ...ring[(i + 1) % n]).d); return m; };
     const vertex = (x, z, d) => {
-      const t = smooth(0, big ? L.depth : min, d), a = L.clear + (L.solid - L.clear) * smooth(0, 1, Math.min(1, d / w));
+      const t = p.near ? 0.85 * smooth(0, L.depth * 0.8, nearest(x, z)) : smooth(0, big ? L.depth : min, d), a = L.clear + (L.solid - L.clear) * smooth(0, 1, Math.min(1, d / w));
       pos.push(x, p.y + heightAt(p, x, z, d, w), z); c.copy(rim).lerp(deep, t).multiplyScalar(1 + L.shade * t * swell(x, z)); col.push(c.r, c.g, c.b, a);
     };
     for (const [d0, share] of rows) for (let i = 0; i < n; i++) {
@@ -94,7 +97,7 @@ export function pour(K, pools, kind, extra = {}) { // extra: material settings
 // What wheels do to a puddle, on a grid of heights: grooves that slowly close in jam, honey and cocoa, ripples in milk.
 // Looks only. A puddle nobody has touched for a while costs nothing.
 const CELL = 0.2;
-const FLOW = { jam: { close: 2.6 }, honey: { close: 1.7 }, mud: { close: 5 }, cocoa: { close: 1.1 }, slime: { close: 3.2 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
+const FLOW = { jam: { close: 2.6 }, butter: { close: 0.9 }, honey: { close: 1.7 }, mud: { close: 5 }, cocoa: { close: 1.1 }, slime: { close: 3.2 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
 export class Stir {
   constructor(pool, kind) {
     const xs = pool.poly.map((p) => p[0]), zs = pool.poly.map((p) => p[1]), x0 = Math.min(...xs) - 0.6, z0 = Math.min(...zs) - 0.6;
