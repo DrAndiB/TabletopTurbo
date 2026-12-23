@@ -3,6 +3,8 @@
 // with pale stones and survey stakes; a crater-rim jump (low gravity!), frost in a crater's shadow, a dune
 // drift, a lava-tube skylight, a lander, a parachute, an old rover, a helicopter drone and a habitat dome.
 
+import { loadProps } from '../props.js';
+
 const TRACK = [
   [-95, 72], [-20, 75], [40, 73], [88, 66], [122, 50], [141, 24], [146, -6], [138, -34], [120, -55], [94, -66],
   [58, -68], [24, -67], [5, -57], [-4, -36], [-5, -8], [-12, 20], [-32, 35], [-55, 30], [-64, 6], [-60, -24],
@@ -60,7 +62,10 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const PI = Math.PI, TAU = PI * 2, L = track.length;
     const V2 = (a, b = a) => new T.Vector2(a, b);
-    A = { t: 0 };
+
+    const BL = K.simpleProps ? null : await loadProps('mars', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };    A = { t: 0 };
     const keep = []; // objects that must not be merged (animated / dynamic)
     const warnRoad = (what, x, z, m = 0.5) => { if (!K.offRoad(x, z, m)) console.warn(`mars: ${what} on road at ${x.toFixed(1)},${z.toFixed(1)}`); };
     const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -69,6 +74,10 @@ export default {
     const local = (cx, cz, a, along, side) => [cx + Math.cos(a) * along - Math.sin(a) * side, cz + Math.sin(a) * along + Math.cos(a) * side];
     const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
 
+    const drop = (...ms) => { if (BL) for (const m of ms) m.removeFromParent(); return ms[0]; };
+    const since = (n) => drop(...K.group.children.slice(n)); // with models: takes away what was added after the first n children
+    const stone = (names, list, up = 0) => list.forEach((o, i) => note(names[i % names.length], o.x, o.y + up * (o.sy ?? o.s ?? 1), o.z, { ry: o.ry, sx: o.sx ?? o.s, sy: o.sy ?? o.s, sz: o.sz ?? o.s, color: o.color ?? 0xffffff }));
+    const BIG = ['rock1', 'rock2', 'rock3'], SMALL = ['rocks1', 'rocks2', 'rocks3'];
     // ---------------------------------------------------------------- noise helpers (bilinear, tileable fields)
     const NF = TX.noiseField(256, { seed: 17, period: 8, oct: 4 });
     const NF2 = TX.noiseField(256, { seed: 29, period: 16, oct: 3 });
@@ -611,7 +620,7 @@ export default {
         g.fillStyle = rr() < 0.55 ? `rgba(44,34,30,${0.4 + rr() * 0.3})` : `rgba(200,160,130,${0.3 + rr() * 0.3})`;
         g.beginPath(); g.ellipse(x, y, rad, rad * 0.7, rr() * 3, 0, TAU); g.fill();
       }
-      const roadTex = TX.toTexture(c);
+      let roadTex = TX.toTexture(c);
       // height for the normal map, computed directly (no canvas read-back): grit, wheel grooves and grousers
       const rh = new Float32Array(W * Hh);
       const lanes = [[-3.1, 0.3, 0.12, 1], [3.0, 1.7, 0.16, 1], [0.2, 4.1, 0.55, 0.35]];
@@ -637,7 +646,34 @@ export default {
           rh[yy * W + xx] = h;
         }
       }
-      const roadN = TX.toTexture(TX.normalFromHeight(rh, W, Hh, 2.2), { srgb: false });
+      let roadN = TX.toTexture(TX.normalFromHeight(rh, W, Hh, 2.2), { srgb: false });
+      if (BL) {
+        const w2 = 512, h2 = 2048, hf = new Float32Array(w2 * h2), px2 = w2 / RW, turns = Math.round(L / vScale), rep = [1, Math.round(turns / 3) / turns], py2 = h2 * rep[1] / vScale, q = K.rng(2306);
+        const rov = [[-3.3, 1], [3.1, 1], [0.1, 0.75], [-4.8, 0.55], [4.6, 0.6]].map(([lat, k]) => ({ lat, k, a: [1, 2, 4].map((f) => [f, q.range(0.3, 0.9) / Math.sqrt(f), q() * TAU]) })), lines = [], st = 0.6 * py2;
+        const c2 = TX.paint(w2, h2, (x, y, u, v, o) => {
+          if (x === 0) { lines.length = 0; for (const t of rov) { let m = t.lat; for (const [f, a, p] of t.a) m += a * Math.sin(v * TAU * f + p); const k = t.k * (0.35 + 0.65 * ss(0.36, 0.62, bil(NF, t.lat * 31 + 60, v * 256))); lines.push([m - 1.22, k, q() * 0], [m + 1.22, k, 0]); } }
+          const lat = (u - 0.5) * RW, e = Math.min(u, 1 - u), en = (bil(NF, u < 0.5 ? 20 : 200, v * 1024) - 0.5) * 0.09, al = ss(0.004, fe * 1.25 + en, e);
+          const n = bil(NF2, u * 96, v * 768), m = bil(NF, u * 48 + 30, v * 256), hn = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453, nn = hn - Math.floor(hn);
+          let rut = 0, edge = 0, tread = 0;
+          for (const [l, k] of lines) {
+            const d = Math.abs(lat - l); if (d > 0.72) continue;
+            const z = (1 - ss(0.27, 0.34, d)) * k; if (z > rut) { rut = z; const ph = (((y - st * 0.42 * (1 - d / 0.3)) % st) + st) % st; tread = z * (1 - ss(1.6, 3.4, Math.min(ph, st - ph))); }
+            const b = Math.exp(-(((d - 0.42) / 0.07) ** 2)) * k; if (b > edge) edge = b;
+          }
+          const verge = 1 - ss(fe * 0.6, fe * 1.8, e + (n - 0.5) * 0.05), loose = ss(0.50, 0.70, m) * (1 - rut * 0.7), t = Math.max(verge * 0.70, loose * 0.22);
+          const k = (0.94 + (n - 0.5) * 0.30 + (nn - 0.5) * 0.14) * (1 - rut * 0.20 + tread * 0.30 + edge * 0.16);
+          o[0] = lerp(96, 174, t) * k; o[1] = lerp(67, 104, t) * k; o[2] = lerp(55, 66, t) * k; o[3] = al * 255;
+          hf[y * w2 + x] = 0.5 + (nn - 0.5) * 0.16 + (n - 0.5) * 0.5 - rut * 0.55 + tread * 0.42 + edge * 0.28;
+        });
+        const g2 = c2.getContext('2d');
+        for (let i = 0; i < 1900; i++) { // gravel: each stone with a light top and a shadow side
+          const lat = q.gauss() * 4, x = (lat / RW + 0.5) * w2, y = q() * h2, rad = 0.8 + q() * q() * 2.8, k = 0.6 + q() * 0.8; if (Math.abs(lat) > 7.2) continue;
+          g2.fillStyle = 'rgba(34,18,12,0.5)'; g2.beginPath(); g2.ellipse(x + rad * 0.5, y + rad * 0.45, rad, rad * 0.8, 0, 0, TAU); g2.fill();
+          g2.fillStyle = `rgb(${112 * k | 0},${78 * k | 0},${62 * k | 0})`; g2.beginPath(); g2.ellipse(x, y, rad, rad * 0.75, q() * 3, 0, TAU); g2.fill();
+          g2.fillStyle = 'rgba(235,175,130,0.35)'; g2.beginPath(); g2.ellipse(x - rad * 0.3, y - rad * 0.25, rad * 0.45, rad * 0.35, 0, 0, TAU); g2.fill();
+        }
+        roadTex = TX.toTexture(c2, { repeat: rep }); roadN = TX.toTexture(TX.normalFromHeight(hf, w2, h2, 2.4), { srgb: false, repeat: rep });
+      }
       const roadMat = K.std({ map: roadTex, normalMap: roadN, normalScale: V2(0.9), roughness: 0.93, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       // ribbon that follows the ground height (it climbs the crater rim at the jump)
       const segU = 8, pos = [], uv = [], idx = [];
@@ -700,7 +736,7 @@ export default {
           }
         }
       }
-      chunked(geos[1], paleStoneMat, lists.flat(), { colors: true, cast: true }, 160);
+      if (BL) stone(['estone1', 'estone2', 'estone3'], lists.flat(), 0.12); else chunked(geos[1], paleStoneMat, lists.flat(), { colors: true, cast: true }, 160);
       // survey stakes: pale wooden stick with an orange-painted tip and a tiny flag
       const parts = [];
       const add = (g, col) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, c = new Float32Array(n * 3), cc = new T.Color(col); for (let i = 0; i < n; i++) c.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new T.BufferAttribute(c, 3)); g.deleteAttribute('uv'); parts.push(g); };
@@ -717,7 +753,7 @@ export default {
           stakes.push({ x: p.x, y: gy(p.x, p.z) - 0.2, z: p.z, ry: -p.angle + r.range(-0.4, 0.4) + (side > 0 ? PI : 0), rx: r.range(-0.08, 0.08), rz: r.range(-0.08, 0.08) });
         }
       }
-      chunked(stakeGeo, stakeMat, stakes, { cast: true }, 160);
+      if (BL) for (const p of stakes) note('stake', p.x, p.y + 0.2, p.z, { ry: p.ry }); else chunked(stakeGeo, stakeMat, stakes, { cast: true }, 160);
     }
 
     // ---------------------------------------------------------------- shared materials
@@ -780,7 +816,7 @@ export default {
         for (let k = 0; k < 3; k++) {
           const q = track.place(JS1 - 1 + k * 1.2, side * (8.6 + k * 1.3));
           const s = r.range(0.7, 1.2);
-          const m = K.mesh(rockGeo(1, 0.22, 3 + k + side, 0.8, 1), rockMat, q.x, gy(q.x, q.z) + s * 0.3, q.z, { ry: r() * 6, scale: s });
+          const ry = r() * 6; if (BL) note(BIG[k], q.x, gy(q.x, q.z) + s * 0.12, q.z, { ry, s: s * 1.05, color: 0xffffff }); else K.mesh(rockGeo(1, 0.22, 3 + k + side, 0.8, 1), rockMat, q.x, gy(q.x, q.z) + s * 0.3, q.z, { ry, scale: s });
           AO(q.x, q.z, s * 1.3, s * 1.3, 0.35);
         }
       }
@@ -853,7 +889,7 @@ export default {
         const x = q.x + r.range(-9, -3), z = q.z + r.range(-7, 7);
         if (!K.offRoad(x, z, 0.5)) continue;
         const s = r.range(0.5, 1.1);
-        K.mesh(rockGeo(1, 0.25, 40 + i, 0.75, 3), rockMat, x, gy(x, z) + s * 0.25, z, { ry: r() * 6, scale: s });
+        const ry = r() * 6; if (BL) note(SMALL[i % 3], x, gy(x, z) + s * 0.1, z, { ry, s, color: 0xe8eef8 }); else K.mesh(rockGeo(1, 0.25, 40 + i, 0.75, 3), rockMat, x, gy(x, z) + s * 0.25, z, { ry, scale: s });
       }
     }
 
@@ -947,11 +983,13 @@ export default {
         const s = r.range(0.25, 0.9) * (d < hr + 1.2 ? 1.2 : 0.8);
         rub.push({ x, y: gy(x, z) + s * 0.25, z, ry: r() * TAU, rx: r.range(-0.4, 0.4), s, sx: s * r.range(0.9, 1.4) });
       }
-      chunked(rockGeo(1, 0.25, 77, 0.7, 3), rockMat, rub, { cast: true }, 160);
+      if (BL) stone(SMALL, rub.map((p) => ({ ...p, sy: p.s, sz: p.s })), -0.1); else chunked(rockGeo(1, 0.25, 77, 0.7, 3), rockMat, rub, { cast: true }, 160);
       for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU; AO(hx + Math.cos(a) * (hr + 0.6), hz + Math.sin(a) * (hr + 0.6), 1.8, 1.8, 0.45); }
       // warning cairn of stacked stones beside it (off the road)
       const cx = hx - 5.5, cz = hz - 5.5;
+      const nCairn = K.group.children.length; note('cairn', cx, gy(cx, cz) + 0.1, cz, { color: 0xffffff });
       [[1.0, 0.45], [0.8, 1.2], [0.6, 1.85], [0.42, 2.35]].forEach(([s, y], k) => K.mesh(rockGeo(1, 0.15, 90 + k, 0.55, 4), rockMat, cx + r.range(-0.1, 0.1), gy(cx, cz) + y, cz, { ry: r() * 6, scale: s }));
+      since(nCairn);
       AO(cx, cz, 1.5, 1.5, 0.4);
       K.circle(cx, cz, 1.1, 2.5);
     }
@@ -1017,7 +1055,10 @@ export default {
       rod(P3(-2.6, y0 + 2.1, -0.4), P3(-2.9, y0 + 4.6, -0.6), 0.06, alu, grp);
       rod(P3(-2.9, y0 + 4.6, -0.6), P3(-2.2, y0 + 4.6, -0.6), 0.05, alu, grp);
       grp.position.set(cx, gy(cx, cz), cz); grp.rotation.y = ry;
-      K.add(grp);
+      if (BL) { // with two of the crew, inside the lander's own obstacle
+        note('lander', cx, gy(cx, cz), cz, { ry });
+        for (const [k, a, d, dir] of [[2, 1.05, 5.4, 0.3], [1, 2.62, 5.3, -0.5]]) { const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; note(`astro${k}`, x, gy(x, z), z, { ry: dir }); AO(x, z, 0.7, 0.7, 0.5); }
+      } else K.add(grp);
       AO(cx, cz, 7, 7, 0.4);
       for (let i = 0; i < 4; i++) { const a = ((i + 0.5) / 4) * TAU - ry; AO(cx + Math.cos(a) * 6, cz + Math.sin(a) * 6, 1.4, 1.4, 0.55); }
       K.circle(cx, cz, 6.6, 9, { mat: 'metal' });
@@ -1034,8 +1075,10 @@ export default {
       fgeo.computeVertexNormals();
       const flag = K.mesh(fgeo, K.std({ map: TX.toTexture(fc, { wrap: false }), roughness: 0.75, side: T.DoubleSide }), fx + 1.65, gy(fx, fz) + 6.0, fz, { ry: 0.3 });
       flag.position.x = fx + Math.cos(0.3) * 1.65; flag.position.z = fz - Math.sin(0.3) * 1.65;
+      const nPole = K.group.children.length; note('flagpole', fx, gy(fx, fz), fz);
       K.mesh(new T.CylinderGeometry(0.08, 0.1, 7.2, 8), alu, fx, gy(fx, fz) + 3.6, fz);
       K.mesh(new T.SphereGeometry(0.18, 12, 8), shiny(K.metal(0xd9b25a, 0.2), 1.2), fx, gy(fx, fz) + 7.25, fz);
+      since(nPole);
       AO(fx, fz, 0.5, 0.5, 0.5);
       K.circle(fx, fz, 0.5, 7, { mat: 'metal' });
     }
@@ -1077,10 +1120,11 @@ export default {
       for (let i = 0; i < bs.attributes.position.count; i++) { const y = bs.attributes.position.getY(i), k = y < 0.4 ? 0.35 : 1; bcol.set([k, k * 0.97, k * 0.94], i * 3); }
       bs.setAttribute('color', new T.BufferAttribute(bcol, 3));
       const shell = K.mesh(bs, K.plastic(0xe6e0d4, 0.6, { vertexColors: true, side: T.DoubleSide }), bx, gy(bx, bz) + 1.6, bz, { rz: PI / 2 - 0.25, ry: 0.5 });
+      if (BL) { drop(shell); note('backshell', bx, gy(bx, bz) + 1.6, bz, { ry: 0.5 }); }
       AO(bx, bz, 3.6, 3.0, 0.45, 0.5);
       K.circle(bx, bz, 2.6, 3.5, { mat: 'metal' });
       // suspension lines from the canopy edge to the backshell
-      const ax = bx + 2.2, az = bz - 1.0;
+      const ax = bx + (BL ? 0.2 : 2.2), az = bz - (BL ? 0.1 : 1.0); // with models: tied inside the shell
       const lp = [];
       for (let k = 0; k < 16; k++) {
         const a = (k / 16) * TAU + 0.4;
@@ -1088,7 +1132,7 @@ export default {
         let px2 = ex, pz2 = ez, py = gy(ex, ez) + 0.25;
         for (let t = 1; t <= 10; t++) {
           const f = t / 10, sag = Math.sin(f * PI) * (k % 2 ? 1.2 : -1.2);
-          const nx2 = lerp(ex, ax, f) + sag * 0.3, nz2 = lerp(ez, az, f) + sag * 0.2, ny = gy(nx2, nz2) + 0.12 + (t === 10 ? 0.9 : 0);
+          const nx2 = lerp(ex, ax, f) + sag * 0.3, nz2 = lerp(ez, az, f) + sag * 0.2, ny = gy(nx2, nz2) + 0.12 + (t === 10 ? (BL ? 1.6 : 0.9) : 0);
           lp.push(px2, py, pz2, nx2, ny, nz2);
           px2 = nx2; pz2 = nz2; py = ny;
         }
@@ -1131,7 +1175,7 @@ export default {
       rod(P3(-0.6, 2.6, -0.9), P3(-0.6, 3.25, -0.9), 0.07, alu, grp);
       rod(P3(-1.3, 2.6, 1.0), P3(-1.3, 4.0, 1.0), 0.035, blackMat, grp);
       grp.position.set(cx, gy(cx, cz), cz); grp.rotation.y = -ang;
-      K.add(grp);
+      if (BL) note('oldrover', cx, gy(cx, cz), cz, { ry: -ang }); else K.add(grp);
       AO(cx, cz, 4.2, 3.0, 0.5, ang);
       K.box(cx, cz, 3.2, 2.6, ang, 5, { mat: 'metal' });
     }
@@ -1166,7 +1210,7 @@ export default {
       const sp = new T.Mesh(new T.BoxGeometry(1.5, 0.06, 1.0), alu); sp.position.y = 4.05; grp.add(sp);
       const spt = new T.Mesh(new T.PlaneGeometry(1.42, 0.92), cellsMat); spt.rotation.x = -PI / 2; spt.position.y = 0.035; sp.add(spt);
       grp.position.set(cx, gy(cx, cz), cz); grp.rotation.y = 0.5;
-      K.add(grp);
+      if (BL) note('drone', cx, gy(cx, cz), cz, { ry: 0.5 }); else K.add(grp);
       AO(cx, cz, 2.2, 2.2, 0.45);
       K.circle(cx, cz, 1.7, 4.2, { mat: 'metal' });
     }
@@ -1174,7 +1218,9 @@ export default {
     // ---------------------------------------------------------------- habitat dome + module + solar array
     {
       const cx = 82, cz = -36, R = 7.5;
+      const nBase = K.group.children.length; if (BL) { const y = gy(cx, cz); note('footing', cx, y, cz); note('dome', cx, y + 0.8, cz); note('beds', cx, y + 0.8, cz); }
       const base = K.mesh(new T.CylinderGeometry(R + 0.3, R + 0.6, 0.8, 40), offWhite, cx, gy(cx, cz) + 0.4, cz);
+      since(nBase);
       // geodesic dome: upper half of a subdivided icosahedron
       let ico = new T.IcosahedronGeometry(R, 2);
       const ip = ico.attributes.position, keepTri = [];
@@ -1185,7 +1231,7 @@ export default {
       const glassMat = K.glass(0xffe8d0, 0.2, { side: T.DoubleSide, roughness: 0.08 });
       const dome = K.mesh(dg, glassMat, cx, gy(cx, cz) + 0.8, cz, { cast: false });
       const edges = new T.LineSegments(new T.EdgesGeometry(dg, 1), new T.LineBasicMaterial({ color: 0xf2efe8 }));
-      edges.position.set(cx, gy(cx, cz) + 0.8, cz); K.group.add(edges);
+      edges.position.set(cx, gy(cx, cz) + 0.8, cz); if (!BL) K.group.add(edges); // with models the frame has struts
       // greenhouse inside: beds of tiny plants and a warm lamp
       const plants = [];
       for (let i = 0; i < 70; i++) {
@@ -1194,19 +1240,21 @@ export default {
         if (Math.abs((z - cz) % 2.2) < 0.6) continue;
         plants.push({ x, y: gy(cx, cz) + 1.2, z, s: r.range(0.35, 0.6), sy: r.range(0.3, 0.55), color: r.pick([0x4f9a3a, 0x6cb24a, 0x3d7d2c, 0x8ac255]) });
       }
-      K.instances(new T.IcosahedronGeometry(1, 1), K.std({ roughness: 0.6 }), plants, { colors: true, cast: false });
-      for (let k = -2; k <= 2; k++) K.mesh(new T.BoxGeometry(R * 1.5 - Math.abs(k) * 2.2, 0.5, 1.2), K.std({ color: 0x6a5a4a, roughness: 0.8 }), cx, gy(cx, cz) + 1.0, cz + k * 2.2 + 1.1, { cast: false });
+      if (!BL) K.instances(new T.IcosahedronGeometry(1, 1), K.std({ roughness: 0.6 }), plants, { colors: true, cast: false });
+      if (!BL) for (let k = -2; k <= 2; k++) K.mesh(new T.BoxGeometry(R * 1.5 - Math.abs(k) * 2.2, 0.5, 1.2), K.std({ color: 0x6a5a4a, roughness: 0.8 }), cx, gy(cx, cz) + 1.0, cz + k * 2.2 + 1.1, { cast: false });
       const lamp = K.mesh(new T.SphereGeometry(0.5, 16, 8), K.std({ color: 0xffe9c8, emissive: 0xffc070, emissiveIntensity: 1.6 }), cx, gy(cx, cz) + 5.4, cz, { cast: false });
       K.contact(cx, cz, R * 1.15, R * 1.15, 0.35);
       K.circle(cx, cz, R + 0.4, 7, { mat: 'plastic' });
       // module: ribbed cylinder east of the dome, linked by a tunnel
       const mx = cx + 13.5, mz = cz + 1, my = gy(mx, mz) + 2.6;
+      const nMod = K.group.children.length; note('module', mx, gy(mx, mz), mz);
       const mod = K.mesh(new T.CylinderGeometry(2.4, 2.4, 9, 28), white, mx, my, mz, { rz: PI / 2 });
       for (const s of [-1, 1]) { const cap = K.mesh(new T.SphereGeometry(2.4, 24, 12, 0, TAU, 0, PI / 2), white, mx + s * 4.5, my, mz, { rz: -s * PI / 2 }); }
       for (let k = -3; k <= 3; k++) K.mesh(new T.TorusGeometry(2.42, 0.12, 6, 28), offWhite, mx + k * 1.3, my, mz, { ry: PI / 2 });
       for (const s of [-1, 1]) K.mesh(new T.BoxGeometry(0.6, 1.4, 4.2), alu, mx + s * 3, gy(mx, mz) + 0.6, mz);
       K.mesh(new T.CylinderGeometry(1.0, 1.0, 4.5, 16), offWhite, cx + R + 1.6, gy(cx, cz) + 1.5, cz + 0.5, { rz: PI / 2 });
       for (let k = 0; k < 4; k++) { const win = K.mesh(new T.CircleGeometry(0.4, 16), K.std({ color: 0x1a2030, emissive: 0xffb060, emissiveIntensity: 0.7, roughness: 0.2 }), mx - 3 + k * 2, my + 0.6, mz + 2.39, { cast: false }); }
+      since(nMod);
       AO(mx, mz, 6, 3.4, 0.45);
       K.capsule(mx - 4.5, mz, mx + 4.5, mz, 2.6, 6, { mat: 'metal' });
       // solar array: three rows of panels tilted to the low western sun
@@ -1218,10 +1266,11 @@ export default {
         const top = new T.Mesh(panelTop, cellsMat); top.position.y = 0.07; grpP.add(top);
         const fr = new T.Mesh(new T.BoxGeometry(4.1, 0.12, 2.4), alu); grpP.add(fr);
         grpP.position.set(x, y, z); grpP.rotation.set(0, 0, 0.42);
-        K.add(grpP);
-        for (const dx of [-1.5, 1.5]) rod(P3(x + dx * 0.3, gy(x, z), z + dx * 0.5), P3(x, y - 0.05, z + dx * 0.5), 0.07, alu, K.group);
+        if (BL) note('solar', x, gy(x, z), z); else K.add(grpP);
+        if (!BL) for (const dx of [-1.5, 1.5]) rod(P3(x + dx * 0.3, gy(x, z), z + dx * 0.5), P3(x, y - 0.05, z + dx * 0.5), 0.07, alu, K.group);
         AO(x + 0.6, z, 2.4, 1.6, 0.3);
       }
+      if (BL) { const x = 109.7, z = -19.9; note('astro3', x, gy(x, z), z, { ry: 1.2 }); AO(x, z, 0.8, 0.7, 0.45); } // between two rows of panels
       K.box(sx0, sz0, 7.2, 6.4, 0, 2.6, { mat: 'plastic' });
       // cable from the array to the habitat
       const cab = new T.CatmullRomCurve3([P3(sx0 - 8, 0.15, sz0 - 2), P3(105, 0.15, -30), P3(98, 0.15, -33.5), P3(mx + 4.6, 0.15, mz + 0.8)].map((v) => v.setY(gy(v.x, v.z) + 0.15)));
@@ -1235,7 +1284,7 @@ export default {
       const p = g.attributes.position;
       for (let i = 0; i < p.count; i++) { const v = new T.Vector3(p.getX(i), p.getY(i), p.getZ(i)); const dent = Math.max(0, Math.sin(v.x * 7) * Math.sin(v.y * 6 + 1) * Math.sin(v.z * 7 + 2)) * 0.12; v.multiplyScalar(1 - dent); p.setXYZ(i, v.x, v.y, v.z); }
       g.computeVertexNormals();
-      K.mesh(g, shiny(K.metal(0x4a4440, 0.55, { normalMap: rockNormal, normalScale: V2(0.6) }), 0.7), x, gy(x, z) + 0.9, z, { scale: 2.2, ry: 0.7 });
+      if (BL) note('meteorite', x, gy(x, z) - 0.42, z, { ry: 0.7 }); else K.mesh(g, shiny(K.metal(0x4a4440, 0.55, { normalMap: rockNormal, normalScale: V2(0.6) }), 0.7), x, gy(x, z) + 0.9, z, { scale: 2.2, ry: 0.7 });
       AO(x, z, 2.8, 2.4, 0.5);
       K.circle(x, z, 2.2, 3, { mat: 'metal' });
     }
@@ -1267,7 +1316,8 @@ export default {
       for (let i = 0; i < 90; i++) { const x = r.range(TX0 + 8, TX1 - 8), z = zFoot(x) + r.range(-6, 2); place(x, z, r.range(0.4, 1.8), false); }
       // random field rocks
       for (let i = 0; i < 260; i++) place(r.range(TX0 + 3, TX1 - 3), r.range(-74, TZ1 - 3), 0.3 + r() ** 3 * 1.8);
-      variants.forEach((g, k) => chunked(g, rockMat, lists[k], { cast: true, colors: true }, 160));
+      const all = lists.flat(), inWay = (o) => !(o.s > 1.3 && roadD(o.x, o.z) < 16) && (Math.hypot(o.x + 82, o.z - 38) < 2.4 + o.s || all.some((q) => q !== o && q.s > o.s && Math.hypot(q.x - o.x, q.z - o.z) < 0.8 * (q.s + o.s))); // the ones that stood inside the meteorite or a bigger rock (never one with an obstacle)
+      if (BL) lists.forEach((l, k) => stone(k ? BIG : SMALL, l.filter((o) => !inWay(o)), -0.06)); else variants.forEach((g, k) => chunked(g, rockMat, lists[k], { cast: true, colors: true }, 160));
       // pebbles and grit everywhere (no shadows)
       const pl = [];
       for (let i = 0; i < 2600; i++) {
@@ -1286,7 +1336,8 @@ export default {
       spots.forEach(([s, off, rad, slide], k) => {
         const q = track.place(s, off);
         const g = slide ? rockGeo(1, 0.2, 200 + k, 0.62, 2) : rockGeo(2, 0.09, 300 + k, 0.92, 0);
-        const m = K.mesh(g, rockMat, q.x, rad * 0.85, q.z, { ry: r() * 6, scale: rad * 0.95 });
+        const ry = r() * 6, m = BL ? BL.mesh(slide ? 'rock3' : 'roller') : K.mesh(g, rockMat, q.x, rad * 0.85, q.z, { ry, scale: rad * 0.95 });
+        if (BL) { m.position.set(q.x, rad * 0.85, q.z); m.rotation.y = ry; m.scale.setScalar(rad * 0.95); K.group.add(m); }
         keep.push(m);
         K.physics.addDynamic({ x: q.x, z: q.z, r: rad, m: slide ? 3.2 : 2.2, h: rad * 1.7, mesh: m, friction: slide ? 24 : 7, baseY: rad * (slide ? 0.55 : 0.85), slide });
       });
@@ -1316,8 +1367,10 @@ export default {
       for (const side of [-1, 1]) {
         for (let k = 0; k < 2; k++) {
           const q = track.place(s0 + (k ? 3 : -0.2), side * (8.6 + k * 0.4));
+          const nLight = K.group.children.length; note('beacon', q.x, gy(q.x, q.z), q.z, { ry: side * k + k });
           K.mesh(new T.CylinderGeometry(0.32, 0.4, 1.7, 12), white, q.x, gy(q.x, q.z) + 0.85, q.z);
           K.mesh(new T.CylinderGeometry(0.42, 0.42, 0.3, 12), K.plastic(0xff6a1c, 0.4), q.x, gy(q.x, q.z) + 1.1, q.z);
+          since(nLight);
           caps.push(new T.SphereGeometry(0.3, 12, 8).translate(q.x, gy(q.x, q.z) + 1.85, q.z));
           AO(q.x, q.z, 0.7, 0.7, 0.5);
           K.circle(q.x, q.z, 0.45, 2, { mat: 'metal' });
@@ -1436,14 +1489,14 @@ export default {
       g.font = '22px Rubik, Arial, sans-serif'; g.fillStyle = '#4a4440';
       g.fillText('diorama · scale 1 : 400', 134, 164);
       g.fillText('built by the Red Dust Model Club', 134, 194);
-      const card = new T.Mesh(new T.BoxGeometry(11.4, 5, 0.12), white);
+      const card = BL ? new T.Group() : new T.Mesh(new T.BoxGeometry(11.4, 5, 0.12), white);
       const stand = new T.Group();
       card.position.set(0, 2.3, 0); card.rotation.x = -0.55; stand.add(card);
       const face = new T.Mesh(new T.PlaneGeometry(11.3, 4.95), K.std({ map: TX.toTexture(c, { wrap: false }), roughness: 0.6 })); face.position.z = 0.065; card.add(face);
-      const acr = new T.Mesh(new T.BoxGeometry(11.8, 0.25, 3.2), K.glass(0xffffff, 0.35, { side: T.FrontSide })); acr.position.y = 0.12; stand.add(acr);
-      const brace = new T.Mesh(new T.BoxGeometry(11.8, 3.6, 0.2), K.glass(0xffffff, 0.25, { side: T.FrontSide })); brace.position.set(0, 1.9, -1.2); brace.rotation.x = 0.5; stand.add(brace);
+      const acr = new T.Mesh(new T.BoxGeometry(11.8, 0.25, 3.2), K.glass(0xffffff, 0.35, { side: T.FrontSide })); acr.position.y = 0.12; if (!BL) stand.add(acr);
+      const brace = new T.Mesh(new T.BoxGeometry(11.8, 3.6, 0.2), K.glass(0xffffff, 0.25, { side: T.FrontSide })); brace.position.set(0, 1.9, -1.2); brace.rotation.x = 0.5; if (!BL) stand.add(brace);
       stand.position.set(104, FY, 92.4);
-      K.add(stand);
+      K.add(stand); note('placard', 104, FY, 92.4);
       AO(104, 92.4, 6.5, 2.2, 0.35, 0, FY);
       K.box(104, 92.4, 6, 1.8, 0, 4, { mat: 'plastic' });
       // paintbrush lying on the frame (rust paint on the tip)
@@ -1453,7 +1506,7 @@ export default {
       const ferrule = new T.Mesh(new T.CylinderGeometry(0.34, 0.3, 2.2, 16), shiny(K.metal(0xcfcfd4, 0.2), 1)); ferrule.rotation.z = PI / 2; ferrule.position.x = -1.1; br.add(ferrule);
       const bristle = new T.Mesh(K.lathe([[0.3, 0], [0.42, 0.8], [0.3, 1.8], [0.01, 2.6]], 14), K.std({ color: 0x9a4a24, roughness: 0.6 })); bristle.rotation.z = PI / 2; bristle.position.x = -2.2; br.add(bristle);
       br.position.set(-40, FY + 0.42, 92.6); br.rotation.y = 0.06;
-      K.add(br);
+      if (BL) note('brush', -40, FY + 0.42, 92.6, { ry: 0.06 }); else K.add(br);
       AO(-44, 92.6, 8, 0.8, 0.35, -0.06, FY);
       // tube of model glue
       const tube = new T.Group();
@@ -1468,13 +1521,22 @@ export default {
       const flat = new T.Mesh(new T.BoxGeometry(0.3, 0.2, 2.0), K.std({ color: 0xd8d4cc, metalness: 0.6, roughness: 0.4 })); flat.position.x = 0.1; tube.add(flat);
       const capT = new T.Mesh(new T.CylinderGeometry(0.4, 0.45, 1.4, 14), K.plastic(0xd22f26, 0.3)); capT.rotation.z = PI / 2; capT.position.x = 7.6; tube.add(capT);
       tube.position.set(-128, FY + 0.95, 92.2); tube.rotation.y = -0.2;
+      if (BL) { // the label follows the flattened tube
+        const cc = TX.makeCanvas(512, 224), gg = cc.getContext('2d'); gg.fillStyle = '#d22f26'; gg.fillRect(0, 0, 512, 224); gg.fillStyle = '#f6f1e6'; gg.fillRect(0, 150, 512, 10); gg.fillStyle = '#fff'; gg.textAlign = 'center'; gg.textBaseline = 'middle';
+        gg.font = '700 74px Rubik, Arial'; gg.fillText('MODEL', 256, 54); gg.fillText('CEMENT', 256, 114); gg.font = '500 30px Rubik, Arial'; gg.fillText('for plastic kits · 20 ml', 256, 192);
+        const g2 = new T.PlaneGeometry(3.1, 1.7, 8, 10), p = g2.attributes.position, X = [1.6, 3, 4.4, 5.45], S = [[0.5, 1.12], [0.8, 1], [0.93, 0.95], [0.95, 0.95]];
+        for (let i = 0; i < p.count; i++) { const x = 3.4 + p.getX(i), t = p.getY(i) / 0.95 - 0.5; let k = 0; while (k < 2 && x > X[k + 1]) k++; const f = (x - X[k]) / (X[k + 1] - X[k]), a = lerp(S[k][0], S[k + 1][0], f), b = lerp(S[k][1], S[k + 1][1], f); p.setXYZ(i, x, (a + 0.02) * Math.cos(t) - (0.95 - a) * 0.85, -(b + 0.02) * Math.sin(t)); }
+        g2.computeVertexNormals(); while (tube.children.length) tube.remove(tube.children[0]);
+        tube.add(new T.Mesh(g2, K.std({ map: TX.toTexture(cc, { wrap: false }), roughness: 0.4 }))); note('gluetube', -128, FY + 0.95, 92.2, { ry: -0.2 });
+      }
       K.add(tube);
       AO(-124.5, 92.5, 4.5, 1.1, 0.35, 0.2, FY);
       // open paint pot (rust oxide) on the south-east corner
-      const ppx = 150, ppz = 92.5;
+      const ppx = 150, ppz = 92.5, nPot = K.group.children.length; note('paintpot', ppx, FY, ppz);
       K.mesh(K.lathe([[0.01, 0], [1.6, 0], [1.7, 0.2], [1.7, 2.2], [1.5, 2.3], [1.45, 0.5], [0.01, 0.4]], 28), K.glass(0xffffff, 0.4, { side: T.DoubleSide }), ppx, FY, ppz, { cast: false });
       K.mesh(new T.CylinderGeometry(1.45, 1.45, 1.6, 28), K.liquid(0x9c3e1c, { roughness: 0.2 }), ppx, FY + 1.2, ppz);
       K.mesh(new T.CylinderGeometry(1.75, 1.75, 0.5, 28), K.plastic(0x2a2a2a, 0.4), ppx + 3.4, FY + 0.25, ppz - 0.3);
+      since(nPot);
       AO(ppx, ppz, 2.2, 2.2, 0.4, 0, FY); AO(ppx + 3.4, ppz - 0.3, 2.1, 2.1, 0.35, 0, FY);
       K.circle(ppx, ppz, 1.7, 3, { mat: 'plastic' }); K.circle(ppx + 3.4, ppz - 0.3, 1.75, 1, { mat: 'plastic' });
     }
@@ -1558,7 +1620,7 @@ export default {
         if (u < T6) { const k = (u - T5) / (T6 - T5); return { ph: 5, x: bx, y: gStop + BR * 0.85 - k * k * BR * 1.9, z: zStop, roll: rollEnd, s: 1 - k * 0.2 }; }
         return { ph: 6, x: bx, y: -20, z: zTop, roll: 0, s: 0.001 };
       };
-      const m = new T.Mesh(rockGeo(2, 0.13, 913, 0.97, 0), rockMat);
+      const m = BL ? BL.mesh('boulder') : new T.Mesh(rockGeo(2, 0.13, 913, 0.97, 0), rockMat);
       m.scale.setScalar(BR);
       const grp = new T.Group(); grp.add(m);
       K.add(grp); keep.push(grp);
@@ -1588,6 +1650,14 @@ export default {
     flushBake();
     flushAO();
 
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], o); };
+      const mixed = (names, o) => { const all = names.flatMap((n) => placed[n] || []); if (all.length) BL.many(names, all, o); }; // one variant per square: fewer draw calls
+      set(['lander', 'flagpole', 'backshell', 'oldrover', 'drone', 'dome', 'module', 'meteorite', 'cairn', 'placard', 'brush', 'gluetube', 'paintpot'], { cell: 0 });
+      set(['beds', 'footing'], { cell: 0, cast: false }); set(['solar', 'astro1', 'astro2', 'astro3', 'beacon'], { cell: 0 });
+      set(BIG, { cell: 165 }); mixed(SMALL, { cell: 82 }); mixed(['estone1', 'estone2', 'estone3'], { cell: 82 }); set(['stake'], { cell: 110 });
+    }
+
     // ---------------------------------------------------------------- merge static meshes (fewer draw calls)
     {
       const BU = K.BufferGeometryUtils;
@@ -1612,7 +1682,7 @@ export default {
       const col = new T.Color();
       const c0y = (o) => { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld).y; };
       K.group.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
+        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o) || o.geometry.attributes.aCol) return;
         const m = o.material;
         if (m.transparent || o.renderOrder) return;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
