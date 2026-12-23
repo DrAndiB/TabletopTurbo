@@ -8,6 +8,9 @@
 // and then swings in across the road and tracks inward: time the crossing or squeeze through the gap by the label.
 // Everything that moves keeps time with a 124 bpm house beat and is a pure function of time.
 
+import { loadProps } from '../props.js';
+import { pour, joined } from '../liquids.js';
+
 const PI = Math.PI, TAU = PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -108,6 +111,7 @@ export default {
     rough: { color: 0x4a4466 },
     slick: { color: 0x40e0ff, size: 0.8, life: 0.6, up: 2.5, grav: 8, alpha: 0.7, grow: 1.5, rate: 2 },
   },
+  wetColors: { cocktail: 0x35c0e8 }, // tracks carried out of the spilt cocktail
   lighting: {
     sunDir: [-0.32, 1, -0.5], sunColor: 0xa496ff, sunIntensity: 0.85,
     hemiSky: 0x3e3070, hemiGround: 0x0e0a12, hemiIntensity: 0.5,
@@ -120,6 +124,11 @@ export default {
     const BU = K.BufferGeometryUtils;
     const L = track.length;
     const lowQ = !!(K.quality && K.quality.tilt === false);
+
+    const BL = K.simpleProps ? null : await loadProps('vinyl', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };
+    let quiet = false; // while set, the simple parts are left out
     const V2 = (a, b = a) => new T.Vector2(a, b);
     A = {
       decks: [], cones: [], rings: [], vu: null, uTime: { value: 0 }, uBeat: { value: 0 }, lastB: [], L,
@@ -147,6 +156,7 @@ export default {
     // static parts merged per material and per 150-unit cell (far cells get culled)
     const bins = new Map();
     const put = (geo, c, o, mat, cast = true) => {
+      if (quiet) return;
       const g = prep(geo, c, mtx(o || {}));
       const x = o?.x ?? 0, z = o?.z ?? 0;
       const key = mat.uuid + (cast ? 'c' : 'n') + Math.floor((x + 450) / 150) + ':' + Math.floor((z + 450) / 150);
@@ -464,27 +474,35 @@ export default {
       AO(d.sx, d.sz, R_PLAT + 1.5, R_PLAT + 1.5, 0.55, 0, 0.03);
 
       // tone arm: base, gimbal, straight arm with headshell and cartridge, counterweight; the arm rest and cue lever
+      note('armbase', d.pvx, 0, d.pvz); note('deckbits', d.x, 0, d.z);
+      quiet = !!BL;
       put(cyl(3.6, 3.8, 1.2, 32), 0x2a2a30, { x: d.pvx, y: 0.6, z: d.pvz }, mMetal);
       put(cyl(2.4, 2.6, 1.0, 32), 0xb8bcc4, { x: d.pvx, y: 1.7, z: d.pvz }, mMetal);
       put(cyl(1.3, 1.5, 1.2, 20), 0x1a1a1e, { x: d.pvx, y: 2.6, z: d.pvz }, mMetal);
+      quiet = false;
       K.circle(d.pvx, d.pvz, 3.7, 4, { mat: 'metal' });
       AO(d.pvx, d.pvz, 4.6, 4.6, 0.6);
       const restX = d.pvx + Math.cos(ARM.rest) * 21.6, restZ = d.pvz + Math.sin(ARM.rest) * 21.6;
+      note('armrest', restX, 0, restZ, { ry: -ARM.rest });
+      quiet = !!BL;
       put(cyl(0.55, 0.7, 2.3, 12), 0x2a2a30, { x: restX, y: 1.15, z: restZ }, mMetal);
       put(box(1.6, 0.5, 0.5), 0x1a1a1e, { x: restX, y: 2.35, z: restZ, ry: -ARM.rest }, mRubber);
+      quiet = false;
       K.circle(restX, restZ, 0.9, 2.5, { mat: 'metal' });
+      quiet = !!BL;
       put(box(0.6, 0.6, 2.6), 0x1a1a1e, { x: d.pvx + 4.4, y: 0.4, z: d.pvz + 8 }, mPlastic); // cue lever base
       put(cyl(0.9, 0.9, 0.5, 16), 0xb8bcc4, { x: d.pvx + 1.5, y: 0.3, z: d.pvz - 5.6 }, mMetal); // anti-skate dial
+      quiet = false;
       const yaw = new T.Group(); yaw.position.set(d.pvx, ARM.y, d.pvz);
       const lift = new T.Group(); yaw.add(lift);
-      const tube = new T.Mesh(cyl(0.52, 0.52, 21.2, 14), armMetal); tube.rotation.z = PI / 2; tube.position.set(10.4, -0.05, 0); lift.add(tube);
-      const stub = new T.Mesh(cyl(0.55, 0.55, 4.2, 14), armMetal); stub.rotation.z = PI / 2; stub.position.set(-2.4, 0, 0); lift.add(stub);
-      const cw = new T.Mesh(cyl(1.55, 1.55, 3.2, 24), armDark); cw.rotation.z = PI / 2; cw.position.set(-5.2, 0, 0); lift.add(cw);
-      const cwRing = new T.Mesh(cyl(1.62, 1.62, 0.5, 24), armMetal); cwRing.rotation.z = PI / 2; cwRing.position.set(-3.7, 0, 0); lift.add(cwRing);
+      const tube = new T.Mesh(cyl(0.52, 0.52, 21.2, 14), armMetal); tube.rotation.z = PI / 2; tube.position.set(10.4, -0.05, 0); if (BL) lift.add(BL.mesh(`arm${d.label}`)); else lift.add(tube);
+      const stub = new T.Mesh(cyl(0.55, 0.55, 4.2, 14), armMetal); stub.rotation.z = PI / 2; stub.position.set(-2.4, 0, 0); if (!BL) lift.add(stub);
+      const cw = new T.Mesh(cyl(1.55, 1.55, 3.2, 24), armDark); cw.rotation.z = PI / 2; cw.position.set(-5.2, 0, 0); if (!BL) lift.add(cw);
+      const cwRing = new T.Mesh(cyl(1.62, 1.62, 0.5, 24), armMetal); cwRing.rotation.z = PI / 2; cwRing.position.set(-3.7, 0, 0); if (!BL) lift.add(cwRing);
       const hs = new T.Group(); hs.position.set(22.0, -0.35, 0); hs.rotation.y = 0.32; lift.add(hs); // headshell with its offset angle
-      const shell = new T.Mesh(rbox(3.6, 0.35, 1.9, 0.15), armDark); shell.position.x = 0.9; hs.add(shell);
-      const finger = new T.Mesh(box(2.2, 0.18, 0.35), armMetal); finger.position.set(2.6, 0.25, 0.9); finger.rotation.z = 0.3; hs.add(finger);
-      const cart = new T.Mesh(rbox(2.0, 1.1, 1.4, 0.2), cartMats[d.label]); cart.position.set(1.0, -0.72, 0); hs.add(cart);
+      const shell = new T.Mesh(rbox(3.6, 0.35, 1.9, 0.15), armDark); shell.position.x = 0.9; if (!BL) hs.add(shell);
+      const finger = new T.Mesh(box(2.2, 0.18, 0.35), armMetal); finger.position.set(2.6, 0.25, 0.9); finger.rotation.z = 0.3; if (!BL) hs.add(finger);
+      const cart = new T.Mesh(rbox(2.0, 1.1, 1.4, 0.2), cartMats[d.label]); cart.position.set(1.0, -0.72, 0); if (!BL) hs.add(cart);
       const ledMat = K.std({ color: 0x220000, emissive: 0xff1a1a, emissiveIntensity: 0, toneMapped: false });
       const led = new T.Mesh(sph(0.32, 10, 8), ledMat); led.position.set(-0.6, 0.35, 0); hs.add(led);
       const glowArm = new T.Mesh(flatGeo(30, 6), addMat(0xff2040, 0)); glowArm.position.set(10, -ARM.y + 0.9, 0); lift.add(glowArm); glowArm.renderOrder = 4;
@@ -496,7 +514,7 @@ export default {
       });
       // the target light (pops up and shines at the landing groove) and the strobe lamp by the platter
       const tlx = d.x - 19.5, tlz = d.z + 12.5;
-      put(cyl(1.2, 1.2, 0.3, 16), 0x2a2a30, { x: tlx, y: 0.1, z: tlz }, mMetal, false);
+      if (!BL) put(cyl(1.2, 1.2, 0.3, 16), 0x2a2a30, { x: tlx, y: 0.1, z: tlz }, mMetal, false);
       const tl = new T.Group(); tl.position.set(tlx, 0, tlz);
       const tlPost = new T.Mesh(cyl(0.45, 0.45, 2.6, 10), armMetal); tlPost.position.y = 1.3; tl.add(tlPost);
       const tlHeadMat = K.std({ color: 0x333333, emissive: 0xfff4e0, emissiveIntensity: 0, toneMapped: false });
@@ -511,12 +529,14 @@ export default {
       const bg = cyl(0.4, 3.6, bl, 16, true); bg.rotateX(PI / 2); bg.translate(0, 0, bl / 2);
       const beam = new T.Mesh(bg, addMat(0xfff0d8, 0, null)); beam.position.set(tlx, 2.7, tlz); beam.lookAt(lx, H_DECK, lz); beam.renderOrder = 5; K.group.add(beam);
       // start/stop button, 33/45 buttons with their LEDs, pitch fader
+      quiet = !!BL;
       put(rbox(4.8, 0.6, 3.0, 0.3), 0x2c2c32, { x: d.x - 18.4, y: 0.15, z: d.z + 13.6 }, mPlastic, false);
       put(rbox(2.2, 0.5, 1.4, 0.2), 0x2c2c32, { x: d.x - 12.2, y: 0.15, z: d.z + 14.6 }, mPlastic, false);
       put(rbox(2.2, 0.5, 1.4, 0.2), 0x2c2c32, { x: d.x - 9.2, y: 0.15, z: d.z + 14.6 }, mPlastic, false);
+      quiet = false;
       put(sph(0.3, 8, 6), d.rpm === '33' ? 0xff9a20 : 0x401808, { x: d.x - 12.2, y: 0.45, z: d.z + 13.3 }, mGlow, false);
       put(sph(0.3, 8, 6), d.rpm === '45' ? 0xff9a20 : 0x401808, { x: d.x - 9.2, y: 0.45, z: d.z + 13.3 }, mGlow, false);
-      put(rbox(2.6, 0.9, 1.4, 0.25), 0x1c1c22, { x: d.x + 18.55, y: 0.45, z: d.z + 8.3 }, mPlastic, false);
+      if (!BL) put(rbox(2.6, 0.9, 1.4, 0.25), 0x1c1c22, { x: d.x + 18.55, y: 0.45, z: d.z + 8.3 }, mPlastic, false);
       put(box(2.4, 0.08, 0.2), 0xffffff, { x: d.x + 18.55, y: 0.92, z: d.z + 8.3 }, mGlow, false);
       A.decks.push({ d, g, yaw, lift, ledMat, glowArm, tlHeadMat, tl, pool, beam });
       A.lastB.push(-1);
@@ -565,9 +585,9 @@ export default {
         }
       });
       for (const [x, z] of [[-15.5, 18.4], [15.5, 18.4], [-15.5, 14.6], [15.5, 14.6]]) { kn.push({ x: MIX.x + x, y: 0, z: MIX.z + z, ry: r() * 6, s: 0.85 }); rings.push({ x: MIX.x + x, y: 0.04, z: MIX.z + z, s: 0.85, color: 0xffffff }); }
-      K.instances(knobGeo, K.std({ color: 0x202024, roughness: 0.5, metalness: 0.2 }), kn, { cast: true });
+      if (BL) for (const k of kn) note('mixknob', k.x, 0, k.z, { ry: k.ry, s: k.s }); else K.instances(knobGeo, K.std({ color: 0x202024, roughness: 0.5, metalness: 0.2 }), kn, { cast: true });
       const capG = cyl(0.95, 0.95, 0.06, 20); capG.translate(0, 1.56, 0);
-      K.instances(capG, K.std({ color: 0xd8d8de, roughness: 0.3, metalness: 0.8 }), kn, { cast: false });
+      if (!BL) K.instances(capG, K.std({ color: 0xd8d8de, roughness: 0.3, metalness: 0.8 }), kn, { cast: false });
       const ptrG = box(0.18, 0.08, 0.9); ptrG.translate(0, 1.6, 0.45);
       K.instances(ptrG, K.std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.6 }), kn, { cast: false });
       const ringG = new T.RingGeometry(1.45, 1.85, 28, 1, -PI * 0.75, PI * 1.5); ringG.rotateX(-PI / 2);
@@ -587,8 +607,9 @@ export default {
         const haloG = flatGeo(7, 5); haloG.translate(0, 0.06, 0);
         const list = CH.map((x, i) => ({ x: MIX.x + x, y: 0, z: MIX.z + faderZ(0, i), color: CH_COL[i] }));
         A.fadStripe = glowInst(2.2);
+        const slider = BL && BL.mesh('fadcap');
         const ims = [
-          K.instances(capG, K.std({ color: 0x18181c, roughness: 0.45, envMap: ENV, envMapIntensity: 0.5 }), list, { cast: true }),
+          K.instances(slider ? slider.geometry : capG, slider ? slider.material : K.std({ color: 0x18181c, roughness: 0.45, envMap: ENV, envMapIntensity: 0.5 }), list, { cast: true }),
           K.instances(lineG, K.std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5 }), list, { cast: false }),
           K.instances(stripeG, A.fadStripe, list, { colors: true, cast: false }),
           K.instances(haloG, addMat(0xffffff, 0.45), list, { colors: true, cast: false, receive: false }),
@@ -600,7 +621,7 @@ export default {
       }
       {
         const grp = new T.Group();
-        const cap = new T.Mesh(rbox(XF.hw * 2, XF.h, XF.hd * 2, 0.35), K.std({ color: 0x18181c, roughness: 0.45, envMap: ENV, envMapIntensity: 0.5 })); cap.position.y = XF.h / 2; grp.add(cap);
+        const cap = new T.Mesh(rbox(XF.hw * 2, XF.h, XF.hd * 2, 0.35), K.std({ color: 0x18181c, roughness: 0.45, envMap: ENV, envMapIntensity: 0.5 })); cap.position.y = XF.h / 2; grp.add(BL ? BL.mesh('xfcap') : cap);
         const stripeMat = K.std({ color: 0x111111, emissive: 0xff3040, emissiveIntensity: 2.4, toneMapped: false });
         const stripe = new T.Mesh(box(XF.hw * 2 + 0.06, 0.3, XF.hd * 2 + 0.06), stripeMat); stripe.position.y = 0.55; grp.add(stripe);
         const line = new T.Mesh(box(0.22, 0.06, XF.hd * 2 - 0.3), K.std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5 })); line.position.y = XF.h + 0.02; grp.add(line);
@@ -614,10 +635,13 @@ export default {
       // a gooseneck booth lamp clamped to the back of the mixer, lighting the faders
       {
         const lx = 22, lz = -31;
+        note('gooselamp', lx, 0, lz);
+        quiet = !!BL;
         put(rbox(5, 2.4, 4, 0.5), 0x1a1a1e, { x: lx, y: 1.2, z: lz }, mPlastic);
         const pts = [new T.Vector3(lx, 2.2, lz), new T.Vector3(lx - 1, 14, lz + 1), new T.Vector3(lx - 6, 22, lz + 6), new T.Vector3(lx - 13, 22.5, lz + 13), new T.Vector3(lx - 17, 19.5, lz + 17)];
         put(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 40, 0.42, 8, false), 0x2a2a30, {}, mMetal);
         put(cyl(1.0, 1.6, 3.2, 16), 0x1a1a1e, { x: lx - 18, y: 18.6, z: lz + 18, rx: 0.7, ry: -0.8 }, mPlastic);
+        quiet = false;
         put(cyl(1.4, 1.4, 0.2, 16), 0xfff6e0, { x: lx - 18.6, y: 17.6, z: lz + 18.8, rx: 0.7, ry: -0.8 }, mGlow, false);
         const sp = new T.SpotLight(0xffe8cc, 900, 0, 0.62, 0.7, 2);
         sp.position.set(lx - 18.6, 17.2, lz + 18.8); sp.target.position.set(MIX.x - 2, 0, MIX.z + 4); sp.castShadow = false;
@@ -643,27 +667,35 @@ export default {
       for (const s of SPK) {
         const fz = SPKD.front;
         K.mesh(rbox(SPKD.hw * 2, SPKD.h, SPKD.hd * 2, 1.2), cabMat, s.x, SPKD.h / 2 + 0.6, s.z);
-        K.mesh(box(SPKD.hw * 2 - 2, SPKD.h - 2, 0.6), baffleMat, s.x, SPKD.h / 2 + 0.6, fz + 0.1);
+        const out = BL ? 1.9 : 0; // the baffle stands this much in front of the box
+        if (BL) {
+          const w = SPKD.hw - 1, h = SPKD.h / 2 - 1, k = 1.2, b = new T.Shape(), hole = new T.Path(); hole.absarc(0, SPKD.cy - SPKD.h / 2 - 0.6, 14.4, 0, TAU);
+          b.moveTo(-w + k, -h); b.lineTo(w - k, -h); b.quadraticCurveTo(w, -h, w, -h + k); b.lineTo(w, h - k); b.quadraticCurveTo(w, h, w - k, h); b.lineTo(-w + k, h); b.quadraticCurveTo(-w, h, -w, h - k); b.lineTo(-w, -h + k); b.quadraticCurveTo(-w, -h, -w + k, -h); b.holes.push(hole);
+          K.mesh(new T.ExtrudeGeometry(b, { depth: out + 0.1, bevelEnabled: false, curveSegments: 28 }), baffleMat, s.x, SPKD.h / 2 + 0.6, fz);
+          note('spkfront', s.x, 0, fz + out);
+        } else K.mesh(box(SPKD.hw * 2 - 2, SPKD.h - 2, 0.6), baffleMat, s.x, SPKD.h / 2 + 0.6, fz + 0.1);
         K.box(s.x, s.z, SPKD.hw, SPKD.hd, 0, SPKD.h, { mat: 'wood' });
+        quiet = !!BL;
         for (const dx of [-13, 13]) for (const dz of [-12, 12]) put(cyl(1.6, 1.8, 0.6, 12), 0x111114, { x: s.x + dx, y: 0.3, z: s.z + dz }, mRubber);
         AO(s.x, s.z, SPKD.hw + 4, SPKD.hd + 4, 0.75);
         // woofer: bezel ring, surround and a cone group that pumps forward on each kick
         put(new T.TorusGeometry(SPKD.R + 1.3, 0.7, 10, 48), 0x3a3a42, { x: s.x, y: SPKD.cy, z: fz + 0.5 }, mMetal);
         const surround = new T.Mesh(new T.TorusGeometry(SPKD.R, 0.95, 10, 48), K.std({ color: 0x18181c, roughness: 0.6 }));
-        surround.position.set(s.x, SPKD.cy, fz + 0.3); K.add(surround); keep.push(surround);
-        const cone = new T.Group(); cone.position.set(s.x, SPKD.cy, fz + 0.2);
+        surround.position.set(s.x, SPKD.cy, fz + 0.3); if (!BL) K.add(surround); keep.push(surround);
+        const cone = new T.Group(); cone.position.set(s.x, SPKD.cy, fz + 0.2 + out);
         const cg = K.lathe([[SPKD.R - 0.6, 0], [10, -1.2], [6, -2.6], [4.2, -3.2]], 48); cg.rotateX(-PI / 2);
-        cone.add(new T.Mesh(cg, coneMat));
-        const cap = new T.Mesh(sph(4.4, 24, 12, 0, TAU, 0, PI / 2), K.std({ color: 0x24242a, roughness: 0.4, envMap: ENV, envMapIntensity: 0.6 })); cap.rotation.x = PI / 2; cap.scale.set(1, 0.4, 1); cap.position.z = -3.2; cone.add(cap);
+        cone.add(BL ? BL.mesh('cone') : new T.Mesh(cg, coneMat));
+        const cap = new T.Mesh(sph(4.4, 24, 12, 0, TAU, 0, PI / 2), K.std({ color: 0x24242a, roughness: 0.4, envMap: ENV, envMapIntensity: 0.6 })); cap.rotation.x = PI / 2; cap.scale.set(1, 0.4, 1); cap.position.z = -3.2; if (!BL) cone.add(cap);
         K.add(cone); keep.push(cone);
-        A.cones.push({ cone, surround, z: fz + 0.2 });
+        A.cones.push({ cone, surround, z: fz + 0.2 + out });
         // horn tweeter, bass ports, power LED, badge
         put(rbox(18, 8, 1.4, 0.8), 0x0e0e12, { x: s.x, y: 40, z: fz - 0.3 }, mPlastic);
         put(rbox(14, 5.2, 0.6, 1.4), 0x050506, { x: s.x, y: 40, z: fz + 0.35 }, mMatte, false);
         put(cyl(1.2, 1.2, 0.5, 16), 0x3a3a42, { x: s.x, y: 40, z: fz + 0.55, rx: PI / 2 }, mMetal, false);
         for (const dx of [-11, 11]) put(rbox(7, 2.4, 0.6, 1.0), 0x030304, { x: s.x + dx, y: 3.4, z: fz + 0.15 }, mMatte, false);
-        put(sph(0.4, 8, 6), 0x2a80ff, { x: s.x + 13, y: 48, z: fz + 0.4 }, mGlow, false);
-        const bm = new T.Mesh(new T.PlaneGeometry(10, 2.5), K.std({ map: badge, roughness: 0.4, metalness: 0.4 })); bm.position.set(s.x, 47.6, fz + 0.45); K.add(bm, { cast: false });
+        quiet = false;
+        put(sph(0.4, 8, 6), 0x2a80ff, { x: s.x + (BL ? 11.5 : 13), y: 48, z: fz + 0.4 + out * 0.9 }, mGlow, false);
+        const bm = new T.Mesh(new T.PlaneGeometry(10, 2.5), K.std({ map: badge, roughness: 0.4, metalness: 0.4 })); bm.position.set(s.x, 47.6, fz + 0.45 + out); K.add(bm, { cast: false });
         // the shock ring of each kick spreading over the booth
         const ring = new T.Mesh(flatGeo(2, 2), addMat(s.x < 0 ? 0xff2aa8 : 0x28d8ff, 0, ringTex));
         ring.position.set(s.x, 0.1, fz + 1); ring.renderOrder = 4; K.group.add(ring);
@@ -674,8 +706,11 @@ export default {
     // ============================================================ the laptop on its stand behind the mixer (DJ software on screen)
     {
       const lx = 0, lz = -47;
+      note('lapstand', lx, 0, lz);
+      quiet = !!BL;
       for (const dx of [-11, 11]) put(box(1.0, 12, 20), 0xb8bcc4, { x: lx + dx, y: 6, z: lz }, mMetal);
       put(box(26, 0.8, 22), 0xa8acb4, { x: lx, y: 12.2, z: lz + 1, rx: 0.22 }, mMetal);
+      quiet = false;
       AO(lx, lz, 15, 13, 0.6);
       K.box(lx, lz, 13, 11, 0, 30, { mat: 'metal' });
       // laptop base with keyboard
@@ -688,7 +723,7 @@ export default {
       });
       const kbMat = K.std({ map: tex(kc, [1, 1], false), roughness: 0.35, metalness: 0.7, envMap: ENV, envMapIntensity: 0.9 });
       const alu = K.std({ color: 0xb8bcc4, roughness: 0.3, metalness: 1, envMap: ENV, envMapIntensity: 1.1 });
-      K.mesh(box(32, 1.2, 22), [alu, alu, kbMat, alu, alu, alu], lx, 13.3, lz + 1.4, { rx: 0.22 });
+      if (BL) { const m = BL.mesh('lapbase'); m.position.set(lx, 13.0, lz + 1.4); m.rotation.x = 0.22; K.add(m); } else K.mesh(box(32, 1.2, 22), [alu, alu, kbMat, alu, alu, alu], lx, 13.3, lz + 1.4, { rx: 0.22 });
       // screen: the lid tilted back, the display glowing
       const sc = canvas(512, 320, (g, w, h) => {
         g.fillStyle = '#0a0b10'; g.fillRect(0, 0, w, h);
@@ -707,7 +742,7 @@ export default {
       });
       const scrMat = new T.MeshBasicMaterial({ map: tex(sc, [1, 1], false), toneMapped: false, color: 0xbfc4d8 });
       const lid = new T.Group(); lid.position.set(lx, 16.1, lz - 9.3); lid.rotation.x = -0.26;
-      const shell = new T.Mesh(box(32, 21, 0.7), alu); shell.position.y = 10.5; lid.add(shell);
+      const shell = new T.Mesh(box(32, 21, 0.7), alu); shell.position.y = 10.5; lid.add(BL ? BL.mesh('laplid') : shell);
       const scr = new T.Mesh(new T.PlaneGeometry(30, 19), scrMat); scr.position.set(0, 10.6, 0.37); lid.add(scr);
       // waveforms (scroll with the music)
       const wc = canvas(1024, 64, (g, w, h) => {
@@ -744,10 +779,10 @@ export default {
         const cm = K.std({ color: col, roughness: 0.55, alphaMap: am, alphaTest: 0.5, side: T.DoubleSide });
         const cg = new T.Group(); cg.position.set(cx, 0, cz); cg.rotation.y = ang;
         const S = 33, H = 28;
-        for (const [px, pz, ry] of [[0, -S / 2, 0], [0, S / 2, 0], [-S / 2, 0, PI / 2], [S / 2, 0, PI / 2]]) {
+        if (BL) note('crate', cx, 0, cz, { ry: ang, color: col }); else for (const [px, pz, ry] of [[0, -S / 2, 0], [0, S / 2, 0], [-S / 2, 0, PI / 2], [S / 2, 0, PI / 2]]) {
           const m = new T.Mesh(new T.PlaneGeometry(S, H), cm); m.position.set(px, H / 2, pz); m.rotation.y = ry; cg.add(m);
         }
-        const bot = new T.Mesh(box(S, 0.8, S), K.std({ color: col, roughness: 0.6 })); bot.position.y = 0.4; cg.add(bot);
+        const bot = new T.Mesh(box(S, 0.8, S), K.std({ color: col, roughness: 0.6 })); bot.position.y = 0.4; if (!BL) cg.add(bot);
         K.add(cg);
         K.box(cx, cz, S / 2 + 0.5, S / 2 + 0.5, ang, H);
         AO(cx, cz, S / 2 + 4, S / 2 + 4, 0.6, ang);
@@ -755,7 +790,7 @@ export default {
         const recs = [];
         for (let i = 0; i < 24; i++) {
           const zz = -S / 2 + 2 + i * 1.22, tilt = (r() - 0.5) * 0.14 + 0.08;
-          recs.push({ x: cx - Math.sin(-ang) * zz, y: 15.6 + r() * 1.2, z: cz + Math.cos(-ang) * zz, ry: -ang, rx: tilt, sx: 31.2, sy: 31.2, sz: 0.5, color: r.pick(sleeveCols) });
+          recs.push({ x: cx - Math.sin(-ang) * zz, y: 15.6 + r() * 1.2, z: cz + Math.cos(-ang) * zz, ry: -ang, rx: tilt, sx: BL ? 29.4 : 31.2, sy: BL ? 29.4 : 31.2, sz: 0.5, color: r.pick(sleeveCols) });
         }
         K.instances(box(1, 1, 1), K.std({ roughness: 0.6 }), recs, { colors: true, cast: true });
       }
@@ -787,18 +822,23 @@ export default {
       const c = Math.cos(ax), s = Math.sin(ax);
       const cupGeo = K.lathe([[0.001, 0], [4.4, 0], [4.7, 0.6], [4.7, 2.2], [4.2, 3.2], [2.5, 3.6], [0.001, 3.7]], 32);
       const padGeo = new T.TorusGeometry(3.6, 1.15, 12, 32); padGeo.rotateX(PI / 2);
+      note('headphones', x, 0, z, { ry: -ax });
       for (const sd of [-1, 1]) {
         const ex = x + c * sd * 6.8, ez = z + s * sd * 6.8;
+        quiet = !!BL;
         put(cupGeo, 0x1a1a20, { x: ex, y: 1.6, z: ez }, mPlastic);
         put(padGeo, 0x2a2a30, { x: ex, y: 1.1, z: ez }, mRubber);
         put(cyl(2.6, 2.6, 0.1, 24), 0xc0c4cc, { x: ex, y: 5.35, z: ez }, mMetal);
+        quiet = false;
         put(new T.TorusGeometry(2.7, 0.18, 8, 32), 0xff3aa8, { x: ex, y: 5.38, z: ez, rx: PI / 2 }, mGlow, false);
         K.circle(ex, ez, 4.9, 5, { mat: 'soft' });
         AO(ex, ez, 5.6, 5.6, 0.6);
       }
       // headband arching over between the cups
+      quiet = !!BL;
       put(new T.TorusGeometry(6.8, 0.75, 10, 32, PI), 0x1c1c22, { x, y: 4.4, z, ry: -ax }, mRubber);
       put(new T.TorusGeometry(6.8, 0.82, 10, 20, PI * 0.5), 0xb8bcc4, { x, y: 4.42, z, ry: -ax, rz: PI * 0.25 }, mMetal);
+      quiet = false;
       AO(x, z, 10, 4, 0.35, ax);
       warnRoad('headphones', x + c * 6.8, z + s * 6.8, 6);
       warnRoad('headphones', x - c * 6.8, z - s * 6.8, 6);
@@ -814,20 +854,26 @@ export default {
       const canMat = K.std({ map: tex(canC, [1, 1], false), roughness: 0.25, metalness: 0.8, envMap: ENV, envMapIntensity: 1.3 });
       const can = new T.Mesh(cyl(3.3, 3.3, 11.6, 28, true), canMat);
       can.position.set(x, 6.25, z); can.rotation.y = 2.4; K.add(can);
+      note('canends', x, 0.25, z);
+      quiet = !!BL;
       put(cyl(3.3, 3.0, 0.45, 28), 0xc8ccd4, { x, y: 0.22, z }, mMetal);
       put(cyl(3.0, 3.3, 0.45, 28), 0xc8ccd4, { x, y: 12.27, z }, mMetal);
       put(cyl(2.6, 2.6, 0.2, 28), 0xb8bcc4, { x, y: 12.5, z }, mMetal);
       put(box(1.2, 0.15, 2.0), 0xd8dce4, { x: x + 0.8, y: 12.65, z: z - 0.4, ry: 0.5 }, mMetal);
+      quiet = false;
       K.circle(x, z, 3.3, 12.6, { mat: 'metal' });
       const coast = tex(canvas(128, 128, (g, w, h) => { g.fillStyle = '#e8dcc8'; g.beginPath(); g.arc(64, 64, 62, 0, TAU); g.fill(); g.strokeStyle = '#a02040'; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 50, 0, TAU); g.stroke(); g.fillStyle = '#a02040'; g.font = 'bold 22px "Lilita One", Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('CLUB', 64, 72); }), [1, 1], false);
       const cm = new T.Mesh(cyl(5, 5, 0.25, 32), K.std({ map: coast, roughness: 0.9 })); cm.position.set(x, 0.13, z); cm.rotation.y = 0.4; K.add(cm);
-      can.position.y += 0.25;
+      can.position.y += 0.25; if (BL) { can.position.y = 6.6; can.scale.y = 1.025; canMat.envMap = null; canMat.metalness = 0.55; }
       // a tin of USB sticks and an earplug case on the insides of the bends into and out of the mixer
+      note('usbtin', 32, 0, 19.5); note('plugcase', -32, 0, 19.5, { ry: 0.3 });
+      quiet = !!BL;
       put(cyl(2.6, 2.6, 1.8, 24), 0xc0c4cc, { x: 32, y: 0.9, z: 19.5 }, mMetal);
       put(cyl(2.4, 2.4, 0.2, 24), 0xff3aa8, { x: 32, y: 1.85, z: 19.5 }, mPlastic);
+      quiet = false;
       K.circle(32, 19.5, 2.6, 2, { mat: 'metal' });
       AO(32, 19.5, 3.4, 3.4, 0.5);
-      put(new T.CapsuleGeometry(1.5, 3.4, 4, 12), 0xffa020, { x: -32, y: 1.5, z: 19.5, rz: PI / 2, ry: 0.3 }, mPlastic);
+      if (!BL) put(new T.CapsuleGeometry(1.5, 3.4, 4, 12), 0xffa020, { x: -32, y: 1.5, z: 19.5, rz: PI / 2, ry: 0.3 }, mPlastic);
       K.capsule(-32 - Math.cos(0.3) * 1.7, 19.5 + Math.sin(0.3) * 1.7, -32 + Math.cos(0.3) * 1.7, 19.5 - Math.sin(0.3) * 1.7, 1.5, 3);
       AO(-32, 19.5, 3.6, 2, 0.5, -0.3);
       warnRoad('usb tin', 32, 19.5, 4.4); warnRoad('earplugs', -32, 19.5, 4.4);
@@ -840,23 +886,29 @@ export default {
     {
       const { x, z } = CUP;
       const glassMat = K.glass(0xe8f4ff, 0.3);
-      const cup = new T.Mesh(cyl(4.3, 3.1, 11.5, 28, true), glassMat);
+      const cup = new T.Mesh(BL ? K.lathe([[0.01, -5.75], [3.0, -5.75], [3.12, -5.6], [4.3, 5.65], [4.2, 5.78], [4.06, 5.65], [2.95, -4.5], [2.6, -4.7], [0.01, -4.75]], 32) : cyl(4.3, 3.1, 11.5, 28, true), glassMat);
       cup.rotation.x = -PI / 2; cup.rotation.y = -0.25; cup.position.set(x, 4.0, z); K.add(cup, { cast: true });
-      put(cyl(3.1, 3.1, 0.3, 28), 0xdde8f0, { x: x + Math.sin(-0.25) * 5.8, y: 3.4, z: z + Math.cos(-0.25) * 5.8, rx: PI / 2, ry: -0.25 }, mPlastic);
+      if (BL) { cup.rotation.order = 'YXZ'; cup.rotation.x += 0.104; cup.position.y = 3.72; } // lying on its side, as its obstacle does
+      else put(cyl(3.1, 3.1, 0.3, 28), 0xdde8f0, { x: x + Math.sin(-0.25) * 5.8, y: 3.4, z: z + Math.cos(-0.25) * 5.8, rx: PI / 2, ry: -0.25 }, mPlastic);
       K.capsule(x - Math.sin(-0.25) * 5.2, z - Math.cos(-0.25) * 5.2, x + Math.sin(-0.25) * 5.2, z + Math.cos(-0.25) * 5.2, 4.3, 8);
       AO(x, z, 5.5, 7.5, 0.5, PI / 2 - 0.25);
       const liq = K.liquid(0x18c8ff, { emissive: 0x0a7aff, emissiveIntensity: 0.45, transparent: true, opacity: 0.82, envMap: ENV, envMapIntensity: 1.2 });
       const sp = K.spill(MIX.x + 7, MIX.z + MIX.zc + 14.2, 5.4, liq, { stretch: 2.1, angle: 0.06, lump: 0.25, y: 0.1, thick: 0.12 });
-      K.surface('slick', { poly: sp.poly });
+      K.surface('slick', { poly: sp.poly, ...(BL && { liquid: 'cocktail' }) });
       const sp2 = K.spill(x + 1.5, z - 9, 3.4, liq, { stretch: 1.3, angle: PI / 2, lump: 0.3, y: 0.09, thick: 0.1 });
-      K.surface('slick', { poly: sp2.poly });
+      K.surface('slick', { poly: sp2.poly, ...(BL && { liquid: 'cocktail' }) });
+      if (BL) {
+        sp.mesh.removeFromParent(); sp2.mesh.removeFromParent();
+        const px = MIX.x + 7, pz = MIX.z + MIX.zc + 14.2;
+        pour(K, [{ poly: joined([sp.poly, sp2.poly], px, pz, 110, 2.4), x: px, z: pz, y: 0.09, h: 0.24, near: true }], 'cocktail', { emissive: 0x0a7aff, emissiveIntensity: 0.35, envMap: ENV, envMapIntensity: 1.4 });
+      }
       // the straw and a lime wheel, ice cubes skidded across the booth
-      const st = new T.Mesh(cyl(0.32, 0.32, 17, 10), K.plastic(0xff3aa8, 0.3)); st.rotation.set(PI / 2, 0, -0.6); st.position.set(x - 9, 0.9, z + 3); K.add(st);
+      const st = new T.Mesh(cyl(0.32, 0.32, 17, 10), K.plastic(0xff3aa8, 0.3)); st.rotation.set(PI / 2, 0, -0.6); st.position.set(x - 9, 0.9, z + 3); if (BL) note('straw', x - 10.8, 0, z + 1.6, { ry: 0.6 - PI / 2 }); else K.add(st);
       const lime = new T.Mesh(cyl(2.4, 2.4, 0.5, 24), K.std({ map: tex(canvas(128, 128, (g) => {
         g.fillStyle = '#3a9a2a'; g.beginPath(); g.arc(64, 64, 64, 0, TAU); g.fill(); g.fillStyle = '#e8f4b0'; g.beginPath(); g.arc(64, 64, 56, 0, TAU); g.fill();
         g.fillStyle = '#b8e070'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(64, 64); g.arc(64, 64, 52, i * TAU / 9 + 0.06, (i + 1) * TAU / 9 - 0.06); g.fill(); }
       }), [1, 1], false), roughness: 0.4 }));
-      lime.position.set(x + 9, 0.4, z + 6); lime.rotation.z = 0.12; K.add(lime);
+      lime.position.set(x + 9, 0.4, z + 6); lime.rotation.z = 0.12; if (BL) note('limewheel', x + 9, 0.04, z + 6); else K.add(lime);
       const ice = K.phys({ color: 0xe8f8ff, roughness: 0.08, transmission: 0.6, thickness: 1.2, transparent: true, opacity: 0.75, clearcoat: 1, envMap: ENV, envMapIntensity: 1.6 });
       const cubes = [[x + 8, z - 4, 0.4], [x - 7, z - 6, 1.1], [x + 13, z + 1, 0.2], [x - 4, z + 11, 0.8]].map(([ix, iz, ia]) => rbox(2.4, 2.2, 2.4, 0.5).applyMatrix4(mtx({ x: ix, y: 1.1, z: iz, rx: 0.1, ry: ia, rz: 0.08 })));
       K.add(new T.Mesh(BU.mergeGeometries(cubes, false), ice));
@@ -901,7 +953,7 @@ export default {
     // headphone cable coiling from the headphones to the mixer's phones jack, over the east return road
     cable([[PHONES.x + 4, PHONES.z + 6], [PHONES.x + 2, PHONES.z + 12], [PHONES.x - 6, PHONES.z + 14], [PHONES.x - 9, PHONES.z + 8]], 0.32, 0x15151a, false);
     for (let i = 0; i < 8; i++) { const a = i * 0.9; put(new T.TorusGeometry(1.2, 0.3, 6, 16), 0x15151a, { x: PHONES.x - 12 + Math.cos(a) * 0.6 + i * 0.8, y: 0.4, z: PHONES.z + 6 + Math.sin(a) * 0.4, rx: PI / 2 + 0.3, ry: -0.3 }, mRubber); }
-    for (const [x, z] of [[-8, -25.6], [8, -25.6], [4, -25.6]]) put(cyl(0.7, 0.7, 2.4, 10), 0x1a1a1e, { x, y: 0.7, z, rx: PI / 2 }, mMetal);
+    for (const [x, z] of [[-8, -25.6], [8, -25.6], [4, -25.6]]) if (BL) note('jack', x, 0, z, { ry: PI }); else put(cyl(0.7, 0.7, 2.4, 10), 0x1a1a1e, { x, y: 0.7, z, rx: PI / 2 }, mMetal);
 
     // ============================================================ the rest of the booth: sleeves, phone, setlist, tape, glowsticks
     sleeve(-58, -60, 0.32, 0); sleeve(62, -58, -0.42, 1); sleeve(-2, 66, 0.18, 2); sleeve(-170, 40, 0.1, 3); sleeve(-160, 62, -0.3, 4, 0.32); sleeve(165, 30, -0.2, 5);
@@ -942,14 +994,19 @@ export default {
     // a roll of gaffer tape in the NE U-turn, a marker; a 45 adapter by the NW U-turn
     {
       const x = 141, z = -69;
+      note('taperoll', x, 0, z); note('marker', x + 9, 0, z + 3, { ry: 0.6 }); note('adapter', -139, 0.05, -66);
+      quiet = !!BL;
       put(new T.TorusGeometry(4.2, 1.6, 12, 32), 0x1a1a1e, { x, y: 2.5, z, rx: PI / 2 }, mMatte);
       put(cyl(2.7, 2.7, 4.9, 24, true), 0xb89a70, { x, y: 2.5, z }, mMatte);
+      quiet = false;
       K.circle(x, z, 5.9, 5, { mat: 'paper' });
       AO(x, z, 7, 7, 0.55);
+      quiet = !!BL;
       put(cyl(0.55, 0.55, 12, 12), 0x101012, { x: x + 9, y: 0.55, z: z + 3, rz: PI / 2, ry: 0.6 }, mPlastic);
       put(cyl(0.6, 0.6, 2.6, 12), 0xffffff, { x: x + 9 + Math.cos(0.6) * 6.4, y: 0.55, z: z + 3 - Math.sin(0.6) * 6.4, rz: PI / 2, ry: 0.6 }, mPlastic);
       put(cyl(1.9, 1.9, 0.5, 20), 0xffc020, { x: -139, y: 0.25, z: -66 }, mPlastic);
       put(cyl(0.6, 0.6, 0.6, 12), 0x8a6a10, { x: -139, y: 0.5, z: -66 }, mPlastic);
+      quiet = false;
     }
     // a spare slipmat in the NW U-turn and a cleaning brush
     {
@@ -958,8 +1015,11 @@ export default {
         g.fillStyle = '#ff3aa8'; g.font = 'bold 44px "Lilita One", Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('SPIN', 128, 116); g.fillStyle = '#38d8ff'; g.fillText('DOCTOR', 128, 162);
       }), [1, 1], false), roughness: 0.95 }));
       m.rotation.set(-PI / 2, 0, 0.5); m.position.set(-139, 0.04, -69); K.add(m, { cast: false });
+      note('recbrush', -96, 0, -48, { ry: 0.4 });
+      quiet = !!BL;
       put(rbox(11, 1.6, 3.2, 0.6), 0x6a3a1a, { x: -96, y: 0.8, z: -48, ry: 0.4 }, mPlastic);
       put(rbox(10, 0.8, 2.6, 0.4), 0x2a2a30, { x: -96, y: 0.2, z: -48, ry: 0.4 }, mRubber);
+      quiet = false;
       AO(-96, -48, 6.5, 2.4, 0.4, -0.4);
     }
     // a soft DJ record bag on the east end of the booth, flap open, a few sleeves showing
@@ -967,10 +1027,12 @@ export default {
       const x = 168, z = -4, ang = 0.12;
       const bagC = canvas(128, 128, (g, w, h) => { const img = TX.paint(128, 128, (px, py, u, v, o) => { const k = 30 + 10 * Math.sin(px * 1.6) * Math.sin(py * 1.6) + nAt(px * 3, py * 3) * 12; o[0] = k; o[1] = k * 0.95; o[2] = k * 1.1; }); g.drawImage(img, 0, 0); });
       const bagMat = K.std({ map: tex(bagC, [4, 3]), roughness: 0.95 });
-      K.mesh(rbox(20, 18, 36, 2.5, 3), bagMat, x, 9, z, { ry: -ang });
-      K.mesh(rbox(20, 1.6, 37, 0.8, 2), bagMat, x - 12.8, 0.8, z, { ry: -ang }); // the flap, folded down on the booth
+      if (BL) note('recbag', x, 0, z, { ry: -ang }); else K.mesh(rbox(20, 18, 36, 2.5, 3), bagMat, x, 9, z, { ry: -ang });
+      if (!BL) K.mesh(rbox(20, 1.6, 37, 0.8, 2), bagMat, x - 12.8, 0.8, z, { ry: -ang }); // the flap, folded down on the booth
+      quiet = !!BL;
       put(rbox(20.4, 1.4, 1.4, 0.3), 0xff3aa8, { x, y: 9, z: z - 18, ry: -ang }, mPlastic);
       put(rbox(20.4, 1.4, 1.4, 0.3), 0xff3aa8, { x, y: 9, z: z + 18, ry: -ang }, mPlastic);
+      quiet = false;
       for (let i = 0; i < 6; i++) put(box(0.35, 4, 31), [0xff3aa8, 0x38d8ff, 0xffc030, 0xf0f0f0, 0x9b6bff, 0x30e090][i], { x: x - 6 + i * 2.2, y: 16.5 + r() * 1.2, z, ry: -ang }, mMatte);
       K.box(x, z, 10.5, 18.5, ang, 18, { mat: 'soft' });
       AO(x, z, 13, 22, 0.6, ang);
@@ -994,7 +1056,7 @@ export default {
         if (dRoad(x, z) < 1.5 || onPlinth(x, z, 2) || onMixer(x, z, 2) || Math.hypot(x - CUP.x, z - CUP.z) < 12 || Math.hypot(x - PHONES.x, z - PHONES.z) < 14 || Math.hypot(x - CAN.x, z - CAN.z) < 10) continue;
         plugs.push({ x, y: 0.45, z, ry: r() * TAU, rz: PI / 2, color: r.pick([0xff8a20, 0xffd020, 0x30e090, 0xc0c4cc]) });
       }
-      K.instances(cyl(0.45, 0.4, 1.4, 10), K.plastic(0xffffff, 0.4), plugs, { colors: true, cast: false });
+      if (BL) for (const p of plugs) note('earplug', p.x, 0, p.z, { ry: p.ry, color: p.color }); else K.instances(cyl(0.45, 0.4, 1.4, 10), K.plastic(0xffffff, 0.4), plugs, { colors: true, cast: false });
     }
     // stickers on the booth (made-up names)
     {
@@ -1034,13 +1096,18 @@ export default {
       im.renderOrder = 1; keep.push(im);
     }
     flushBins();
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], o); };
+      set(['armbase', 'armrest', 'gooselamp', 'spkfront', 'lapstand', 'crate', 'recbag', 'headphones', 'canends', 'usbtin', 'plugcase', 'straw', 'limewheel', 'jack', 'taperoll', 'adapter', 'recbrush', 'marker', 'mixknob']);
+      set(['deckbits', 'earplug'], { cast: false });
+    }
     {
       K.group.updateMatrixWorld(true);
       const isKept = (o) => { for (let p = o; p; p = p.parent) if (keep.includes(p)) return true; return false; };
       const buckets = new Map();
       K.group.traverse((o) => {
         if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
-        if (o.material.transparent || o.renderOrder || o.material.vertexColors) return;
+        if (o.material.transparent || o.renderOrder || o.material.vertexColors || o.geometry.attributes.aCol) return;
         const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '');
         if (!buckets.has(key)) buckets.set(key, []);
         buckets.get(key).push(o);
