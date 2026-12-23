@@ -3,6 +3,8 @@
 // a half-timbered village, an onion-domed church in the hairpin, a station, a farm, flocked forests, resin
 // water, a stone-arch viaduct over a gorge, a road tunnel through the mountain (it turns see-through while a
 // car is inside) and a branch-line train that runs to a timetable over two level crossings.
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
 import * as THREE from '../../vendor/three.bundle.js';
 import { Track } from '../track.js';
 
@@ -94,6 +96,7 @@ export default {
     sticky: { color: 0x4a3420, size: 0.7, life: 0.5, up: 5, grav: 40, alpha: 0.95, grow: 1, rate: 2 },
     slick: { color: 0xd8862a, size: 0.65, life: 0.7, up: 4, grav: 14, alpha: 0.95, grow: 1, rate: 1.6 },
   },
+  wetColors: { mud: 0x3e2a18 }, // tracks that wheels carry out of the mud
   lighting: {
     sunDir: [-0.62, 1.05, -0.4], sunColor: 0xffdcb0, sunIntensity: 2.9,
     hemiSky: 0xe9e4da, hemiGround: 0x5a4a38, hemiIntensity: 0.62,
@@ -105,10 +108,17 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const TAU = PI * 2, L = track.length;
     const V2 = (a, b = a) => new T.Vector2(a, b);
+
+    const BL = K.simpleProps ? null : await loadProps('railway', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };
+    let quiet = false; // while set, the simple parts are left out
     const BU = K.BufferGeometryUtils;
     A = { t0: 0, fade: 0, lcBell: [0, 0], puff: 0, lastWarn: [false, false] };
     const keep = []; // objects that must not be merged (animated)
 
+    const drop = (...ms) => { if (BL) for (const m of ms) m.removeFromParent(); return ms[0]; };
+    const since = (n) => drop(...K.group.children.slice(n)); // with models: takes away what was added after the first n children
     // ---------------------------------------------------------------- noise
     const NF = TX.noiseField(256, { seed: 17, period: 8, oct: 4 });
     const NF2 = TX.noiseField(256, { seed: 29, period: 16, oct: 3 });
@@ -315,8 +325,12 @@ export default {
       return TX.toTexture(c);
     };
     const stoneMap = stoneTex(false), stoneMapL = stoneTex(true);
+    const cutStone = (seed, base, joint) => { const [c, h] = TX.dressedStone(1024, 512, 8, seed, { NF, NF2, rng: K.rng(seed), base, joint, len: [1.2, 2.3], bev: 6, line: 1.4, chisel: 0.03, vary: 0.16 }), rep = [0.5, 0.5]; return { map: TX.toTexture(c, { repeat: rep }), normalMap: TX.toTexture(TX.normalFromHeight(h, 1024, 512, 3.4), { srgb: false, repeat: rep }) }; };
+    const SM = BL && cutStone(9711, [158, 146, 124], [96, 88, 74]), SML = BL && cutStone(9712, [186, 174, 150], [120, 110, 92]);
     const stoneMat = K.std({ map: stoneMap, roughness: 0.9, vertexColors: true });
     const stonePlain = K.std({ map: stoneMap, roughness: 0.9 });
+    if (BL) for (const m of [stoneMat, stonePlain]) Object.assign(m, SM);
+    const coursed = (m, wd, h) => { if (BL) { const u = m.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * wd / 4, u.getY(i) * h / 2); } return m; }; // blocks as large as everywhere
 
     // ---------------------------------------------------------------- terrain mesh (one height grid, chunked)
     const TX0 = BOUNDS.minX, TX1 = BOUNDS.maxX, TZ0 = BOUNDS.minZ, TZ1 = BOUNDS.maxZ;
@@ -468,6 +482,7 @@ export default {
     // Baker: many static parts that share a material are merged per area into one mesh (vertex colours carry the tint)
     const bakeQ = new Map();
     const bake = (geo, mat, x = 0, z = 0, cast = true) => {
+      if (quiet) return;
       const key = mat.uuid + (cast ? 'c' : '') + Math.floor((x + 200) / 110) + ':' + Math.floor((z + 200) / 110);
       if (!bakeQ.has(key)) bakeQ.set(key, { mat, cast, parts: [] });
       bakeQ.get(key).parts.push(geo);
@@ -494,7 +509,7 @@ export default {
     const vcMetal = K.std({ vertexColors: true, roughness: 0.38, metalness: 0.7 });
     const vcDouble = K.std({ vertexColors: true, roughness: 0.6, side: T.DoubleSide });
     const glowMat = K.std({ vertexColors: true, emissive: 0xffe0a0, emissiveIntensity: 0.7, roughness: 0.4 });
-    const prop = (geo, col, o, mat = vc, cast = true) => { const g = colorize(xf(geo, o), col); bake(g, mat, o.x || 0, o.z || 0, cast); return g; };
+    const prop = (geo, col, o, mat = vc, cast = true) => { if (quiet) return null; const g = colorize(xf(geo, o), col); bake(g, mat, o.x || 0, o.z || 0, cast); return g; };
     // exclusion zones for scenery (buildings, fields, platform...)
     const blocked = [];
     const block = (x, z, hw, hd, ang = 0, pad = 0) => blocked.push({ x, z, hw: hw + pad, hd: hd + pad, c: Math.cos(ang), s: Math.sin(ang) });
@@ -537,7 +552,27 @@ export default {
       }
       g.strokeStyle = 'rgba(30,30,32,0.5)'; g.lineWidth = 1;
       for (let i = 0; i < 5; i++) { g.beginPath(); let px = 30 + rr() * 190, py = rr() * 512; g.moveTo(px, py); for (let k = 0; k < 6; k++) { px += (rr() - 0.5) * 16; py += 6 + rr() * 8; g.lineTo(px, py); } g.stroke(); }
-      const roadMat = K.std({ map: TX.toTexture(c), normalMap: TX.toTexture(TX.normalFromHeight(hgt, W, Hh, 1.6), { srgb: false }), normalScale: V2(0.6), roughness: 0.82, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      let roadMap = null, roadN = null;
+      if (BL) { // rolled chippings, worn paint, tar bands, a mended trench, darker tracks; the pattern ends where the lap does
+        const w2 = 512, h2 = 2048, hf = new Float32Array(w2 * h2), rep = [1, Math.round(L / 48) / (L / RW)], q = K.rng(8701), mm = (x) => Math.exp(-x * x);
+        const patch = [[-5.6, 6, 2.6, 4.2, 0.90], [1.4, 29, 3.2, 2.4, 0.93]].map(([x, y, w, h, k]) => ({ x, y, w, h, k }));
+        const c2 = TX.paint(w2, h2, (x, y, u, v, o) => {
+          const lat = (u - 0.5) * RW, e = RW / 2 - Math.abs(lat), z = v * 48, hn = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453, nn = hn - Math.floor(hn);
+          const n = bil(NF2, u * 128, v * 512) - 0.5, m = bil(NF, u * 64 + 30, v * 256) - 0.5, fine = bil(NF2, u * 512, v * 1536) - 0.5;
+          const wear = mm((Math.abs(lat) - 3.6) / 1.2) * (0.8 + m), mid = mm(lat / 1.4);
+          let k = 0.95 + (nn - 0.5) * 0.17 + fine * 0.30 + n * 0.12 + m * 0.20 + wear * 0.10 - mid * 0.05, R = 82, G = 84, B = 89, al = 255, h = 0.5 + fine * 0.8 + (nn - 0.5) * 0.35 - wear * 0.12;
+          for (const p of patch) { const dx = Math.max(p.x - lat, lat - p.x - p.w), dy = Math.max(p.y - z, z - p.y - p.h), d = Math.max(dx, dy); if (d < 0.09) { if (d < -0.05) { k *= p.k; h += 0.12; } else { k *= 0.74; h -= 0.2; } } }
+          const paintAt = (c0, wd) => { const d = Math.abs(lat - c0) - wd / 2 + n * 0.05; return d < 0 && fine + n * 0.5 + (nn - 0.5) * 0.3 < 0.34; };
+          if (paintAt(-RW / 2 + 1.55, 0.34) || paintAt(RW / 2 - 1.55, 0.34) || (z % 8 < 4 && paintAt(0, 0.30))) { R = 226; G = 225; B = 216; k = 0.94 + fine * 0.24 + m * 0.16; h += 0.3; }
+          if (e < 1.0 + n * 0.5) { const t = ss(1.0 + n * 0.5, 0.62 + n * 0.5, e), g2 = 0.72 + nn * 0.34 + fine * 0.7; R = lerp(R * k, 152 * g2, t); G = lerp(G * k, 142 * g2, t); B = lerp(B * k, 122 * g2, t); k = 1; h = lerp(h, 0.4 + nn * 0.5 + fine, t); al = 255 * ss(0, 0.6, e + (nn - 0.5) * 0.25 + n * 0.5); }
+          o[0] = R * k; o[1] = G * k; o[2] = B * k; o[3] = al; hf[y * w2 + x] = h;
+        });
+        const g2 = c2.getContext('2d'); g2.lineCap = 'round';
+        for (let i = 0; i < 5; i++) { let px = q.range(70, 440), py = q() * h2; const l = 12 + q() * 22; for (const [wd, col] of [[2.6, 'rgba(34,35,38,0.42)'], [1.1, 'rgba(16,16,18,0.5)']]) { const s2 = K.rng(500 + i); let x = px, y = py; g2.strokeStyle = col; g2.lineWidth = wd; g2.beginPath(); g2.moveTo(x, y); for (let k = 0; k < l; k++) { x = clamp(x + (s2() - 0.5) * 13, 60, 450); y += 4 + s2() * 8; g2.lineTo(x, y); } g2.stroke(); } }
+        for (let i = 0; i < 7; i++) { const x = 150 + q() * 210, y = q() * h2, rad = 5 + q() * 14, s2 = g2.createRadialGradient(x, y, 0, x, y, rad); s2.addColorStop(0, 'rgba(18,18,20,0.45)'); s2.addColorStop(1, 'rgba(18,18,20,0)'); g2.fillStyle = s2; g2.beginPath(); g2.ellipse(x, y, rad, rad * 1.6, 0, 0, TAU); g2.fill(); }
+        roadMap = TX.toTexture(c2, { repeat: rep }); roadN = TX.toTexture(TX.normalFromHeight(hf, w2, h2, 2.0), { srgb: false, repeat: rep });
+      }
+      const roadMat = K.std({ map: roadMap || TX.toTexture(c), normalMap: roadN || TX.toTexture(TX.normalFromHeight(hgt, W, Hh, 1.6), { srgb: false }), normalScale: V2(0.6), roughness: 0.82, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       const segU = 4, pos = [], uv = [], idx = [];
       const rows = [];
       for (let s = 0; s < L - 0.01;) { rows.push(s); s += s > VIA.s0 - 2 && s < VIA.s3 + 2 ? 0.5 : 1; }
@@ -651,6 +686,7 @@ export default {
         warnRoad('crossing post', bx, bz, 0.5);
         const M = new T.Matrix4().compose(new T.Vector3(bx, 0, bz), new T.Quaternion().setFromEuler(new T.Euler(0, -ha, 0)), new T.Vector3(1, 1, 1));
         const P = (g, col, o, mat = vc) => { const gg = colorize(xf(g, o), col); gg.applyMatrix4(M); bake(gg, mat, bx, bz); };
+        note('xpost', bx, 0, bz, { ry: -ha }); quiet = !!BL;
         P(new T.CylinderGeometry(0.13, 0.15, 6.2, 10), 0xf2f0ea, { y: 3.1 });
         for (let b = 0; b < 4; b++) P(new T.CylinderGeometry(0.155, 0.155, 0.45, 10), 0x1b1b1b, { y: 0.5 + b * 1.2 });
         P(new T.PlaneGeometry(3.4, 3.4), 0xffffff, { x: -0.2, y: 5.4, ry: -PI / 2 }, crossMat);
@@ -661,11 +697,12 @@ export default {
           lights[k].push(tidy(xf(new T.SphereGeometry(0.2, 12, 8), { x: -0.45, y: 3.7, z: sz }).applyMatrix4(M)));
           halos[k].push(tidy(xf(new T.PlaneGeometry(1.8, 1.8), { x: -0.75, y: 3.7, z: sz, ry: -PI / 2 }).applyMatrix4(M)));
         }
+        quiet = false;
         // the half-barrier: a red-white boom over the right-hand lane, pivoting beside the road
         const pivot = new T.Group();
         pivot.position.copy(new T.Vector3(-0.6, 1.25, -1.2).applyMatrix4(M));
         pivot.rotation.order = 'YXZ'; pivot.rotation.y = -ha;
-        const boom = new T.Mesh(new T.BoxGeometry(0.24, 0.24, 8.2).translate(0, 0, -4.1), boomMat); boom.castShadow = true; pivot.add(boom);
+        const boom = BL ? BL.mesh('boom') : new T.Mesh(new T.BoxGeometry(0.24, 0.24, 8.2).translate(0, 0, -4.1), boomMat); boom.castShadow = true; pivot.add(boom);
         const bl = new T.Mesh(merge([-2.5, -5.5, -8.0].map((z) => new T.SphereGeometry(0.12, 8, 6).translate(0, 0.17, z))), lmBoom); pivot.add(bl);
         K.group.add(pivot); keep.push(pivot);
         vis.booms.push(pivot);
@@ -776,7 +813,7 @@ export default {
         return merge(P);
       }));
       const trainMat = K.phys({ vertexColors: true, roughness: 0.42, metalness: 0.15, clearcoat: 0.35, clearcoatRoughness: 0.35 });
-      A.trainMeshes = vehicles.map((g) => { const m = new T.Mesh(g, trainMat); m.castShadow = true; m.receiveShadow = true; K.group.add(m); keep.push(m); return m; });
+      A.trainMeshes = vehicles.map((g, i) => { const m = BL ? BL.mesh(['loco', 'coach', 'van', 'timber'][i]) : new T.Mesh(g, trainMat); m.castShadow = true; m.receiveShadow = true; K.group.add(m); keep.push(m); return m; });
       A.trainShadow = TRAIN.lens.map((l) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.4, alphaMap: TX.blobShadowTexture(), depthWrite: false })); m.rotation.x = -PI / 2; m.scale.set(l + 1.5, 4.2, 1); m.renderOrder = 1; K.group.add(m); keep.push(m); return m; });
       // one capsule per vehicle shoves anything caught on the rails
       TRAIN.lens.forEach((len, i) => {
@@ -811,7 +848,7 @@ export default {
         const g = new T.BufferGeometry();
         g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
         g.setIndex(idx); g.computeVertexNormals();
-        const m = new T.Mesh(g, K.std({ map: stoneMapL, vertexColors: true, roughness: 0.88, side: T.DoubleSide })); m.castShadow = true; m.receiveShadow = true; keep.push(m); K.group.add(m);
+        const m = new T.Mesh(g, K.std({ map: stoneMapL, ...SML, vertexColors: true, roughness: 0.88, side: T.DoubleSide })); m.castShadow = true; m.receiveShadow = true; keep.push(m); K.group.add(m);
         for (let s = s0 - 1; s < s3 + 1; s += 3) { const a = track.place(s, side * 8.05), b = track.place(Math.min(s + 3, s3 + 1), side * 8.05); K.capsule(a.x, a.z, b.x, b.z, 0.5, h + 1.6, { mat: 'stone' }); }
       }
       // arches: an extruded stone wall with three arched openings, spanning the gorge under the deck
@@ -834,6 +871,7 @@ export default {
       const vm = new T.Mesh(eg, stoneMat);
       vm.position.set(pm.x, 0, pm.z); vm.rotation.y = -pm.angle;
       vm.castShadow = true; vm.receiveShadow = true; K.group.add(vm);
+      if (BL) for (let k = 0; k < nA; k++) for (const e of [-1, 1]) { const [ax, az] = local(pm.x, pm.z, pm.angle, -half + 2 + k * (aw + pier) + aw / 2, e * 7.8); note('varch', ax, h - 1.4 - aw / 2, az, { ry: -pm.angle + (e < 0 ? PI : 0), s: aw / 8.26 }); }
       // deck slab edge (string course) under the parapets
       for (const side of [-1, 1]) {
         const p = track.place((s1 + s2) / 2, side * 7.9);
@@ -844,7 +882,7 @@ export default {
         const xL = -half + 2 + k * (aw + pier) - pier / 2;
         for (const e of [-1, 1]) {
           const [cx, cz] = local(pm.x, pm.z, pm.angle, xL, e * 8.3);
-          K.mesh(new T.CylinderGeometry(1.3, 1.5, 6, 4), stonePlain, cx, -3.5, cz, { ry: -pm.angle + PI / 4 });
+          if (BL) note('cutwater', cx, -3.5, cz, { ry: -pm.angle }); else K.mesh(new T.CylinderGeometry(1.3, 1.5, 6, 4), stonePlain, cx, -3.5, cz, { ry: -pm.angle + PI / 4 });
         }
       }
       block(pm.x, pm.z, (s3 - s0) / 2 + 2, 10, pm.angle);
@@ -869,12 +907,13 @@ export default {
         const m = new T.Mesh(eg, stoneMat); m.position.set(p.x, 0, p.z); m.rotation.y = -p.angle; m.castShadow = true; m.receiveShadow = true; K.group.add(m);
         // keystone + date plaque
         const plaque = TX.labelTexture(128, 48, (g) => { g.fillStyle = '#b3a993'; g.fillRect(0, 0, 128, 48); g.strokeStyle = '#6e6656'; g.lineWidth = 4; g.strokeRect(3, 3, 122, 42); g.fillStyle = '#4a4438'; g.font = '700 30px Georgia, serif'; g.textAlign = 'center'; g.fillText('1897', 64, 35); });
-        const [qx, qz] = local(p.x, p.z, p.angle, out * 0.46, 0);
-        const pq = K.mesh(new T.PlaneGeometry(3.2, 1.2), K.std({ map: plaque, roughness: 0.8 }), qx, 10.6, qz, { ry: Math.atan2(out * Math.cos(p.angle), out * Math.sin(p.angle)) });
+        const [qx, qz] = local(p.x, p.z, p.angle, out * (BL ? 0.82 : 0.46), 0), [ox, oz] = local(p.x, p.z, p.angle, out * 0.4, 0);
+        note('portal', ox, 0, oz, { ry: Math.atan2(out * Math.cos(p.angle), out * Math.sin(p.angle)) });
+        const pq = K.mesh(new T.PlaneGeometry(3.2, 1.2), K.std({ map: plaque, roughness: 0.8 }), qx, BL ? 10.86 : 10.6, qz, { ry: Math.atan2(out * Math.cos(p.angle), out * Math.sin(p.angle)) });
         // wing walls into the rock
         for (const e of [-1, 1]) {
           const [wx, wz] = local(p.x, p.z, p.angle, out * 3.2, e * 15.0);
-          K.mesh(new T.BoxGeometry(7, 9, 1.6), stonePlain, wx, 3.6, wz, { ry: -p.angle + e * out * 0.35 });
+          coursed(K.mesh(new T.BoxGeometry(7, 9, 1.6), stonePlain, wx, 3.6, wz, { ry: -p.angle + e * out * 0.35 }), 7, 9);
           K.box(wx, wz, 3.5, 1.0, p.angle - e * out * 0.35, 12, { mat: 'stone' });
         }
         return pq;
@@ -895,7 +934,7 @@ export default {
         const g = new T.BufferGeometry();
         g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
         g.setIndex(idx); g.computeVertexNormals();
-        const m = new T.Mesh(g, K.std({ map: stoneMap, color: 0x8a8478, roughness: 0.9, side: T.DoubleSide })); m.receiveShadow = true; keep.push(m); K.group.add(m);
+        const m = new T.Mesh(g, K.std({ map: stoneMap, ...SM, color: 0x8a8478, roughness: 0.9, side: T.DoubleSide })); m.receiveShadow = true; keep.push(m); K.group.add(m);
         for (let s = TUN.s0 - 2; s < TUN.s1 + 2; s += 2.5) { const a = track.place(s, side * 8.8), b = track.place(s + 2.5, side * 8.8); K.capsule(a.x, a.z, b.x, b.z, 0.6, 14, { mat: 'stone' }); }
         for (let s = TUN.s0 + 5; s < TUN.s1 - 3; s += 8) { const p = track.place(s, side * 8.15); lamps.push({ x: p.x, y: 5.2, z: p.z, ry: -p.angle }); }
       }
@@ -997,11 +1036,13 @@ export default {
       // rowing boat with an angler
       {
         const bx = LAKE.x + 4, bz = LAKE.z - 3;
+        const nBoat = K.group.children.length; note('boat', bx, WATER_Y - 0.28, bz, { ry: 0.5 });
         const hull = K.lathe([[0.01, 0], [1.1, 0.12], [1.4, 0.5], [1.5, 0.9]], 16);
         const bm = K.mesh(hull, K.std({ color: 0x9a5a32, roughness: 0.6, side: T.DoubleSide }), bx, WATER_Y - 0.35, bz);
         bm.scale.set(2.4, 0.8, 1);
         bm.rotation.y = 0.5;
         K.mesh(new T.BoxGeometry(0.5, 0.12, 2.6), K.std({ color: 0x6a3c20 }), bx, WATER_Y + 0.35, bz, { ry: 0.5 });
+        since(nBoat);
         A.angler = [bx, bz];
       }
     }
@@ -1011,8 +1052,10 @@ export default {
       const s = rail.distTo(-65, RC.cz - RC.R).s, p = rail.at(s);
       for (const e of [-1, 1]) {
         const [gx, gz] = local(p.x, p.z, p.angle, 0, e * 2.25);
+        note('girder', gx, 0, gz, { ry: -p.angle }); quiet = !!BL;
         prop(new T.BoxGeometry(13, 1.5, 0.22), 0x3c4a3f, { x: gx, y: 0.35, z: gz, ry: -p.angle }, vcSatin);
         prop(new T.BoxGeometry(13, 0.18, 0.8), 0x2f3a33, { x: gx, y: 1.1, z: gz, ry: -p.angle }, vcSatin);
+        quiet = false;
         for (const a of [-1, 1]) { const [ax, az] = local(p.x, p.z, p.angle, a * 7.2, e * 0.6); K.mesh(new T.BoxGeometry(2.2, 3.6, 5.8), stonePlain, ax, -1.4, az, { ry: -p.angle }); }
       }
     }
@@ -1102,7 +1145,9 @@ export default {
     const ROOFC = { red: 0xb4573a, brown: 0x8a4a32, slate: 0x5a5e66, dark: 0x6a3a2a, wood: 0x6a5240 };
     // a house: pentagonal prism (walls with a facade texture) + roof slopes + chimney
     const house = ({ x, z, ry = 0, len = 11, dep = 8, wall = 7.2, rise = 3.6, kind = 'half', roof = 'red', over = 0.8, chimney = true, door = true, y0 = null }) => {
-      const base = y0 ?? Math.max(0, gy(x, z));
+      const base = y0 ?? Math.max(0, gy(x, z)); quiet = !!BL;
+      const [model, l0, d0, tone] = { half: [roof === 'dark' ? 'half2' : 'half1', 11, 8], yellow: ['rend1', 10, 8, 0xe9cf86], pink: ['rend2', 10, 8, 0xe8b9a6], grey: ['rend3', 10, 8, 0xdcdad2], chalet: len < 12 ? ['chalet1', 9, 7] : ['chalet2', 14, 10.5], barn: len > 10 ? ['barn1', 17, 11] : ['barn2', 8, 6] }[kind] || [];
+      if (model) note(model, x, base, z, { ry, sx: len / l0, sz: dep / d0, sy: (wall + rise) / { half: 10.8, chalet: len < 12 ? 9.8 : 10.3, barn: len > 10 ? 10.4 : 6.6 }[kind] || 1, color: tone ?? 0xf4efe4 });
       const pos = [], uv = [], nrm = [];
       const tri = (a, b, c, n, ua, ub, uc) => {
         const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
@@ -1150,6 +1195,7 @@ export default {
         const dg = colorize(xf(new T.BoxGeometry(1.4, 2.4, 0.2), { x: r.range(-hl * 0.5, hl * 0.5), y: 1.0, z: hd + 0.05 }), r.pick([0x5a3420, 0x3a5a3a, 0x7a2a1e]));
         bake(xf(dg, { x, y: base, z, ry }), vc, x, z);
       }
+      quiet = false;
       K.box(x, z, hl + 0.2, hd + 0.2, -ry, 20);
       block(x, z, hl + over, hd + over, -ry, 1.5);
       AO(x, z, hl + 2.2, hd + 2.2, 0.45, -ry);
@@ -1175,6 +1221,7 @@ export default {
     {
       const cx = 17, cz = -12;
       house({ x: cx, z: cz, ry: PI / 2, len: 20, dep: 10, wall: 8.4, rise: 5, kind: 'church', roof: 'red', chimney: false, door: false });
+      quiet = !!BL; note('church', cx, 0, cz, { ry: PI / 2 }); const nChurch = K.group.children.length;
       // apse
       const apse = colorize(xf(new T.CylinderGeometry(4.4, 4.4, 8.4, 20, 1, false, 0, PI), { x: cx, y: 4.2 - 0.8, z: cz + 10, ry: -PI / 2 }), 0xf2efe6);
       bake(apse, vc, cx, cz);
@@ -1197,13 +1244,15 @@ export default {
       K.mesh(onion, K.phys({ color: 0x3f7a64, roughness: 0.45, metalness: 0.4, clearcoat: 0.3 }), cx, 18.75, tz);
       K.mesh(new T.BoxGeometry(0.12, 2.0, 0.12), K.metal(0xe0b84a, 0.25), cx, 28.9, tz);
       K.mesh(new T.BoxGeometry(1.1, 0.12, 0.12), K.metal(0xe0b84a, 0.25), cx, 29.3, tz);
+      quiet = false; since(nChurch);
       K.box(cx, tz, 3.2, 3.2, 0, 30);
       block(cx, tz, 3.5, 3.5, 0, 1.5); block(cx, cz + 10, 4.5, 4.5, 0, 1);
       AO(cx, tz, 5, 5, 0.5);
       // churchyard wall and gravestones
       const yard = [];
       for (let k = 0; k < 18; k++) { const gx = cx + r.range(-9, -6.5) * (k % 2 ? 1 : -1) * -1, gz = cz + r.range(-6, 10); yard.push({ x: k % 2 ? cx + r.range(6.2, 9) : cx - r.range(6.2, 9), y: 0.5, z: gz, ry: r.range(-0.15, 0.15), color: r.pick([0x8a867e, 0x6e6a62, 0x9a968c]) }); }
-      K.instances(new K.RoundedBoxGeometry(1.1, 1.2, 0.3, 2, 0.12), K.std({ color: 0xffffff, roughness: 0.8 }), yard, { colors: true });
+      if (BL) yard.forEach((o, i) => { if (!yard.slice(0, i).some((p) => Math.hypot(p.x - o.x, p.z - o.z) < 2)) note(i % 3 ? 'grave1' : 'grave2', o.x, 0, o.z, { ry: o.ry, color: o.color }); });
+      else K.instances(new K.RoundedBoxGeometry(1.1, 1.2, 0.3, 2, 0.12), K.std({ color: 0xffffff, roughness: 0.8 }), yard, { colors: true });
     }
 
     // station: building, platform with canopy, nameboards, benches, lamps
@@ -1226,36 +1275,43 @@ export default {
       const bx = -47, bz = pz0 + pzw + 5.2;
       house({ x: bx, z: bz, ry: 0, len: 20, dep: 9, wall: 7.6, rise: 3.2, kind: 'station', roof: 'slate', over: 1.0, y0: 0 });
       house({ x: bx - 14.5, z: bz + 0.5, ry: 0, len: 8, dep: 7, wall: 4.6, rise: 2.2, kind: 'station', roof: 'slate', chimney: false, y0: 0 });
+      note('station', bx, 0, bz);
       // canopy along the platform
-      const cpx = -44, clen = 34;
+      const cpx = -44, clen = 34; note('canopy', cpx, 0.98, pz0 + pzw - 1.4); quiet = !!BL;
       const cMat = K.std({ color: 0x2f4a3a, roughness: 0.55, metalness: 0.3 });
       for (let k = 0; k <= 4; k++) prop(new T.CylinderGeometry(0.16, 0.18, 3.8, 8), 0x2f4a3a, { x: cpx - clen / 2 + 1 + k * (clen - 2) / 4, y: 2.9, z: pz0 + pzw - 1.4 }, vcSatin);
       prop(new T.BoxGeometry(clen, 0.22, 3.6), 0x6e6a64, { x: cpx, y: 4.9, z: pz0 + pzw - 2.0, rx: -0.1 });
       prop(new T.BoxGeometry(clen, 0.45, 0.12), 0x7a3a26, { x: cpx, y: 4.75, z: pz0 + pzw - 3.85 });
+      quiet = false;
       // nameboards
       const nb = TX.labelTexture(512, 96, (g) => { g.fillStyle = '#f6f4ec'; g.fillRect(0, 0, 512, 96); g.strokeStyle = '#141414'; g.lineWidth = 10; g.strokeRect(5, 5, 502, 86); g.fillStyle = '#141414'; g.font = '700 58px Rubik, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('Tannenbrück', 256, 68); });
       const nbm = K.std({ map: nb, roughness: 0.4 });
       for (const nx2 of [-70, -22]) {
+        note('nameframe', nx2, 1.0, pz0 + 3.0); quiet = !!BL;
         for (const e of [-1, 1]) prop(new T.CylinderGeometry(0.1, 0.1, 3.6, 6), 0x222222, { x: nx2 + e * 2.2, y: 2.8, z: pz0 + 3.0 });
         prop(new T.BoxGeometry(5.6, 1.1, 0.1), 0x1a1a1a, { x: nx2, y: 4.2, z: pz0 + 3.0 });
+        quiet = false;
         for (const e of [-1, 1]) prop(new T.PlaneGeometry(5.5, 1.0).rotateY(e < 0 ? PI : 0).translate(0, 0, e * 0.06), 0xffffff, { x: nx2, y: 4.2, z: pz0 + 3.0 }, nbm);
       }
       // lamps, benches, clock, luggage
+      quiet = !!BL;
       for (const lx of [-74, -60, -30, -18]) {
+        note('plamp', lx, 1.0, pz0 + 1.7, { ry: PI / 2 });
         prop(new T.CylinderGeometry(0.1, 0.13, 4.4, 8), 0x2f4a3a, { x: lx, y: 3.2, z: pz0 + 1.7 }, vcSatin);
         prop(new T.CylinderGeometry(0.15, 0.45, 0.5, 10), 0x2f4a3a, { x: lx, y: 5.5, z: pz0 + 1.7 }, vcSatin);
         prop(new T.SphereGeometry(0.28, 10, 8), 0xfff4d0, { x: lx, y: 5.25, z: pz0 + 1.7 }, glowMat, false);
       }
       for (const bx2 of [-52, -36, -66]) {
-        const bz2 = pz0 + 4.6;
+        const bz2 = pz0 + 4.6; note('bench', bx2 + (bx2 > -60 ? 4 : 0), 1.0, bz2 - 0.2, { ry: PI }); // between the canopy's posts
         prop(new T.BoxGeometry(2.6, 0.12, 0.7), 0x8a5a32, { x: bx2, y: 1.75, z: bz2 });
         prop(new T.BoxGeometry(2.6, 0.6, 0.1), 0x8a5a32, { x: bx2, y: 2.15, z: bz2 + 0.35 });
         for (const e of [-1, 1]) prop(new T.BoxGeometry(0.12, 0.75, 0.6), 0x2a2a2a, { x: bx2 + e * 1.1, y: 1.38, z: bz2 });
       }
+      quiet = false; note('trolley', -40.2, 1.0, pz0 + 4.7, { ry: 0.12 });
       // milk churns + luggage cart near the building
       const churns = [];
       for (let k = 0; k < 5; k++) churns.push({ x: -28 + k * 0.75, y: 1.0, z: pz0 + 4.8 + (k % 2) * 0.6, s: 1 });
-      K.instances(K.lathe([[0.01, 0], [0.32, 0], [0.34, 0.6], [0.24, 0.85], [0.18, 1.0], [0.22, 1.05], [0.01, 1.1]], 12), K.metal(0xc8ccd0, 0.35), churns);
+      if (BL) for (const o of churns) note('churn', o.x + 1.5, o.y, o.z); else K.instances(K.lathe([[0.01, 0], [0.32, 0], [0.34, 0.6], [0.24, 0.85], [0.18, 1.0], [0.22, 1.05], [0.01, 1.1]], 12), K.metal(0xc8ccd0, 0.35), churns);
       AO(bx, bz, 13, 7, 0.5);
       A.station = { pz0, px0, px1 };
       // forecourt: paved, a bus stop sign, a phone box
@@ -1264,7 +1320,7 @@ export default {
       K.flatShape([[-74, pz0 + pzw], [-14, pz0 + pzw], [-12, 71.5], [-76, 71.5]], K.std({ map: ft, roughness: 0.9 }), 0.04);
       // a country bus waiting at the stop, flower tubs
       {
-        const bo = { x: -23, z: 64.5, ry: 0 };
+        const bo = { x: -23, z: 64.5, ry: 0 }; note('bus', bo.x, 0, bo.z); quiet = !!BL;
         prop(new K.RoundedBoxGeometry(12, 3.0, 3.0, 2, 0.35).translate(0, 2.2, 0), 0xefe6d0, bo, vcSatin);
         prop(new T.BoxGeometry(12.06, 0.9, 3.06).translate(0, 1.15, 0), 0xb8282a, bo, vcSatin);
         prop(new T.BoxGeometry(9.6, 1.05, 3.08).translate(-0.6, 2.75, 0), 0x18222c, bo, vcSatin);
@@ -1273,10 +1329,12 @@ export default {
         for (const wx of [-3.8, 3.8]) for (const e of [-1, 1]) prop(new T.CylinderGeometry(0.62, 0.62, 0.4, 14).rotateX(PI / 2).translate(wx, 0.62, e * 1.35), 0x161616, bo, vcSatin);
         AO(bo.x, bo.z, 6.8, 2.2, 0.5); K.box(bo.x, bo.z, 6, 1.6, 0, 4, { mat: 'metal' });
         for (const [tx, tz] of [[-70, 70], [-62, 70], [-30, 70.2], [-14.5, 56]]) {
+          note('planter', tx, 0, tz, { s: 1.4, color: tx < -65 ? 0xd8242a : tx < -40 ? 0xf05a8a : tx < -20 ? 0xf2e2a0 : 0xe8482a });
           prop(new T.CylinderGeometry(0.75, 0.6, 0.9, 12).translate(0, 0.45, 0), 0x9a6a44, { x: tx, z: tz });
           for (let k = 0; k < 7; k++) prop(new T.IcosahedronGeometry(0.3, 0), r.pick([0xd8242a, 0xf05a8a, 0xf2f0ea, 0x4a8a3a]), { x: tx + r.range(-0.45, 0.45), y: 1.0 + r() * 0.3, z: tz + r.range(-0.45, 0.45) });
         }
       }
+      quiet = false;
       block(-45, 66, 32, 6, 0, 0);
     }
 
@@ -1299,7 +1357,7 @@ export default {
       const ears = [];
       for (let i = 0; i < 260; i++) { const x = r.range(55, 69), z = r.range(26.5, 35.5); ears.push({ x, y: 0, z, ry: r() * TAU, sy: r.range(0.7, 1.1), s: 1, color: r.pick([0xd8b860, 0xc8a24a, 0xe0c878]) }); }
       const earGeo = new T.ConeGeometry(0.3, 1.1, 5, 1); earGeo.translate(0, 0.55, 0);
-      K.instances(earGeo, K.std({ color: 0xffffff, roughness: 0.9 }), ears, { colors: true, cast: false });
+      if (BL) ears.forEach((o, i) => note(`corn${1 + i % 2}`, o.x, 0, o.z, { ry: o.ry, sy: o.sy, color: o.color })); else K.instances(earGeo, K.std({ color: 0xffffff, roughness: 0.9 }), ears, { colors: true, cast: false });
       // farm track (dirt) from the farmyard to the road
       const tp = [[93, 9], [98, 21], [103, 33], [109, 44], [114, 52]];
       const dirt = K.std({ color: 0x7a5e40, roughness: 0.98 });
@@ -1313,13 +1371,14 @@ export default {
       for (let i = 0; i < mp.length; i++) {
         const [ax, az] = mp[i], [bx, bz] = mp[(i + 1) % mp.length], l = Math.hypot(bx - ax, bz - az), a = Math.atan2(bz - az, bx - ax);
         const n = Math.ceil(l / 2.6);
+        if (BL) for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; note('fence', ax + (bx - ax) * t, 0, az + (bz - az) * t, { ry: -a, sx: l / n / 2.5 }); }
         for (let k = 0; k < n; k++) { const t = k / n; posts.push({ x: ax + (bx - ax) * t, y: 0, z: az + (bz - az) * t, ry: r() }); }
         for (const ry2 of [0.7, 1.35]) rails.push({ x: (ax + bx) / 2, y: ry2, z: (az + bz) / 2, ry: -a, sx: l, sy: 1, sz: 1 });
       }
       const postGeo = new T.CylinderGeometry(0.11, 0.13, 1.6, 6); postGeo.translate(0, 0.8, 0);
       const wood = K.std({ color: 0x6a5038, roughness: 0.85 });
-      K.instances(postGeo, wood, posts);
-      K.instances(new T.BoxGeometry(1, 0.1, 0.08), wood, rails);
+      if (!BL) K.instances(postGeo, wood, posts);
+      if (!BL) K.instances(new T.BoxGeometry(1, 0.1, 0.08), wood, rails);
       // cows (brown alpine cattle)
       const cowParts = [];
       const cb = (w, h, d, x, y, z, c, o = {}) => cowParts.push(colorize(xf(new K.RoundedBoxGeometry(w, h, d, 1, Math.min(w, h, d) * 0.3), { x, y, z, ...o }), c));
@@ -1331,7 +1390,7 @@ export default {
       const cowGeo = merge(cowParts);
       const cows = [];
       for (const [x, z, a] of [[119, 2, 0.4], [122, 12, 2.2], [115, 22, -0.8], [123, -3, 3.4], [114, 29, 1.2], [117, 12, 0.1]]) { cows.push({ x, y: 0, z, ry: a, s: 0.95 + r() * 0.15, color: r.pick([0x8a5a3a, 0x7a4a2e, 0x9a6a46, 0x5a3a26]) }); AO(x, z, 1.8, 1.0, 0.35, -a); }
-      K.instances(cowGeo, K.std({ vertexColors: true, roughness: 0.8 }), cows, { colors: true });
+      if (BL) cows.forEach((o, i) => note(i % 3 === 1 ? 'cow1' : 'cow2', o.x, 0, o.z, { ry: o.ry, s: o.s, color: o.color })); else K.instances(cowGeo, K.std({ vertexColors: true, roughness: 0.8 }), cows, { colors: true });
       for (const c of cows) block(c.x, c.z, 1.6, 1.6);
       block(119, 12, 9, 21);
       // round hay bales by the road: shove them around!
@@ -1340,7 +1399,8 @@ export default {
       const baleGeo = new T.CylinderGeometry(1.35, 1.35, 1.5, 20); baleGeo.rotateZ(PI / 2);
       for (const [s, off] of [[224, -9.4], [229, -10.2], [236, -9.6], [262, 9.4]]) {
         const p = track.place(s, off);
-        const m = K.mesh(baleGeo, baleMat, p.x, 1.35, p.z, { ry: r() * TAU });
+        const ry = r() * TAU, m = BL ? BL.mesh('bale') : K.mesh(baleGeo, baleMat, p.x, 1.35, p.z, { ry });
+        if (BL) { m.position.set(p.x, 1.35, p.z); m.rotation.y = ry; K.group.add(m); }
         keep.push(m);
         K.physics.addDynamic({ x: p.x, z: p.z, r: 1.35, m: 0.9, h: 2.7, mesh: m, slide: true, friction: 14, baseY: 1.35, mat: 'soft' });
       }
@@ -1355,7 +1415,7 @@ export default {
         for (const e of [-1, 1]) { add(new T.CylinderGeometry(1.0, 1.0, 0.55, 16), 0x1a1a1a, { x: -1.0, y: 1.0, z: e * 1.0, rx: PI / 2 }); add(new T.CylinderGeometry(0.6, 0.6, 0.4, 14), 0x1a1a1a, { x: 1.6, y: 0.6, z: e * 0.85, rx: PI / 2 }); add(new T.CylinderGeometry(0.5, 0.5, 0.58, 12), 0xc83a2a, { x: -1.0, y: 1.0, z: e * 1.0, rx: PI / 2 }); }
         add(new T.CylinderGeometry(0.1, 0.1, 1.2, 6), 0x222222, { x: 1.4, y: 2.4 });
         const tg = merge(P);
-        const tm = new T.Mesh(tg, vcSatin); tm.position.set(90, 0, 8); tm.rotation.y = 0.9; tm.castShadow = true; tm.receiveShadow = true; K.group.add(tm);
+        const tm = new T.Mesh(tg, vcSatin); tm.position.set(90, 0, 8); tm.rotation.y = 0.9; tm.castShadow = true; tm.receiveShadow = true; if (BL) note('tractor', 90, 0, 8, { ry: 0.9 }); else K.group.add(tm);
         AO(90, 8, 2.6, 1.6, 0.4, -0.9); K.circle(90, 8, 2, 3.4, { mat: 'metal' }); block(90, 8, 2.5, 2.5);
       }
       // muck heap
@@ -1366,12 +1426,14 @@ export default {
     const leafColors = [0xd8862a, 0xc85a1e, 0xe6b23a, 0x9a4a1a, 0xb8782a, 0x7a5a2a];
     {
       // mud (sticky) where the tractor comes out onto the road
+      const pools = [];
       const mudMat = K.phys({ color: 0x3e2a18, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.25 });
       for (const [s, off, rad, st] of [[204, -4.6, 2.4, 1.6], [209, -1.6, 2.2, 1.9], [214, -4.2, 2.7, 1.5], [219, -0.6, 1.7, 1.7], [224, -4.4, 1.7, 1.4]]) {
         const p = track.place(s, off);
         const sp = K.spill(p.x, p.z, rad, mudMat, { lump: 0.5, stretch: st, angle: p.angle, y: 0.17, thick: 0.15 });
-        K.surface('sticky', { poly: sp.poly });
+        K.surface('sticky', { poly: sp.poly, ...(BL && { liquid: 'mud' }) }); sp.mesh.visible = !BL; pools.push({ poly: sp.poly, x: p.x, z: p.z, y: 0.09, h: 0.24 });
       }
+      if (BL) pour(K, pools, 'mud');
       // tractor tyre tracks from the farm track out onto the road
       const treads = [];
       for (let k = 0; k < 46; k++) {
@@ -1419,21 +1481,24 @@ export default {
         const cones = [];
         for (let s = gs0 - 4; s < gs1 + 4; s += 4) { const p = track.place(s, 8.4); cones.push({ x: p.x, y: 0, z: p.z }); }
         const coneGeo = merge([colorize(new T.ConeGeometry(0.42, 1.3, 12).translate(0, 0.75, 0), 0xf2601a), colorize(new T.CylinderGeometry(0.3, 0.33, 0.25, 12).translate(0, 0.85, 0), 0xf6f4ee), colorize(new T.BoxGeometry(1.0, 0.12, 1.0).translate(0, 0.06, 0), 0x222222)]);
-        K.instances(coneGeo, vcSatin, cones);
+        if (BL) for (const o of cones) note('cone', o.x, 0, o.z, { ry: o.x }); else K.instances(coneGeo, vcSatin, cones);
         const bt2 = TX.labelTexture(128, 32, (g) => { for (let i = -2; i < 10; i++) { g.fillStyle = i % 2 ? '#f6f3ea' : '#d01e1a'; g.beginPath(); g.moveTo(i * 16, 32); g.lineTo(i * 16 + 16, 32); g.lineTo(i * 16 + 32, 0); g.lineTo(i * 16 + 16, 0); g.fill(); } }, { wrap: true });
         const boardMat = K.std({ map: bt2, roughness: 0.6 });
         for (const s of [gs0 - 8, gs1 + 6]) {
           const p = track.place(s, -9.3);
+          note('hoard', p.x, 0, p.z, { ry: -p.angle }); quiet = !!BL;
           prop(new T.BoxGeometry(3.6, 0.7, 0.1).translate(0, 1.4, 0), 0xffffff, { x: p.x, z: p.z, ry: -p.angle }, boardMat);
           for (const e of [-1, 1]) prop(new T.BoxGeometry(0.12, 1.6, 0.12).translate(e * 1.5, 0.8, 0), 0xf2f0ea, { x: p.x, z: p.z, ry: -p.angle });
         }
+        quiet = false;
         const rp = track.place(gs1 - 4, -11.8);
-        const ro = { x: rp.x, z: rp.z, ry: -rp.angle + 0.3 };
+        const ro = { x: rp.x, z: rp.z, ry: -rp.angle + 0.3 }; note('roller', ro.x, 0, ro.z, { ry: ro.ry }); quiet = !!BL;
         prop(new T.CylinderGeometry(0.95, 0.95, 2.4, 18).rotateX(PI / 2).translate(1.4, 0.95, 0), 0x6a6a6a, ro, vcSatin);
         prop(new K.RoundedBoxGeometry(2.6, 1.3, 2.0, 2, 0.2).translate(-0.6, 1.45, 0), 0xf2b21a, ro, vcSatin);
         prop(new T.BoxGeometry(1.2, 1.2, 1.8).translate(-0.9, 2.65, 0), 0x1a2028, ro, vcSatin);
         prop(new T.BoxGeometry(1.5, 0.12, 2.1).translate(-0.9, 3.3, 0), 0xf2b21a, ro, vcSatin);
         for (const e of [-1, 1]) prop(new T.CylinderGeometry(0.8, 0.8, 0.5, 14).rotateX(PI / 2).translate(-1.4, 0.8, e * 0.85), 0x1a1a1a, ro, vcSatin);
+        quiet = false;
         AO(rp.x, rp.z, 2.6, 1.8, 0.4, rp.angle); K.circle(rp.x, rp.z, 1.8, 3.4, { mat: 'metal' });
         const hp = track.place(gs0 - 2, -12.5);
         K.spill(hp.x, hp.z, 2.6, K.std({ map: gt.map, normalMap: gt.normalMap, roughness: 0.95 }), { y: 0.9, thick: 0.9, lump: 0.4 });
@@ -1474,21 +1539,21 @@ export default {
         }
       }
       const pg = merge([colorize(new T.BoxGeometry(0.22, 1.25, 0.2).translate(0, 0.62, 0), 0xf4f2ec), colorize(new T.BoxGeometry(0.24, 0.26, 0.22).translate(0, 0.95, 0), 0x151515), colorize(new T.BoxGeometry(0.05, 0.12, 0.08).translate(-0.12, 0.95, 0), 0xffb020)]);
-      K.instances(pg, vcSatin, posts);
+      if (BL) for (const o of posts) note('delin', o.x, 0, o.z, { ry: o.ry }); else K.instances(pg, vcSatin, posts);
       // guard rails on the outside of the fast corners
       const grMat = K.metal(0xc4c8cc, 0.35);
       const rails = [], gposts = [];
       for (const [a, b, side] of [[160, 262, 1], [690, 748, 1], [596, 622, 1], [796, 830, -1]]) {
         for (let s = a; s < b; s += 2) {
           const p = track.place(s, side * 8.3), q = track.place(s + 2, side * 8.3);
-          rails.push({ x: (p.x + q.x) / 2, y: 0.85, z: (p.z + q.z) / 2, ry: -Math.atan2(q.z - p.z, q.x - p.x), sx: Math.hypot(q.x - p.x, q.z - p.z) + 0.05, sy: 1, sz: 1 });
+          rails.push({ x: (p.x + q.x) / 2, y: 0.85, z: (p.z + q.z) / 2, ry: -Math.atan2(q.z - p.z, q.x - p.x), sx: Math.hypot(q.x - p.x, q.z - p.z) + 0.05, sy: 1, sz: 1, side });
           if (Math.round(s) % 4 === 0) gposts.push({ x: p.x + p.nx * side * 0.15, y: 0, z: p.z + p.nz * side * 0.15 });
         }
         for (let s = a; s < b; s += 3) { const p = track.place(s, side * 8.4), q = track.place(Math.min(b, s + 3), side * 8.4); K.capsule(p.x, p.z, q.x, q.z, 0.35, 1.3, { mat: 'metal' }); }
       }
-      K.instances(new T.BoxGeometry(1, 0.42, 0.12), grMat, rails);
+      if (BL) for (const o of rails) note('wbeam', o.x, 0, o.z, { ry: o.ry + (o.side > 0 ? PI : 0), sx: o.sx / 2 }); else K.instances(new T.BoxGeometry(1, 0.42, 0.12), grMat, rails);
       const gpg = new T.BoxGeometry(0.16, 1.0, 0.16); gpg.translate(0, 0.5, 0);
-      K.instances(gpg, K.metal(0x8a8e92, 0.5), gposts);
+      if (!BL) K.instances(gpg, K.metal(0x8a8e92, 0.5), gposts);
       // chevron boards round the hairpin and NW corner
       const chev = TX.labelTexture(128, 64, (g) => { g.fillStyle = '#d01e1a'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#f6f3ea'; for (const x of [18, 58, 98]) { g.beginPath(); g.moveTo(x, 6); g.lineTo(x + 18, 32); g.lineTo(x, 58); g.lineTo(x + 12, 58); g.lineTo(x + 30, 32); g.lineTo(x + 12, 6); g.fill(); } });
       const chevMat = K.std({ map: chev, roughness: 0.5 });
@@ -1547,14 +1612,15 @@ export default {
       for (let y = 0; y < 2; y++) for (let x = 0; x < 64; x++) { bg.fillStyle = (x + y) % 2 ? '#111' : '#f6f3ea'; bg.fillRect(x * 16, y * 16, 16, 16); bg.fillRect(x * 16, 128 + y * 16, 16, 16); }
       bg.fillStyle = '#fff'; bg.font = '84px "Lilita One", Impact, sans-serif'; bg.textAlign = 'center'; bg.fillText('START · ZIEL', 512, 112);
       const banner = K.std({ map: TX.toTexture(bc, { wrap: false }), roughness: 0.75 });
-      const tp = track.place(s0 + 7, -12);
+      const tp = track.place(s0 + 7, -12); note('tower', tp.x, 0, tp.z); quiet = !!BL;
       prop(new T.BoxGeometry(5, 3.4, 4), 0xf4f2ec, { x: tp.x, y: 1.7, z: tp.z });
       prop(new T.BoxGeometry(5.8, 0.3, 4.8), 0x3a3a3a, { x: tp.x, y: 3.55, z: tp.z });
       prop(new T.BoxGeometry(4.6, 2.2, 3.6), 0xf4f2ec, { x: tp.x, y: 4.8, z: tp.z });
       prop(new T.BoxGeometry(4.0, 1.1, 0.1), 0x1a2a3a, { x: tp.x, y: 5.0, z: tp.z + 1.82 });
       prop(new T.BoxGeometry(1.2, 2.2, 0.1), 0x5a3a22, { x: tp.x - 1.2, y: 1.1, z: tp.z + 2.02 });
       prop(new T.BoxGeometry(5.4, 0.25, 4.4), 0xc4161c, { x: tp.x, y: 6.0, z: tp.z });
-      for (const e of [-1, 1]) prop(new T.BoxGeometry(0.2, 2.2, 0.2), 0x9a9a9a, { x: tp.x + e * 4.2, y: 7.2, z: tp.z + 0.6 });
+      quiet = false;
+      for (const e of [-1, 1]) prop(new T.BoxGeometry(0.2, 2.2, 0.2), 0x9a9a9a, { x: tp.x + e * (BL ? 2.45 : 4.2), y: 7.2, z: tp.z + 0.6 });
       K.mesh(new T.BoxGeometry(10.4, 1.65, 0.16), banner, tp.x, 7.7, tp.z + 0.7);
       AO(tp.x, tp.z, 4, 3.4, 0.45); K.box(tp.x, tp.z, 2.6, 2.1, 0, 7); block(tp.x, tp.z, 3, 2.6);
       // chequered flags on poles either side of the line
@@ -1700,7 +1766,10 @@ export default {
       if (z > 82 && gy(x, z) > 0.5) continue;
       addTree('bush', x, z, r.range(2, 3.6), r.pick(decCols.concat([0x3f6a2a])));
     }
-    chunked(conGeo, treeMat, cons, { colors: true }, 130);
+    // models: what has no obstacle and would stand right inside its neighbour is left out
+    const pale = (c, k) => new T.Color(c).multiplyScalar(k).getHex();
+    const airy = (list, k) => { const out = []; for (const o of list) { const q = o.sx * k; if (roadD(o.x, o.z) < 18 || !out.some((p) => Math.abs(p.x - o.x) < 6 && Math.hypot(p.x - o.x, p.z - o.z) < 0.62 * (q + p.sx * k))) out.push(o); } return out; };
+    if (BL) for (const o of airy(cons, 0.23)) note('fir', o.x, o.y, o.z, { ry: o.ry, s: o.sy / 10, color: pale(o.color, 1.55) }); else chunked(conGeo, treeMat, cons, { colors: true }, 130);
     // boulders and scree at the mountain foot and in the gorge
     {
       let bg = new T.IcosahedronGeometry(1, 1); bg.deleteAttribute('uv'); bg = BU.mergeVertices(bg);
@@ -1718,7 +1787,7 @@ export default {
         const sz = r.range(0.5, 1.6) * (nearRiver ? 0.9 : 1.15);
         rocks.push({ x, y: h + sz * 0.1, z, ry: r() * TAU, rx: r.range(-0.3, 0.3), s: sz, color: r.pick([0xc8c2b8, 0xb8b2a8, 0xd4cec2, 0xa8a298]) });
       }
-      chunked(bg, K.std({ color: 0xffffff, roughness: 0.9, flatShading: true }), rocks, { colors: true }, 170);
+      if (BL) for (const o of rocks) note('stone', o.x, o.y - 0.12 * o.s, o.z, { ry: o.ry, s: o.s / 2.7, color: o.color }); else chunked(bg, K.std({ color: 0xffffff, roughness: 0.9, flatShading: true }), rocks, { colors: true }, 170);
     }
     {
       const spurTrees = [];
@@ -1730,13 +1799,19 @@ export default {
         const hh = r.range(9, 14);
         spurTrees.push({ x, y: h - 0.2, z, ry: r() * TAU, sx: hh, sy: hh, sz: hh, color: r.pick(conCols) });
       }
-      const fm = treeMat.clone(); fm.transparent = true;
+      const fm = (BL ? BL.matte : treeMat).clone(); fm.transparent = true;
       A.spurTreeMat = fm;
-      A.spurTrees = chunked(conGeo, fm, spurTrees, { colors: true }, 300);
+      A.spurTrees = BL ? BL.many('fir1', spurTrees.map((o) => ({ x: o.x, y: o.y, z: o.z, ry: o.ry, s: o.sy / 10, color: pale(o.color, 1.55) })), { cell: 0, mat: fm }) : chunked(conGeo, fm, spurTrees, { colors: true }, 300);
+      if (BL) keep.push(...A.spurTrees);
       for (const m of A.spurTrees) m.renderOrder = 2;
     }
-    chunked(decGeo, treeMat, decs, { colors: true }, 130);
-    chunked(bushGeo, treeMat, bushes, { colors: true, cast: true }, 130);
+    if (BL) {
+      for (const o of airy(decs, 0.5)) { const slim = o.sy > 2 * o.sx; note(slim ? 'poplar' : 'tree', o.x, o.y, o.z, { ry: o.ry, sx: slim ? 1.45 : o.sx / 7.6, sy: o.sy / 10, sz: slim ? 1.45 : o.sz / 7.6, color: pale(o.color, 1.45) }); }
+      for (const o of bushes) note('bush', o.x, o.y + 0.1, o.z, { ry: o.ry, sx: o.sx * 0.72, sy: o.sy * 0.62, sz: o.sz * 0.72, color: pale(o.color, 1.45) });
+    } else {
+      chunked(decGeo, treeMat, decs, { colors: true }, 130);
+      chunked(bushGeo, treeMat, bushes, { colors: true, cast: true }, 130);
+    }
 
     // ---------------------------------------------------------------- static grass tufts and meadow flowers
     {
@@ -1774,6 +1849,7 @@ export default {
         if (tr() > 0.45 * near) continue;
         if (railD(x, z) < 3.1 || isBlocked(x, z) || inFade(x, z) || rockAt(x, z) > 0.4) continue;
         const h = gy(x, z); if (h < -0.35) continue;
+        if (BL && x > -77 && x < -11 && z > 49 && z < 72) continue; // the paving in front of the station
         const s = tr.range(0.9, 1.5);
         tufts.push({ x, y: h - 0.05, z, ry: tr() * TAU, s, sy: s * tr.range(0.8, 1.5), color: tr.pick(cols) });
         i++;
@@ -1808,8 +1884,13 @@ export default {
       for (const [x, z] of [[-30, -100], [-27, -99], [-24, -101]]) person(x, z); // hikers
       for (const c of A.lc) { const [x, z] = local(c.x, c.z, c.angle, -11, -10); if (K.offRoad(x, z, 1) && railD(x, z) > 4) person(x, z, 0, -c.angle); }
       const pp = people.filter((q) => q.y > -1);
-      K.instances(figGeo, vcSatin, pp, { colors: true });
-      K.instances(headGeo, K.std({ color: 0xffffff, roughness: 0.6 }), pp.map((q) => ({ ...q, color: r.pick([0xe8b896, 0xd8a07a, 0xf0c8a8, 0xa8704a]) })), { colors: true });
+      const heads = pp.map((q) => ({ ...q, color: r.pick([0xe8b896, 0xd8a07a, 0xf0c8a8, 0xa8704a]) }));
+      if (BL) pp.forEach((q, i) => { // spectators look at the road; the angler sits in his boat
+        if (q.y < -0.5 || (q.y < 0.9 && railD(q.x, q.z) < 3.4) || ['bench', 'trolley', 'churn', 'plamp', 'nameframe'].some((n) => placed[n].some((o) => Math.abs(o.x - q.x) < (n === 'bench' || n === 'trolley' ? 1.9 : n === 'nameframe' ? 3.2 : 0.7) && Math.abs(o.z - q.z) < 0.9)) || [-60, -52, -44, -36, -28].some((x) => Math.hypot(q.x - x, q.z - A.station.pz0 - 4.6) < 0.7)) return;
+        const crowd = A.crowd.some(([x, z]) => x === q.x && z === q.z), to = track.at(track.distTo(q.x, q.z).s);
+        note(`folk${1 + i % 5}`, q.x, q.y, q.z, { ry: crowd ? Math.atan2(to.x - q.x, to.z - q.z) : q.ry, s: q.s, color: q.color });
+      });
+      else { K.instances(figGeo, vcSatin, pp, { colors: true }); K.instances(headGeo, K.std({ color: 0xffffff, roughness: 0.6 }), heads, { colors: true }); }
     }
 
     // ---------------------------------------------------------------- the baseboard, backdrop and the attic below
@@ -1878,15 +1959,15 @@ export default {
       const panelTop = K.std({ map: TX.toTexture(mc, { wrap: false }), roughness: 0.5 });
       const woodP = K.std({ color: 0x7a5434, roughness: 0.6 });
       const pnl = new T.Group();
-      const body = new T.Mesh(new T.BoxGeometry(26, 2.4, 11), woodP); body.position.y = 1.2; pnl.add(body);
-      const topM = new T.Mesh(new T.BoxGeometry(25, 0.3, 10.2), woodP); topM.position.set(0, 2.6, 0); topM.rotation.x = 0.16; pnl.add(topM);
+      const body = new T.Mesh(new T.BoxGeometry(26, 2.4, 11), woodP); body.position.y = 1.2; pnl.add(BL ? BL.mesh('panel') : body);
+      const topM = new T.Mesh(new T.BoxGeometry(25, 0.3, 10.2), woodP); topM.position.set(0, 2.6, 0); topM.rotation.x = 0.16; if (!BL) pnl.add(topM);
       const topP = new T.Mesh(new T.PlaneGeometry(24.4, 9.8), panelTop); topP.position.set(0, 2.76, 0.02); topP.rotation.x = -PI / 2 + 0.16; pnl.add(topP);
       // transformer with a big knob
-      const tr = new T.Mesh(new K.RoundedBoxGeometry(9, 4.2, 7, 3, 0.5), K.plastic(0x2a4a8a, 0.35)); tr.position.set(-20, 2.1, -0.5); pnl.add(tr);
-      const knob = new T.Mesh(K.lathe([[0.01, 0], [2.6, 0], [2.7, 0.4], [2.4, 1.3], [0.01, 1.4]], 32), K.plastic(0x141414, 0.3)); knob.position.set(-20, 4.2, -0.5); pnl.add(knob);
-      const arrow = new T.Mesh(new T.BoxGeometry(0.4, 0.1, 2.0), K.std({ color: 0xf2f0ea })); arrow.position.set(-20, 5.62, 0.3); arrow.rotation.y = 0.5; pnl.add(arrow);
+      const tr = new T.Mesh(new K.RoundedBoxGeometry(9, 4.2, 7, 3, 0.5), K.plastic(0x2a4a8a, 0.35)); tr.position.set(-20, 2.1, -0.5); if (!BL) pnl.add(tr); else { const m = BL.mesh('trafo'); m.position.set(-20, 0, -0.5); pnl.add(m); }
+      const knob = new T.Mesh(K.lathe([[0.01, 0], [2.6, 0], [2.7, 0.4], [2.4, 1.3], [0.01, 1.4]], 32), K.plastic(0x141414, 0.3)); knob.position.set(-20, 4.2, -0.5); if (!BL) pnl.add(knob);
+      const arrow = new T.Mesh(new T.BoxGeometry(0.4, 0.1, 2.0), K.std({ color: 0xf2f0ea })); arrow.position.set(-20, 5.62, 0.3); arrow.rotation.y = 0.5; if (!BL) pnl.add(arrow);
       const lbl = TX.labelTexture(256, 64, (g2) => { g2.fillStyle = '#e8e8e8'; g2.fillRect(0, 0, 256, 64); g2.fillStyle = '#222'; g2.font = '700 30px Rubik, Arial'; g2.textAlign = 'center'; g2.fillText('◄  0  ►   16 V', 128, 43); });
-      const lm2 = new T.Mesh(new T.PlaneGeometry(6, 1.5), K.std({ map: lbl })); lm2.position.set(-20, 3.2, 3.02); pnl.add(lm2);
+      const lm2 = new T.Mesh(new T.PlaneGeometry(6, 1.5), K.std({ map: lbl })); lm2.position.set(-20, BL ? 2.72 : 3.2, BL ? 3.03 : 3.02); pnl.add(lm2);
       pnl.position.set(cx, 0, cz); pnl.rotation.y = 0.05;
       K.add(pnl);
       AO(cx - 4, cz, 22, 8, 0.45, 0.05);
@@ -1897,23 +1978,31 @@ export default {
       const prof = [[3.9, 0], [4.4, 0.3], [4.6, 1.2], [4.6, 9.4], [4.2, 9.6], [4.1, 1.4], [0, 1.2]];
       const mug = K.lathe(prof, 48);
       const mugTex = TX.labelTexture(512, 128, (g2) => { g2.fillStyle = '#c8442a'; g2.fillRect(0, 0, 512, 128); g2.fillStyle = '#f6efe0'; g2.font = '700 40px Rubik, Arial'; g2.fillText('H0  ●  1:87', 40, 78); g2.fillText('H0  ●  1:87', 300, 78); });
-      K.mesh(mug, K.ceramic(0xc8442a), mx, 0, mz);
+      note('mug', mx, 0, mz); if (!BL) K.mesh(mug, K.ceramic(0xc8442a), mx, 0, mz);
       K.mesh(new T.CylinderGeometry(4.62, 4.62, 4, 48, 1, true), K.ceramic(0xffffff, { map: mugTex }), mx, 5, mz, { ry: 0.6 });
-      K.mesh(new T.TorusGeometry(2.4, 0.6, 12, 24, PI * 1.25), K.ceramic(0xc8442a), mx + 4.8, 5, mz, { rz: -PI * 0.62 });
-      K.mesh(new T.CircleGeometry(4.15, 40), K.liquid(0x2a160a), mx, 8.2, mz, { rx: -PI / 2 });
+      if (!BL) K.mesh(new T.TorusGeometry(2.4, 0.6, 12, 24, PI * 1.25), K.ceramic(0xc8442a), mx + 4.8, 5, mz, { rz: -PI * 0.62 });
+      if (!BL) K.mesh(new T.CircleGeometry(4.15, 40), K.liquid(0x2a160a), mx, 8.2, mz, { rx: -PI / 2 });
       AO(mx, mz, 5.6, 5.6, 0.5); K.circle(mx, mz, 4.6, 10, { mat: 'ceramic' }); block(mx, mz, 6, 6);
       // loco box (made-up brand) and tweezers
       const lb = TX.labelTexture(512, 128, (g2) => { g2.fillStyle = '#f2ead6'; g2.fillRect(0, 0, 512, 128); g2.fillStyle = '#1e3a6a'; g2.fillRect(0, 0, 150, 128); g2.fillStyle = '#f2ead6'; g2.font = '700 64px Rubik, Arial'; g2.fillText('H0', 30, 86); g2.fillStyle = '#1e3a6a'; g2.font = '700 34px Georgia, serif'; g2.fillText('Tenderlok BR 89', 170, 60); g2.font = '22px Rubik, Arial'; g2.fillText('Art.-Nr. 4410 · Spur H0 · 1:87', 170, 98); });
       const lbm = K.std({ map: lb, roughness: 0.7 }), lbs = K.std({ color: 0xe8dcc0, roughness: 0.8 });
-      K.mesh(new T.BoxGeometry(20, 4.4, 5.4), lbs, -130, 2.2, 92, { ry: -0.12 });
+      if (BL) note('locobox', -130, 0, 92, { ry: -0.12 }); else K.mesh(new T.BoxGeometry(20, 4.4, 5.4), lbs, -130, 2.2, 92, { ry: -0.12 });
       const lid = K.mesh(new T.PlaneGeometry(19.6, 5.0), lbm, -130, 4.42, 92, { cast: false });
       lid.rotation.order = 'YXZ'; lid.rotation.y = -0.12; lid.rotation.x = -PI / 2;
       AO(-130, 92, 11, 3.5, 0.45, -0.12); K.box(-130, 92, 10, 2.8, 0.12, 4.5, { mat: 'paper' }); block(-130, 92, 11, 3.5, 0.12);
-      for (const e of [-1, 1]) prop(new T.BoxGeometry(11, 0.18, 0.4), 0xd0d4d8, { x: -145, y: 0.4, z: 76 + e * 0.35, ry: 0.5 + e * 0.04 }, vcMetal);
+      if (BL) note('tweezers', -145, 0.05, 76, { ry: 0.5 }); else for (const e of [-1, 1]) prop(new T.BoxGeometry(11, 0.18, 0.4), 0xd0d4d8, { x: -145, y: 0.4, z: 76 + e * 0.35, ry: 0.5 + e * 0.04 }, vcMetal);
     }
 
     // ---------------------------------------------------------------- contact shadows (one instanced draw) + merge
     flushBake();
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], o); };
+      const mixed = (from, names, o) => { const all = from.flatMap((n) => placed[n] || []); if (all.length) BL.many(names, all, o); }; // one variant per square: fewer draw calls
+      set(['half1', 'half2', 'rend1', 'rend2', 'rend3', 'chalet1', 'chalet2', 'barn1', 'barn2', 'church', 'station', 'canopy', 'bus', 'tractor', 'roller', 'tower', 'boat', 'mug', 'locobox', 'tweezers', 'trolley', 'portal', 'hoard'], { cell: 0 });
+      set(['nameframe', 'plamp', 'churn', 'bench', 'planter', 'xpost', 'girder', 'cow1', 'cow2'], { cell: 0 }); set(['cutwater', 'varch', 'grave1', 'grave2', 'corn1', 'corn2'], { cell: 0, cast: false });
+      set(['folk1', 'folk2', 'folk3', 'folk4', 'folk5'], { cell: 0, plain: true }); set(['cone', 'fence'], { cell: 0 }); set(['delin'], { cell: 165, cast: false }); set(['wbeam'], { cell: 110 });
+      mixed(['fir'], ['fir1', 'fir2', 'fir3'], { cell: 110 }); mixed(['tree'], ['tree1', 'tree2'], { cell: 110 }); set(['poplar'], { cell: 0 }); mixed(['bush'], ['bush1', 'bush2'], { cell: 110 }); mixed(['stone'], ['stone1', 'stone2', 'stone3'], { cell: 165, cast: false });
+    }
     {
       const g = new T.PlaneGeometry(1, 1); g.rotateX(-PI / 2);
       const mat = new T.MeshBasicMaterial({ color: 0x0a0804, transparent: true, alphaMap: TX.blobShadowTexture(), depthWrite: false });
@@ -1929,7 +2018,7 @@ export default {
       const isKept = (o) => { for (let p = o; p; p = p.parent) if (keep.includes(p)) return true; return false; };
       const buckets = new Map();
       K.group.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
+        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o) || o.geometry.attributes.aCol) return;
         if (o.material.transparent || o.renderOrder) return;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);

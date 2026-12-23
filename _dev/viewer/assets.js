@@ -184,4 +184,9 @@ export const ASSETS = [
     ['placard', 'Placard', 20, [104, 92], 1, 1.5, 0.6],
     ['things', 'Glue, brush and paint', 15, [150, 92.5], 0.5, 1.5, 0.55]].map((a) => whole('mars', 'Mars Rover Run', ...a)),
   whole('mars', 'Mars Rover Run', 'table', 'Whole table', 330),
+  ...[['train', 'Steam train', 26, [-21, 42], 2, 1.25, 0.35], ['station', 'Station', 44, [-47, 54], 3, 1.45, 0.45], ['platform', 'Platform', 24, [-30, 47], 2, 1.45, 0.5], ['church', 'Church', 50, [17, -14], 8, 1.1, 0.4],
+    ['village', 'Village', 46, [-35, -8], 3, 1.45, 0.6], ['farm', 'Farm', 48, [90, 8], 3, 1.45, 0.6], ['tractor', 'Tractor', 15, [90, 8], 1.4, 0.35, 0.75], ['cows', 'Cows and fence', 24, [118, 10], 1, 1.45, 0.5],
+    ['crossing', 'Level crossing', 30, [-5, -34], 2, 1.35, 0.55], ['viaduct', 'Viaduct', 46, [-62, -67], 2, 1.35, 0.3], ['tunnel', 'Road tunnel', 38, [113, -54], 5, 0.75, 0.3], ['mud', 'Mud on the road', 26, [117, 48], 0, 1.4, 0.75], ['works', 'Road works', 30, [134, -38], 1, 1.8, 0.6],
+    ['lake', 'Lake and boat', 26, [-68, 2], 0, 1.5, 0.5], ['trees', 'Trees', 40, [-128, 48], 4, 1.45, 0.45], ['controls', 'Control panel and transformer', 40, [130, 88], 2, 1.45, 0.65], ['mug', 'Mug, box and tweezers', 32, [-140, 87], 3, 1.45, 0.55]].map((a) => whole('railway', 'Branch Line Bash', ...a)),
+  whole('railway', 'Branch Line Bash', 'table', 'Whole table', 330),
 ];
