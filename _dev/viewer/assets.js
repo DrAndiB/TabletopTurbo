@@ -189,4 +189,9 @@ export const ASSETS = [
     ['crossing', 'Level crossing', 30, [-5, -34], 2, 1.35, 0.55], ['viaduct', 'Viaduct', 46, [-62, -67], 2, 1.35, 0.3], ['tunnel', 'Road tunnel', 38, [113, -54], 5, 0.75, 0.3], ['mud', 'Mud on the road', 26, [117, 48], 0, 1.4, 0.75], ['works', 'Road works', 30, [134, -38], 1, 1.8, 0.6],
     ['lake', 'Lake and boat', 26, [-68, 2], 0, 1.5, 0.5], ['trees', 'Trees', 40, [-128, 48], 4, 1.45, 0.45], ['controls', 'Control panel and transformer', 40, [130, 88], 2, 1.45, 0.65], ['mug', 'Mug, box and tweezers', 32, [-140, 87], 3, 1.45, 0.55]].map((a) => whole('railway', 'Branch Line Bash', ...a)),
   whole('railway', 'Branch Line Bash', 'table', 'Whole table', 330),
+  ...[['bumpers', 'Pop bumpers', 40, [71, -3], 3, 1.45, 0.65], ['flippers', 'Flippers and drain', 58, [-104, 0], 1, 1.45, 0.85], ['rocket', 'Rocket', 48, [20, -3], 8, 1.45, 0.7], ['sling', 'Slingshot', 28, [-57, -24], 2, 1.0, 0.45],
+    ['targets', 'Drop targets', 26, [-25, -3], 2, 2.9, 0.6], ['ramp', 'Jump ramp', 30, [54, 51], 2, 1.45, 0.8], ['spinner', 'Spinner', 28, [55, -58], 5, 1.1, 0.4], ['lanes', 'Top lanes', 40, [130, 0], 3, 2.6, 0.5],
+    ['saturn', 'Planet in the corner', 24, [143, -68], 8, 1.9, 0.45], ['plunger', 'Plunger and shooter lane', 34, [-140, 69], 2, 0.9, 0.95], ['posts', 'Posts and lamps', 24, [-42, -10], 2, 1.45, 0.55], ['road', 'Road and lamps', 34, [22, -42], 0, 1.45, 0.95],
+    ['arcade', 'Machines in the arcade', 118, [40, -205], -46, 1.2, 0.6]].map((a) => whole('pinball', 'Pinball Wizard', ...a)),
+  whole('pinball', 'Pinball Wizard', 'table', 'Whole table', 380),
 ];

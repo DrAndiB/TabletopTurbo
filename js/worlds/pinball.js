@@ -5,6 +5,8 @@
 // The chrome steel ball is bigger than the cars: the plunger fires it up the shooter lane, bumpers and flippers
 // kick it about and the tilt of the table rolls it back down towards the flippers, across the road.
 
+import { loadProps } from '../props.js';
+
 const TRACK = [
   [-48, -58], [94, -58], [112, -55.9], [119, -47.5], [119, -36.5], [112, -28.1], [94, -26], [-12, -26],
   [-29, -18], [-35, -3], [-29, 12], [-12, 20], [94, 21], [111.5, 23], [118.1, 30.9], [118.1, 41.1], [111.5, 49],
@@ -77,9 +79,13 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const PI = Math.PI, TAU = PI * 2, L = track.length;
     const V2 = (a, b = a) => new T.Vector2(a, b);
-    const BU = K.BufferGeometryUtils;
+
+    const BL = K.simpleProps ? null : await loadProps('pinball', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };    const BU = K.BufferGeometryUtils;
     A = { anim: [], t0: 0 };
     const keep = []; // objects that must not be merged (animated)
+    const drop = (...ms) => { if (BL) for (const m of ms) m.removeFromParent(); return ms[0]; };
     const sAt = (x, z) => track.distTo(x, z).s;
     const warnRoad = (what, x, z, m = 0.3) => { if (!K.offRoad(x, z, m)) console.warn(`pinball: ${what} on road at ${x.toFixed(1)},${z.toFixed(1)}`); };
 
@@ -229,9 +235,9 @@ export default {
     };
     const pfMat = [];
     for (const half of [0, 1]) {
-      const c = TX.makeCanvas(1024, 1024);
+      const PF = BL ? 2048 : 1024, c = TX.makeCanvas(PF, PF);
       const g = c.getContext('2d');
-      const S = 1024 / 150;
+      const S = PF / 150;
       g.setTransform(S, 0, 0, S, (half ? 0 : 150) * S, 75 * S);
       paintPF(g);
       const tex = TX.toTexture(c, { wrap: false });
@@ -245,7 +251,7 @@ export default {
     // ================================================================================================
     const RW = 20, EDGE = 3; // ribbon width (track + printed borders)
     const roadMat = (() => {
-      const W = 256, H = 1024, pxu = W / RW, VS = 32; // 1024 px = 32 units along
+      const fine = BL ? 2 : 1, W = 256 * fine, H = 1024 * fine, pxu = W / RW, VS = 32; // the height is 32 units along
       const c = TX.makeCanvas(W, H), g = c.getContext('2d');
       const m = TX.makeCanvas(W, H), mg = m.getContext('2d');
       mg.fillStyle = '#000'; mg.fillRect(0, 0, W, H);
@@ -255,6 +261,11 @@ export default {
       g.fillStyle = lg; g.fillRect(0, 0, W, H);
       // fine sparkle flakes in the print
       for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${200 + rr() * 55 | 0},${180 + rr() * 75 | 0},255,${0.05 + rr() * 0.14})`; g.fillRect(rr() * W, rr() * H, 1.3, 1.3); }
+      if (BL) { // rubbed bright by balls and tyres: long faint streaks; a fine diamond print between the pinstripes
+        const q = K.rng(2302); g.lineCap = 'round';
+        for (let i = 0; i < 170; i++) { const x = W * (0.5 + q.gauss() * 0.13), y = q() * H, l = 60 + q() * 420, sway = q.range(-10, 10); g.strokeStyle = `rgba(205,190,255,${0.02 + q() * 0.05})`; g.lineWidth = 1 + q() * 2.2; for (const o of [0, -H]) { g.beginPath(); g.moveTo(x, y + o); g.quadraticCurveTo(x + sway, y + o + l / 2, x, y + o + l); g.stroke(); } }
+        for (let y = 0; y < H; y += 32) for (let k = -4; k <= 4; k++) { const x = W / 2 + k * 18, yy = y + (k & 1 ? 16 : 0); g.fillStyle = 'rgba(150,125,235,0.10)'; g.beginPath(); g.moveTo(x, yy - 6); g.lineTo(x + 4, yy); g.lineTo(x, yy + 6); g.lineTo(x - 4, yy); g.fill(); }
+      }
       // thin pinstripes
       g.strokeStyle = 'rgba(160,140,255,0.13)'; g.lineWidth = 1.2;
       for (const u of [0.33, 0.67]) { g.beginPath(); g.moveTo(u * W, 0); g.lineTo(u * W, H); g.stroke(); }
@@ -272,6 +283,7 @@ export default {
           g.fillStyle = '#1a0a1a'; g.beginPath(); g.arc(x, y, 0.62 * pxu, 0, TAU); g.fill();
           g.fillStyle = '#7a2a3a'; g.beginPath(); g.arc(x, y, 0.5 * pxu, 0, TAU); g.fill();
           g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(x - 0.15 * pxu, y - 0.18 * pxu, 0.16 * pxu, 0, TAU); g.fill();
+          if (BL) { g.strokeStyle = 'rgba(255,190,210,0.30)'; g.lineWidth = 1.2; for (let i = 0; i < 8; i++) { const a = i * TAU / 8; g.beginPath(); g.moveTo(x + Math.cos(a) * 0.12 * pxu, y + Math.sin(a) * 0.12 * pxu); g.lineTo(x + Math.cos(a) * 0.46 * pxu, y + Math.sin(a) * 0.46 * pxu); g.stroke(); } } // cut lens
           mg.fillStyle = '#00ff00'; mg.beginPath(); mg.arc(x, y, 0.5 * pxu, 0, TAU); mg.fill();
         }
       }
@@ -311,6 +323,11 @@ export default {
     })();
     {
       const rib = K.ribbon({ mat: roadMat.mat, width: RW, y: 0.04, vScale: roadMat.VS, step: 1 });
+      if (BL) { rib.geometry.dispose(); rib.geometry = track.ribbonGeometry({ width: RW, y: 0.04, vScale: roadMat.VS, step: 1, uSegments: 6 });
+        const P = rib.geometry.attributes.position, m = 7, rows = P.count / m - 1, dir = []; // cross lines turned evenly: the arrows stay straight in the bends
+        for (let i = 0; i < rows; i++) { const a = i * m, b = a + m - 1, x = P.getX(b) - P.getX(a), z = P.getZ(b) - P.getZ(a); dir.push([x / RW, z / RW, (P.getX(b) + P.getX(a)) / 2, (P.getZ(b) + P.getZ(a)) / 2]); }
+        for (let i = 0; i <= rows; i++) { let x = 0, z = 0; for (let k = -5; k <= 5; k++) { const d = dir[(i + k + rows) % rows], w = 6 - Math.abs(k); x += d[0] * w; z += d[1] * w; } const l = Math.hypot(x, z), c = dir[i % rows]; for (let k = 0; k < m; k++) { const o = (k / (m - 1) - 0.5) * RW; P.setX(i * m + k, c[2] + x / l * o); P.setZ(i * m + k, c[3] + z / l * o); } }
+      }
       rib.renderOrder = 0;
       keep.push(rib);
     }
@@ -353,11 +370,17 @@ export default {
     const posts = [], rings = [], bulbs = [];
     const post = (x, z, h = 5.5, ring = true, col = true) => {
       posts.push({ x, y: h / 2, z, sy: h });
+      if (BL) { // with a printed plastic on top the nut sits above it; under the rocket there is no nut
+        const top = ring || !col && h > 5 ? (ring ? h : 6.43) : h + 0.43, toy = x > 0 && x < 40 && Math.abs(z) < 7;
+        note('post', x, 0, z, { sy: (h === 5.6 ? 6 : h) / 5.5, sx: 1, sz: 1, color: ring ? [0xff4048, 0xffc030, 0x40c8ff][Math.abs(Math.round(x * 0.31 + z)) % 3] : 0xf6f2ff });
+        if (!toy) note('nut', x, top, z);
+        if (ring) note('ring', x, 1.6, z);
+      }
       if (ring) rings.push({ x, y: 1.6, z, rx: PI / 2 });
       AO(x, z, 2.2, 2.2, 0.4);
       if (col) K.circle(x, z, ring ? 1.5 : 0.8, h, { mat: 'rubber' });
     };
-    const bulb = (x, z, y = 1.4, warm = true) => { bulbs.push({ x, y, z, s: 1 }); glow(x, 0.12, z, 9, warm ? 0xffc278 : 0x9fd8ff, 0.55); };
+    const bulb = (x, z, y = 1.4, warm = true) => { bulbs.push({ x, y, z, s: 1 }); note('bulb', x, y - 1.4, z, { ry: x }); glow(x, 0.12, z, 9, warm ? 0xffc278 : 0x9fd8ff, 0.55); };
 
     // rails: chrome wire-form guides (two wires on little posts), colliders for cars and the ball
     const railGeos = [];
@@ -366,7 +389,7 @@ export default {
       const curve = new T.CatmullRomCurve3(v3, false, 'centripetal');
       const len = curve.getLength();
       for (const y of wires) {
-        const g = new T.TubeGeometry(curve, Math.max(4, Math.ceil(len / 2)), r0, 6, false);
+        const g = new T.TubeGeometry(curve, Math.max(4, Math.ceil(len / 2)), BL ? r0 * 0.88 : r0, BL ? 9 : 6, false);
         g.translate(0, y, 0);
         railGeos.push(g);
       }
@@ -375,7 +398,7 @@ export default {
         const p = curve.getPointAt(i / n);
         const g = new T.CylinderGeometry(0.28, 0.32, wires[wires.length - 1] + 0.3, 6);
         g.translate(p.x, (wires[wires.length - 1] + 0.3) / 2, p.z);
-        railGeos.push(g);
+        if (BL) note('railpost', p.x, 0, p.z, { sx: 1, sy: (wires[wires.length - 1] + 0.3) / 3.3, sz: 1, ry: i }); else railGeos.push(g);
         AO(p.x, p.z, 1.4, 1.4, 0.3);
       }
       if (col) {
@@ -396,7 +419,7 @@ export default {
     {
       // inner art blades (printed plastic on the inside of the walls)
       const bladeTex = (() => {
-        const c = TX.makeCanvas(1024, 64), g = c.getContext('2d');
+        const c = TX.makeCanvas(BL ? 4096 : 1024, BL ? 256 : 64), g = c.getContext('2d'); if (BL) g.scale(4, 4);
         const q = g.createLinearGradient(0, 0, 0, 64); q.addColorStop(0, '#2a0a3a'); q.addColorStop(1, '#0c0418');
         g.fillStyle = q; g.fillRect(0, 0, 1024, 64);
         for (let i = 0; i < 40; i++) { g.strokeStyle = i % 2 ? 'rgba(255,80,200,0.55)' : 'rgba(80,220,255,0.5)'; g.lineWidth = 2; g.beginPath(); const x = i * 26; g.moveTo(x, 64); g.lineTo(x + 30, 0); g.stroke(); }
@@ -407,7 +430,7 @@ export default {
       })();
       const blade = K.phys({ map: bladeTex, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0xffffff, emissiveMap: bladeTex, emissiveIntensity: 0.25 });
       const sideArt = (() => {
-        const c = TX.makeCanvas(1024, 128), g = c.getContext('2d');
+        const c = TX.makeCanvas(BL ? 2048 : 1024, BL ? 256 : 128), g = c.getContext('2d'); if (BL) g.scale(2, 2);
         g.fillStyle = '#0b0710'; g.fillRect(0, 0, 1024, 128);
         for (let i = 0; i < 14; i++) {
           const x = 40 + i * 75, y = 64 + Math.sin(i * 1.7) * 30, R = 14 + (i % 3) * 8;
@@ -456,7 +479,7 @@ export default {
       const btnMat = K.phys({ color: 0xff2030, emissive: 0xff1020, emissiveIntensity: 0.6, roughness: 0.2, clearcoat: 1 });
       A.btnMat = btnMat;
       for (const sd of [-1, 1]) {
-        K.mesh(new T.CylinderGeometry(2.4, 2.4, 1.2, 24), chrome, -HX + 12, WH - 6, sd * (HZ + WT + 0.6), { rx: PI / 2, cast: false });
+        if (BL) note('bezel', -HX + 12, WH - 6, sd * (HZ + WT), { ry: sd > 0 ? 0 : PI }); else K.mesh(new T.CylinderGeometry(2.4, 2.4, 1.2, 24), chrome, -HX + 12, WH - 6, sd * (HZ + WT + 0.6), { rx: PI / 2, cast: false });
         K.mesh(new T.CylinderGeometry(1.9, 1.9, 1.6, 24), btnMat, -HX + 12, WH - 6, sd * (HZ + WT + 1.6), { rx: PI / 2, cast: false });
       }
       // plunger knob through the front wall
@@ -466,7 +489,8 @@ export default {
         const tip = new T.CylinderGeometry(1.6, 1.6, 1.6, 16); tip.rotateZ(PI / 2); tip.translate(13, 0, 0);
         const sp = [];
         for (let k = 0; k < 7; k++) { const t = new T.TorusGeometry(1.25, 0.16, 5, 14); t.rotateY(PI / 2); t.translate(4 + k * 1.2, 0, 0); sp.push(vc(t, 0xd8dce4)); }
-        const g = new T.Mesh(BU.mergeGeometries([vc(rod, 0xd8dce4), vc(knob, 0xff3d2e), vc(tip, 0x1a1a1a), ...sp], false), K.phys({ vertexColors: true, metalness: 0.55, roughness: 0.22, clearcoat: 0.8 }));
+        if (BL) note('plungebody', -HX, BALL_R, LANE.zc);
+        const g = BL ? BL.mesh('plunger') : new T.Mesh(BU.mergeGeometries([vc(rod, 0xd8dce4), vc(knob, 0xff3d2e), vc(tip, 0x1a1a1a), ...sp], false), K.phys({ vertexColors: true, metalness: 0.55, roughness: 0.22, clearcoat: 0.8 }));
         g.position.set(LANE.home - 3.4 - 13.8, BALL_R, LANE.zc);
         K.add(g, { cast: false }); keep.push(g);
         A.plunger = { g, x0: g.position.x };
@@ -474,6 +498,7 @@ export default {
       // legs and leg plates down to the arcade floor
       const legMat = K.metal(0x2a2a30, 0.35);
       for (const [x, z] of [[-HX + 4, -HZ - 3], [-HX + 4, HZ + 3], [HX - 4, -HZ - 3], [HX - 4, HZ + 3]]) {
+        if (BL) { const sx = Math.sign(x), sz = Math.sign(z); note('leg', sx * (HX + WT), -76, sz * (HZ + WT), { ry: sx > 0 ? (sz > 0 ? 0 : PI / 2) : (sz > 0 ? -PI / 2 : PI) }); continue; }
         K.mesh(new T.BoxGeometry(8, BOT + 76, 8), legMat, x, (BOT - 76) / 2, z, { cast: false });
         K.mesh(new T.BoxGeometry(11, 2, 11), chrome, x, BOT + 4, z, { cast: false });
         K.mesh(new T.CylinderGeometry(4, 4.6, 2, 16), chrome, x, -75, z, { cast: false });
@@ -522,7 +547,13 @@ export default {
       }
       const aT = TX.toTexture(atlas, { wrap: false });
       const bodyG = [], glowG = [];
+      const screen = (x, z, ry, kind) => { // video game: its picture comes from the same sheet as the back glasses
+        const g = new T.PlaneGeometry(21, 15.5), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (kind + uv.getX(i)) / 4, 0.5 + uv.getY(i) * 0.5);
+        g.rotateX(-0.254); g.translate(0, -76 + 48, 5.1); g.applyMatrix4(new T.Matrix4().makeRotationY(ry).setPosition(x, 0, z)); glowG.push(g);
+        note('upright', x, -76, z, { ry, color: pal[kind][0] });
+      };
       const machine = (x, z, ry, kind) => {
+        note('cabinet', x, -76, z, { ry, color: pal[kind][0] });
         const grp = new T.Group();
         const add = (geo, list, px, py, pz, rx = 0) => { geo.rotateX(rx); geo.translate(px, py, pz); list.push(geo); };
         const cab = new T.BoxGeometry(30, 16, 60); add(cab, bodyG, 0, -76 + 34, 0);
@@ -542,8 +573,14 @@ export default {
       for (const x of [-230, -150, -70, 70, 150, 230]) machine(x, -150, 0, kind++ % 4);
       for (const x of [-190, -100, 100, 190]) machine(x, 165, PI, kind++ % 4);
       for (const z of [-60, 30]) { machine(-260, z, PI / 2, kind++ % 4); machine(262, z, -PI / 2, kind++ % 4); }
+      if (BL) { // more of the arcade: video games in a second row, stools, a sweet machine
+        [-200, -160, -120, -40, 0, 40, 120, 160, 200].forEach((x, i) => screen(x, -232, 0, i % 4));
+        screen(-22, 172, PI, 1); screen(22, 172, PI, 3);
+        for (const [x, z] of [[-120, -200], [-36, -196], [44, -198], [160, -200], [-22, 138], [146, -108]]) note('stool', x, -76, z, { color: [0xff2f8f, 0x2fd8ff, 0xffb02f][Math.abs(x) % 3], ry: x });
+        note('gumball', 0, -76, -146);
+      }
       const mergeAll = (list) => BU.mergeGeometries(list.map((g) => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; }), false);
-      K.add(new T.Mesh(mergeAll(bodyG), K.std({ color: 0x18121e, roughness: 0.5, metalness: 0.2 })), { cast: false });
+      if (!BL) K.add(new T.Mesh(mergeAll(bodyG), K.std({ color: 0x18121e, roughness: 0.5, metalness: 0.2 })), { cast: false });
       K.add(new T.Mesh(mergeAll(glowG), new T.MeshBasicMaterial({ map: aT, color: 0xffffff })), { cast: false });
       // a few pools of coloured light on the carpet in front of them
       for (const [x, z, col] of [[-150, -110, 0xff2f8f], [70, -110, 0x2fd8ff], [230, -112, 0x8f5cff], [-100, 125, 0xffb02f], [-230, -40, 0x2f6fff], [235, 40, 0xff5f2f]]) glow(x, -75.5, z, 120, col, 0.5);
@@ -580,13 +617,13 @@ export default {
       const pos = geo.attributes.position, uv = geo.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + 150) / 22, 1 - (pos.getZ(i) + 63.5) / 127);
       const ap = K.mesh(geo, K.phys({ map: tex, metalness: 0.5, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 }), 0, 0, 0, { cast: false });
-      keep.push(ap);
+      keep.push(ap); note('aprontrim', APRON_X, 0, 0);
       K.box(-139, 0, 11, 63.5, 0, 1.8, { mat: 'plastic' });
       AO(-127, 0, 3, 60, 0.5);
       // the drain: dark outhole with a chrome lip, half under the apron
       K.mesh(new T.CircleGeometry(DRAIN.r, 40), new T.MeshBasicMaterial({ color: 0x000000 }), DRAIN.x, 0.05, DRAIN.z, { rx: -PI / 2, cast: false });
       const lip = K.mesh(new T.TorusGeometry(DRAIN.r + 0.2, 0.45, 8, 40), chrome, DRAIN.x, 0.15, DRAIN.z, { rx: PI / 2, cast: false });
-      lip.scale.z = 0.5;
+      lip.scale.z = 0.5; drop(lip); note('drainlip', DRAIN.x, 0, DRAIN.z);
       K.hole(DRAIN.x, DRAIN.z, DRAIN.r);
       glow(DRAIN.x + 2, 0.1, 0, 22, 0xff4020, 0.35);
       // outlane / inlane guides in the bottom corners
@@ -631,8 +668,9 @@ export default {
       A.flips = [];
       for (let i = 0; i < 2; i++) {
         const grp = new T.Group();
-        const fm = new T.Mesh(flipGeo, flipMat); fm.castShadow = true; fm.receiveShadow = true; grp.add(fm);
+        const fm = BL ? BL.mesh('flipper') : new T.Mesh(flipGeo, flipMat); fm.castShadow = true; fm.receiveShadow = true; grp.add(fm);
         const lm = new T.Mesh(logo, K.phys({ map: logoT, roughness: 0.25, clearcoat: 0.9, transparent: false }));
+        if (BL) lm.position.y = 0.05;
         grp.add(lm);
         const [px, pz] = FLIP.piv[i];
         grp.position.set(px, 0, pz);
@@ -679,7 +717,8 @@ export default {
         const band = new T.Shape(loopPts(2.0)); band.holes.push(new T.Path(loopPts(1.2).reverse()));
         const bg = new T.ExtrudeGeometry(band, { depth: 1.3, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.2, bevelSegments: 1 });
         bg.rotateX(-PI / 2); bg.translate(0, 0.9, 0);
-        const bm = K.mesh(bg, rubber, 0, 0, 0, { cast: false });
+        const bm = BL ? BL.place(sd < 0 ? 'band1' : 'band2', 0, 0, 0) : K.mesh(bg, rubber, 0, 0, 0, { cast: false });
+        note(sd < 0 ? 'gear1' : 'gear2', 0, 0, 0);
         keep.push(bm);
         // white plastic sling cover on top, printed
         const cover = new T.Shape(loopPts(2.4));
@@ -727,7 +766,8 @@ export default {
         const g1 = new T.CylinderGeometry(7.6, 7.9, 0.7, 40); g1.translate(x, 0.35, z); statics.push(vc(g1, 0x141018));
         const g2 = K.lathe([[7.2, 0], [7.3, 0.5], [6.8, 1.6], [5.6, 2.1], [5.4, 2.0]], 40); g2.translate(x, 0.7, z); statics.push(vc(g2, 0x1a7cff));
         const g3 = new T.CylinderGeometry(4.6, 4.9, 4.4, 32, 1, true); g3.translate(x, 4.2, z); statics.push(vc(g3, 0xfff3e2));
-        capList.push({ x, y: 6.4, z, color: capCols[i] });
+        note('bumper', x, 0, z, { ry: i * 0.5 });
+        capList.push({ x, y: 6.4, z, color: capCols[i], ry: i * 0.7 - 0.4 });
         ringList.push({ x, y: 3.0, z, rx: PI / 2 });
         const c = K.circle(x, z, BUMP_R, 8.5, { kick: 34, mat: 'plastic' });
         const gi = glow(x, 0.14, z, 34, capCols[i], 0.32);
@@ -735,12 +775,12 @@ export default {
         AO(x, z, 9.5, 9.5, 0.5);
         for (let k = 0; k < 3; k++) { const a = k * TAU / 3 + 0.4; bulb(x + Math.cos(a) * 9.4, z + Math.sin(a) * 9.4, 1.2); }
       }
-      keep.push(K.add(new T.Mesh(BU.mergeGeometries(statics, false), K.phys({ vertexColors: true, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.15 }))));
+      if (!BL) keep.push(K.add(new T.Mesh(BU.mergeGeometries(statics, false), K.phys({ vertexColors: true, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.15 }))));
       const capGeo = K.lathe([[0, -0.1], [6.3, -0.1], [6.7, 0], [6.6, 0.5], [5.8, 1.1], [3, 1.45], [0, 1.5]], 40);
       { const pos = capGeo.attributes.position, uv = capGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + pos.getX(i) / 13.4, 0.5 - pos.getZ(i) / 13.4); }
       const capMat = K.phys({ map: capTex, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.04, emissive: 0xffffff, emissiveMap: capTex, emissiveIntensity: 0.22 });
-      A.caps = K.instances(capGeo, capMat, capList, { colors: true, cast: true });
-      A.rings = K.instances(new T.TorusGeometry(5.6, 0.45, 8, 40), chrome, ringList, { cast: false });
+      A.caps = BL ? BL.many('bumpcap', capList, { cell: 0 })[0] : K.instances(capGeo, capMat, capList, { colors: true, cast: true });
+      A.rings = BL ? BL.many('bumpring', ringList, { cell: 0, cast: false })[0] : K.instances(new T.TorusGeometry(5.6, 0.45, 8, 40), chrome, ringList, { cast: false });
       keep.push(A.caps, A.rings);
     }
 
@@ -765,10 +805,10 @@ export default {
         insert('circle', BAY.x + Math.cos(a) * 10.2, BAY.z + Math.sin(a) * 10.2, 0.9, 0xffd23a, 0, 'drop', i);
         AO(x, z, 2.4, 3.2, 0.4, a);
       }
-      A.dropIM = K.instances(geo, tmat, list, { cast: true });
+      A.dropIM = BL ? BL.many('target', list, { cell: 0 })[0] : K.instances(geo, tmat, list, { cast: true });
       keep.push(A.dropIM);
       // the bank's black plastic frame behind the targets
-      K.mesh(new T.TorusGeometry(12.3, 0.5, 6, 30, PI * 0.42), blackPl, BAY.x, 0.6, BAY.z, { rx: -PI / 2, rz: PI * (180 - 39) / 180 });
+      if (BL) note('bank', BAY.x, 0, BAY.z); else K.mesh(new T.TorusGeometry(12.3, 0.5, 6, 30, PI * 0.42), blackPl, BAY.x, 0.6, BAY.z, { rx: -PI / 2, rz: PI * (180 - 39) / 180 });
     }
 
     // ================================================================================================
@@ -779,7 +819,7 @@ export default {
       for (const z of TOPLANES) {
         K.capsule(124, z, 138, z, 0.9, 4.2);
         const g = new T.CapsuleGeometry(0.9, 14, 4, 10); g.rotateZ(PI / 2); g.translate(131, 2.0, z);
-        railGeos.push(g);
+        if (BL) note('lane', 131.9, 0, z, { color: [0xff5fa8, 0x5fd8ff, 0xffd860, 0x9dff7a, 0xc08cff][TOPLANES.indexOf(z)] }); else railGeos.push(g);
         post(123, z, 4.5, true, false);
         AO(131, z, 8, 1.8, 0.35);
       }
@@ -787,7 +827,7 @@ export default {
         const z = (TOPLANES[i] + TOPLANES[i + 1]) / 2;
         A.lanes.push({ z, ins: insert('circle', 118, z, 1.5, [0xff3d8a, 0x3dd8ff, 0xffd23a, 0x7dff5a][i], 0, 'lane', i), t: 0 });
         // rollover wire
-        const w = new T.TorusGeometry(2.4, 0.18, 4, 16, PI); w.rotateY(PI / 2); w.scale(1, 0.3, 1); w.translate(131, 0, z); railGeos.push(w);
+        const w = new T.TorusGeometry(2.4, 0.18, 4, 16, PI); w.rotateY(PI / 2); w.scale(1, 0.3, 1); w.translate(131, 0, z); if (BL) note('rollover', 131, 0, z); else railGeos.push(w);
         bulb(140, z, 1.2, false);
       }
       // shooter lane separator wall and the corner arcs
@@ -802,8 +842,14 @@ export default {
           const [x1, z1] = pts[k], [x2, z2] = pts[k + 1];
           const len = Math.hypot(x2 - x1, z2 - z1), ang = Math.atan2(z2 - z1, x2 - x1);
           const g = new T.BoxGeometry(len + 0.1, h, th); g.rotateY(-ang); g.translate((x1 + x2) / 2, h / 2, (z1 + z2) / 2);
-          railGeos.push(g);
+          if (!BL) railGeos.push(g);
           K.capsule(x1, z1, x2, z2, th / 2 + 0.3, h, { bounce: 0.5 });
+        }
+        if (BL) { // one bent sheet with a rolled edge, smooth all the way round
+          const cv = new T.CatmullRomCurve3(pts.map(([x, z]) => new T.Vector3(x, 0, z)), false, 'centripetal'), n = 40, e = th / 2, prof = [[-e, 0, -1, 0], [-e, h - e, -1, 0], [-e * 0.7, h - e * 0.3, -0.7, 0.7], [0, h, 0, 1], [e * 0.7, h - e * 0.3, 0.7, 0.7], [e, h - e, 1, 0], [e, 0, 1, 0]], ps = [], ns = [], uv = [], ix = [];
+          for (let i = 0; i <= n; i++) { const p = cv.getPointAt(i / n), t = cv.getTangentAt(i / n); for (const [o, y, a, b] of prof) { ps.push(p.x - t.z * o, y, p.z + t.x * o); ns.push(-t.z * a, b, t.x * a); uv.push(0, 0); } }
+          const m = prof.length; for (let i = 0; i < n; i++) for (let k = 0; k < m - 1; k++) { const a = i * m + k; ix.push(a, a + 1, a + m, a + 1, a + m + 1, a + m); }
+          const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(ps, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(ns, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); railGeos.push(g);
         }
       };
       seg(sw, 4.6, steel);
@@ -837,15 +883,15 @@ export default {
       const grp = new T.Group();
       grp.position.set(p.x, 0, p.z); grp.rotation.y = -p.angle;
       for (const sd of [-1, 1]) {
-        const pm = new T.Mesh(new T.CylinderGeometry(0.55, 0.7, 10.5, 10), chrome); pm.position.set(0, 5.25, sd * hw); grp.add(pm);
+        const pm = new T.Mesh(new T.CylinderGeometry(0.55, 0.7, 10.5, 10), chrome); pm.position.set(0, 5.25, sd * hw); if (!BL) grp.add(pm);
         const q = track.place(s, sd * hw); K.circle(q.x, q.z, 0.9, 10.5); AO(q.x, q.z, 1.6, 1.6, 0.4);
       }
-      const bar = new T.Mesh(new T.CylinderGeometry(0.28, 0.28, 2 * hw, 8), chrome); bar.rotation.x = PI / 2; bar.position.y = 9.6; grp.add(bar);
+      const bar = new T.Mesh(new T.CylinderGeometry(0.28, 0.28, 2 * hw, 8), chrome); bar.rotation.x = PI / 2; bar.position.y = 9.6; if (BL) grp.add(BL.mesh('spinframe')); else grp.add(bar);
       const flagT = (() => { const c = TX.makeCanvas(256, 64), g = c.getContext('2d'); const q = g.createLinearGradient(0, 0, 256, 0); q.addColorStop(0, '#9aa2ad'); q.addColorStop(0.5, '#f4f6fa'); q.addColorStop(1, '#8a929c'); g.fillStyle = q; g.fillRect(0, 0, 256, 64); g.fillStyle = '#d0202a'; g.font = '700 34px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SPINNER', 128, 34); return TX.toTexture(c, { wrap: false }); })();
       const flag = new T.Group(); flag.position.y = 9.6; grp.add(flag);
       const flagM = K.metal(0xffffff, 0.18, { map: flagT });
       const fm = new T.Mesh(new T.BoxGeometry(0.3, 4.6, 2 * hw - 2.6), flagM);
-      fm.position.y = -2.5; flag.add(fm);
+      fm.position.y = -2.5; flag.add(fm); if (BL) flag.add(BL.mesh('spinflag'));
       K.add(grp); keep.push(flag);
       A.spinner = { flag, s, x: p.x, z: p.z, w: 0, ang: 0 };
     }
@@ -881,10 +927,10 @@ export default {
       const flG = [];
       for (const sd of [-1, 1]) {
         const g = new T.CylinderGeometry(0.3, 0.3, deckLen + 0.6, 8); const m = new T.Mesh(g, chrome);
-        m.rotation.z = PI / 2 + Math.atan2(HGT, LEN); m.position.set(0, HGT / 2 + 2.3, sd * (WID / 2 + 0.2)); grp.add(m);
+        m.rotation.z = PI / 2 + Math.atan2(HGT, LEN); m.position.set(0, HGT / 2 + 2.3, sd * (WID / 2 + 0.2)); if (!BL) grp.add(m);
         for (const ex of [-LEN / 2 + 0.4, 0, LEN / 2]) {
           const hh = HGT * (ex + LEN / 2) / LEN + 2.3;
-          const lp = new T.Mesh(new T.CylinderGeometry(0.28, 0.32, hh, 8), chrome); lp.position.set(ex, hh / 2, sd * (WID / 2 + 0.2)); grp.add(lp);
+          const lp = new T.Mesh(new T.CylinderGeometry(0.28, 0.32, hh, 8), chrome); lp.position.set(ex, hh / 2, sd * (WID / 2 + 0.2)); if (!BL) grp.add(lp);
         }
         // clear acrylic side flange
         const fs = new T.Shape(); fs.moveTo(-LEN / 2, 0); fs.lineTo(LEN / 2, HGT); fs.lineTo(LEN / 2, HGT + 2.3); fs.lineTo(-LEN / 2, 2.3); fs.closePath();
@@ -893,10 +939,10 @@ export default {
       }
       const fl = new T.Mesh(BU.mergeGeometries(flG, false), K.phys({ color: 0xff7ad9, emissive: 0x5a1040, roughness: 0.04, transparent: true, opacity: 0.5, clearcoat: 1, envMapIntensity: 1.8, depthWrite: false, side: T.DoubleSide }));
       // steel lip across the top end, and a lit strip under it
-      const lipM = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, WID + 0.8, 10), chrome); lipM.rotation.x = PI / 2; lipM.position.set(LEN / 2, HGT + 0.1, 0); grp.add(lipM);
+      const lipM = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, WID + 0.8, 10), chrome); lipM.rotation.x = PI / 2; lipM.position.set(LEN / 2, HGT + 0.1, 0); if (BL) grp.add(BL.mesh('rampframe')); else grp.add(lipM);
       const strip = new T.Mesh(new T.BoxGeometry(0.5, 0.5, WID - 1), K.std({ color: 0xffe08a, emissive: 0xffc040, emissiveIntensity: 2.4 })); strip.position.set(LEN / 2 - 0.3, HGT - 0.45, 0); grp.add(strip);
       fl.renderOrder = 3; grp.add(fl);
-      const flap = new T.Mesh(new T.BoxGeometry(1.6, 0.12, WID), steel); flap.position.set(-LEN / 2 - 0.5, 0.06, 0); grp.add(flap);
+      const flap = new T.Mesh(new T.BoxGeometry(1.6, 0.12, WID), steel); flap.position.set(-LEN / 2 - 0.5, 0.06, 0); if (!BL) grp.add(flap);
       K.add(grp);
       AO(p.x, p.z, 8, 7.5, 0.35, p.angle);
       glow(p.x - p.tx * 2, 0.15, p.z - p.tz * 2, 26, 0x36e0ff, 0.45);
@@ -924,6 +970,7 @@ export default {
         keyline(g, rpts, '#120818', 0.8);
       });
       for (const [x, z] of [[6, -6], [6, 1], [36, -2.5]]) post(x, z, 7.0, false, true);
+      note('rocket', 20, 7.42, -2.5); note('saturn', 144.2, 0.07, -69.2, { s: 0.62, ry: 0.5 }); note('ufo', 145.2, 0.07, 70.2, { s: 0.62, ry: -0.6 }); // the last two behind the bent walls in the corners
       // outlane plastics over the bottom corners
       for (const sd of [-1, 1]) {
         const zo = sd < 0 ? -74 : 62;
@@ -941,7 +988,7 @@ export default {
         for (const [x, z] of [[-112, sd < 0 ? -70 : 59], [-104, sd * 57]]) post(x, z, 6.2, false, true);
       }
       // atlas: each plastic's outline bbox gets its own rect (shelf-packed, same px per unit), art drawn in world units
-      const AW = 1024, AH = 512, PX = 6.2, PAD = 6;
+      const twice = BL ? 2 : 1, AW = 1024 * twice, AH = 512 * twice, PX = 6.2 * twice, PAD = 6 * twice;
       for (const pl of plastics) {
         const xs = pl.pts.map((q) => q[0]), zs = pl.pts.map((q) => q[1]);
         pl.P = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
@@ -1074,18 +1121,33 @@ export default {
         else { for (let i = 0; i < 10; i++) { const a = -PI / 2 + i * PI / 5, q = i % 2 ? 0.45 : 1; i ? s.lineTo(Math.cos(a) * q, Math.sin(a) * q) : s.moveTo(Math.cos(a) * q, Math.sin(a) * q); } s.closePath(); }
         const g = new T.ShapeGeometry(s); g.rotateX(-PI / 2); return g;
       };
+      const lens = (kind, rim) => { // facets like a cut lens (their brightness times the lamp's colour), or the dark rim round it
+        const c0 = kind === 'arrow' ? 0.1 : 0; let o = [];
+        if (kind === 'circle') for (let i = 0; i < 24; i++) o.push([Math.cos(i * TAU / 24), Math.sin(i * TAU / 24)]);
+        else {
+          const c = kind === 'arrow' ? [[1.2, 0], [-0.6, 1], [-0.25, 0], [-0.6, -1]] : kind === 'tri' ? [[1.1, 0], [-0.7, 0.95], [-0.7, -0.95]] : Array.from({ length: 10 }, (_, i) => { const a = -PI / 2 + i * PI / 5, q = i % 2 ? 0.45 : 1; return [Math.cos(a) * q, Math.sin(a) * q]; });
+          const per = kind === 'star' ? 2 : kind === 'tri' ? 6 : 4; c.forEach((p, i) => { const q = c[(i + 1) % c.length]; for (let k = 0; k < per; k++) o.push([p[0] + (q[0] - p[0]) * k / per, p[1] + (q[1] - p[1]) * k / per]); });
+        }
+        const ps = [], cs = [], n = o.length, at = (p, f) => [c0 + (p[0] - c0) * f, 0, -p[1] * f], tri = (a, b, c, u, v, w) => { ps.push(...a, ...b, ...c); for (const k of [u, v, w]) cs.push(k, k, k); };
+        for (let i = 0; i < n; i++) {
+          const p = o[i], q = o[(i + 1) % n], h = i % 2 ? 1.16 : 0.80;
+          if (rim) { tri(at(p, 1), at(p, 1.2), at(q, 1.2), 1, 1, 1); tri(at(p, 1), at(q, 1.2), at(q, 1), 1, 1, 1); continue; }
+          tri([c0, 0, 0], at(p, 0.42), at(q, 0.42), 1.5, 1.2, 1.2); tri(at(p, 0.42), at(p, 0.88), at(q, 0.88), h, h, h); tri(at(p, 0.42), at(q, 0.88), at(q, 0.42), h, h, h); tri(at(p, 0.88), at(p, 1), at(q, 1), 0.62, 0.62, 0.62); tri(at(p, 0.88), at(q, 1), at(q, 0.88), 0.62, 0.62, 0.62);
+        }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(ps, 3)); if (!rim) g.setAttribute('color', new T.Float32BufferAttribute(cs, 3)); return g;
+      };
       A.ins = [];
       for (const kind of Object.keys(inserts)) {
         const list = inserts[kind];
         if (!list.length) continue;
-        const mat = new T.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-        const im = K.instances(mk(kind), mat, list.map((it) => ({ ...it, color: new T.Color(it.color).multiplyScalar(0.25) })), { cast: false, receive: false, colors: true });
+        const mat = new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: !!BL, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+        const im = K.instances(BL ? lens(kind) : mk(kind), mat, list.map((it) => ({ ...it, color: new T.Color(it.color).multiplyScalar(0.25) })), { cast: false, receive: false, colors: true });
         im.renderOrder = 1;
         A.ins.push({ im, list });
         keep.push(im);
         // bevelled insert rims
-        const rim = kind === 'circle' ? new T.RingGeometry(1, 1.22, 24) : null;
-        if (rim) { rim.rotateX(-PI / 2); const ri = K.instances(rim, new T.MeshBasicMaterial({ color: 0x0a0610 }), list.map((it) => ({ x: it.x, y: 0.055, z: it.z, s: it.s })), { cast: false, receive: false }); keep.push(ri); }
+        const rim = BL ? lens(kind, true) : kind === 'circle' ? new T.RingGeometry(1, 1.22, 24) : null;
+        if (rim) { if (!BL) rim.rotateX(-PI / 2); const ri = K.instances(rim, new T.MeshBasicMaterial({ color: 0x0a0610, polygonOffset: !!BL, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), list.map((it) => ({ x: it.x, y: 0.055, z: it.z, s: it.s, ry: it.ry })), { cast: false, receive: false }); keep.push(ri); }
       }
       // glow cards
       const gc = TX.makeCanvas(128, 128), gg = gc.getContext('2d');
@@ -1099,10 +1161,10 @@ export default {
       A.glow = { im: gim, list: glowList };
       keep.push(gim);
       // posts, rubber rings, bulbs
-      if (posts.length) keep.push(K.instances(new T.CylinderGeometry(0.75, 0.85, 1, 12), whitePl, posts, { cast: true }));
-      if (posts.length) keep.push(K.instances(new T.CylinderGeometry(0.95, 0.95, 0.5, 12), chrome, posts.map((p) => ({ x: p.x, y: p.sy + 0.25, z: p.z })), { cast: false }));
-      if (rings.length) keep.push(K.instances(new T.TorusGeometry(1.15, 0.42, 8, 20), rubber, rings, { cast: true }));
-      if (bulbs.length) keep.push(K.instances(new T.SphereGeometry(0.55, 10, 8), bulbMat, bulbs, { cast: false }));
+      if (!BL && posts.length) keep.push(K.instances(new T.CylinderGeometry(0.75, 0.85, 1, 12), whitePl, posts, { cast: true }));
+      if (!BL && posts.length) keep.push(K.instances(new T.CylinderGeometry(0.95, 0.95, 0.5, 12), chrome, posts.map((p) => ({ x: p.x, y: p.sy + 0.25, z: p.z })), { cast: false }));
+      if (!BL && rings.length) keep.push(K.instances(new T.TorusGeometry(1.15, 0.42, 8, 20), rubber, rings, { cast: true }));
+      if (!BL && bulbs.length) keep.push(K.instances(new T.SphereGeometry(0.55, 10, 8), bulbMat, bulbs, { cast: false }));
       // rails merged
       if (railGeos.length) {
         const geos = railGeos.map((g) => { const q2 = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q2.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q2.deleteAttribute(k); return q2; });
@@ -1120,13 +1182,20 @@ export default {
       im.renderOrder = 1; keep.push(im);
     }
 
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], o); };
+      set(['bumper', 'bank', 'gear1', 'gear2', 'rocket', 'saturn', 'ufo', 'plungebody'], { cell: 0 });
+      set(['aprontrim', 'drainlip', 'bezel', 'leg', 'cabinet', 'upright', 'stool', 'gumball', 'bulb', 'nut', 'rollover'], { cell: 0, cast: false });
+      set(['post', 'ring', 'railpost', 'lane'], { cell: 0 });
+    }
+
     // merge remaining static meshes per material (fewer draw calls)
     {
       K.group.updateMatrixWorld(true);
       const isKept = (o) => { for (let p = o; p; p = p.parent) if (keep.includes(p)) return true; return false; };
       const buckets = new Map();
       K.group.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
+        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o) || o.geometry.attributes.aCol) return;
         if (o.material.transparent || o.renderOrder) return;
         const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '');
         if (!buckets.has(key)) buckets.set(key, []);
