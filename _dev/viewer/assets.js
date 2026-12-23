@@ -18,7 +18,7 @@ function table(id, set) {
     const def = await world(id), track = new Track(def.track.points, { width: def.track.width ?? 14 });
     const physics = new PhysicsWorld(track, { bounds: def.bounds, fallOffEdges: true, floorY: def.floorY ?? -70, offroad: null, gravity: 1 });
     const kit = makeKit({ scene: new THREE.Scene(), track, physics, quality: QUALITY.medium, seed: def.seed ?? 7 });
-    kit.simpleProps = set === 'old'; await def.build(kit, {}); def.animate?.(SHOWN_AT[id] ?? 0, 0, { state: 'show', cars: [], onScreen: () => false, sound: {} });
+    kit.simpleProps = set === 'old'; await def.build(kit, {}); def.animate?.(SHOWN_AT[id] ?? 0, 0, { state: 'show', cars: [], onScreen: () => false, sound: {}, R: { camera: new THREE.PerspectiveCamera(), sun: {}, hemi: {} } });
     kit.group.updateMatrixWorld(true); return { kit, track };
   })());
   return tables.get(key);
@@ -198,4 +198,9 @@ export const ASSETS = [
     ['slime', 'Slime', 40, [103, -62], 1, 1.45, 0.65], ['acid', 'Notebook jump and acid', 52, [-140, 6], 1, 1.45, 0.75], ['balance', 'Balance', 40, [-12, 41], 4, 1.45, 0.55], ['notes', 'Lab notebook and mortar', 54, [62, 32], 1, 1.45, 0.65], ['tips', 'Pipette tips', 32, [-100, 2], 3, 1.45, 0.5],
     ['goggles', 'Safety goggles', 28, [-62, 34], 2, 1.35, 0.55], ['vortex', 'Stirrer and bottles', 46, [-14, -84], 6, 1.45, 0.4], ['sink', 'Sink and tap', 48, [-146, -82], 6, 1.4, 0.45], ['funnel', 'Filter stand', 50, [92, -28], 11, 1.45, 0.35], ['wash', 'Wash bottle', 34, [100, 36], 8, 1.45, 0.4]].map((a) => whole('chemlab', 'Reaction Rally', ...a)),
  whole('chemlab', 'Reaction Rally', 'table', 'Whole table', 330),
+  ...[['pumpkin', 'Big carved pumpkin', 54, [96, 14], 8, 1.4, 0.45], ['pumpkins', 'Small pumpkin and cauldron', 34, [-126, 94], 2, 1.5, 0.75], ['dining', 'Dining room and candle wax', 42, [-64, -48], 4, 1.5, 0.6], ['piano', 'Raven and piano', 60, [-116, -46], 3, 1.45, 0.75], ['clock', 'Grandfather clock', 46, [-134, -80], 10, 1.4, 0.45],
+    ['fire', 'Fireplace', 40, [-20, -46], 4, 1.5, 0.5], ['kitchen', 'Kitchen', 44, [22, -42], 4, 1.5, 0.6], ['bed', 'Four-poster bed', 44, [-62, -84], 12, 1.5, 0.5], ['nursery', 'Nursery', 46, [-22, -72], 11, 1.5, 0.6], ['library', 'Library', 48, [20, -76], 13, 1.5, 0.5],
+    ['trunk', 'Trunk', 60, [40, 46], 8, 1.4, 0.5], ['jack', 'Jack-in-the-box and dust sheet', 54, [-48, 50], 6, 1.4, 0.5], ['cat', 'Cat and books', 42, [-104, 48], 6, 1.4, 0.45], ['bear', 'Teddy bear and sweets', 42, [-10, 60], 2, 1.5, 0.75], ['dummy', "Dressmaker's dummy", 74, [60, -34], 18, 1.3, 0.35],
+    ['hat', "Witch's hat and fairy lights", 34, [50, 95], 1, 1.5, 0.75]].map((a) => whole('dollhouse', 'Haunted Dollhouse', ...a)),
+  whole('dollhouse', 'Haunted Dollhouse', 'table', 'Whole table', 330),
 ];

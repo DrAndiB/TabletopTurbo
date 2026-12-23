@@ -5,6 +5,9 @@
 // they drop open, and through a drifting ghost. Moonlight through a round window, candles and tea lights.
 // Raced on toy trucks with headlights.
 
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
+
 const TRACK = [
   [-110, 18], [-60, 18], [-28, 12], [-13, -6], [-18, -28], [-44, -38], [-104, -38], [-131, -43], [-139, -58],
   [-129, -73], [-108, -76], [-70, -76], [-34, -79], [2, -73], [36, -76], [70, -76], [108, -66], [128, -34],
@@ -90,6 +93,7 @@ export default {
     sticky: { color: 0xe8e8f0, size: 0.7, life: 0.5, up: 2, grav: 12, alpha: 0.7, grow: 1.2, rate: 1.4 },
     slick: { color: 0x9cff6a, size: 0.6, life: 0.45, up: 3, grav: 22, alpha: 0.9, grow: 1, rate: 1.6 },
   },
+  wetColors: { potion: 0x2fd84a, wax: 0xe4dabf }, // tracks that wheels carry out of the potion and the candle wax
   lighting: {
     sunDir: MOON, sunColor: 0x7c94e0, sunIntensity: 0.82,
     hemiSky: 0x283464, hemiGround: 0x1a1008, hemiIntensity: 0.22,
@@ -101,6 +105,11 @@ export default {
     const { THREE: T, TX, r, track, physics } = K;
     const BU = K.BufferGeometryUtils;
     const V2 = (a, b = a) => new T.Vector2(a, b);
+
+    const BL = K.simpleProps ? null : await loadProps('dollhouse', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };
+    let quiet = false; // while set, the simple parts are left out
     const L = track.length;
     A = { traps: [], spiders: [], flick: [], pools: [], eyes: [], ghostC: [0, 0] };
     const keep = [];
@@ -126,10 +135,10 @@ export default {
       bakeQ.get(key).parts.push(g);
     };
     // P: one coloured part in world space; frame(): a local frame (cx, cy, cz, ry) for a whole prop
-    const P = (geo, c, o, mat, cast = true) => { const g = tidy(xf(geo.clone(), o), c); bake(g, mat, o.x || 0, o.z || 0, cast); };
+    const P = (geo, c, o, mat, cast = true) => { if (quiet) return; const g = tidy(xf(geo.clone(), o), c); bake(g, mat, o.x || 0, o.z || 0, cast); };
     const frame = (cx, cy, cz, ry = 0, s = 1) => {
       const M = new T.Matrix4().compose(new T.Vector3(cx, cy, cz), new T.Quaternion().setFromEuler(new T.Euler(0, ry, 0)), new T.Vector3(s, s, s));
-      const f = (geo, c, o, mat, cast = true) => { const g = tidy(xf(geo.clone(), o), c); g.applyMatrix4(M); bake(g, mat, cx, cz, cast); };
+      const f = (geo, c, o, mat, cast = true) => { if (quiet) return; const g = tidy(xf(geo.clone(), o), c); g.applyMatrix4(M); bake(g, mat, cx, cz, cast); };
       f.pt = (lx, lz) => { const c = Math.cos(ry), sn = Math.sin(ry); return [cx + (lx * c + lz * sn) * s, cz + (-lx * sn + lz * c) * s]; };
       return f;
     };
@@ -519,14 +528,14 @@ export default {
       for (let x = PX0 + 1; x < PX1 - 0.5; x += 1.6) bal.push({ x, y: H, z: HS.zm - 0.6 });
       for (let x = RAMP.x0 + 1; x < RAMP.x1; x += 1.6) { const hh = H * (x - RAMP.x0) / (RAMP.x1 - RAMP.x0); for (const sz of [-1, 1]) bal.push({ x, y: hh, z: ZR + sz * 8.6 }); }
       const bg = lathe([[0.001, 0], [0.3, 0], [0.3, 0.2], [0.18, 0.5], [0.32, 1.1], [0.16, 1.9], [0.22, 2.4], [0.28, 2.6], [0.001, 2.62]], 8);
-      K.instances(bg, K.std({ color: 0xe6dccb, roughness: 0.5 }), bal, { cast: true });
+      if (BL) bal.forEach((b) => note('baluster', b.x, b.y, b.z)); else K.instances(bg, K.std({ color: 0xe6dccb, roughness: 0.5 }), bal, { cast: true });
       P(box(PX1 - PX0, 0.5, 0.9), 0x2a160c, { x: (PX0 + PX1) / 2, y: H + 2.75, z: HS.zm - 0.6 }, mLacq);
       for (const sz of [-1, 1]) {
         const len = Math.hypot(RAMP.x1 - RAMP.x0, H);
         P(box(len, 0.5, 0.9), 0x2a160c, { x: (RAMP.x0 + RAMP.x1) / 2, y: H / 2 + 2.75, z: ZR + sz * 8.6, rz: Math.atan2(H, RAMP.x1 - RAMP.x0) }, mLacq);
         // newel post with a ball finial at the foot of the stairs
-        P(box(1.6, 5, 1.6), 0x2a160c, { x: RAMP.x0, y: 2.5, z: ZR + sz * 8.6 }, mLacq);
-        P(sph(1.1), 0x3a2014, { x: RAMP.x0, y: 5.6, z: ZR + sz * 8.6 }, mLacq);
+        if (BL) note('newel', RAMP.x0, 0, ZR + sz * 8.6); else P(box(1.6, 5, 1.6), 0x2a160c, { x: RAMP.x0, y: 2.5, z: ZR + sz * 8.6 }, mLacq);
+        if (!BL) P(sph(1.1), 0x3a2014, { x: RAMP.x0, y: 5.6, z: ZR + sz * 8.6 }, mLacq);
       }
     }
     // ---------------- the staircase: treads, risers, stringers
@@ -652,6 +661,10 @@ export default {
         for (const k of [-0.55, 0.55]) hw.push(xf(box(0.45, 0.34, lw * 0.9), { x: k * hwAlong * 1.4, y: 0.02, z: -sd * (lw / 2) }));
         hw.push(xf(new T.TorusGeometry(0.45, 0.1, 6, 12), { rx: PI / 2, y: 0.2, z: -sd * (lw - 0.5) }));
         const hwm = new T.Mesh(BU.mergeGeometries(hw.map((q) => q.index ? q.toNonIndexed() : q), false), trapMats.strap); hwm.renderOrder = -2; lg.add(hwm);
+        if (BL) { // the model starts at the hinge and reaches towards -Z
+          const long = hwAlong > 4.5, m = BL.mesh(long ? 'trapleafl' : 'trapleaf'); lg.clear(); m.renderOrder = -2; m.rotation.y = sd > 0 ? 0 : PI;
+          m.scale.set((hwAlong * 2 - 0.4) / (long ? 10.8 : 6.8), 1, lw / (long ? 3.38 : 2.78)); lg.add(m);
+        }
         leaves.push({ hinge, sd });
       }
       // frame round the opening (on the floor)
@@ -708,6 +721,7 @@ export default {
         }
         const legM = new T.Mesh(BU.mergeGeometries(lgs, false), legMat); g.add(legM);
         const legs = [legM];
+        if (BL) { g.clear(); legs[0] = BL.mesh('spiderlegs'); g.add(BL.mesh('spider'), legs[0]); }
         g.position.set(p.x, SP.top, p.z); g.rotation.y = r() * TAU;
         K.add(g, { cast: true, receive: false });
         const thread = new T.Mesh(cyl(0.06, 0.06, 1, 4), threadMat); thread.position.set(p.x, 0, p.z); K.group.add(thread);
@@ -723,6 +737,8 @@ export default {
     {
       const cx = (HS.xp + HS.xh) / 2, cz = HS.zm + 6.5;
       const f = frame(cx, 0, cz, 0);
+      note('dtable', cx, 0, cz); note('dchair', cx + 13, 0, cz); note('dchair', cx - 13, 0, cz, { ry: PI }); note('candelabra', cx, 4.79, cz); for (const lx of [-7, 0, 7]) note('setting', cx + lx, 4.79, cz - 2.2);
+      quiet = !!BL;
       f(rbox(22, 0.7, 8, 0.25), 0x3a1c0e, { y: 4.4 }, mLacq);
       for (const [lx, lz] of [[-10, -3.2], [10, -3.2], [-10, 3.2], [10, 3.2]]) f(cyl(0.45, 0.3, 4.1, 10), 0x2a140a, { x: lx, y: 2.05, z: lz }, mLacq);
       f(box(18, 0.08, 4), 0xe8e0d0, { y: 4.8 }, mCloth); // table runner
@@ -748,6 +764,7 @@ export default {
         f(new T.ConeGeometry(0.28, 1.0, 8), 0xffc060, { x: ax, y: ay + 2.9, z: 0 }, mGlow, false);
         HALO(cx + ax, ay + 2.9, cz, 0xffa040, 1, false);
       }
+      quiet = false;
       HALO(cx, 15, cz, 0xff9030, 0.5, true);
       POOL(cx, 0.3, cz + 2, 34, 24, 0xff8a30, 0.32, 1);
       A.candleLight = new T.PointLight(0xffa050, 150, 70, 2); A.candleLight.position.set(cx, 14, cz + 3); K.group.add(A.candleLight);
@@ -757,15 +774,23 @@ export default {
       const q = track.place(sAt(cx, -38) + 2, 3.2);
       const waxM = K.phys({ color: 0xe6dcc4, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, emissive: 0x2a1c0a, sheen: 0.6, sheenColor: new T.Color(0xfff0d0) });
       const sp = K.spill(q.x, q.z, 2.7, waxM, { lump: 0.22, stretch: 1.25, angle: q.angle, y: 0.14, thick: 0.14 });
-      K.surface('slick', { poly: sp.poly });
-      for (let i = 0; i < 5; i++) K.spill(q.x + r.range(-5, 5), q.z - 3 - r() * 4, r.range(0.5, 1.0), waxM, { y: 0.13, thick: 0.1, n: 14 });
+      K.surface('slick', { poly: sp.poly, ...(BL && { liquid: 'wax' }) });
+      const drops = [{ poly: sp.poly, x: q.x, z: q.z, y: 0.12, h: 0.26 }];
+      for (let i = 0; i < 5; i++) {
+        const dx = q.x + r.range(-5, 5), dz = q.z - 3 - r() * 4, d = K.spill(dx, dz, r.range(0.5, 1.0), waxM, { y: 0.13, thick: 0.1, n: 14 });
+        if (BL) { d.mesh.removeFromParent(); if (drops.every((o) => Math.hypot(o.x - dx, o.z - dz) > (o.x === q.x ? 4.6 : 2.2))) drops.push({ poly: d.poly, x: dx, z: dz, y: 0.12, h: 0.16 }); }
+      }
+      if (BL) { sp.mesh.removeFromParent(); pour(K, drops, 'wax', { envMapIntensity: 1.4 }); }
       // sideboard against the front wall with a candle and a skull
       const sb = frame(cx + 6, 0, HS.zf - 3.6, 0);
+      note('sideboard', cx + 6, 0, HS.zf - 3.6);
+      quiet = !!BL;
       sb(rbox(14, 3.4, 3.4, 0.2), 0x2a140a, { y: 1.9 }, mLacq);
       for (const lx of [-3.5, 3.5]) sb(box(6, 2.4, 0.1), 0x3a1c0e, { x: lx, y: 1.9, z: 1.75 }, mLacq);
       sb(sph(1.0, 14, 10), 0xe8e2d0, { x: -4, y: 4.4, z: 0, sy: 0.9 }, mGloss);
       sb(cyl(0.3, 0.3, 1.8, 8), 0xf0e6d0, { x: 4, y: 4.5, z: 0 }, mWax);
       sb(new T.ConeGeometry(0.25, 0.8, 8), 0xffc060, { x: 4, y: 5.8, z: 0 }, mGlow, false);
+      quiet = false;
       HALO(cx + 10, 5.8, HS.zf - 3.6, 0xffa040, 0.9, false);
       AO(cx + 6, HS.zf - 3.6, 8, 2.6, 0.4);
       K.box(cx + 6, HS.zf - 3.6, 7, 1.8, 0, 4);
@@ -777,12 +802,15 @@ export default {
       // fireplace in the hall (on the platform face)
       const fx = -22, fz = HS.zm + 1.2;
       const f = frame(fx, 0, fz, 0);
+      note('fireplace', fx, 0, fz);
+      quiet = !!BL;
       f(box(12, 7.4, 2), 0x2a2622, { y: 3.7 }, mGloss);
       f(box(13.4, 0.6, 2.8), 0x1a1614, { y: 7.5 }, mGloss);
       f(box(6.4, 4.6, 0.6), 0x050302, { y: 2.3, z: 0.75 }, mPlain);
       f(box(4.6, 0.5, 1.2), 0x241008, { y: 0.6, z: 1.0 }, mWood);
       f(new T.ConeGeometry(0.7, 1.6, 6), 0xff7a20, { x: -0.8, y: 1.5, z: 1.1 }, mGlow, false);
       f(new T.ConeGeometry(0.55, 1.2, 6), 0xffb040, { x: 0.8, y: 1.3, z: 1.2 }, mGlow, false);
+      quiet = false;
       HALO(fx, 1.8, fz + 1.8, 0xff6a20, 0.8, false);
       POOL(fx, 0.3, fz + 6, 16, 10, 0xff6a20, 0.35, 1);
       K.box(fx, fz, 6.7, 1.4, 0, 8, { mat: 'stone' });
@@ -795,12 +823,15 @@ export default {
       // grandfather clock against the back wall
       const cx = -134, cz = HS.zb + 3;
       const f = frame(cx, 0, cz, 0);
+      note('clock', cx, 0, cz);
+      quiet = !!BL;
       f(box(6, 3, 4.2), 0x2a120a, { y: 1.5 }, mLacq);
       f(box(4.6, 14, 3.4), 0x34160c, { y: 10 }, mLacq);
       f(box(6.2, 7, 4.4), 0x2a120a, { y: 20.5 }, mLacq);
       f(box(6.8, 1, 4.8), 0x1e0c06, { y: 24.5 }, mLacq);
       f(new T.ConeGeometry(1.2, 2, 4), 0x1e0c06, { y: 26, ry: PI / 4 }, mLacq);
       f(box(3.2, 11, 0.2), 0x1a1210, { y: 10, z: 1.75 }, mGloss); // glass door (dark)
+      quiet = false;
       K.box(cx, cz, 3.2, 2.3, 0, 26);
       AO(cx, cz + 1, 4.5, 3, 0.5);
       const faceC = canvas(128, 128, (g) => { g.fillStyle = '#efe4c8'; g.beginPath(); g.arc(64, 64, 62, 0, TAU); g.fill(); g.strokeStyle = '#2a1a0a'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#2a1a0a'; g.font = '700 15px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; const n = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']; n.forEach((s, i) => { const a = i * PI / 6 - PI / 2; g.fillText(s, 64 + Math.cos(a) * 47, 64 + Math.sin(a) * 47); }); g.lineWidth = 4; g.beginPath(); g.moveTo(64, 64); g.lineTo(64, 26); g.moveTo(64, 64); g.lineTo(90, 70); g.stroke(); });
@@ -809,10 +840,13 @@ export default {
       const pend = new T.Group(); pend.position.set(cx, 16, cz + 1.4);
       const rod = new T.Mesh(cyl(0.12, 0.12, 9, 6), K.metal(0xc9a24a, 0.3)); rod.position.y = -4.5; pend.add(rod);
       const bob = new T.Mesh(cyl(1.2, 1.2, 0.25, 20), K.metal(0xd8b25a, 0.25)); bob.rotation.x = PI / 2; bob.position.y = -9; pend.add(bob);
+      if (BL) { pend.clear(); pend.add(BL.mesh('pendulum')); pend.position.z = cz + 0.75; }
       K.add(pend, { cast: false }); A.pend = pend; A.clockPos = [cx, cz];
       // upright piano against the front wall
       const px = -118, pz = HS.zf - 3.4;
       const pf = frame(px, 0, pz, PI);
+      note('piano', px, 0, pz, { ry: PI });
+      quiet = !!BL;
       pf(box(13, 9, 4.4), 0x120808, { y: 4.5 }, mLacq);
       pf(box(13.4, 0.6, 5), 0x0a0404, { y: 9.2 }, mLacq);
       pf(box(12, 0.5, 2.6), 0xf0ece0, { y: 4.6, z: 3.4 }, mGloss);
@@ -824,12 +858,16 @@ export default {
       HALO(px - 4.5, 11.4, pz, 0xffa040, 0.9, false);
       // sheet music
       pf(box(3, 2.2, 0.05), 0xe8e0c8, { x: -1.8, y: 6.6, z: 2.5, rx: -0.2 }, mPlain); pf(box(3, 2.2, 0.05), 0xe0d8c0, { x: 1.4, y: 6.6, z: 2.5, rx: -0.2 }, mPlain);
+      quiet = false;
       K.box(px, pz, 6.6, 2.4, 0, 9.5);
       AO(px, pz, 8, 3.4, 0.5);
       // potted fern in the corner
       const ff = frame(HS.x0 + 6, 0, HS.zf - 6, 0);
+      note('fern', HS.x0 + 6, 0, HS.zf - 6);
+      quiet = !!BL;
       ff(lathe([[1.6, 0], [2.2, 3.4], [2.4, 3.6], [0.001, 3.6]], 14), 0x6a2a1a, {}, mGloss);
       for (let k = 0; k < 9; k++) { const a = k * TAU / 9; ff(new T.ConeGeometry(0.9, 6, 4), 0x1e3a1a, { x: Math.cos(a) * 1.6, y: 5.2, z: Math.sin(a) * 1.6, rz: Math.cos(a) * 0.7, rx: -Math.sin(a) * 0.7, sz: 0.3 }, mPlain); }
+      quiet = false;
       K.circle(HS.x0 + 6, HS.zf - 6, 2.4, 6, { mat: 'ceramic' }); AO(HS.x0 + 6, HS.zf - 6, 3, 3, 0.45);
       // round rug inside the hairpin with a raven on a marble pedestal
       const rc = canvas(256, 256, (g) => {
@@ -842,6 +880,8 @@ export default {
       const rug = new T.Mesh(new T.CircleGeometry(9, 48), K.std({ map: tex(rc, [1, 1], false), transparent: true, roughness: 1 }));
       rug.rotation.x = -PI / 2; rug.position.set(-118, 0.09, -57); rug.receiveShadow = true; K.group.add(rug); keep.push(rug);
       const rv = frame(-118, 0, -57, 0.6);
+      note('raven', -118, 0, -57, { ry: 0.6 });
+      quiet = !!BL;
       rv(lathe([[2.2, 0], [2.2, 0.8], [1.6, 1.2], [1.1, 1.6], [1.0, 5.6], [1.6, 6.0], [1.9, 6.6], [1.9, 7.2], [0.001, 7.2]], 20), 0xd8d2c8, {}, mGloss);
       rv(sph(1.3, 14, 10), 0x0a0a10, { y: 8.6, sx: 1.5, sz: 0.9 }, mGloss);
       rv(sph(0.8, 12, 8), 0x0a0a10, { x: 1.6, y: 9.8 }, mGloss);
@@ -849,28 +889,35 @@ export default {
       rv(box(2.6, 0.2, 1.4), 0x0a0a10, { x: -2, y: 8.3, rz: 0.4 }, mGloss);
       rv(sph(0.16, 6, 4), 0xffd040, { x: 2.0, y: 10.1, z: 0.55 }, mGlow, false);
       rv(sph(0.16, 6, 4), 0xffd040, { x: 2.0, y: 10.1, z: -0.55 }, mGlow, false);
+      quiet = false;
       K.circle(-118, -57, 2.3, 10, { mat: 'stone' }); AO(-118, -57, 3, 3, 0.5, 0, 0.12);
-      portrait(-148, 15, HS.zb + 0.7, 0, 7, 9, 'gent');
+      portrait(BL ? -90.5 : -148, 15, HS.zb + 0.7, 0, 7, 9, 'gent');
       portrait(-102, 15, HS.zb + 0.7, 0, 7, 9, 'cat');
     }
     // ---- hall: coat stand, hall table, umbrella stand, doormat
     {
       const hx = -4, hz = HS.zm + 4;
       const f = frame(hx, 0, hz, 0);
+      note('halltable', hx, 0, hz);
+      quiet = !!BL;
       f(rbox(8, 0.5, 3.4, 0.15), 0x2a140a, { y: 4.2 }, mLacq);
       for (const [a, b] of [[-3.5, -1.3], [3.5, -1.3], [-3.5, 1.3], [3.5, 1.3]]) f(cyl(0.25, 0.2, 4, 6), 0x2a140a, { x: a, y: 2, z: b }, mLacq);
       f(lathe([[0.8, 0], [1.1, 1.0], [0.6, 2.2], [0.8, 2.6]], 12), 0x3a4a6a, { x: -2, y: 4.45 }, mGloss);
       for (let k = 0; k < 4; k++) f(cyl(0.05, 0.05, 2.4, 4), 0x3a2a1a, { x: -2 + (k - 1.5) * 0.3, y: 7.6, z: (k % 2) * 0.3, rz: (k - 1.5) * 0.25 }, mPlain);
       f(cyl(0.3, 0.3, 1.6, 8), 0xf0e6d0, { x: 2.5, y: 5.2 }, mWax); f(new T.ConeGeometry(0.22, 0.7, 8), 0xffc060, { x: 2.5, y: 6.4 }, mGlow, false);
+      quiet = false;
       HALO(hx + 2.5, 6.4, hz, 0xffa040, 0.9, false);
       POOL(hx, 0.3, hz + 3, 14, 10, 0xff9a40, 0.22, 1);
       K.box(hx, hz, 4.2, 1.8, 0, 5); AO(hx, hz, 5, 2.5, 0.4);
       // coat stand in the corner (tall, but at the north side of the room)
       const cs = frame(-38, 0, HS.zm + 4, 0);
+      note('coatstand', -38, 0, HS.zm + 4);
+      quiet = !!BL;
       cs(cyl(0.3, 0.35, 13, 8), 0x2a140a, { y: 6.5 }, mLacq);
       for (let k = 0; k < 3; k++) { const a = k * TAU / 3; cs(cyl(0.2, 0.2, 2.6, 6), 0x2a140a, { x: Math.cos(a) * 0.9, y: 0.6, z: Math.sin(a) * 0.9, rz: PI / 2 - 0.3, ry: -a }, mLacq); }
       cs(cyl(1.6, 1.0, 5, 10), 0x1a1a22, { y: 9, z: 0.5 }, mCloth); // a cloak
       cs(cyl(1.4, 1.4, 0.3, 14), 0x101014, { y: 13.3 }, mCloth); cs(cyl(0.8, 0.9, 1.6, 12), 0x101014, { y: 14.2 }, mCloth); // top hat
+      quiet = false;
       K.circle(-38, HS.zm + 4, 1.6, 14); AO(-38, HS.zm + 4, 2.5, 2.5, 0.4);
       // doormat outside the front door
       const mc = canvas(256, 128, (g) => { g.fillStyle = '#5a3a1e'; g.fillRect(0, 0, 256, 128); for (let i = 0; i < 2000; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '30,18,8' : '140,100,60'},0.35)`; g.fillRect(r() * 256, r() * 128, 1, 4); } g.strokeStyle = '#1a0e06'; g.lineWidth = 8; g.strokeRect(10, 10, 236, 108); g.fillStyle = '#1a0e06'; g.font = '700 46px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BEWARE', 128, 66); });
@@ -879,17 +926,23 @@ export default {
       dmm.rotation.order = 'YXZ'; dmm.rotation.y = -dp.angle - PI / 2; dmm.rotation.x = -PI / 2; dmm.position.set(dp.x, 0.11, dp.z); dmm.receiveShadow = true; K.group.add(dmm); keep.push(dmm);
             // the open front door, swung back against the front wall
       const dg = frame(sDoor.x + doorGap + 1, 0, HS.zf + 0.3, 0);
+      note('door', sDoor.x + doorGap + 1, 0, HS.zf + 0.3);
+      quiet = !!BL;
       dg(box(0.5, 9, 8), 0x3a1020, { x: 0.3, y: 4.5, z: 4 }, mLacq);
       for (const [a, b] of [[2, 2], [6, 2], [2, 6.6], [6, 6.6]]) dg(box(0.2, 3, 2.6), 0x2a0a16, { x: 0.6, y: b, z: a }, mLacq);
       dg(sph(0.35, 8, 6), 0xc9a24a, { x: 0.7, y: 4.5, z: 7 }, mMetal);
+      quiet = false;
       // porch lanterns on the front wall either side of the door, and a house number
       for (const sd of [-1, 1]) {
         const lx = sDoor.x + sd * (doorGap + 1 + (sd > 0 ? 3.2 : 0)), lz = HS.zf;
         const lf = frame(lx, 3.4, lz, 0);
+        note('lantern', lx, 3.4, lz);
+        quiet = !!BL;
         lf(box(1.8, 0.3, 1.8), 0x15151a, { y: 0.15 }, mMetal);
         lf(box(1.4, 2.0, 1.4), 0xffc060, { y: 1.3 }, mGlow, false);
         for (const [a, b] of [[-0.75, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]]) lf(box(0.2, 2.2, 0.2), 0x15151a, { x: a, y: 1.3, z: b }, mMetal);
         lf(new T.ConeGeometry(1.4, 1.2, 4), 0x15151a, { y: 2.9, ry: PI / 4 }, mMetal);
+        quiet = false;
         HALO(lx, 4.8, lz, 0xffb050, 1, false); HALO(lx, 4.8, lz + 0.5, 0xff9a40, 0.5, true);
         POOL(lx, 0.3, lz + 4, 14, 10, 0xffa050, 0.3, 1);
       }
@@ -901,35 +954,46 @@ export default {
     // ---- kitchen: iron range, table with a pie, shelves with jars, a cauldron, a broom
     {
       const f = frame(20, 0, HS.zm + 4, 0);
+      note('range', 20, 0, HS.zm + 4);
+      quiet = !!BL;
       f(box(14, 6.4, 5), 0x1a1a1c, { y: 3.2 }, mMetal);
       f(box(14.6, 0.5, 5.6), 0x0e0e10, { y: 6.6 }, mMetal);
       f(box(4, 3, 0.2), 0x4a1a08, { x: -3.5, y: 3, z: 2.55 }, mGlow, false); // fire glow behind the grate
       f(cyl(0.8, 0.8, 14, 8), 0x1a1a1c, { x: 5, y: 13, z: -1.5 }, mMetal);
       f(lathe([[1.8, 0], [2.2, 1.6], [2.0, 2.6], [1.6, 2.8]], 14), 0x2a2a2e, { x: 2, y: 6.9 }, mMetal); // pot
+      quiet = false;
       HALO(17, 3, HS.zm + 6.8, 0xff5a10, 0.7, false);
       POOL(17, 0.3, HS.zm + 10, 14, 10, 0xff6020, 0.3, 1);
       K.box(20, HS.zm + 4, 7.3, 2.8, 0, 7, { mat: 'metal' });
       AO(20, HS.zm + 4, 8, 3.4, 0.5);
       const t = frame(22, 0, -30, 0);
+      note('ktable', 22, 0, -30); note('cauldron', 25.5, 4.5, -30);
+      quiet = !!BL;
       t(rbox(14, 0.6, 8, 0.2), 0x6a4a2a, { y: 4.2 }, mWood);
       for (const [a, b] of [[-6, -3], [6, -3], [-6, 3], [6, 3]]) t(box(0.7, 4, 0.7), 0x5a3a20, { x: a, y: 2, z: b }, mWood);
       t(cyl(2.2, 1.9, 1.0, 20), 0xc88a3a, { x: -3, y: 5.0 }, mGloss); t(cyl(2.4, 2.4, 0.15, 20), 0xe8e4dc, { x: -3, y: 4.55 }, mGloss);
       t(lathe([[2.4, 0], [2.8, 1.6], [2.4, 3.2], [1.8, 3.5]], 16), 0x101012, { x: 3.5, y: 4.5 }, mMetal); // cauldron
       t(cyl(2.0, 2.0, 0.1, 16), 0x5aff6a, { x: 3.5, y: 7.6 }, mGlow, false);
+      quiet = false;
       HALO(25.5, 8, -30, 0x6aff7a, 0.7, false);
       POOL(25.5, 0.3, -30, 12, 10, 0x40ff60, 0.18, 0);
       K.box(22, -30, 7, 4, 0, 5); AO(22, -30, 8, 5, 0.45);
       // shelves of jars against the hall partition
       const sh = frame(HS.xk + 1.6, 0, -36, PI / 2);
+      note('jarshelf', HS.xk + 1.6, 0, -36, { ry: PI / 2 });
+      quiet = !!BL;
       for (const y of [3, 6.5, 10]) sh(box(12, 0.4, 2.4), 0x4a2e18, { y }, mWood);
       sh(box(12, 10.4, 0.3), 0x3a2414, { y: 5.2, z: -1.2 }, mWood);
       for (const y of [3, 6.5]) for (let k = 0; k < 5; k++) sh(cyl(0.7, 0.7, 2, 10), [0x7a3a8a, 0x3a7a4a, 0xc8a040, 0x8a2a2a, 0x40608a][(k + y | 0) % 5], { x: -4.5 + k * 2.2, y: y + 1.2 }, mGloss);
+      quiet = false;
       K.box(HS.xk + 1.6, -36, 1.4, 6, 0, 10);
     }
     // ---- upper floor: bedroom with a four-poster bed and wardrobe
     {
       const bx = -66, bz = HS.zb + 6.4;
       const f = frame(bx, H, bz, 0);
+      note('bed', bx, H, bz); note('nightstand', bx + 11, H, HS.zb + 3); note('blanketbox', -62, H, HS.zm - 4.6);
+      quiet = !!BL;
       f(box(16, 2.6, 10.8), 0x2a140a, { y: 1.8 }, mLacq);
       f(rbox(15, 1.6, 10.4, 0.6), 0xd8d0c4, { y: 3.8 }, mCloth);
       f(rbox(15.4, 0.9, 7, 0.4), 0x5a1e34, { y: 4.7, z: 1.8 }, mCloth); // counterpane
@@ -954,7 +1018,8 @@ export default {
       for (const lx of [-4, 4]) c(box(0.5, 3.3, 4.5), 0x2a2a2e, { x: lx, y: 1.6 }, mMetal);
       K.box(-62, HS.zm - 4.6, 5, 2.3, 0, H + 3.4);
       AO(-62, HS.zm - 4.6, 6, 3, 0.45, 0, H + 0.08);
-      portrait(-50, H + 12, HS.zb + 0.7, 0, 7, 9, 'lady');
+      portrait(BL ? -79 : -50, H + 12, HS.zb + 0.7, 0, 7, 9, 'lady');
+      quiet = false;
       // dusty rug across part of the road: slow
       const rp = track.place(sAt(-76, -76), 3.0);
       const rugC = canvas(256, 160, (g) => { g.fillStyle = '#6a5a52'; g.fillRect(0, 0, 256, 160); g.strokeStyle = '#3a2a2a'; g.lineWidth = 10; g.strokeRect(12, 12, 232, 136); g.fillStyle = 'rgba(120,60,60,0.5)'; g.beginPath(); g.ellipse(128, 80, 70, 40, 0, 0, TAU); g.fill(); for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(200,195,185,${r() * 0.3})`; g.fillRect(r() * 256, r() * 160, 2, 2); } });
@@ -981,6 +1046,7 @@ export default {
       for (let k = -1.4; k <= 1.41; k += 0.7) cg.push(nI(xf(cyl(0.12, 0.12, 5.6, 5), { x: -2.1, y: 6, z: k, rz: -0.15 })));
       g.add(new T.Mesh(BU.mergeGeometries(cg.map((q) => { for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; }), false), wd));
       const shawl = new T.Mesh(rbox(3.6, 0.5, 4.6, 0.25), K.phys({ color: 0x5a6a7a, roughness: 0.9, sheen: 1, sheenColor: new T.Color(0xaabbcc) })); shawl.position.set(-1.7, 8.6, 0); shawl.rotation.z = 1.2; g.add(shawl);
+      if (BL) { g.clear(); g.add(BL.mesh('rocker')); }
       const holder = new T.Group(); holder.add(g); g.position.y = 0;
       holder.position.set(pc.x, H, pc.z); holder.rotation.y = -pc.angle - PI / 2;
       K.add(holder); A.chair = { holder, g };
@@ -988,6 +1054,8 @@ export default {
       K.mover({ type: 'box', hw: 2.6, hd: 2.9, h: H + 5 }, (t) => { const q = chairPose(t); return { x: lerp(A.chairA[0], A.chairB[0], q.k), z: lerp(A.chairA[1], A.chairB[1], q.k), angle: A.chairAng }; });
       // rocking horse at the south side
       const hf = frame(-28, H, HS.zm - 5, 0.25);
+      note('horse', -28, H, HS.zm - 5, { ry: 0.25 });
+      quiet = !!BL;
       for (const sd of [-1, 1]) hf(new T.TorusGeometry(8, 0.3, 6, 20, 0.9), 0x5a2a12, { y: 8.2, z: sd * 1.5, rz: -PI / 2 - 0.45 }, mLacq);
       hf(rbox(6, 2.6, 2.4, 1.0), 0xe8e0d0, { y: 4.4 }, mGloss);
       hf(rbox(1.6, 3.6, 1.8, 0.7), 0xe8e0d0, { x: 3, y: 6.2, rz: -0.4 }, mGloss);
@@ -995,37 +1063,47 @@ export default {
       for (let k = 0; k < 6; k++) hf(box(0.4, 1.6, 0.5), 0x2a1a10, { x: 2.4 + k * 0.4, y: 7 + k * 0.35, rz: -0.6 }, mWood);
       hf(box(1.6, 0.4, 2.6), 0x9a1a1a, { y: 5.8 }, mCloth);
       for (const [a, b] of [[-2, -1], [2, -1], [-2, 1], [2, 1]]) hf(cyl(0.3, 0.25, 2.6, 6), 0xe8e0d0, { x: a, y: 2.4, z: b * 0.9, rz: a * 0.1 }, mGloss);
+      quiet = false;
       K.box(-28, HS.zm - 5, 4.5, 2.2, 0.25, H + 8);
       AO(-28, HS.zm - 5, 5, 2.5, 0.4, -0.25, H + 0.08);
       // toy blocks
       const bl = [];
       for (let k = 0; k < 9; k++) { const x = -14 + r.range(-4, 4), z = HS.zm - 4 + r.range(-2.5, 2.5); bl.push({ x, y: H + 0.9 + (k > 6 ? 1.8 : 0), z, ry: r() * TAU, s: 1, color: [0xb83a2a, 0x2a6ab8, 0xd8b030, 0x3a9a4a][k % 4] }); }
-      K.instances(rbox(1.8, 1.8, 1.8, 0.15), K.phys({ roughness: 0.5, clearcoat: 0.4 }), bl, { colors: true });
+      if (BL) [[-2.1, 0.9, -1.0, 0.2], [0.1, 0.9, -1.3, -0.1], [2.2, 0.9, -0.8, 0.35], [-1.0, 2.7, -1.15, 0.5], [1.1, 2.7, -1.1, -0.25], [0.1, 4.5, -1.15, 0.15], [-2.9, 0.9, 1.5, 0.8], [0.4, 0.9, 1.7, 0.45], [2.9, 0.9, 1.6, -0.5]].forEach(([x, y, z, ry], i) => note(`block${i % 3}`, x - 14, H + y, z + HS.zm - 4, { ry, color: bl[i].color }));
+      else K.instances(rbox(1.8, 1.8, 1.8, 0.15), K.phys({ roughness: 0.5, clearcoat: 0.4 }), bl, { colors: true });
       K.circle(-14, HS.zm - 4, 3.5, H + 3);
       // cradle at the back
       const cf = frame(-12, H, HS.zb + 4.5, 0);
+      note('cradle', -12, H, HS.zb + 4.5);
+      quiet = !!BL;
       cf(lathe([[0.001, 0], [3, 0.2], [3.6, 2.6], [3.8, 3]], 18), 0xe0d4c0, { y: 1.6, sz: 0.6 }, mWood);
       for (const sd of [-1, 1]) cf(new T.TorusGeometry(2.5, 0.25, 6, 14, PI * 0.6), 0xc8b8a0, { x: sd * 3, y: 0.4, rx: 0, ry: PI / 2, rz: PI * 0.2 }, mWood);
       cf(rbox(4.4, 1.4, 2.6, 0.6), 0xd8e0f0, { y: 3.4 }, mCloth);
+      quiet = false;
       K.box(-12, HS.zb + 4.5, 3.8, 2.4, 0, H + 4);
       AO(-12, HS.zb + 4.5, 4.5, 3, 0.4, 0, H + 0.08);
-      portrait(-28, H + 12, HS.zb + 0.7, 0, 7, 9, 'doll');
+      portrait(BL ? -30.2 : -28, H + 12, HS.zb + 0.7, 0, 7, 9, 'doll');
     }
     // ---- study: bookshelves, desk with candle, skull and quill, globe, armchair
     {
       for (const x0 of [8, 22]) {
         const f = frame(x0, H, HS.zb + 2.2, 0);
+        note(x0 === 8 ? 'bookcase0' : 'bookcase1', x0, H, HS.zb + 2.2);
+        quiet = !!BL;
         f(box(12, 18, 3.6), 0x2a160c, { y: 9 }, mLacq);
         for (let y = 1; y < 18; y += 4.2) {
           f(box(11.4, 0.4, 3.4), 0x1e0e06, { y, z: 0.2 }, mWood);
           let x = -5.4;
           while (x < 5.2) { const w = 0.5 + r() * 0.6, h = 2.4 + r() * 1.2; f(box(w, h, 2.6), [0x5a1a1a, 0x1a3a2a, 0x2a2a4a, 0x6a4a1a, 0x3a1a3a][Math.floor(r() * 5)], { x: x + w / 2, y: y + 0.2 + h / 2, z: 0.6, rz: r() < 0.1 ? 0.2 : 0 }, mPlain); x += w + 0.06; }
         }
+        quiet = false;
         K.box(x0, HS.zb + 2.2, 6, 1.8, 0, H + 18);
         AO(x0, HS.zb + 3, 7, 2.6, 0.5, 0, H + 0.08);
       }
       // desk at the south side
       const d = frame(14, H, HS.zm - 4.0, 0);
+      note('desk', 14, H, HS.zm - 4.0);
+      quiet = !!BL;
       d(rbox(12, 0.6, 5, 0.2), 0x3a1a0c, { y: 4.4 }, mLacq);
       for (const lx of [-4.5, 4.5]) d(box(3, 4.1, 4.6), 0x2a140a, { x: lx, y: 2.05 }, mLacq);
       d(sph(1.1, 14, 10), 0xe8e2d0, { x: -3.5, y: 5.8, sy: 0.9 }, mGloss); // skull
@@ -1033,15 +1111,19 @@ export default {
       d(box(3.6, 0.3, 2.6), 0xe8dcc0, { x: 0.5, y: 4.85, rz: 0.02 }, mPlain); // open book
       d(cyl(0.3, 0.3, 1.6, 8), 0xf0e6d0, { x: 3.5, y: 5.5 }, mWax); d(new T.ConeGeometry(0.22, 0.7, 8), 0xffc060, { x: 3.5, y: 6.7 }, mGlow, false);
       d(cyl(0.05, 0.05, 3.2, 4), 0xf0f0f0, { x: 1.5, y: 5.8, z: 0.5, rz: 0.6 }, mPlain);
+      quiet = false;
       HALO(17.5, H + 6.7, HS.zm - 4.0, 0xffa040, 0.9, false);
       POOL(15, H + 0.3, HS.zm - 8, 18, 12, 0xff9a40, 0.24, 1);
       K.box(14, HS.zm - 4.0, 6.2, 2.6, 0, H + 6);
       AO(14, HS.zm - 4.0, 7, 3, 0.45, 0, H + 0.08);
       // globe
       const gf = frame(32, H, HS.zm - 5, 0);
+      note('globe', 32, H, HS.zm - 5);
+      quiet = !!BL;
       gf(lathe([[2, 0], [0.4, 0.6], [0.3, 4.2], [0.5, 4.6]], 12), 0x2a160c, {}, mLacq);
       gf(sph(2.4, 20, 14), 0x8a7a4a, { y: 7, rz: 0.4 }, mGloss);
       gf(new T.TorusGeometry(2.7, 0.12, 6, 28, PI * 1.2), 0xc9a24a, { y: 7, rz: 0.4, ry: PI / 2 }, mMetal);
+      quiet = false;
       K.circle(32, HS.zm - 5, 2.6, H + 9.5); AO(32, HS.zm - 5, 3, 3, 0.4, 0, H + 0.08);
       portrait(38, H + 12, HS.zb + 0.7, 0, 6, 8, 'gent');
     }
@@ -1066,8 +1148,11 @@ export default {
         if (!mats[pt.kind]) mats[pt.kind] = K.std({ map: tex(paint(pt.kind), [1, 1], false), roughness: 0.55 });
         const f = frame(pt.x, pt.y, pt.z, pt.ry);
         // gilt frame
+        note('pframe', pt.x, pt.y, pt.z, { ry: pt.ry, sx: pt.w / 7, sy: pt.h / 9 });
+        quiet = !!BL;
         f(box(pt.w + 1.2, 0.6, 0.6), 0xb8902a, { y: pt.h / 2 + 0.3, z: 0.3 }, mMetal); f(box(pt.w + 1.2, 0.6, 0.6), 0xb8902a, { y: -pt.h / 2 - 0.3, z: 0.3 }, mMetal);
         f(box(0.6, pt.h, 0.6), 0xb8902a, { x: -pt.w / 2 - 0.3, z: 0.3 }, mMetal); f(box(0.6, pt.h, 0.6), 0xb8902a, { x: pt.w / 2 + 0.3, z: 0.3 }, mMetal);
+        quiet = false;
         const cv = new T.Mesh(new T.PlaneGeometry(pt.w, pt.h), mats[pt.kind]); cv.position.set(pt.x, pt.y, pt.z + 0.12); cv.rotation.y = pt.ry; K.group.add(cv); keep.push(cv);
         for (const ex of [52, 76]) {
           const lx = (ex / 128 - 0.5) * pt.w, ly = (0.5 - 66 / 160) * pt.h;
@@ -1085,12 +1170,15 @@ export default {
       const winC = canvas(64, 128, (g) => { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#2a3a7a'); gr.addColorStop(1, '#0a1030'); g.fillStyle = gr; g.fillRect(0, 0, 64, 128); g.fillStyle = 'rgba(200,210,255,0.8)'; for (let i = 0; i < 10; i++) g.fillRect(r() * 64, r() * 80, 1.5, 1.5); g.fillStyle = '#05060c'; g.fillRect(29, 0, 6, 128); g.fillRect(0, 60, 64, 6); });
       const wmat = new T.MeshBasicMaterial({ map: tex(winC, [1, 1], false), color: 0x8090c0 });
       const wins = [];
-      for (const [x, y] of [[-144, 17], [-120, 17], [-74, H + 13], [-20, H + 13], [26, H + 13]]) {
+      for (const [x, y] of [[-144, 17], [-120, 17], [BL ? -50 : -74, H + 13], [-20, H + 13], [26, H + 13]]) {
         const g = new T.PlaneGeometry(5, 9); g.translate(x, y, HS.zb + 0.66); wins.push(g);
         const f = frame(x, y, HS.zb + 0.9, 0);
+        if (x !== 26) note('window', x, y, HS.zb + 0.9); // the one at 26 is behind the bookcase
+        quiet = !!BL;
         f(box(6.4, 0.8, 1.2), 0xe8dfcf, { y: 4.9 }, mWood); f(box(6.4, 0.6, 1.6), 0xe8dfcf, { y: -4.8 }, mWood);
         f(box(0.6, 9.6, 1), 0xe8dfcf, { x: -2.9 }, mWood); f(box(0.6, 9.6, 1), 0xe8dfcf, { x: 2.9 }, mWood);
         for (const sx of [-1, 1]) f(box(1.6, 10.4, 0.4), 0x4a1020, { x: sx * 3.8, y: -0.3, z: 0.3 }, mCloth); // curtains
+        quiet = false;
         HALO(x, y, HS.zb + 2, 0x4a5aa0, 0.35, true, 0);
       }
       const wm = new T.Mesh(BU.mergeGeometries(wins, false), wmat); K.group.add(wm); keep.push(wm);
@@ -1120,6 +1208,7 @@ export default {
     }
 
     // ================================================================== attic props
+    const tomes = [0x8a2f2c, 0x31466f, 0x5f6330, 0x74445a, 0x3f6a52]; // book covers of the models
     // ---- the giant jack-o'-lantern (real flickering light)
     {
       const cx = 96, cz = 14, R = 13;
@@ -1153,9 +1242,14 @@ export default {
       for (let i = 0; i < dd.length; i += 4) { const lum = dd[i + 1]; const k = lum > 150 ? 1 : 0; dd[i] *= k; dd[i + 1] *= k; dd[i + 2] *= k; }
       ectx.putImageData(id, 0, 0);
       A.pumpkinMat = K.phys({ map: ft, roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.4, emissive: 0xffffff, emissiveMap: tex(emc, [1, 1], false), emissiveIntensity: 1.4 });
-      const pm = new T.Mesh(g, A.pumpkinMat); pm.position.set(cx, 0, cz); pm.rotation.y = -PI / 2; K.add(pm);
+      const pm = new T.Mesh(g, A.pumpkinMat); pm.position.set(cx, 0, cz); pm.rotation.y = -PI / 2;
+      if (BL) { // really carved: behind the cuts glows an inner shell, flickering like the old picture did
+        A.pumpkinMat = K.std({ color: 0x000000, roughness: 1, emissive: 0xffa036, emissiveIntensity: 1.4 });
+        const glow = new T.Mesh(new T.SphereGeometry(R * 0.875, 32, 20), A.pumpkinMat); glow.scale.set(1, 0.78, 1); glow.position.set(cx, R * 0.78, cz); K.group.add(glow); keep.push(glow);
+        note('bigpumpkin', cx, 0, cz);
+      } else K.add(pm);
       // stem
-      P(cyl(1.4, 2.2, 5, 8), 0x4a5a22, { x: cx + 0.5, y: R * 1.56 + 1.5, z: cz, rz: 0.25 }, mPlain);
+      if (!BL) P(cyl(1.4, 2.2, 5, 8), 0x4a5a22, { x: cx + 0.5, y: R * 1.56 + 1.5, z: cz, rz: 0.25 }, mPlain);
       K.circle(cx, cz, R * 0.95, 20, { mat: 'soft' });
       AO(cx, cz, R + 2, R + 2, 0.6);
       A.pumpkinLight = new T.PointLight(0xff8a2a, 320, 120, 2); A.pumpkinLight.position.set(cx, 9, cz + 18); K.group.add(A.pumpkinLight);
@@ -1168,25 +1262,31 @@ export default {
     {
       const pg = (() => { const prof = []; for (let i = 0; i <= 12; i++) { const a = (i / 12) * PI; prof.push([Math.max(0.01, Math.sin(a)), (1 - Math.cos(a)) * 0.8]); } const g = K.lathe(prof, 20); const pos = g.attributes.position; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), a = Math.atan2(z, x), k = 1 - 0.07 * Math.abs(Math.cos(a * 4)); pos.setXYZ(i, x * k, pos.getY(i), z * k); } g.computeVertexNormals(); return g; })();
       const spots = [[-162, 92, 4], [-160, 4, 3.4], [150, 92, 4.2], [156, -70, 3.8], [60, -46, 3.4], [-30, -4, 3], [2, -2, 2.6], [-96, 2, 3], [148, 2, 3.2], [40, 96, 3], [-120, 98, 2.8], [76, 66, 3.6], [-156, -20, 3], [154, 40, 3]];
-      for (const [x, z, s] of spots) {
+      for (let [x, z, s] of spots) {
         if (!K.offRoad(x, z, s + 1.5)) continue;
+        if (BL && x === -120) x = -133; // it stood in the cauldron
+        if (BL && x === -156) { x = -147; z = -10; } // and this one in the wall of the house
         minis.push({ x, y: 0, z, sx: s, sy: s, sz: s, ry: r() * TAU, color: r() < 0.8 ? 0xe0701a : 0xd8d0c0 });
+        quiet = !!BL;
         P(cyl(0.18 * s, 0.25 * s, 0.6 * s, 6), 0x3a4a1a, { x, y: s * 1.6 + 0.2, z, rz: 0.3 }, mPlain);
         // carved face glows towards the camera
         P(new T.CircleGeometry(0.22 * s, 3), 0xffd060, { x: x - 0.35 * s, y: s * 0.95, z: z + s * 0.97, rz: PI / 2 }, mGlow, false);
         P(new T.CircleGeometry(0.22 * s, 3), 0xffd060, { x: x + 0.35 * s, y: s * 0.95, z: z + s * 0.97, rz: PI / 2 }, mGlow, false);
         P(box(0.8 * s, 0.14 * s, 0.05), 0xffc040, { x, y: s * 0.55, z: z + s * 0.98 }, mGlow, false);
+        quiet = false;
         HALO(x, s * 0.9, z + s * 1.1, 0xff9a30, 0.5, true, 2);
         POOL(x, 0.3, z + s * 1.5, s * 6, s * 4, 0xff7a20, 0.28, 2);
         AO(x, z, s * 1.2, s * 1.2, 0.5);
         K.circle(x, z, s * 0.95, s * 1.5, { mat: 'soft' });
       }
-      K.instances(pg, K.phys({ roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.4 }), minis, { colors: true });
+      if (BL) minis.forEach((m, i) => note(`mini${i % 3}`, m.x, 0, m.z, { s: m.sx, ry: 0.22 * Math.sin(i * 2.4), color: m.color === 0xd8d0c0 ? 0xe9e2d0 : 0xec7420 })); else K.instances(pg, K.phys({ roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.4 }), minis, { colors: true });
     }
     // ---- dressmaker's dummy with a moth-eaten shawl, cobwebbed
     {
       const cx = 64, cz = -34;
       const f = frame(cx, 0, cz, 0.3, 0.82);
+      note('dummy', cx, 0, cz, { ry: 0.3, s: 0.82 });
+      quiet = !!BL;
       for (let k = 0; k < 3; k++) { const a = k * TAU / 3; f(cyl(0.4, 0.4, 8, 6), 0x2a160c, { x: Math.cos(a) * 3, y: 1.6, z: Math.sin(a) * 3, rz: Math.cos(a) * 1.2, rx: -Math.sin(a) * 1.2 }, mWood); }
       f(cyl(0.5, 0.5, 22, 8), 0x2a160c, { y: 13 }, mWood);
       f(lathe([[3.2, 0], [5.2, 2], [5.4, 5], [4.2, 9], [4.8, 13], [5.6, 16], [5.0, 18], [2.4, 19.6], [1.2, 20.4], [1.2, 21.6], [0.001, 22]], 24), 0x8a7458, { y: 22, sx: 1, sz: 0.72 }, mCloth);
@@ -1194,12 +1294,15 @@ export default {
       f(rbox(9, 4, 6.6, 1.8), 0x3a2240, { y: 37, z: 0.4, rz: 0.1 }, mCloth); // shawl
       for (let k = 0; k < 6; k++) f(box(0.25, 3, 0.1), 0x3a2240, { x: -3.6 + k * 1.4, y: 33.6, z: 3.8, rz: (r() - 0.5) * 0.3 }, mCloth);
       f(cyl(0.12, 0.12, 6, 4), 0xc9a24a, { x: 2, y: 30, z: 3, rz: 0.5 }, mMetal); // measuring tape
+      quiet = false;
       K.circle(cx, cz, 4.5, 40, { mat: 'soft' }); AO(cx, cz, 6, 6, 0.5);
     }
     // ---- steamer trunk, open, clothes and a feather boa spilling out
     {
       const cx = 30, cz = 46, ang = -0.12;
       const f = frame(cx, 0, cz, ang);
+      note('trunk', cx, 0, cz, { ry: ang });
+      quiet = !!BL;
       f(rbox(30, 14, 16, 0.6), 0x3a2414, { y: 7 }, mLacq);
       for (const lx of [-13, -4.5, 4.5, 13]) f(box(1.4, 14.2, 16.3), 0x5a3a1c, { x: lx, y: 7 }, mWood);
       for (const [lx, lz] of [[-15, -8], [15, -8], [-15, 8], [15, 8]]) f(box(1.6, 14.4, 1.6), 0xb08a3a, { x: lx, y: 7, z: lz }, mMetal);
@@ -1208,12 +1311,13 @@ export default {
       f(box(26, 11, 0.3), 0x7a2a3a, { y: 21, z: -7.4, rx: -0.12 }, mCloth); // lining
       f(rbox(10, 2.6, 8, 1.2), 0x6a1a2a, { x: -6, y: 14.8, z: 1 }, mCloth);
       f(rbox(8, 2.2, 7, 1), 0x2a3a5a, { x: 5, y: 14.6, z: 2, ry: 0.3 }, mCloth);
+      quiet = false;
       const lbl = canvas(128, 80, (g) => { g.fillStyle = '#d8c89a'; g.fillRect(0, 0, 128, 80); g.strokeStyle = '#6a2a1a'; g.lineWidth = 4; g.strokeRect(4, 4, 120, 72); g.fillStyle = '#6a2a1a'; g.font = '700 18px Georgia'; g.textAlign = 'center'; g.fillText('TRANSYLVANIA', 64, 34, 106); g.font = '14px Georgia'; g.fillText('via Lower Wobbling', 64, 58); });
       const lm = new T.Mesh(new T.PlaneGeometry(5.6, 3.55), K.std({ map: tex(lbl, [1, 1], false), roughness: 0.8 }));
-      const [lx, lz] = f.pt(-8.75, 8.1); lm.position.set(lx, 6, lz); lm.rotation.y = ang; K.group.add(lm); keep.push(lm); // clear of the strap to its right, which hid the end of both lines
+      const [lx, lz] = f.pt(-8.75, BL ? 7.76 : 8.1); lm.position.set(lx, 6, lz); lm.rotation.y = ang; K.group.add(lm); keep.push(lm); // clear of the strap to its right, which hid the end of both lines
       // feather boa trailing out over the edge (bumpy tube)
       const curve = new T.CatmullRomCurve3([new T.Vector3(0, 14.2, 3), new T.Vector3(6, 14.5, 6), new T.Vector3(10, 10, 8.4), new T.Vector3(12, 3, 9.4), new T.Vector3(16, 0.8, 12), new T.Vector3(22, 0.8, 11)]);
-      f(new T.TubeGeometry(curve, 40, 0.9, 7, false), 0x5a1a6a, {}, mCloth);
+      if (!BL) f(new T.TubeGeometry(curve, 40, 0.9, 7, false), 0x5a1a6a, {}, mCloth);
       const cs = Math.cos(ang), sn = Math.sin(ang);
       K.box(cx, cz, 15, 8, ang, 22); AO(cx, cz, 17, 10, 0.55, -ang);
     }
@@ -1233,7 +1337,7 @@ export default {
         pos.setXYZ(i, X, Math.max(0, Y), Z);
       }
       g.computeVertexNormals();
-      P(g, 0x9a9aa4, { x: cx, y: 0, z: cz, ry: 0.4 }, mCloth);
+      if (BL) note('ghostchair', cx, 0, cz, { ry: 0.4 }); else P(g, 0x9a9aa4, { x: cx, y: 0, z: cz, ry: 0.4 }, mCloth);
       K.circle(cx, cz, 8.5, 14, { mat: 'soft' }); AO(cx, cz, 11, 10, 0.55);
     }
     // ---- black cat statue on a stack of old books
@@ -1242,14 +1346,17 @@ export default {
       const f = frame(cx, 0, cz, 0.2);
       const bc = [0x5a1a1a, 0x1a2a4a, 0x3a3a1a, 0x4a2a3a];
       let y = 0;
-      for (let k = 0; k < 4; k++) { const h = 1.6 + r() * 0.8; f(rbox(11 - k, h, 8 - k * 0.5, 0.3), bc[k], { y: y + h / 2, ry: (r() - 0.5) * 0.3 }, mPlain); f(box(10.6 - k, h * 0.8, 0.2), 0xe8dcc0, { y: y + h / 2, z: (8 - k * 0.5) / 2 }, mPlain); y += h; }
+      for (let k = 0; k < 4; k++) { const h = 1.6 + r() * 0.8, turn = (r() - 0.5) * 0.3; if (BL) { note(`tome${k % 2}`, cx, y, cz, { ry: 0.2 + turn, sx: (11 - k) / 8, sy: h / 1.8, sz: (8 - k * 0.5) / 6, color: tomes[k] }); y += h; continue; } f(rbox(11 - k, h, 8 - k * 0.5, 0.3), bc[k], { y: y + h / 2, ry: turn }, mPlain); f(box(10.6 - k, h * 0.8, 0.2), 0xe8dcc0, { y: y + h / 2, z: (8 - k * 0.5) / 2 }, mPlain); y += h; }
       const cat = K.phys({ color: 0x0c0a10, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 });
       const cf = frame(cx, y, cz, 0.2);
+      note('catstatue', cx, y, cz, { ry: 0.2 });
+      quiet = !!BL;
       cf(lathe([[2.6, 0], [3.2, 1.6], [2.8, 4], [2.0, 6.2], [1.4, 7.2], [0.001, 7.4]], 20), 0x0c0a10, {}, mGloss);
       cf(sph(2, 18, 14), 0x0c0a10, { y: 9, sz: 0.9 }, mGloss);
       for (const sx of [-1, 1]) cf(new T.ConeGeometry(0.8, 1.8, 4), 0x0c0a10, { x: sx * 1.2, y: 11, z: -0.2, rz: -sx * 0.25 }, mGloss);
       cf(new T.TorusGeometry(2.6, 0.4, 6, 16, PI), 0x0c0a10, { x: 0, y: 0.6, z: -1, rx: PI / 2, rz: PI }, mGloss);
       for (const sx of [-0.75, 0.75]) cf(sph(0.42, 10, 8), 0xffe040, { x: sx, y: 9.3, z: 1.7, sy: 0.7 }, mGlow, false);
+      quiet = false;
       HALO(cx, y + 9.3, cz + 2, 0xffd040, 0.5, false, 0);
       K.box(cx, cz, 5.5, 4, 0.2, y + 11, { mat: 'paper' }); AO(cx, cz, 7, 5.5, 0.55, -0.2);
     }
@@ -1257,30 +1364,42 @@ export default {
     {
       const tb = frame(-12, 0, 52, -0.3);
       const fur = K.phys({ color: 0x8a6a42, roughness: 0.95, sheen: 1, sheenColor: new T.Color(0xd8b890), sheenRoughness: 0.4 });
+      note('bear', -12, 0, 52, { ry: -0.3 });
+      quiet = !!BL;
       tb(sph(4, 20, 14), 0x7a5a36, { y: 4, sy: 1.1 }, mCloth); tb(sph(3, 18, 12), 0x7a5a36, { y: 10 }, mCloth);
       for (const sx of [-1, 1]) { tb(sph(1.2, 12, 8), 0x7a5a36, { x: sx * 2.2, y: 12.6 }, mCloth); tb(sph(1.5, 12, 8), 0x7a5a36, { x: sx * 4, y: 5.5, sy: 1.6 }, mCloth); tb(sph(1.7, 12, 8), 0x7a5a36, { x: sx * 2.4, y: 1.4, z: 2.4, sz: 1.5 }, mCloth); tb(sph(0.4, 8, 6), 0x0a0806, { x: sx * 1.1, y: 10.6, z: 2.6 }, mGloss); }
       tb(sph(1.3, 12, 8), 0xa8885a, { y: 9.3, z: 2.4 }, mCloth); tb(sph(0.45, 8, 6), 0x1a1008, { y: 9.8, z: 3.5 }, mGloss);
       tb(box(5, 1.2, 1), 0x8a1a1a, { y: 7.4, z: 2.6, rz: 0.1 }, mCloth); // bow tie
+      quiet = false;
       K.circle(-12, 52, 4.5, 13, { mat: 'soft' }); AO(-12, 52, 6, 6, 0.5);
       // jack-in-the-box: sprung, a grinning clown head on a spring
       const jb = frame(-34, 0, 60, 0.4);
+      note('jackbox', -34, 0, 60, { ry: 0.4 });
+      quiet = !!BL;
       jb(box(6, 6, 6), 0x2a5aa8, { y: 3 }, mGloss);
       jb(box(6.4, 0.5, 6.4), 0xd8a030, { y: 6.1 }, mGloss);
       jb(box(6, 0.3, 6), 0x2a5aa8, { y: 9, z: -3.4, rx: -1.3 }, mGloss);
       for (let k = 0; k < 8; k++) jb(new T.TorusGeometry(1, 0.18, 6, 14), 0xc0c0c8, { y: 6.6 + k * 0.6, rx: PI / 2 }, mMetal);
       jb(sph(2, 16, 12), 0xf0e0d0, { y: 13 }, mGloss); jb(sph(0.6, 10, 8), 0xd82020, { y: 13, z: 1.9 }, mGloss);
       jb(new T.ConeGeometry(1.8, 3, 12), 0x8a2a9a, { y: 15.8 }, mCloth);
+      quiet = false;
       K.box(-34, 60, 3.2, 3.2, 0.4, 16); AO(-34, 60, 4.5, 4.5, 0.5);
       // toy drum
       const dr = frame(66, 0, 60, 0);
+      note('drum', 66, 0, 60);
+      quiet = !!BL;
       dr(cyl(4, 4, 5, 24), 0xb82a2a, { y: 2.5 }, mGloss);
       dr(cyl(4.1, 4.1, 0.5, 24), 0xe8d8b0, { y: 5.1 }, mGloss); dr(cyl(4.2, 4.2, 0.6, 24), 0xd8b040, { y: 0.3 }, mMetal); dr(cyl(4.2, 4.2, 0.6, 24), 0xd8b040, { y: 4.8 }, mMetal);
       for (const sx of [-1, 1]) dr(cyl(0.25, 0.25, 7, 6), 0xe8d8b0, { x: sx * 2, y: 6, rz: sx * 1.2 }, mWood);
+      quiet = false;
       K.circle(66, 60, 4.2, 5.5); AO(66, 60, 5, 5, 0.5);
       // tipped pumpkin pail with candy spilling
       const pp = frame(-82, 0, 58, 0.5);
+      note('pail', -82, 0, 58, { ry: 0.5 });
+      quiet = !!BL;
       pp(lathe([[3, 0], [3.8, 2], [4, 4.4], [3.6, 6]], 18), 0xe8761a, { y: 3.4, rz: PI / 2 - 0.2, x: 0 }, mGloss);
       pp(new T.TorusGeometry(3.8, 0.2, 6, 20, PI), 0x1a1a1a, { x: 2, y: 4, rx: 0.4 }, mGloss);
+      quiet = false;
       K.circle(-82, 58, 4, 7, { mat: 'plastic' }); AO(-82, 58, 6, 4.5, 0.5, -0.5);
     }
     // ---- candy: wrapped sweets and candy corn scattered in the infield and along the edges
@@ -1296,13 +1415,19 @@ export default {
         if (r() < 0.6) wraps.push({ x, y: 0.55, z, ry: r() * TAU, color: r.pick(cols), s: r.range(0.8, 1.1) });
         else corns.push({ x, y: 0.5, z, rz: PI / 2, ry: r() * TAU, s: r.range(0.8, 1.1) });
       }
+      if (BL) { // only where nothing stands, and not inside each other
+        const lying = [], free = (q) => { if (physics.colliders.some((c) => !c.moverFn && physics.circleVsCollider(q.x, q.z, 1.1, c)) || lying.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 2.6)) return false; lying.push(q); return true; };
+        for (const q of wraps) if (free(q)) note('sweet', q.x, 0.6 * q.s, q.z, { ry: q.ry, s: q.s, color: q.color });
+        for (const q of corns) if (free(q)) note('corn', q.x, 0, q.z, { ry: q.ry, s: q.s });
+      } else {
       K.instances(wrapG, K.phys({ roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05, metalness: 0.2 }), wraps, { colors: true, cast: false });
       K.instances(cornG, K.phys({ vertexColors: true, roughness: 0.35, clearcoat: 0.6 }), corns, { cast: false });
+      }
       // pushable candy on the road: wrapped sweets slide, mini gourds roll
       const pm = K.phys({ color: 0xffffff, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05, metalness: 0.15 });
       for (const [s, lat, c] of [[700, -3, 0xd82a4a], [712, 4, 0x8a3ab8], [850, 2, 0x2ab86a], [944, -2, 0xf0a020], [958, 3, 0xd82a4a], [470, 4, 0x2a7ad8]]) {
         const p = track.place(s, lat);
-        const m = new T.Mesh(wrapG, pm.clone()); m.material.color.set(c); m.scale.setScalar(1.5); m.position.set(p.x, 0.8, p.z); m.rotation.y = r() * TAU; K.add(m);
+        const m = BL ? BL.many('sweet', [{ x: 0, y: 0, z: 0, color: c }], { cell: 0 })[0] : new T.Mesh(wrapG, pm.clone()); if (!BL) m.material.color.set(c); m.scale.setScalar(1.5); m.position.set(p.x, 0.8, p.z); m.rotation.y = r() * TAU; K.add(m);
         K.physics.addDynamic({ x: p.x, z: p.z, r: 1.6, m: 0.5, h: 1.6, mesh: m, slide: true, friction: 22, baseY: 0.8, mat: 'sugar' });
       }
       for (const [s, lat] of [[742, 4.5], [620, -4]]) {
@@ -1310,6 +1435,7 @@ export default {
         const grp = new T.Group();
         const gm = new T.Mesh(sph(2.2, 18, 12), K.phys({ color: r() < 0.5 ? 0xe8b030 : 0x6a8a2a, roughness: 0.5, clearcoat: 0.4 })); gm.scale.set(1, 0.85, 1); grp.add(gm);
         const st = new T.Mesh(cyl(0.3, 0.4, 1.2, 6), K.std({ color: 0x4a3a1a })); st.position.y = 2.2; grp.add(st);
+        if (BL) { grp.clear(); grp.add(BL.mesh(lat > 0 ? 'gourd0' : 'gourd1')); }
         grp.position.set(p.x, 2.0, p.z); K.add(grp);
         K.physics.addDynamic({ x: p.x, z: p.z, r: 2.2, m: 0.9, h: 4, mesh: grp, friction: 7, baseY: 1.9, mat: 'soft' });
       }
@@ -1332,8 +1458,11 @@ export default {
       K.surface('sticky', { x: p.x, z: p.z, r: 4.4 });
       // anchor threads to a stack of books and a broken lamp inside the bend
       const lp = track.place(s, 18); const lf = frame(lp.x, 0, lp.z, 0.5);
+      note('lampold', lp.x, 0, lp.z, { ry: 0.5 });
+      quiet = !!BL;
       lf(cyl(3, 3.4, 1.2, 16), 0x2a2a2e, { y: 0.6 }, mMetal); lf(cyl(0.4, 0.4, 12, 8), 0x2a2a2e, { y: 6.6 }, mMetal);
       lf(lathe([[0.6, 0], [4.4, 3.4], [4.6, 4]], 16), 0x6a5a3a, { y: 11, rz: 0.5, x: 1 }, mCloth);
+      quiet = false;
       K.circle(lp.x, lp.z, 3.4, 12, { mat: 'metal' }); AO(lp.x, lp.z, 4.5, 4.5, 0.5);
       // corner webs (vertical) in the attic and in the dollhouse rooms
       for (const [x, y, z, ry, sz] of [[168, 14, -100, -PI / 4, 30], [-168, 14, 96, PI / 4, 24], [HS.x0 + 3, 6, HS.zb + 3, PI / 4, 8], [HS.xb - 3, H + 6, HS.zb + 3, -PI / 4, 8], [-41, 4, HS.zm + 3, -PI / 4, 6], [HS.x0 + 4, 3, HS.zf - 4, PI * 0.75, 7], [64, 30, -32, 0.3, 14]]) {
@@ -1345,17 +1474,29 @@ export default {
       const s = 652, p = track.place(s, -3.4);
       const potM = K.phys({ color: 0x3aff5a, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, emissive: 0x18c03a, emissiveIntensity: 1.1, transparent: true, opacity: 0.88 });
       const sp = K.spill(p.x, p.z, 5.6, potM, { lump: 0.45, stretch: 1.5, angle: p.angle + 0.4, y: 0.12, thick: 0.16 });
-      K.surface('slick', { poly: sp.poly });
-      POOL(p.x, 0.32, p.z, 18, 16, 0x30ff50, 0.35, 0);
+      K.surface('slick', { poly: sp.poly, ...(BL && { liquid: 'potion' }) });
+      const wet = [{ poly: sp.poly, x: p.x, z: p.z, y: 0.1, h: 0.3 }];
+      POOL(p.x, BL ? 0.75 : 0.32, p.z, 18, 16, 0x30ff50, 0.35, 0);
       const bp = track.place(s - 4, -W / 2 - 6);
       const bf = frame(bp.x, 0, bp.z, 0.9);
+      const lie = -Math.atan2(p.z - bp.z, p.x - bp.x); note('potion', bp.x, 0, bp.z, { ry: lie }); // neck towards the puddle
+      quiet = !!BL;
       bf(lathe([[0.001, 0], [2.4, 0.2], [2.6, 3.4], [1.0, 5.2], [0.8, 7], [1.0, 7.4]], 18), 0x2a6a3a, { y: 2.5, rz: PI / 2 - 0.1, x: 0 }, mGloss);
       bf(cyl(0.7, 0.8, 1.4, 10), 0x6a4a2a, { x: 8.4, y: 2.2, rz: PI / 2 }, mWood);
+      quiet = false;
       const lab = canvas(128, 64, (g) => { g.fillStyle = '#e8dcb0'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#2a1a0a'; g.font = '700 20px Georgia'; g.textAlign = 'center'; g.fillText('SLIME', 64, 28); g.font = '13px Georgia'; g.fillText('do not drink', 64, 50); });
       const lm = new T.Mesh(new T.PlaneGeometry(3.4, 1.7), K.std({ map: tex(lab, [1, 1], false), roughness: 0.8 })); lm.position.set(bp.x + 0.3, 2.6, bp.z + 2.7); lm.rotation.y = -0.9 + PI / 2 - PI / 2; K.group.add(lm); keep.push(lm);
+      if (BL) { // label round the bottle, on the side towards the player
+        const g = new T.PlaneGeometry(3.6, 2.4, 1, 10), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const a = q.getY(i) / 2.63 + 0.75; q.setXYZ(i, q.getX(i), 2.6 + 2.63 * Math.sin(a), 2.63 * Math.cos(a)); }
+        const back = Math.cos(lie) < 0; g.translate(back ? 0.4 : -0.4, 0, 0); g.computeVertexNormals(); lm.geometry = g; lm.position.set(bp.x, 0, bp.z); lm.rotation.y = lie + (back ? PI : 0);
+      }
       K.circle(bp.x, bp.z, 2.8, 5, { mat: 'glass' }); AO(bp.x, bp.z, 5, 3, 0.45, 0.9);
       // drips leading to the spill
-      for (let i = 1; i < 4; i++) K.spill(lerp(bp.x, p.x, i / 4) + r.range(-0.6, 0.6), lerp(bp.z, p.z, i / 4) + r.range(-0.6, 0.6), r.range(0.6, 1.1), potM, { y: 0.1, thick: 0.1, n: 16 });
+      for (let i = 1; i < 4; i++) {
+        const dx = lerp(bp.x, p.x, i / 4) + r.range(-0.6, 0.6), dz = lerp(bp.z, p.z, i / 4) + r.range(-0.6, 0.6), d = K.spill(dx, dz, r.range(0.6, 1.1), potM, { y: 0.1, thick: 0.1, n: 16 });
+        if (BL) { d.mesh.removeFromParent(); if (!sp.poly.some(([x, z]) => Math.hypot(x - dx, z - dz) < 1.6) && Math.hypot(dx - p.x, dz - p.z) > 5 && Math.hypot(dx - bp.x, dz - bp.z) > 7) wet.push({ poly: d.poly, x: dx, z: dz, y: 0.1, h: 0.16 }); }
+      }
+      if (BL) { sp.mesh.removeFromParent(); pour(K, wet, 'potion', { envMapIntensity: 1.5, emissive: 0x0c5a1a, emissiveIntensity: 1 }); }
       HALO(p.x, 0.8, p.z, 0x30ff50, 0.4, true, 0);
     }
     // ---- start/finish: two tall black candlesticks with a garland of paper bats strung between them
@@ -1365,10 +1506,13 @@ export default {
       const ends = [-1, 1].map((sd) => track.place(36, sd * (W / 2 + 2.6)));
       for (const e of ends) {
         const f = frame(e.x, 0, e.z, 0);
+        note('candlestick', e.x, 0, e.z);
+        quiet = !!BL;
         f(lathe([[2.4, 0], [2.6, 0.6], [1.0, 1.4], [0.7, 6], [1.3, 6.6], [0.001, 6.8]], 16), 0x7a6e5a, {}, mMetal);
         f(cyl(0.8, 0.85, 5, 12), 0x1a1820, { y: 9.2 }, mWax);
         f(new T.ConeGeometry(0.4, 1.4, 8), 0xffc060, { y: 12.5 }, mGlow, false);
         for (let k = 0; k < 4; k++) f(sph(0.35, 6, 6), 0x1a1820, { x: Math.cos(k * 1.7) * 0.8, y: 11.4 - k * 0.9, z: Math.sin(k * 1.7) * 0.8, sy: 1.8 }, mWax);
+        quiet = false;
         HALO(e.x, 12.5, e.z, 0xffa040, 1, false); HALO(e.x, 12, e.z, 0xff8a30, 0.45, true);
         POOL(e.x, 0.3, e.z, 18, 18, 0xff9a40, 0.3, 1);
         K.circle(e.x, e.z, 2.4, 12, { mat: 'metal' }); AO(e.x, e.z, 3, 3, 0.5);
@@ -1395,7 +1539,7 @@ export default {
       for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), y = pos.getY(i); const a = Math.atan2(z, x); if (y < 1.5) pos.setY(i, y + Math.sin(a * 6) * 0.6 * (1.5 - y) / 1.5); }
       gg.computeVertexNormals();
       A.ghostMat = K.phys({ color: 0xe8f0ff, roughness: 0.6, transparent: true, opacity: 0.72, emissive: 0x6a7aa8, emissiveIntensity: 0.6, sheen: 1, sheenColor: new T.Color(0xffffff), side: T.DoubleSide, depthWrite: false });
-      const gm = new T.Mesh(gg, A.ghostMat);
+      const gm = new T.Mesh(BL ? BL.mesh('ghost').geometry : gg, A.ghostMat);
       const grp = new T.Group(); grp.add(gm);
       for (const sx of [-1.2, 1.2]) { const e = new T.Mesh(sph(0.75, 10, 8), new T.MeshBasicMaterial({ color: 0x05050a })); e.scale.set(1, 1.4, 0.5); e.position.set(sx, 8.4, 3.7); grp.add(e); }
       const mouth = new T.Mesh(sph(0.6, 10, 8), new T.MeshBasicMaterial({ color: 0x05050a })); mouth.scale.set(1, 1.3, 0.5); mouth.position.set(0, 6.6, 4.1); grp.add(mouth);
@@ -1410,9 +1554,11 @@ export default {
       const bulbs = [], wire = [];
       for (let s = 690; s < 905; s += 3.6) {
         const sag = Math.abs(Math.sin(((s - 690) / 18) * PI));
-        const p = track.place(s, -(W / 2 + 4.2 + sag * 0.8));
-        wire.push(new T.Vector3(p.x, 0.25, p.z));
-        if (Math.round((s - 690) / 3.6) % 2 === 0) { const c = Math.round((s - 690) / 7.2) % 3 === 2 ? 0xb070ff : 0xff8a20; bulbs.push({ x: p.x, y: 0.75, z: p.z, s: 1, color: c }); HALO(p.x, 1.1, p.z, c, 0.75, false, 0); }
+        let off = W / 2 + 4.2 + sag * 0.8, p = track.place(s, -off);
+        if (BL) while (off > W / 2 + 1.2 && [[52, 97, 7.6], [-40, 98, 6.2], [-118, 96, 6.2]].some(([x, z, d]) => Math.hypot(p.x - x, p.z - z) < d)) p = track.place(s, -(off -= 0.2)); // round the things standing there
+        const up = BL ? 1.0 * Math.min(1, Math.max(0, (9.4 - Math.hypot(p.x - 52, p.z - 97)) / 2)) : 0; // over the brim of the hat
+        wire.push(new T.Vector3(p.x, 0.25 + up, p.z));
+        if (Math.round((s - 690) / 3.6) % 2 === 0) { const c = Math.round((s - 690) / 7.2) % 3 === 2 ? 0xb070ff : 0xff8a20; bulbs.push({ x: p.x, y: 0.75 + up, z: p.z, s: 1, color: c }); HALO(p.x, 1.1 + up, p.z, c, 0.75, false, 0); }
       }
       P(new T.TubeGeometry(new T.CatmullRomCurve3(wire), 120, 0.1, 4, false), 0x101410, {}, mPlain, false);
       const bg = sph(0.55, 10, 8); bg.scale(1, 0.85, 1);
@@ -1422,16 +1568,22 @@ export default {
     // ---- witch's hat and a bubbling cauldron on the south side
     {
       const hf = frame(52, 0, 97, 0.4);
+      note('witchhat', 52, 0, 97, { ry: 0.4 });
+      quiet = !!BL;
       hf(cyl(6.4, 6.6, 0.4, 28), 0x2a1a3a, { y: 0.3, rx: 0.06 }, mCloth);
       hf(new T.ConeGeometry(3.6, 11, 20), 0x2a1a3a, { y: 5.8, rz: 0.35, x: -1.4 }, mCloth);
       hf(cyl(3.5, 3.6, 0.9, 20), 0xd8a030, { y: 1.1, x: -0.15 }, mCloth);
       hf(box(1.6, 1.0, 0.4), 0xe8c050, { y: 1.1, z: 3.6, x: -0.2 }, mMetal);
+      quiet = false;
       K.circle(52, 97, 6, 4, { mat: 'soft' }); AO(52, 97, 7, 7, 0.45);
       const cf = frame(-118, 0, 96, 0);
+      note('cauldron', -118, 0, 96, { s: 1.79 });
+      quiet = !!BL;
       cf(lathe([[2.4, 0.4], [4.4, 1.4], [5.0, 3.6], [4.4, 6.0], [3.8, 6.6], [4.2, 7.0]], 22), 0x121214, {}, mMetal);
       for (let k = 0; k < 3; k++) { const a = k * TAU / 3; cf(cyl(0.45, 0.3, 1.6, 6), 0x121214, { x: Math.cos(a) * 3, y: 0.6, z: Math.sin(a) * 3 }, mMetal); }
       cf(cyl(3.9, 3.9, 0.15, 22), 0x50ff60, { y: 6.2 }, mGlow, false);
       for (let k = 0; k < 5; k++) cf(sph(0.5 + r() * 0.5, 8, 6), 0x9aff8a, { x: (r() - 0.5) * 5, y: 6.4, z: (r() - 0.5) * 5, sy: 0.6 }, mGlow, false);
+      quiet = false;
       HALO(-118, 7.5, 96, 0x40ff60, 0.6, true, 0); POOL(-118, 0.3, 96, 26, 20, 0x30ff50, 0.3, 0);
       K.circle(-118, 96, 5, 7, { mat: 'metal' }); AO(-118, 96, 6, 6, 0.5);
     }
@@ -1439,33 +1591,45 @@ export default {
     {
       const books = (x, z, n, ry = 0) => {
         const f = frame(x, 0, z, ry); let y = 0;
-        for (let k = 0; k < n; k++) { const h = 1.2 + r() * 1.2, w = 7 + r() * 3, d = 5 + r() * 2; f(rbox(w, h, d, 0.25), [0x5a1a1a, 0x1a2a4a, 0x3a3a1a, 0x4a2a3a, 0x2a4a3a][k % 5], { y: y + h / 2, ry: (r() - 0.5) * 0.4 }, mPlain); f(box(w - 0.4, h * 0.8, 0.2), 0xe0d4b8, { y: y + h / 2, z: d / 2 }, mPlain); y += h; }
+        for (let k = 0; k < n; k++) { const h = 1.2 + r() * 1.2, w = 7 + r() * 3, d = 5 + r() * 2, turn = (r() - 0.5) * 0.4; if (BL) { note(`tome${k % 2}`, x, y, z, { ry: ry + turn, sx: w / 8, sy: h / 1.8, sz: d / 6, color: tomes[(k + n) % 5] }); y += h; continue; } f(rbox(w, h, d, 0.25), [0x5a1a1a, 0x1a2a4a, 0x3a3a1a, 0x4a2a3a, 0x2a4a3a][k % 5], { y: y + h / 2, ry: turn }, mPlain); f(box(w - 0.4, h * 0.8, 0.2), 0xe0d4b8, { y: y + h / 2, z: d / 2 }, mPlain); y += h; }
         K.circle(x, z, 4.6, y, { mat: 'paper' }); AO(x, z, 6, 5, 0.5); return y;
       };
       books(160, -30, 5, 0.3); books(158, 64, 3, -0.4); books(-164, 60, 4, 0.2); books(-40, 98, 3, 0.1); books(118, -90, 6, 0);
       // picture frames leaning on the gable wall (north-east)
       for (const [x, w, h, c] of [[70, 18, 24, 0xb08a3a], [92, 12, 15, 0x2a1a10], [126, 16, 12, 0x6a4a2a]]) {
         const f = frame(x, 0, BOUNDS.minZ + 3, 0);
+        note(`lean${w === 18 ? 0 : w === 12 ? 1 : 2}`, x, 0, BOUNDS.minZ + 3);
+        quiet = !!BL;
         f(box(w, h, 1), c, { y: h / 2, rx: -0.18 }, mLacq);
         f(box(w - 3, h - 3, 0.3), 0x1a1612, { y: h / 2, z: 0.6, rx: -0.18 }, mPlain);
+        quiet = false;
         K.box(x, BOUNDS.minZ + 3, w / 2, 2, 0, h);
       }
       // hat boxes (striped) stacked near the south-east
       const hb = frame(158, 0, 86, 0);
+      note('hatboxes', 158, 0, 86);
+      quiet = !!BL;
       hb(cyl(5, 5, 6, 24), 0xc8a0b8, { y: 3 }, mPlain); hb(cyl(5.3, 5.3, 1, 24), 0x6a2a4a, { y: 6.2 }, mPlain);
       hb(cyl(3.8, 3.8, 4.4, 20), 0x2a4a5a, { y: 8.9, x: 0.6 }, mPlain); hb(cyl(4.0, 4.0, 0.8, 20), 0xd8c8a0, { y: 11.3, x: 0.6 }, mPlain);
+      quiet = false;
       K.circle(158, 86, 5.2, 12, { mat: 'paper' }); AO(158, 86, 6.5, 6.5, 0.5);
       // broom leaning on the east knee wall
+      note('broom', 167, 0, 10); note('rugroll', -165, 0, -50);
+      quiet = !!BL;
       P(cyl(0.35, 0.35, 26, 6), 0x7a5a32, { x: 167, y: 12, z: 10, rz: 0.25 }, mWood);
       P(new T.ConeGeometry(2.4, 7, 10), 0x9a7a3a, { x: 169.5, y: 2.6, z: 10, rz: 0.25 }, mPlain);
       // a rolled rug along the west wall
       P(cyl(2.2, 2.2, 40, 14), 0x6a2a2a, { x: -165, y: 2.2, z: -50, rx: PI / 2 }, mCloth);
+      quiet = false;
       K.box(-165, -50, 2.2, 20, 0, 4.4, { mat: 'soft' }); AO(-165, -50, 3, 21, 0.5);
       // an old oil lamp (lit) on a crate near the west U
       const cr = frame(-166, 0, 22, 0.1);
+      note('oilcrate', -166, 0, 22, { ry: 0.1 });
+      quiet = !!BL;
       cr(box(8, 6, 8), 0x6a4a2a, { y: 3 }, mWood);
       cr(lathe([[1.6, 0], [2.0, 1], [1.2, 2.2], [0.5, 2.6], [0.6, 3]], 14), 0x8a6a2a, { y: 6 }, mMetal);
       cr(lathe([[0.9, 0], [1.4, 1.6], [1.0, 3.4], [0.8, 4]], 14), 0xffe0a0, { y: 9 }, mGlow, false);
+      quiet = false;
       HALO(-166, 10.5, 22, 0xffb060, 0.8, true); HALO(-166, 10.5, 22, 0xffc070, 1, false);
       POOL(-160, 0.3, 24, 34, 30, 0xffa050, 0.32, 1);
       K.box(-166, 22, 4, 4, 0.1, 13); AO(-166, 22, 5, 5, 0.5);
@@ -1492,19 +1656,23 @@ export default {
       });
       const cups = ok.map((t) => ({ x: t.x, y: 0, z: t.z, ry: r() * TAU }));
       const cupG = lathe([[1.15, 0], [1.25, 0.1], [1.25, 1.0], [1.1, 1.0], [1.1, 0.9], [0.001, 0.9]], 18);
-      K.instances(cupG, K.metal(0x8a8e96, 0.4), cups, { cast: false });
-      K.instances(cyl(1.08, 1.08, 0.2, 16), K.phys({ color: 0xbfb49a, roughness: 0.45, sheen: 0.5, emissive: 0x5a3008, emissiveIntensity: 0.55 }), cups.map((c) => ({ ...c, y: 0.82 })), { cast: false });
+      if (BL) cups.forEach((c) => note('tealight', c.x, 0, c.z, { ry: c.ry }));
+      else K.instances(cupG, K.metal(0x8a8e96, 0.4), cups, { cast: false });
+      if (!BL) K.instances(cyl(1.08, 1.08, 0.2, 16), K.phys({ color: 0xbfb49a, roughness: 0.45, sheen: 0.5, emissive: 0x5a3008, emissiveIntensity: 0.55 }), cups.map((c) => ({ ...c, y: 0.82 })), { cast: false });
       const fl = new T.SphereGeometry(0.3, 8, 6); fl.scale(1, 2.6, 1); fl.translate(0, 0.62, 0);
-      A.teaFlames = K.instances(fl, new T.MeshBasicMaterial({ color: new T.Color(0xffd890).multiplyScalar(1.6) }), cups.map((c) => ({ ...c, y: 1.05 })), { cast: false, receive: false });
+      if (!BL) A.teaFlames = K.instances(fl, new T.MeshBasicMaterial({ color: new T.Color(0xffd890).multiplyScalar(1.6) }), cups.map((c) => ({ ...c, y: 1.05 })), { cast: false, receive: false });
       for (const t of ok) { HALO(t.x, 1.6, t.z, 0xffa040, 0.85, false); POOL(t.x, 0.28, t.z, 9, 9, 0xff9a40, 0.32, 1); AO(t.x, t.z, 1.4, 1.4, 0.4); }
       A.teaCount = ok.length;
     }
 
     // ================================================================== lights inside the house: sconces (fake), moonlit window halos
     for (const [x, y, z] of [[-150, 9, HS.zb + 1.2], [-110, 9, HS.zb + 1.2], [-60, 6, HS.zm + 1.2], [-6, 6, HS.zm + 1.2], [-96, H + 9, HS.zb + 1.2], [-36, H + 9, HS.zb + 1.2], [2, H + 9, HS.zb + 1.2]]) {
+      note('sconce', x, y, z);
+      quiet = !!BL;
       P(box(1, 1.6, 0.8), 0xc9a24a, { x, y: y - 1.4, z }, mMetal);
       P(cyl(0.25, 0.25, 1.2, 8), 0xf0e6d0, { x, y: y - 0.2, z: z + 0.3 }, mWax);
       P(new T.ConeGeometry(0.2, 0.6, 6), 0xffc060, { x, y: y + 0.7, z: z + 0.3 }, mGlow, false);
+      quiet = false;
       HALO(x, y + 0.7, z + 0.6, 0xffa040, 0.9, false);
       HALO(x, y + 0.5, z + 1, 0xff8a30, 0.3, true);
       const fy = y > H ? H : 0;
@@ -1526,12 +1694,19 @@ export default {
         fluff.push({ x, y: 0.25, z, ry: r() * TAU, s: r.range(0.4, 0.9), color: 0x666056 });
       }
       const lg = new T.CircleGeometry(1, 5); lg.rotateX(-PI / 2); lg.scale(1.4, 1, 0.7);
-      K.instances(lg, K.std({ roughness: 0.9, side: T.DoubleSide }), leaves, { colors: true, cast: false });
+      if (BL) leaves.forEach((q, i) => note(`deadleaf${i % 2}`, q.x, 0, q.z, { ry: q.ry, s: q.s * 0.95, color: q.color })); else K.instances(lg, K.std({ roughness: 0.9, side: T.DoubleSide }), leaves, { colors: true, cast: false });
       K.instances(new T.IcosahedronGeometry(0.9, 1).scale(1.3, 0.45, 1), K.phys({ roughness: 1, sheen: 1, sheenColor: new T.Color(0xb0a8a0) }), fluff, { colors: true, cast: false });
     }
 
     // ================================================================== flush: batches, papers, floors, contacts, pools, halos
     flush();
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], { cell: 0, ...o }); };
+      set(['dtable', 'dchair', 'candelabra', 'sideboard', 'fireplace', 'clock', 'piano', 'raven', 'newel', 'halltable', 'coatstand', 'door', 'lantern', 'range', 'ktable', 'cauldron', 'jarshelf', 'bed', 'nightstand', 'blanketbox', 'horse', 'block0', 'block1', 'block2', 'cradle', 'bookcase0', 'bookcase1', 'desk', 'globe']);
+      set(['bigpumpkin', 'mini0', 'mini1', 'mini2', 'dummy', 'trunk', 'ghostchair', 'catstatue', 'tome0', 'tome1', 'bear', 'jackbox', 'drum', 'pail', 'candlestick', 'lampold', 'potion', 'witchhat', 'lean0', 'lean1', 'lean2', 'hatboxes', 'broom', 'rugroll', 'oilcrate']);
+      set(['fern'], { mat: BL.thin }); set(['baluster'], { cell: 170 });
+      set(['setting', 'pframe', 'sconce', 'window', 'corn'], { cast: false }); set(['sweet', 'tealight'], { cell: 170, cast: false }); set(['deadleaf0', 'deadleaf1'], { cast: false, mat: BL.thin });
+    }
     for (const [mat, geos] of papQ) { const m = new T.Mesh(BU.mergeGeometries(geos, false), mat); m.receiveShadow = true; K.group.add(m); keep.push(m); }
     for (const [mat, geos] of floorQ) { const m = new T.Mesh(BU.mergeGeometries(geos, false), mat); m.receiveShadow = true; K.group.add(m); keep.push(m); }
     {
