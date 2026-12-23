@@ -7,6 +7,9 @@
 // across the west-bound straight (a bell rings before the camels step onto the road). The tipped watering can left a
 // patch of sticky mud by the north straight; plastic sand moulds and a little bucket can be shoved about.
 
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
+
 const TRACK = [
   [-61.25, 104], [48.75, 103], [84.75, 98], [106.75, 82], [113.75, 58], [113.75, 26], [112.75, -6], [110.75, -36],
   [100.75, -60], [78.75, -74], [48.75, -79], [-31.25, -78], [-67.25, -74], [-95.25, -62], [-109.25, -40],
@@ -83,6 +86,7 @@ export default {
     slow: { color: 0xe6cc98, size: 1.35, life: 0.65, up: 3, grav: 7, alpha: 0.55, grow: 2.1, rate: 1.6 },
     sticky: { color: 0x4e3620, size: 0.7, life: 0.45, up: 4, grav: 40, alpha: 0.95, grow: 1, rate: 2 },
   },
+  wetColors: { mud: 0x4e3620 }, // tracks that wheels carry out of the mud
   lighting: {
     sunDir: [-0.55, 1.45, 0.3], sunColor: 0xfff1d8, sunIntensity: 3.0,
     hemiSky: 0xbcd9ff, hemiGround: 0xc9a46e, hemiIntensity: 0.62,
@@ -96,6 +100,10 @@ export default {
     const low = !!(K.quality && K.quality.tilt === false);
     const V2 = (a, b = a) => new T.Vector2(a, b);
     A = { L, sJ0: JUMP.s0, sT: S_NILE, fell: new Set(), prevT: null, cvO: { x: 0, z: 0, a: 0 } };
+    const BL = K.simpleProps ? null : await loadProps('giza', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };
+    let quiet = false; // while set, the simple parts are left out
     const warnRoad = (what, x, z, m = 1) => { if (!K.offRoad(x, z, m)) console.warn(`giza: ${what} on the road at ${x.toFixed(1)},${z.toFixed(1)}`); };
 
     // ============================================================ helpers: merging, AO, noise
@@ -122,6 +130,7 @@ export default {
     // static parts merged per material and per 140-unit cell
     const bins = new Map();
     const putM = (geo, c, M, mat, cast = true) => {
+      if (quiet) return;
       const g = prep(geo, c, M);
       const e = M.elements, x = e[12], z = e[14];
       const key = mat.uuid + (cast ? 'c' : 'n') + Math.floor((x + 420) / 140) + ':' + Math.floor((z + 420) / 140);
@@ -434,6 +443,10 @@ export default {
         const lat = (u - 0.5) * RWID, sA = (1 - v) * vS, e = RWID / 2 - Math.abs(lat);
         const g0 = bil(NF2, u * 40, v * 256), hn = Math.sin(px * 12.9898 + py * 78.233) * 43758.5453, nn = hn - Math.floor(hn);
         let k = 0.93 + (g0 - 0.5) * 0.22 + (nn - 0.5) * 0.1, h = 0.5 + (nn - 0.5) * 0.3 + (g0 - 0.5) * 0.4;
+        if (BL) { // blotches of damp sand and single grains instead of streaks
+          const a = bil(NF2, u * 184, v * 256), b = bil(NF, u * 92 + 40, v * 256), c2 = bil(NF2, u * 368 + 9, v * 512);
+          k = 0.94 + (b - 0.5) * 0.20 + (a - 0.5) * 0.12 + (c2 - 0.5) * 0.10 + (nn - 0.5) * 0.09 - (nn > 0.985 ? 0.16 : 0) + (nn < 0.012 ? 0.14 : 0); h = 0.5 + (nn - 0.5) * 0.34 + (c2 - 0.5) * 0.55 + (a - 0.5) * 0.25;
+        }
         // the roller's seam every 6 units and the lap between its two passes
         const seam = Math.exp(-(((mod(sA, 6) - 3) / 0.18) ** 2)) * 0.5;
         const lap = Math.exp(-(((lat + 0.4) / 0.35) ** 2));
@@ -441,7 +454,7 @@ export default {
         // two lanes of buggy tread: dark bands with chevrons
         for (const l0 of [-4.2, -2.0, 2.4, 4.6]) {
           const dl = Math.abs(lat - l0 - Math.sin(sA / vS * TAU * 2 + l0) * 0.25);
-          if (dl < 0.5) { const ch = mod(sA * 2.2 + dl * 1.6, 1) < 0.45 ? 1 : 0; k -= 0.03 + ch * 0.03; h -= 0.2 + ch * 0.2; }
+          if (dl < 0.5) { const ch = mod(sA * 2.2 + dl * 1.6, 1) < 0.45 ? 1 : 0, q = BL ? 1.7 : 1; k -= (0.03 + ch * 0.03) * q; h -= (0.2 + ch * 0.2) * q; }
         }
         o[0] = 205 * k; o[1] = 166 * k; o[2] = 112 * k;
         o[3] = 255 * ss(0, 0.9, e);
@@ -583,6 +596,17 @@ export default {
     waterN.repeat.set(0.12, 0.12);
     const waterMat = K.phys({ color: 0x2f98bd, roughness: 0.05, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.86, normalMap: waterN, normalScale: V2(0.3), envMapIntensity: 1.3 });
     A.waterN = waterN;
+    if (BL) { // sand shows through at the banks, dark in the middle, clouds mirrored in it
+      waterMat.color.set(0xffffff); waterMat.opacity = 1;
+      waterMat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 color; varying vec3 vRiver;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRiver = vec3((modelMatrix * vec4(position, 1.0)).xz, color.r);');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRiver;').replace('#include <color_fragment>', `#include <color_fragment>
+          float mid = smoothstep(0.0, 0.85, vRiver.z); vec2 up = vRiver.xy + (vRiver.xy - cameraPosition.xz) / max(cameraPosition.y, 1.0) * 24.0;
+          float cl = sin(up.x * 0.19 + 1.6 * sin(up.y * 0.15)) + sin(up.y * 0.27 + 1.4 * sin(up.x * 0.21 + 2.0)) + 0.5 * sin((up.x - up.y) * 0.55 + 1.3 * sin(up.y * 0.4)) + 0.25 * sin(up.x * 1.2 + up.y * 1.0 + 2.0 * sin(up.x * 0.6));
+          diffuseColor = mix(vec4(0.24, 0.40, 0.30, 0.45), vec4(0.012, 0.165, 0.225, 0.95), mid);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.07, 0.30, 0.52), vec3(0.62, 0.76, 0.84), smoothstep(0.3, 1.9, cl)), 0.10 + 0.26 * mid);`);
+      };
+    }
     const WL = -1.0; // water level
     {
       const TE = [-6.8, -5.4, -4.5, -3.95, -3.5, -2.6, -1.2, 0, 1.2, 2.6, 3.5, 3.95, 4.5, 5.4, 6.8];
@@ -592,7 +616,7 @@ export default {
       const wetC = (f, lat) => { const a = Math.abs(lat); const k = a < 3.6 ? 0.55 : a < 4.6 ? 0.74 : 0.9; return [k, k * 0.93, k * 0.84]; };
       put(strip(bankFr, TE, (f, lat, c) => TY[c] + (c > 0 && c < TE.length - 1 ? (n1(f.x, f.z, 0.6, c * 7) - 0.5) * 0.18 : 0), wetC), null, {}, sandMat, false);
       const waterFr = NILE.filter((f) => inFrame(f) && lakeF(f.x, f.z) > 0.97);
-      const wg = strip(waterFr, [-3.9, 0, 3.9], () => WL, null, (f, lat) => [(f.x + f.nx * lat) / 10, -(f.z + f.nz * lat) / 10]);
+      const wg = strip(waterFr, BL ? [-3.9, -3.3, -2.5, -1.3, 0, 1.3, 2.5, 3.3, 3.9] : [-3.9, 0, 3.9], () => WL, BL ? (f, lat) => [Math.min(1, (1 - Math.abs(lat) / 3.9) * 1.7), 0, 0] : null, (f, lat) => [(f.x + f.nx * lat) / 10, -(f.z + f.nz * lat) / 10]);
       const wm = new T.Mesh(wg, waterMat); wm.receiveShadow = true; K.group.add(wm);
       // the lake: banks as a ring, a water disc
       const RF = [0, 0.45, 0.8, 0.93, 1.0, 1.08, 1.2, 1.3], RYk = [-2.6, -2.5, -2.2, -1.5, -0.8, 0.0, 0.22, -0.05];
@@ -615,7 +639,15 @@ export default {
       for (let i = 0; i <= 64; i++) { const th = (i / 64) * TAU, R = lakeR(th) * 0.985, x = LAKE.x + Math.cos(th) * R, z = LAKE.z + Math.sin(th) * R; if (i) sh.lineTo(x, -z); else sh.moveTo(x, -z); }
       const dg = new T.ShapeGeometry(sh, 16); dg.rotateX(-PI / 2);
       const duv = dg.attributes.uv, dp = dg.attributes.position; for (let i = 0; i < duv.count; i++) duv.setXY(i, dp.getX(i) / 10, -dp.getZ(i) / 10);
-      const dm = new T.Mesh(dg, waterMat); dm.position.y = WL; dm.receiveShadow = true; K.group.add(dm);
+      let lake = dg;
+      if (BL) { // rings instead of one flat piece, so that the colour can follow the depth
+        const RL = [0, 0.4, 0.65, 0.82, 0.92, 0.985], N = 64, p = [], c = [], u2 = [], ix = [];
+        for (let i = 0; i <= N; i++) { const th = (i / N) * TAU, q = lakeR(th); for (const f of RL) { const x = LAKE.x + Math.cos(th) * q * f, z = LAKE.z + Math.sin(th) * q * f; p.push(x, 0, z); c.push(Math.min(1, (1 - f) * 2.6), 0, 0); u2.push(x / 10, -z / 10); } }
+        for (let i = 0; i < N; i++) for (let j = 0; j < RL.length - 1; j++) { const a = i * RL.length + j, b = a + 1, d = a + RL.length, e = d + 1; ix.push(a, d, b, b, d, e); }
+        lake = new T.BufferGeometry(); lake.setAttribute('position', new T.Float32BufferAttribute(p, 3)); lake.setAttribute('color', new T.Float32BufferAttribute(c, 3)); lake.setAttribute('uv', new T.Float32BufferAttribute(u2, 2)); lake.setIndex(ix); lake.computeVertexNormals();
+        if (lake.attributes.normal.getY(8) < 0) { for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; lake.setIndex(ix); lake.computeVertexNormals(); }
+      }
+      const dm = new T.Mesh(lake, waterMat); dm.position.y = WL; dm.receiveShadow = true; K.group.add(dm);
       // holes: rectangles along the trench (to the lake), the lake itself
       const hf = NILE.filter((f) => f.z > FR.z0 + 1 && lakeF(f.x, f.z) > 0.9);
       for (let i = 0; i + 1 < hf.length; i += 6) {
@@ -670,7 +702,7 @@ export default {
       spadeParts.push([rbox(1.6, 1.3, 5.6, 0.5), 0x2a62c4, { x: -9.8, y: 0.75 }]);
       spadeParts.push([cyl(1.0, 0.75, 2.4, 12), 0xd8352a, { x: 9.6, y: 0.75, rz: PI / 2 }]);
       const sa2 = pc.angle - 0.06 * sg;
-      putGroup(spadeParts, { x: sp.x, y: 0.05, z: sp.z, ry: -sa2 }, plasticV);
+      if (BL) note('spade', sp.x, 0.02, sp.z, { ry: -sa2 }); else putGroup(spadeParts, { x: sp.x, y: 0.05, z: sp.z, ry: -sa2 }, plasticV);
       K.capsule(sp.x - Math.cos(sa2) * 10, sp.z - Math.sin(sa2) * 10, sp.x + Math.cos(sa2) * 19, sp.z + Math.sin(sa2) * 19, 1.4, 1.6, { mat: 'plastic' });
       AO(sp.x + Math.cos(sa2) * 5, sp.z + Math.sin(sa2) * 5, 16, 4, 0.3, sa2);
     }
@@ -713,7 +745,7 @@ export default {
     };
     for (const [i, p] of PYR.entries()) {
       const dent = i === 0 ? [p.b * 0.55, 5.5, p.b * 0.5] : i === 1 ? [-p.b * 0.5, 3, p.b * 0.6] : null;
-      put(pyramidGeo(p.b, p.h, p.n, dent), null, { x: p.x, z: p.z, ry: p.ry }, sandMat, true);
+      if (BL) note(`pyramid${i + 1}`, p.x, 0, p.z, { ry: p.ry }); else put(pyramidGeo(p.b, p.h, p.n, dent), null, { x: p.x, z: p.z, ry: p.ry }, sandMat, true);
       K.box(p.x, p.z, p.b * 0.9, p.b * 0.9, -p.ry, p.h);
       AO(p.x, p.z, p.b * 1.25, p.b * 1.25, 0.45, -p.ry, 0);
       warnRoad('pyramid', p.x, p.z + p.b, 2);
@@ -775,7 +807,7 @@ export default {
       P(cyl(0.3, 0.42, 1.6, 8), { x: 8.0, y: 12.4, rz: -0.35 }, 0.93); // the cobra on the brow
       P(new T.TorusGeometry(2.4, 0.38, 6, 14, PI * 0.8), { x: -9.5, y: 0.35, z: 4.2, rx: PI / 2, rz: 0.4 }, 0.92); // the tail
       const g = BU.mergeGeometries(parts.map((q) => { const t = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(t.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) t.deleteAttribute(k); return t; }), false);
-      put(g, null, { x: SPH.x, y: 0, z: SPH.z }, sandMat, true);
+      if (BL) note('sphinx', SPH.x, 0, SPH.z); else put(g, null, { x: SPH.x, y: 0, z: SPH.z }, sandMat, true);
       for (const sd of [-1, 1]) pebbles.push({ x: SPH.x + 8.55, y: 10.55, z: SPH.z + sd * 1.0, s: 0.48, sy: 0.4, ry: 0, color: 0x2e2a28 });
       K.capsule(SPH.x - 11, SPH.z, SPH.x + 12.5, SPH.z, 5, 9);
       AO(SPH.x, SPH.z, 17, 8, 0.45, 0, 0);
@@ -803,7 +835,10 @@ export default {
         if (len > 9) continue;
         parts.push([rbox(len, 2.6, 1.6, 0.4), 0xeed8b4, { x: (x1 + x2) / 2, y: 1.3, z: (z1 + z2) / 2, ry: -Math.atan2(z2 - z1, x2 - x1) }]);
       }
-      putGroup(parts, { x: cx, y: -0.3, z: cz, s: sc }, sandMat);
+      if (BL) {
+        plan.forEach(([x, z, rad, h], i) => { note(`turret${1 + (i % 2)}`, cx + x * sc, -0.15, cz + z * sc, { ry: x + z, s: rad / 3.4 * sc, sy: h / 8 / (rad / 3.4) }); if (i === 0 && rad > 2.4) note('pennon', cx + x * sc, h * sc - 0.4, cz + z * sc, { ry: 0.5, s: 0.9 * sc }); });
+        for (let i = 0; i < plan.length - 1; i++) { const [x1, z1] = plan[i], [x2, z2] = plan[i + 1], len = Math.hypot(x2 - x1, z2 - z1); if (len <= 9) note('cwall', cx + (x1 + x2) / 2 * sc, -0.15, cz + (z1 + z2) / 2 * sc, { ry: -Math.atan2(z2 - z1, x2 - x1), sx: len / 6 * sc, sy: sc, sz: sc }); }
+      } else putGroup(parts, { x: cx, y: -0.3, z: cz, s: sc }, sandMat);
       let R = 0; for (const [x, z, rad] of plan) R = Math.max(R, Math.hypot(x, z) + rad);
       AO(cx, cz, R * sc * 1.15, R * sc * 1.15, 0.42, 0, 0);
       return R * sc;
@@ -829,7 +864,7 @@ export default {
       parts.push([cyl(2.1, 1.1, 1.5, 18), 0xf0c22e, { x: 15.4, y: 11.4, rz: -0.95 }]);
       parts.push([cyl(2.15, 2.15, 0.2, 18), 0xd8a820, { x: 16.0, y: 11.85, rz: -0.95 }]);
       const ang = Math.atan2((track.place(MUD.s, MUD.lat).z - CAN.z), (track.place(MUD.s, MUD.lat).x - CAN.x));
-      putGroup(parts, { x: CAN.x, y: -0.2, z: CAN.z, ry: -ang }, plasticV);
+      if (BL) note('can', CAN.x, -0.2, CAN.z, { ry: -ang }); else putGroup(parts, { x: CAN.x, y: -0.2, z: CAN.z, ry: -ang }, plasticV);
       K.circle(CAN.x, CAN.z, 7.2, 12, { mat: 'metal' });
       AO(CAN.x, CAN.z, 9, 7.5, 0.5, ang, 0);
       A.rose = [CAN.x + Math.cos(ang) * 16, 11, CAN.z + Math.sin(ang) * 16];
@@ -842,11 +877,16 @@ export default {
       const mudMat = K.phys({ map: mudT.map, normalMap: mudT.normalMap, normalScale: V2(0.7), roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.25 });
       const q = track.place(MUD.s, MUD.lat);
       const spill = K.spill(q.x, q.z, MUD.r, mudMat, { lump: 0.34, stretch: 1.8, angle: q.angle, y: 0.13, thick: 0.1 });
-      K.surface('sticky', { poly: spill.poly });
+      K.surface('sticky', { poly: spill.poly, ...(BL && { liquid: 'mud' }) });
+      const pools = [{ poly: spill.poly, x: q.x, z: q.z, y: 0.08, h: 0.3 }]; spill.mesh.visible = !BL;
       const wetMat = K.phys({ color: 0x8a6440, roughness: 0.3, clearcoat: 0.6, transparent: true, opacity: 0.55 });
       const q2 = track.place(MUD.s + 3, MUD.lat + 5);
       K.spill(q2.x, q2.z, 5, wetMat, { lump: 0.4, stretch: 1.4, angle: q.angle + 0.8, y: 0.09, thick: 0.05 });
-      for (let i = 1; i < 5; i++) K.spill(lerp(q.x, CAN.x, i / 5) + r.range(-1, 1), lerp(q.z, CAN.z, i / 5) + r.range(-1, 1), r.range(0.6, 1.2), mudMat, { y: Hs(lerp(q.x, CAN.x, i / 5), lerp(q.z, CAN.z, i / 5)) + 0.08, thick: 0.08, n: 16 });
+      for (let i = 1; i < 5; i++) {
+        const x = lerp(q.x, CAN.x, i / 5) + r.range(-1, 1), z = lerp(q.z, CAN.z, i / 5) + r.range(-1, 1), y = Hs(lerp(q.x, CAN.x, i / 5), lerp(q.z, CAN.z, i / 5));
+        const d = K.spill(x, z, r.range(0.6, 1.2), mudMat, { y: y + 0.08, thick: 0.08, n: 16 }); d.mesh.visible = !BL; pools.push({ poly: d.poly, x, z, y: y + 0.06, h: 0.18 });
+      }
+      if (BL) pour(K, pools, 'mud');
       A.mud = [q.x, q.z];
     }
     // big bucket (lapis blue, a gold band of glyph-like doodles), full of sand, in the east infield
@@ -887,11 +927,11 @@ export default {
     {
       const prof = [[1.0, 12.4], [11.6, 0], [12.2, 0], [12.2, 0.5], [11.4, 0.5], [0.8, 11.9]];
       const g = K.lathe(prof, 4); g.deleteAttribute('normal');
-      put(g, 0xf07a22, { x: -66, y: 5.5, z: -112, rx: 1.15, ry: 0.5, order: 'YXZ' }, plasticV);
+      if (BL) { const m = BL.mesh('mouldp'); m.position.set(-66, 5.5, -112); m.rotation.set(1.15, 0.5, 0, 'YXZ'); K.group.add(m); } else put(g, 0xf07a22, { x: -66, y: 5.5, z: -112, rx: 1.15, ry: 0.5, order: 'YXZ' }, plasticV);
       K.circle(-66, -112, 10, 8, { mat: 'plastic' });
       AO(-66, -112, 12, 10, 0.4, 0.5, 0);
       const pile = sph(1, 16, 8); pile.scale(7, 1.6, 5);
-      put(tint(pile, 0xf2e0c0), null, { x: -60, y: -0.4, z: -104, ry: 0.4 }, sandMat, false);
+      if (BL) note('pile', -60, -0.1, -104, { ry: 0.4, sx: 7, sy: 3, sz: 5 }); else put(tint(pile, 0xf2e0c0), null, { x: -60, y: -0.4, z: -104, ry: 0.4 }, sandMat, false);
     }
     // a yellow sieve, a toy roller and two plastic star moulds (static) in the open sand
     const sieveMat = (() => {
@@ -910,7 +950,7 @@ export default {
       put(cyl(7.6, 7.9, 1.6, 40, 1, true), 0xf2c230, { x: sx, y: 0.4, z: sz }, plasticV);
       put(rbox(7, 0.6, 2, 0.28), 0xf2c230, { x: sx + 11, y: 0.7, z: sz - 1.5, ry: 0.2 }, plasticV);
       const pile = sph(1, 16, 8); pile.scale(3.2, 0.9, 2.6);
-      put(tint(pile, 0xf8ecd4), null, { x: sx - 1.5, y: 1.0, z: sz + 1, ry: 0.3 }, sandMat, false);
+      if (BL) note('pile', sx - 1.5, 0.95, sz + 1, { ry: 0.3, sx: 3.2, sy: 1.8, sz: 2.6 }); else put(tint(pile, 0xf8ecd4), null, { x: sx - 1.5, y: 1.0, z: sz + 1, ry: 0.3 }, sandMat, false);
       AO(sx, sz, 9, 9, 0.3, 0, 0);
     }
     {
@@ -920,7 +960,7 @@ export default {
       for (const sd of [-1, 1]) parts.push([cyl(2.35, 2.35, 0.4, 24), 0xa8784a, { y: 2.2, z: sd * 4.1, rx: PI / 2 }]);
       for (const sd of [-1, 1]) parts.push([rbox(9, 0.5, 0.9, 0.2), 0xdcbf8a, { x: 4.6, y: 3.6, z: sd * 4.4, rz: 0.32 }]);
       parts.push([cyl(0.45, 0.45, 9.4, 10), 0xdcbf8a, { x: 8.8, y: 5.0, rx: PI / 2 }]);
-      putGroup(parts, { x: rx, z: rz, ry: -ra }, lollyMat);
+      if (BL) note('roller', rx, 0, rz, { ry: -ra }); else putGroup(parts, { x: rx, z: rz, ry: -ra }, lollyMat);
       K.capsule(rx - Math.sin(ra) * 4.2, rz - Math.cos(ra) * 4.2, rx + Math.sin(ra) * 4.2, rz + Math.cos(ra) * 4.2, 2.4, 4.4, { mat: 'wood' });
       AO(rx + 2, rz, 7, 5.5, 0.4, ra, 0);
     }
@@ -929,8 +969,10 @@ export default {
     const shellShape = (R) => { const s = new T.Shape(); s.moveTo(0, -R * 0.95); for (let i = 0; i <= 12; i++) { const a = PI * 0.15 + (i / 12) * PI * 0.7, rad = R * (1 + 0.07 * Math.cos(i * PI)); s.lineTo(Math.cos(a) * rad * 1.05, Math.sin(a) * rad - R * 0.1); } s.lineTo(R * 0.25, -R * 0.75); s.closePath(); return s; };
     const fishShape = (R) => { const s = new T.Shape(); s.moveTo(R, 0); s.quadraticCurveTo(R * 0.2, R * 0.75, -R * 0.5, 0.05); s.lineTo(-R, R * 0.55); s.lineTo(-R * 0.82, 0); s.lineTo(-R, -R * 0.55); s.lineTo(-R * 0.5, -0.05); s.quadraticCurveTo(R * 0.2, -R * 0.75, R, 0); return s; };
     const mouldGeo = (shape, h = 1.5) => { const g = new T.ExtrudeGeometry(shape, { depth: h, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.3, bevelSegments: 2, curveSegments: 8 }); g.rotateX(-PI / 2); g.translate(0, 0.3, 0); return g; };
+    note('mstarp', 64, 0, 88, { ry: 0.4, s: 1.25 }); note('mshellt', -112, 0.3, -86, { ry: 1.2, s: 1.2 }); quiet = !!BL;
     put(mouldGeo(starShape(3.4, 1.6)), 0xd84a8c, { x: 64, y: 0, z: 88, ry: 0.4 }, plasticV);
     put(mouldGeo(shellShape(3)), 0x2fb8a8, { x: -112, y: 0.4, z: -86, ry: 1.2 }, plasticV);
+    quiet = false;
     AO(64, 88, 4, 4, 0.35, 0, 0); AO(-112, -86, 3.6, 3.6, 0.35, 0, 0);
     // pushable: three moulds on the road edges and a small yellow bucket
     {
@@ -941,7 +983,7 @@ export default {
       ];
       for (const [g, c, s, lat, rad] of push) {
         const q = track.place(s, lat);
-        const m = new T.Mesh(g, K.phys({ color: c, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.25 }));
+        const m = BL ? BL.mesh(c === 0x2a62c4 ? 'mstar' : c === 0xe8508a ? 'mshell' : 'mfish') : new T.Mesh(g, K.phys({ color: c, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.25 }));
         m.position.set(q.x, 0.02, q.z); m.rotation.y = r() * TAU;
         K.add(m);
         K.physics.addDynamic({ x: q.x, z: q.z, r: rad, m: 0.55, h: 2.0, mesh: m, slide: true, friction: 22, baseY: 0.02, mat: 'plastic' });
@@ -949,10 +991,12 @@ export default {
       const q = track.place(246, 6.8);
       const bg = new T.Group();
       const bmm = K.phys({ color: 0xf2c230, roughness: 0.32, clearcoat: 0.5, side: T.DoubleSide });
-      bg.add(new T.Mesh(K.lathe([[2.0, 0], [2.1, 0.3], [2.7, 4.2], [2.95, 4.3], [2.95, 4.7], [2.6, 4.7], [2.45, 4.4], [1.9, 0.5], [0, 0.5]], 28), bmm));
-      const bsand = new T.Mesh(new T.CircleGeometry(2.45, 20), sandMat.clone()); bsand.material.vertexColors = false; bsand.material.color.set(0xf4e4c8);
-      bsand.rotation.x = -PI / 2; bsand.position.y = 3.6; bg.add(bsand);
-      const hd = new T.Mesh(new T.TorusGeometry(2.8, 0.14, 6, 18, PI), K.phys({ color: 0xd8352a, roughness: 0.35 })); hd.position.y = 4.4; hd.rotation.x = -0.4; bg.add(hd);
+      if (BL) { bg.add(BL.mesh('pail')); } else {
+        bg.add(new T.Mesh(K.lathe([[2.0, 0], [2.1, 0.3], [2.7, 4.2], [2.95, 4.3], [2.95, 4.7], [2.6, 4.7], [2.45, 4.4], [1.9, 0.5], [0, 0.5]], 28), bmm));
+        const bsand = new T.Mesh(new T.CircleGeometry(2.45, 20), sandMat.clone()); bsand.material.vertexColors = false; bsand.material.color.set(0xf4e4c8);
+        bsand.rotation.x = -PI / 2; bsand.position.y = 3.6; bg.add(bsand);
+        const hd = new T.Mesh(new T.TorusGeometry(2.8, 0.14, 6, 18, PI), K.phys({ color: 0xd8352a, roughness: 0.35 })); hd.position.y = 4.4; hd.rotation.x = -0.4; bg.add(hd);
+      }
       bg.position.set(q.x, 0, q.z);
       K.add(bg);
       K.physics.addDynamic({ x: q.x, z: q.z, r: 2.8, m: 0.8, h: 4.7, mesh: bg, slide: true, friction: 18, baseY: 0, mat: 'plastic' });
@@ -1007,7 +1051,7 @@ export default {
         K.circle(x, z, 0.95, 14, { mat: 'plastic' });
         AO(x + 1, z, 3.2, 3.2, 0.35);
       }
-      K.instances(palmGeo, leafMat, list, { colors: true });
+      if (BL) list.forEach((p, i) => note(`palm${1 + (i % 2)}`, p.x, p.y, p.z, { ry: p.ry, s: p.s })); else K.instances(palmGeo, leafMat, list, { colors: true });
     }
     // papyrus clumps on the Nile's banks: thin stems, starburst heads
     const papyrusGeo = (() => {
@@ -1036,26 +1080,28 @@ export default {
         }
       }
       for (let i = 0; i < 10; i++) { const th = (i / 10) * TAU + 0.3, R = lakeR(th) * 1.32; list.push({ x: LAKE.x + Math.cos(th) * R, y: 0, z: LAKE.z + Math.sin(th) * R, ry: r() * TAU, s: r.range(0.8, 1.1), color: 0xffffff }); }
-      K.instances(papyrusGeo, leafMat, list, { colors: true });
+      if (BL) list.forEach((p, i) => note(`papyrus${1 + (i % 2)}`, p.x, p.y, p.z, { ry: p.ry, s: p.s })); else K.instances(papyrusGeo, leafMat, list, { colors: true });
     }
     // lily pads and two lotus flowers on the lake, a paper felucca
     {
       const pad = new T.CircleGeometry(1.5, 14, 0.25, TAU - 0.5); pad.rotateX(-PI / 2);
       const pads = [];
       for (let i = 0; i < 7; i++) { const a = r() * TAU, d = r.range(2, LAKE.r * 0.78); pads.push({ x: LAKE.x + Math.cos(a) * d, y: WL + 0.05, z: LAKE.z + Math.sin(a) * d, ry: r() * TAU, s: r.range(0.8, 1.3), color: r.pick([0x4f9a3c, 0x5fa848, 0x3f8a32]) }); }
-      K.instances(prep(pad, 0xffffff), leafMat, pads, { colors: true, cast: false });
+      if (BL) for (const p of pads) note('lilypad', p.x, WL + 0.02, p.z, { ry: p.ry, s: p.s }); else K.instances(prep(pad, 0xffffff), leafMat, pads, { colors: true, cast: false });
       const lotus = BU.mergeGeometries([prep(new T.ConeGeometry(0.75, 1.1, 7, 1, true).rotateX(PI).translate(0, 0.55, 0), 0xf4a6c8), prep(sph(0.3, 8, 6).translate(0, 0.35, 0), 0xf2d040)], false);
-      K.instances(lotus, leafMat, [0, 3].map((i) => ({ x: pads[i].x + 0.4, y: WL + 0.1, z: pads[i].z, s: 1, color: 0xffffff })), { colors: true, cast: false });
+      if (BL) for (const i of [0, 3]) note('lotus', pads[i].x + 0.3, WL + 0.08, pads[i].z, { s: 1.15 }); else K.instances(lotus, leafMat, [0, 3].map((i) => ({ x: pads[i].x + 0.4, y: WL + 0.1, z: pads[i].z, s: 1, color: 0xffffff })), { colors: true, cast: false });
       // felucca: a folded paper boat with a triangular sail on a toothpick
       const boat = new T.Group();
-      const hull = new T.Shape(); hull.moveTo(-2.6, 0); hull.lineTo(2.6, 0); hull.lineTo(1.8, -1.0); hull.lineTo(-1.8, -1.0); hull.closePath();
-      const hg = new T.ExtrudeGeometry(hull, { depth: 1.8, bevelEnabled: false }); hg.translate(0, 1.0, -0.9);
-      const paperW = K.std({ color: 0xf6f2e8, roughness: 0.85, side: T.DoubleSide });
-      boat.add(new T.Mesh(hg, paperW));
-      const mast = new T.Mesh(cyl(0.08, 0.08, 5, 5), K.std({ color: 0xdcbf8a })); mast.position.y = 3; boat.add(mast);
-      const sail = new T.Shape(); sail.moveTo(0, 0.8); sail.lineTo(0, 5.3); sail.lineTo(-3.2, 0.9); sail.closePath();
-      const sm = new T.Mesh(new T.ShapeGeometry(sail), K.std({ color: 0xffffff, roughness: 0.8, side: T.DoubleSide })); sm.position.y = 0.2; boat.add(sm);
-      const stripe = new T.Mesh(new T.PlaneGeometry(4.6, 0.25), K.std({ color: 0x2a62c4, side: T.DoubleSide })); stripe.position.set(0, 0.62, 0.92); boat.add(stripe);
+      if (BL) { boat.add(BL.mesh('boat')); } else {
+        const hull = new T.Shape(); hull.moveTo(-2.6, 0); hull.lineTo(2.6, 0); hull.lineTo(1.8, -1.0); hull.lineTo(-1.8, -1.0); hull.closePath();
+        const hg = new T.ExtrudeGeometry(hull, { depth: 1.8, bevelEnabled: false }); hg.translate(0, 1.0, -0.9);
+        const paperW = K.std({ color: 0xf6f2e8, roughness: 0.85, side: T.DoubleSide });
+        boat.add(new T.Mesh(hg, paperW));
+        const mast = new T.Mesh(cyl(0.08, 0.08, 5, 5), K.std({ color: 0xdcbf8a })); mast.position.y = 3; boat.add(mast);
+        const sail = new T.Shape(); sail.moveTo(0, 0.8); sail.lineTo(0, 5.3); sail.lineTo(-3.2, 0.9); sail.closePath();
+        const sm = new T.Mesh(new T.ShapeGeometry(sail), K.std({ color: 0xffffff, roughness: 0.8, side: T.DoubleSide })); sm.position.y = 0.2; boat.add(sm);
+        const stripe = new T.Mesh(new T.PlaneGeometry(4.6, 0.25), K.std({ color: 0x2a62c4, side: T.DoubleSide })); stripe.position.set(0, 0.62, 0.92); boat.add(stripe);
+      }
       boat.position.set(LAKE.x + 3, WL, LAKE.z - 2);
       K.add(boat);
       A.boat = boat;
@@ -1081,9 +1127,12 @@ export default {
         const g = BU.mergeGeometries(parts, false); g.scale(CAR.sc, CAR.sc, CAR.sc); return g;
       })();
       const list = []; for (let k = 0; k < CAR.n; k++) list.push({ x: 0, y: 0, z: 0, color: [0xffffff, 0xf2e4d0, 0xe2cdb0][k % 3] });
-      const im = K.instances(camelGeo, plasticV, list, { colors: true });
-      im.frustumCulled = false;
-      A.camels = im;
+      if (BL) A.herd = list.map((q, k) => { const m = BL.mesh(`camel${k % 3}`); m.matrixAutoUpdate = false; K.group.add(m); return m; });
+      else {
+        const im = K.instances(camelGeo, plasticV, list, { colors: true });
+        im.frustumCulled = false;
+        A.camels = im;
+      }
       A.camelM = new T.Matrix4(); A.camelQ = new T.Quaternion(); A.camelE = new T.Euler(); A.camelP = new T.Vector3(); A.camelS = new T.Vector3(1, 1, 1);
       for (let k = 0; k < CAR.n; k++) {
         const o = { x: 0, z: 0, a: 0 };
@@ -1108,12 +1157,14 @@ export default {
       A.stringT = stT; A.stringLen = loopLen;
       // camel leads: a short cord from each camel to the string is implied by the camels hugging it
       // the cotton reels on their pegs; the north one has a crank
-      const reel = () => { const g = new T.Group(); const w = new T.Mesh(cyl(CAR.reel, CAR.reel, 2.2, 20), K.std({ color: 0xd8b07a, roughness: 0.7 })); w.position.y = 1.5; g.add(w); for (const y of [0.3, 2.7]) { const f = new T.Mesh(cyl(2.7, 2.7, 0.4, 24), K.std({ color: 0xb8864e, roughness: 0.65 })); f.position.y = y; g.add(f); } const thread = new T.Mesh(cyl(CAR.reel + 0.06, CAR.reel + 0.06, 1.5, 20, 1, true), K.std({ color: 0xe8dcc0, roughness: 0.9 })); thread.position.y = 1.5; g.add(thread); return g; };
+      const reel = () => { const g = new T.Group(); if (BL) { g.add(BL.mesh('reel')); return g; } const w = new T.Mesh(cyl(CAR.reel, CAR.reel, 2.2, 20), K.std({ color: 0xd8b07a, roughness: 0.7 })); w.position.y = 1.5; g.add(w); for (const y of [0.3, 2.7]) { const f = new T.Mesh(cyl(2.7, 2.7, 0.4, 24), K.std({ color: 0xb8864e, roughness: 0.65 })); f.position.y = y; g.add(f); } const thread = new T.Mesh(cyl(CAR.reel + 0.06, CAR.reel + 0.06, 1.5, 20, 1, true), K.std({ color: 0xe8dcc0, roughness: 0.9 })); thread.position.y = 1.5; g.add(thread); return g; };
       const rN = reel(), rS = reel();
       rN.position.set(CAR.x, Hs(CAR.x, CAR.zN), CAR.zN); rS.position.set(CAR.x, Hs(CAR.x, CAR.zS), CAR.zS);
       const crank = new T.Group();
-      const arm = new T.Mesh(rbox(5.5, 0.25, 1.0, 0.1), K.std({ color: 0xdcbf8a, roughness: 0.75 })); arm.position.set(2.2, 3.1, 0); crank.add(arm);
-      const knob = new T.Mesh(cyl(0.45, 0.45, 2.2, 10), K.phys({ color: 0xd8352a, roughness: 0.3, clearcoat: 0.5 })); knob.position.set(4.4, 4.2, 0); crank.add(knob);
+      if (BL) { crank.add(BL.mesh('crank')); } else {
+        const arm = new T.Mesh(rbox(5.5, 0.25, 1.0, 0.1), K.std({ color: 0xdcbf8a, roughness: 0.75 })); arm.position.set(2.2, 3.1, 0); crank.add(arm);
+        const knob = new T.Mesh(cyl(0.45, 0.45, 2.2, 10), K.phys({ color: 0xd8352a, roughness: 0.3, clearcoat: 0.5 })); knob.position.set(4.4, 4.2, 0); crank.add(knob);
+      }
       rN.add(crank);
       K.add(rN); K.add(rS);
       A.reels = [rN, rS];
@@ -1135,7 +1186,7 @@ export default {
         if (onRoad && r() < 0.7) continue;
         list.push({ x, y: (onRoad ? 0.06 : Hs(x, z)) + 0.08, z, ry: r() * TAU, s: r.range(0.9, 1.5), color: r.pick([0x7aa83c, 0xb8b040, 0xc89038, 0x9a6a2e, 0x6a9a34]) });
       }
-      K.instances(prep(lg, 0xffffff), leafMat, list, { colors: true, cast: false });
+      if (BL) list.forEach((p, i) => note(`leaf${1 + (i % 2)}`, p.x, p.y, p.z, { ry: p.ry, s: p.s, color: p.color })); else K.instances(prep(lg, 0xffffff), leafMat, list, { colors: true, cast: false });
     }
 
     // ============================================================ the sandpit frame, the patio, the lawn, a flower pot
@@ -1204,13 +1255,13 @@ export default {
       const tc = TX.mottledTextures({ size: 128, a: 0xc4683e, b: 0xa65232, seed: 131, period: 8, bump: 2, speck: 0.3 });
       const potMat = K.std({ map: tc.map, normalMap: tc.normalMap, roughness: 0.85 });
       const px = 156, pz = 40;
-      K.mesh(K.lathe([[7, 0], [7.4, 0.4], [9.6, 13], [10.8, 13.2], [10.8, 15.4], [10, 15.6], [9.4, 14.6], [0, 14.6]], 40), potMat, px, FR.bot, pz);
+      if (BL) note('geranium', px, FR.bot, pz); else K.mesh(K.lathe([[7, 0], [7.4, 0.4], [9.6, 13], [10.8, 13.2], [10.8, 15.4], [10, 15.6], [9.4, 14.6], [0, 14.6]], 40), potMat, px, FR.bot, pz);
       const leafG = new T.CircleGeometry(2.4, 10); leafG.rotateX(-PI / 2 + 0.3);
       const leaves = []; for (let i = 0; i < 16; i++) { const a = r() * TAU, d = r.range(1, 7.5); leaves.push({ x: px + Math.cos(a) * d, y: FR.bot + 15 + r.range(0, 4), z: pz + Math.sin(a) * d, ry: -a, s: r.range(0.9, 1.4), color: r.pick([0x3f7a2e, 0x4f8a36]) }); }
-      K.instances(prep(leafG, 0xffffff), leafMat, leaves, { colors: true });
+      if (!BL) K.instances(prep(leafG, 0xffffff), leafMat, leaves, { colors: true });
       const fl = []; for (let i = 0; i < 26; i++) { const a = r() * TAU, d = r.range(0, 4), c0 = r() < 0.5 ? 0 : 1; fl.push({ x: px + [-2, 2][c0] + Math.cos(a) * d * 0.6, y: FR.bot + 23 + r.range(-0.8, 0.8), z: pz + [1.5, -2][c0] + Math.sin(a) * d * 0.6, s: r.range(0.5, 0.75), color: r.pick([0xe0242e, 0xf03a44, 0xc81c26]) }); }
-      K.instances(prep(sph(1, 8, 6), 0xffffff), leafMat, fl, { colors: true });
-      for (let i = 0; i < 2; i++) K.mesh(cyl(0.18, 0.2, 8, 5), K.std({ color: 0x4f8a36 }), px + [-2, 2][i], FR.bot + 19, pz + [1.5, -2][i], { rz: 0.1 * (i ? 1 : -1) });
+      if (!BL) K.instances(prep(sph(1, 8, 6), 0xffffff), leafMat, fl, { colors: true });
+      if (!BL) for (let i = 0; i < 2; i++) K.mesh(cyl(0.18, 0.2, 8, 5), K.std({ color: 0x4f8a36 }), px + [-2, 2][i], FR.bot + 19, pz + [1.5, -2][i], { rz: 0.1 * (i ? 1 : -1) });
     }
 
     // ============================================================ flush instanced scatter and merged bins
@@ -1224,8 +1275,18 @@ export default {
       })();
       const pebGeo = new T.IcosahedronGeometry(1, 0); pebGeo.scale(1, 0.55, 0.8);
       const shellMat = K.phys({ roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.4, sheen: 0.3 });
+      if (BL) {
+        shells.forEach((p, i) => { const n = ['scallop', 'cockle', 'scallop', 'cockle', 'whelk'][(i * 7 + (i >> 3)) % 5]; note(n, p.x, p.y - 0.1, p.z, { ry: p.ry, s: p.s * (n === 'whelk' ? 0.85 : 0.98), color: p.color }); });
+        pebbles.forEach((p, i) => note(`pebble${1 + (i % 2)}`, p.x, p.y, p.z, { ry: p.ry, s: p.s, sy: p.sy ? p.sy / p.s : 0.9, color: p.color }));
+        const leafy = BL.thin.clone(); leafy.clearcoat = 0; // leaves are seen from both sides, but have no lacquer
+        const small = { cell: 80, cast: !low }, green = (o) => ({ mat: leafy, ...o });
+        for (const [name, o] of [...['pyramid1', 'pyramid2', 'pyramid3', 'sphinx', 'roller'].map((n) => [n, { cell: 0, plain: true }]), ...['spade', 'can', 'mstarp', 'mshellt', 'pile', 'pennon'].map((n) => [n, { cell: 0 }]), ...['turret1', 'turret2', 'cwall'].map((n) => [n, { cell: 90 }]),
+          ...['palm1', 'palm2'].map((n) => [n, green({ cell: 90 })]), ...['papyrus1', 'papyrus2'].map((n) => [n, green({ cell: 90 })]), ...['lilypad', 'lotus'].map((n) => [n, green({ cell: 0, cast: false })]), ...['leaf1', 'leaf2'].map((n) => [n, green({ cell: 0, cast: false })]), ['geranium', green({ cell: 0 })],
+          ...['scallop', 'cockle', 'whelk', 'pebble1', 'pebble2'].map((n) => [n, small])]) if (placed[name]) BL.many(name, placed[name], o);
+      } else {
       K.instances(shellGeo, shellMat, shells, { colors: true, cast: !low });
       K.instances(pebGeo, K.phys({ roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5 }), pebbles, { colors: true, cast: !low });
+      }
       K.instances(new T.DodecahedronGeometry(1, 0), K.std({ roughness: 0.95 }), crumbs, { colors: true, cast: false });
       if (paperParts.length) { const m = new T.Mesh(BU.mergeGeometries(paperParts, false), paperMat); m.castShadow = true; m.receiveShadow = true; K.group.add(m); }
       const g = new T.PlaneGeometry(1, 1); g.rotateX(-PI / 2);
@@ -1264,7 +1325,7 @@ export default {
   },
 
   animate(time, dt, game) {
-    if (!A || !A.camels) return;
+    if (!A || !(A.camels || A.herd)) return;
     const o = A.cvO, M = A.camelM;
     for (let k = 0; k < CAR.n; k++) {
       const u = camelU(k, time);
@@ -1274,12 +1335,12 @@ export default {
       A.camelE.set(0, -o.a, Math.sin(step * 2) * 0.035, 'YXZ');
       A.camelQ.setFromEuler(A.camelE);
       M.compose(A.camelP, A.camelQ, A.camelS);
-      A.camels.setMatrixAt(k, M);
+      if (A.herd) { A.herd[k].matrix.copy(M); A.herd[k].matrixWorldNeedsUpdate = true; } else A.camels.setMatrixAt(k, M);
       if (game && game.particles && dt > 0 && Math.sin(step * 2) > 0.97 && Math.abs(o.z - CAR.roadZ) > W / 2 && game.onScreen && game.onScreen(o.x, 1, o.z, 0.05)) {
         game.particles.emit(o.x, 0.3, o.z, { color: 0xe6cc98, n: 1, size: 0.9, life: 0.5, spread: 2, up: 1, grav: 2, alpha: 0.4, grow: 1.6 });
       }
     }
-    A.camels.instanceMatrix.needsUpdate = true;
+    if (A.camels) A.camels.instanceMatrix.needsUpdate = true;
     const turn = (CAR.v * time) / (CAR.reel + 0.05);
     A.reels[0].rotation.y = -turn; A.reels[1].rotation.y = -turn;
     A.stringT.offset.x = -(CAR.v * time) / 1.2;
