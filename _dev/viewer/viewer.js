@@ -34,6 +34,16 @@ function light(cfg) {
 }
 const NIGHT = new Set(['rooftop', 'gingerbread', 'toybox']), OWN = new Set(['rooftop', 'garden', 'gingerbread', 'toybox']); // OWN: shown in the table's own light
 
+// The two rows of buttons scroll sideways: by finger, by mouse wheel, and by themselves to the chosen button.
+const ROWS = [$('#groups'), $('#assets')];
+const edges = (row) => { const end = row.scrollWidth - row.clientWidth; row.style.setProperty('--l', row.scrollLeft > 2 ? '36px' : '0px'); row.style.setProperty('--r', row.scrollLeft < end - 2 ? '36px' : '0px'); };
+const reveal = (row) => { const b = row.querySelector('[aria-pressed="true"]'); if (b) { const c = b.getBoundingClientRect(), f = row.getBoundingClientRect(); row.scrollLeft += c.left + c.width / 2 - f.left - f.width / 2; } };
+for (const row of ROWS) {
+  row.addEventListener('scroll', () => edges(row), { passive: true });
+  row.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); row.scrollLeft += e.deltaY; } }, { passive: false });
+}
+addEventListener('resize', () => ROWS.forEach((row) => { reveal(row); edges(row); }));
+
 async function load(asset, keep = false) {
   const my = ++turn; $('#busy').hidden = false; $('#busy').textContent = 'Loading…';
   try {
@@ -94,7 +104,7 @@ function ui() {
   const groups = [...new Set(ASSETS.map((q) => q.group))];
   $('#groups').hidden = groups.length < 2; $('#groups').replaceChildren(...groups.map((g) => button(g, g === a.group, () => load(ASSETS.find((q) => q.group === g)))));
   const at = $('#assets').scrollLeft; $('#assets').replaceChildren(...ASSETS.filter((q) => q.group === a.group).map((q) => button(q.name, q === a, () => load(q)))); $('#assets').scrollLeft = at;
-  $('#assets [aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  for (const row of ROWS) { reveal(row); edges(row); }
   $('#colors').hidden = !a.colors;
   $('#colors').replaceChildren(...(a.colors ? PLAYER_COLORS.slice(0, 4) : []).map((c, i) => { const b = button('', i === S.color, () => { S.color = i; load(a, true); }); b.style.backgroundColor = c.hex; b.setAttribute('aria-label', c.name); return b; }));
   dirty = true;

@@ -16,6 +16,15 @@ with sync_playwright() as p:
         pg.goto(url); pg.wait_for_function("window.__viewer && document.querySelector('#busy').hidden", timeout=60000); pg.evaluate('__viewer.S.spin = false; __viewer.S.az = .62')
         for i, t in enumerate(pg.evaluate('__viewer.ASSETS.map(a => a.id)')):
             pg.evaluate('(i) => __viewer.load(__viewer.ASSETS[i])', i); pg.wait_for_function("document.querySelector('#busy').hidden", timeout=60000); pg.wait_for_timeout(250); pg.screenshot(path=str(out / f'{name}-{t}.png'))
+        for row in ('#groups', '#assets'):  # every button must be reachable by finger: swipe the row to its end and tap the last one
+            pg.evaluate('(q) => { document.querySelector(q).scrollLeft = 0; }', row); q = pg.locator(row).bounding_box(); cdp = cx.new_cdp_session(pg)
+            y = q['y'] + q['height'] / 2; touch = lambda kind, *pts: cdp.send('Input.dispatchTouchEvent', dict(type=kind, touchPoints=[dict(x=x, y=y) for x in pts]))
+            for _ in range(10):
+                touch('touchStart', q['x'] + q['width'] * .8)
+                for k in range(1, 11): touch('touchMove', q['x'] + q['width'] * (.8 - .06 * k)); pg.wait_for_timeout(16)
+                touch('touchEnd'); pg.wait_for_timeout(250)
+            last = pg.locator(row + ' button').last; z = last.bounding_box(); ok = z['x'] >= 0 and z['x'] + z['width'] <= w + 1; print(name, row, 'last button', last.inner_text(), 'reachable' if ok else 'NOT REACHABLE')
+            if ok: pg.touchscreen.tap(z['x'] + z['width'] / 2, z['y'] + z['height'] / 2); pg.wait_for_timeout(300); pg.wait_for_function("document.querySelector('#busy').hidden", timeout=60000); pg.wait_for_timeout(300); pg.screenshot(path=str(out / f'{name}--{row[1:]}.png'))
         pg.tap('[data-mode=slide]'); pg.wait_for_timeout(300); pg.screenshot(path=str(out / f'{name}--slide.png'))
         pg.tap('[data-mode=side]'); pg.tap('#race'); pg.wait_for_timeout(300); pg.screenshot(path=str(out / f'{name}--race.png')); print(name, 'errors:', err or 'none'); cx.close()
     b.close()

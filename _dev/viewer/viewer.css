@@ -14,6 +14,7 @@ footer { position: fixed; bottom: 0; left: 0; right: 0; padding: 8px max(12px, e
 .row > * { pointer-events: auto; flex: none; }
 .scroll { overflow-x: auto; pointer-events: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
 .scroll::-webkit-scrollbar { display: none; }
+.scroll { --l: 0px; --r: 0px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); } /* fades where there is more */
 button { font: 500 15px Rubik, sans-serif; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: rgba(255, 252, 245, .86); color: #1f1a17; cursor: pointer; }
 button[aria-pressed="true"] { background: #1f1a17; color: #fff; }
 button:focus-visible { outline: 3px solid #2f6fe0; outline-offset: 2px; }
@@ -30,5 +31,5 @@ button:focus-visible { outline: 3px solid #2f6fe0; outline-offset: 2px; }
 #line.still span { display: none; }
 footer, header { z-index: 3; }
 #busy { position: fixed; inset: 0; margin: auto; width: max-content; height: max-content; padding: 10px 16px; border-radius: 12px; background: rgba(31, 26, 23, .8); color: #fff; pointer-events: none; }
-@media (max-height: 480px) { h1 { font-size: 20px; } button { min-height: 40px; } footer { flex-flow: row nowrap; align-items: center; } #assets { flex: 1; margin-left: 0; } #colors button { width: 40px; } }
+@media (max-height: 480px) { h1 { font-size: 20px; } button { min-height: 40px; } footer { flex-flow: row wrap; gap: 6px 14px; } #groups { flex: 1; min-width: 0; } #assets { flex: 0 0 calc(100% + 24px); } #colors button { width: 40px; } }
 body:not(.night) h1 { text-shadow: 0 0 6px #fff, 0 0 2px #fff; }
