@@ -7,6 +7,8 @@
 // tourist road-train) and squeezes through the Bock rock under the castle bridge. Raced on toy rally cars.
 import * as THREE from '../../vendor/three.bundle.js';
 import { Track } from '../track.js';
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
 
 const TRACK = [
   [-125, 78], [-102, 78.5], [-80, 78], [-58, 77], [-38, 77.5], [-19, 77], [5, 74.9], [10.9, 69], [13, 52], [13, 40],
@@ -85,6 +87,7 @@ export default {
     water: { color: 0xe8f4f6, size: 0.9, life: 0.55, up: 7, grav: 30, alpha: 0.85, grow: 1.6, rate: 3.2 },
     sticky: { color: 0xf4f2ea, size: 0.6, life: 0.5, up: 3, grav: 30, alpha: 0.9, grow: 1, rate: 2 },
   },
+  wetColors: { glue: 0xe8e3d6 }, // tracks that wheels carry out of the glue
   lighting: {
     sunDir: [-0.66, 1.0, 0.2], sunColor: 0xffe6c4, sunIntensity: 2.8,
     hemiSky: 0xdfe8f2, hemiGround: 0x5a4c3a, hemiIntensity: 0.62,
@@ -97,7 +100,10 @@ export default {
     const V2 = (a, b = a) => new T.Vector2(a, b);
     const BU = K.BufferGeometryUtils;
     const PH = K.physics;
+    const BL = K.simpleProps ? null : await loadProps('grund', K.group); // objects made in Blender
     A = { fade: 0, lastT: null, L: track.length, lastHead: 0, wasMoving: false };
+    // models: noted here, set up at the end; hide(): the simple version keeps its random numbers, but isn't built
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); }, hide = (fn) => (BL ? () => null : fn);
     const keep = []; // meshes that must not be merged (animated, transparent, already batched)
     const sAt = (x, z) => track.distTo(x, z).s;
     const sDist = (a, b) => { const d = (((b - a) % L) + L) % L; return d > L / 2 ? d - L : d; };
@@ -461,11 +467,12 @@ export default {
     uvBox.set(stoneMat, [4, 2, 0]);
     const bakeQ = new Map();
     const CELL = 110;
-    const bake = (geo, mat, x = 0, z = 0, cast = true) => {
+    const bakes = (geo, mat, x = 0, z = 0, cast = true) => {
       const key = mat.uuid + (cast ? 'c' : '') + Math.floor((x + 330) / CELL) + ':' + Math.floor((z + 330) / CELL);
       if (!bakeQ.has(key)) bakeQ.set(key, { mat, cast, parts: [] });
       bakeQ.get(key).parts.push(geo);
     };
+    const bake = bakes;
     const flushBake = () => {
       for (const { mat, cast, parts } of bakeQ.values()) {
         const g = merge(parts);
@@ -486,7 +493,8 @@ export default {
     const vcSatin = K.phys({ vertexColors: true, roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.4 });
     const vcMetal = K.std({ vertexColors: true, roughness: 0.38, metalness: 0.7 });
     const glowMat = K.std({ vertexColors: true, emissive: 0xffd9a0, emissiveIntensity: 0.9, roughness: 0.4 });
-    const prop = (geo, col, o, mat = vc, cast = true) => { const g = uvb(colorize(xf(geo, o), col), mat); bake(g, mat, o.x || 0, o.z || 0, cast); return g; };
+    const props = (geo, col, o, mat = vc, cast = true) => { const g = uvb(colorize(xf(geo, o), col), mat); bake(g, mat, o.x || 0, o.z || 0, cast); return g; };
+    const prop = props;
     // a group of parts in a local frame (cx, cy, cz, ry): build a prop in its own coordinates
     const frame = (cx, cy, cz, ry, s = 1) => {
       const M = new T.Matrix4().compose(new T.Vector3(cx, cy, cz), new T.Quaternion().setFromEuler(new T.Euler(0, ry, 0)), new T.Vector3(s, s, s));
@@ -725,11 +733,22 @@ export default {
       })();
       const resin = K.phys({ color: 0x31584a, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, normalMap: wn, normalScale: V2(0.3), transparent: true, opacity: 0.86, envMapIntensity: 1.3 });
       A.water = wn;
+      if (BL) { // green shallows along the walls, dark in the middle, and clouds mirrored in it
+        resin.onBeforeCompile = (sh) => {
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float side; varying vec3 vRiver;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRiver = vec3(position.xz, side);');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRiver;').replace('#include <color_fragment>', `#include <color_fragment>
+            float mid = smoothstep(0.02, 0.62, 1.0 - abs(vRiver.z)); vec2 up = vRiver.xy + (vRiver.xy - cameraPosition.xz) / max(cameraPosition.y, 1.0) * 22.0;
+            float cl = sin(up.x * 0.21 + 1.6 * sin(up.y * 0.17)) + sin(up.y * 0.31 + 1.4 * sin(up.x * 0.23 + 2.0)) + 0.5 * sin((up.x - up.y) * 0.62 + 1.3 * sin(up.y * 0.5)) + 0.25 * sin(up.x * 1.3 + up.y * 1.1 + 2.0 * sin(up.x * 0.7));
+            diffuseColor = mix(vec4(0.17, 0.30, 0.20, 0.62), vec4(0.020, 0.105, 0.120, 0.94), mid);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.10, 0.24, 0.40), vec3(0.70, 0.78, 0.84), smoothstep(0.1, 1.7, cl)), 0.10 + 0.24 * mid);`);
+        };
+      }
       const wp = [], wu = [], wi = [];
       fr.forEach((f) => { const hw = rivHW(f.d) + 0.02, y = rivWL(f.d); for (const e of [-1, 1]) { wp.push(f.x + f.nx * hw * e, y, f.z + f.nz * hw * e); wu.push((e * hw) / 10 + 0.5, f.d / 10); } });
       for (let i = 0; i < fr.length - 1; i++) { const a = i * 2; wi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       const wg = new T.BufferGeometry();
       wg.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); wg.setAttribute('uv', new T.Float32BufferAttribute(wu, 2));
+      wg.setAttribute('side', new T.Float32BufferAttribute(fr.flatMap(() => [-1, 1]), 1));
       wg.setIndex(wi); wg.computeVertexNormals();
       const wnr = wg.attributes.normal; for (let i = 0; i < wnr.count; i++) if (wnr.getY(i) < 0) wnr.setXYZ(i, -wnr.getX(i), -wnr.getY(i), -wnr.getZ(i));
       const wm = new T.Mesh(wg, resin); wm.receiveShadow = true; wm.renderOrder = 1; keep.push(wm); K.group.add(wm);
@@ -872,7 +891,7 @@ export default {
         for (const [tz, tr, th] of [[HP.z + 0.6, 3.4, 17], [PL.z0 - 2, 3.0, 15], [PL.z0 + 33, 3.2, 14]]) {
           prop(new T.CylinderGeometry(tr, tr + 0.4, th, 24), 0xe4dac6, { x: wx, y: th / 2 - 0.3, z: tz }, stoneMat);
           prop(new T.CylinderGeometry(tr + 0.35, tr + 0.35, 0.6, 24), 0xf0e8d8, { x: wx, y: th - 0.2, z: tz }, stoneMat);
-          prop(slateCone(tr + 0.6, tr * 1.5, 24), 0x5a606a, { x: wx, y: th + tr * 0.75, z: tz }, roofMat);
+          if (BL) note('cone', wx, th + 0.1, tz, { s: (tr + 0.5) / 4, sy: 1.2, ry: tz }); else prop(slateCone(tr + 0.6, tr * 1.5, 24), 0x5a606a, { x: wx, y: th + tr * 0.75, z: tz }, roofMat);
           for (let k = 0; k < 4; k++) { const a = k * PI / 2 + 0.4; prop(new T.BoxGeometry(0.5, 1.1, 0.4), 0x1e1a16, { x: wx + Math.cos(a) * (tr + 0.12), y: th * 0.6, z: tz + Math.sin(a) * (tr + 0.12), ry: -a + PI / 2 }); }
           if (tz > PL.z0) K.circle(wx, tz, tr, th);
         }
@@ -1008,6 +1027,7 @@ export default {
       // the railcar: two red-and-cream units (vertex-coloured, one group per car)
       const carMat = K.phys({ vertexColors: true, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.25 });
       A.railcars = RCAR.lens.map((len, i) => {
+        if (BL) { const m = new T.Group(), c = BL.mesh('railcar'); c.rotation.y = i === 0 ? PI : 0; m.add(c); K.group.add(m); keep.push(m); return m; }
         const P = [];
         const add = (g, c, o) => P.push(colorize(xf(g, o), c));
         add(new K.RoundedBoxGeometry(len, 1.5, 2.5, 2, 0.3), 0xb8261e, { y: 1.35 });
@@ -1133,6 +1153,7 @@ export default {
       const rtMat = K.phys({ vertexColors: true, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3 });
       const people = [0xc83a2a, 0x2a5aa8, 0xe8c84a, 0x3a8a4a, 0xf2f0ea, 0x8a3a8a, 0xd87a2a];
       A.rtCars = RTRAIN.lens.map((len, i) => {
+        if (BL) { const m = BL.mesh(i === 0 ? 'loco' : 'wagon'); K.group.add(m); keep.push(m); return m; }
         const P = [];
         const add = (g, c, o) => P.push(colorize(xf(g, o), c));
         if (i === 0) {
@@ -1235,8 +1256,9 @@ export default {
     const FAC = {};
     for (const k of ['town', 'cottage', 'shop', 'abbey', 'church', 'barracks']) { FAC[k] = facade(k); uvBox.set(FAC[k], [8, 12]); }
     const PLASTER = [0xf2e8d2, 0xecd29c, 0xeac6b4, 0xf6f4ee, 0xd2d8d8, 0xd2dcc0, 0xf2cca4, 0xe2dace, 0xd8c0a8];
+    const homes = []; // the houses as models
     const house = ({ x, z, ry = 0, len = 9, dep = 8, wall = 8, rise = 3.6, kind = 'town', tint = null, over = 0.5, chimney = true, door = true, dorm = true, y0 = null, coll = true, slate = 0x5a606a }) => {
-      const base = y0 ?? Math.max(0, gy(x, z));
+      const base = y0 ?? Math.max(0, gy(x, z)), bake = hide(bakes);
       const pos = [], uv = [], nrm = [];
       const tri = (a, b, c, n, ua, ub, uc) => {
         const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
@@ -1255,7 +1277,13 @@ export default {
       }
       const wg = new T.BufferGeometry();
       wg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); wg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); wg.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3));
-      colorize(wg, new T.Color(tint ?? r.pick(PLASTER)).multiplyScalar(0.94 + r() * 0.08));
+      const plaster = new T.Color(tint ?? r.pick(PLASTER)).multiplyScalar(0.94 + r() * 0.08);
+      colorize(wg, plaster);
+      if (BL && kind !== 'church') {
+        const [name, w, d, h] = kind === 'abbey' ? (len > 15 ? ['abbey1', 22, 5.4, 11.8] : ['abbey2', 11.2, 5.4, 11.8]) : kind === 'barracks' ? (len > 15 ? ['barracks', 32, 7, 9.6] : ['cottage2', 8.4, 7, 9.3])
+          : base > 20 ? [`upper${1 + (homes.length % 3)}`, 8.4, 8, 12.2] : [`${kind}${1 + (homes.length % (kind === 'town' ? 3 : 2))}`, 8.4, kind === 'cottage' ? 7 : 8, kind === 'cottage' ? 9.3 : 12.2];
+        homes.push({ name, x, y: base, z, ry, len, dep, w, sy: (wall + rise) / h, sz: dep / d, color: plaster, free: len < 11 && name[0] !== 'a' });
+      }
       xf(wg, { x, y: base, z, ry });
       bake(wg, FAC[kind], x, z);
       // slate roof: two slopes, ridge, dormers, chimney
@@ -1273,7 +1301,7 @@ export default {
         bake(g2, roofMat, x, z);
       }
       bake(xf(colorize(xf(new T.CylinderGeometry(0.2, 0.2, len + over * 2, 6), { rz: PI / 2, y: wall + rise + 0.25 }), rc.clone().multiplyScalar(0.75)), { x, y: base, z, ry }), vc, x, z);
-      const f = frame(x, base, z, ry);
+      const f = hide(frame(x, base, z, ry));
       if (dorm && len > 5.5) {
         const nd = Math.max(1, Math.floor((len - 1.5) / 3.2));
         for (let k = 0; k < nd; k++) {
@@ -1321,6 +1349,7 @@ export default {
       house({ x: cx, z: cz + half - wd / 2, ry: 0, len: half * 2, dep: wd, wall, kind: 'abbey', tint: 0xeee6d6, door: false, rise: 3.2, chimney: false });
       house({ x: cx - half + wd / 2, z: cz, ry: -PI / 2, len: half * 2 - wd * 2, dep: wd, wall, kind: 'abbey', tint: 0xeae0ce, door: false, rise: 3.2, chimney: false, dorm: false });
       house({ x: cx + half - wd / 2, z: cz, ry: PI / 2, len: half * 2 - wd * 2, dep: wd, wall, kind: 'abbey', tint: 0xeae0ce, door: false, rise: 3.2, chimney: false, dorm: false });
+      note('well', cx, 0.05, cz);
       // cloister garden: lawn quarters, gravel cross paths, a well, the arcade walks round it
       const inner = half - wd;
       const lq = K.rng(61);
@@ -1330,9 +1359,11 @@ export default {
         if (path) { o[0] = 196 + n; o[1] = 184 + n; o[2] = 160 + n; } else { const st = Math.floor(u * 12) % 2 ? 8 : -8; o[0] = 78 + n + st; o[1] = 128 + n + st; o[2] = 52 + n; }
       });
       K.mesh(new T.PlaneGeometry(inner * 2, inner * 2), K.std({ map: TX.toTexture(lawn, { wrap: false }), roughness: 0.92 }), cx, 0.05, cz, { rx: -PI / 2, cast: false });
-      prop(new T.CylinderGeometry(0.9, 1.0, 0.9, 16), 0xd8ccb4, { x: cx, y: 0.45, z: cz }, stoneMat);
-      prop(new T.TorusGeometry(0.75, 0.12, 6, 18), 0x6a6460, { x: cx, y: 1.6, z: cz, rx: PI / 2 }, vcMetal);
-      for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + PI / 4; prop(new T.SphereGeometry(0.7, 10, 8), 0x4a7a32, { x: cx + Math.cos(a) * 2.2, y: 0.6, z: cz + Math.sin(a) * 2.2, sy: 0.9 }, vc); }
+      if (!BL) {
+        prop(new T.CylinderGeometry(0.9, 1.0, 0.9, 16), 0xd8ccb4, { x: cx, y: 0.45, z: cz }, stoneMat);
+        prop(new T.TorusGeometry(0.75, 0.12, 6, 18), 0x6a6460, { x: cx, y: 1.6, z: cz, rx: PI / 2 }, vcMetal);
+      }
+      for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + PI / 4; if (BL) note('bush1', cx + Math.cos(a) * 2.6, 0.02, cz + Math.sin(a) * 2.6, { s: 1.1, ry: a, color: 0x5a8a38 }); else prop(new T.SphereGeometry(0.7, 10, 8), 0x4a7a32, { x: cx + Math.cos(a) * 2.2, y: 0.6, z: cz + Math.sin(a) * 2.2, sy: 0.9 }, vc); }
       // arcades: arched openings on the inner faces (dark recesses with pale arch frames)
       const arc = TX.makeCanvas(64, 96), ag = arc.getContext('2d');
       ag.fillStyle = '#e6dcc8'; ag.fillRect(0, 0, 64, 96);
@@ -1348,20 +1379,21 @@ export default {
       // church of St John: nave with a west tower and a slender slate spire
       const chx = -73, chz = 2.5;
       house({ x: chx, z: chz, ry: 0, len: 15, dep: 7, wall: 7.5, rise: 4, kind: 'church', tint: 0xf0e8d8, door: false, dorm: false, chimney: false });
-      const tx0 = chx - 9.5;
-      prop(new T.BoxGeometry(5, 15, 5), 0xece2cc, { x: tx0, y: 6.3, z: chz }, FAC.church);
-      prop(new T.BoxGeometry(5.5, 0.5, 5.5), 0xd8ccb4, { x: tx0, y: 13.9, z: chz }, stoneMat);
-      prop(slateCone(3.6, 9, 8), 0x4c525c, { x: tx0, y: 18.6, z: chz, ry: PI / 8 }, roofMat);
-      prop(new T.CylinderGeometry(0.07, 0.07, 1.8, 5), 0xd8b040, { x: tx0, y: 23.8, z: chz }, vcMetal);
-      prop(new T.BoxGeometry(0.9, 0.08, 0.08), 0xd8b040, { x: tx0, y: 24.1, z: chz }, vcMetal);
-      for (const [dx, dz, ry] of [[0, 2.52, 0], [0, -2.52, PI], [2.52, 0, PI / 2], [-2.52, 0, -PI / 2]]) prop(new T.PlaneGeometry(1.0, 2.0), 0x1e1a16, { x: tx0 + dx, y: 11, z: chz + dz, ry });
+      const tx0 = chx - 9.5, tower = hide(props);
+      note('church', -75.36, 0.1, chz, { sx: 0.94, sy: 0.9, sz: 0.8 });
+      tower(new T.BoxGeometry(5, 15, 5), 0xece2cc, { x: tx0, y: 6.3, z: chz }, FAC.church);
+      tower(new T.BoxGeometry(5.5, 0.5, 5.5), 0xd8ccb4, { x: tx0, y: 13.9, z: chz }, stoneMat);
+      tower(slateCone(3.6, 9, 8), 0x4c525c, { x: tx0, y: 18.6, z: chz, ry: PI / 8 }, roofMat);
+      tower(new T.CylinderGeometry(0.07, 0.07, 1.8, 5), 0xd8b040, { x: tx0, y: 23.8, z: chz }, vcMetal);
+      tower(new T.BoxGeometry(0.9, 0.08, 0.08), 0xd8b040, { x: tx0, y: 24.1, z: chz }, vcMetal);
+      for (const [dx, dz, ry] of [[0, 2.52, 0], [0, -2.52, PI], [2.52, 0, PI / 2], [-2.52, 0, -PI / 2]]) tower(new T.PlaneGeometry(1.0, 2.0), 0x1e1a16, { x: tx0 + dx, y: 11, z: chz + dz, ry });
       const clock = TX.labelTexture(128, 128, (g) => {
         g.fillStyle = '#f2ece0'; g.beginPath(); g.arc(64, 64, 60, 0, TAU); g.fill();
         g.strokeStyle = '#2a2420'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 56, 0, TAU); g.stroke();
         g.fillStyle = '#2a2420'; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; g.fillRect(64 + Math.cos(a) * 46 - 3, 64 + Math.sin(a) * 46 - 3, 6, 6); }
         g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(64, 64); g.lineTo(64, 28); g.moveTo(64, 64); g.lineTo(90, 72); g.stroke();
       });
-      K.mesh(new T.PlaneGeometry(2.2, 2.2), K.std({ map: clock, transparent: true, alphaTest: 0.4, roughness: 0.5 }), tx0, 8.4, chz + 2.53, { cast: false });
+      if (!BL) K.mesh(new T.PlaneGeometry(2.2, 2.2), K.std({ map: clock, transparent: true, alphaTest: 0.4, roughness: 0.5 }), tx0, 8.4, chz + 2.53, { cast: false });
       K.box(tx0, chz, 2.6, 2.6, 0, 24); block(tx0, chz, 3, 3, 0, 1);
       AO(tx0, chz, 4.2, 4.2, 0.5);
       block(cx, cz, half + 1, half + 1, 0, 0.5);
@@ -1375,7 +1407,8 @@ export default {
       const g = sweep(fr, [[0.05, 0.5, 0.75], [0.0, 1.5, 0.95], [0.25, 1.85, 1.1], [0.65, 1.85, 1.1], [0.9, 1.5, 0.95], [0.85, 0.5, 0.75]], { uS: 2, vS: 2 });
       const ca = g.attributes.color, hc = new T.Color(0x3f6a2a);
       for (let i = 0; i < ca.count; i++) ca.setXYZ(i, ca.getX(i) * hc.r, ca.getY(i) * hc.g, ca.getZ(i) * hc.b);
-      bake(g, vc, fr[0].x, fr[0].z);
+      if (!BL) bake(g, vc, fr[0].x, fr[0].z);
+      for (let i = 0; i < fr.length - 1; i += 3) { const a = fr[i], b = fr[Math.min(fr.length - 1, i + 3)], x = a.x + a.nx * 0.45, z = a.z + a.nz * 0.45, x2 = b.x + b.nx * 0.45, z2 = b.z + b.nz * 0.45; note(`hedge${1 + (i / 3) % 2}`, (x + x2) / 2, (a.y + b.y) / 2, (z + z2) / 2, { ry: -Math.atan2(z2 - z, x2 - x), sx: Math.hypot(x2 - x, z2 - z) / 2.5, color: 0x5c8c3c }); }
       for (let i = 0; i < fr.length - 3; i += 3) { const a = fr[i], b = fr[Math.min(fr.length - 1, i + 3)]; K.capsule(a.x + a.nx * 0.45, a.z + a.nz * 0.45, b.x + b.nx * 0.45, b.z + b.nz * 0.45, 0.55, 2.6, { mat: 'soft' }); }
       for (const f of fr) if (r() < 0.25) block(f.x + f.nx * 0.45, f.z + f.nz * 0.45, 0.8, 0.8);
     };
@@ -1396,7 +1429,7 @@ export default {
     }
     for (const [tx, tz] of [[93.5, 88], [32, 90]]) {
       prop(new T.CylinderGeometry(3.1, 3.4, 9, 22), 0xe4d8c2, { x: tx, y: PL.h + 4.2, z: tz }, stoneMat);
-      prop(slateCone(3.6, 4.6, 22), 0x4c525c, { x: tx, y: PL.h + 11, z: tz }, roofMat);
+      if (BL) note('cone', tx, PL.h + 8.75, tz, { s: 0.94, sy: 1.1, ry: tx }); else prop(slateCone(3.6, 4.6, 22), 0x4c525c, { x: tx, y: PL.h + 11, z: tz }, roofMat);
       K.circle(tx, tz, 3.2, PL.h + 12); block(tx, tz, 3.6, 3.6, 0, 1); AO(tx, tz, 4.5, 4.5, 0.5, 0, PL.h);
     }
 
@@ -1413,7 +1446,8 @@ export default {
     // Clausen between the climb and the descent: houses and the little church of St Cunegonde
     for (const [x, z, ry, len, wall, kind] of [[52, 28, 0, 9, 8, 'town'], [62, 29, 0, 8, 7.5, 'shop'], [52, 15, PI / 2, 8, 7, 'cottage'], [71.3, 18, -PI / 2, 9, 8, 'town'], [66, -4, PI, 9, 7.5, 'town'], [55, -6, PI, 8, 7, 'cottage']]) house({ x, z, ry, len, wall, kind });
     {
-      const chx = 61, chz = 7;
+      const chx = 61, chz = 7, prop = hide(props);
+      note('church', chx, 0.3, chz + 1.8, { ry: PI / 2, sx: 0.75, sy: 0.75, sz: 0.72 });
       house({ x: chx, z: chz, ry: PI / 2, len: 12, dep: 6.5, wall: 6.5, rise: 3.6, kind: 'church', tint: 0xf2ece2, door: false, dorm: false, chimney: false });
       prop(new T.BoxGeometry(4, 12, 4), 0xf0e8da, { x: chx, y: 5.5, z: chz + 7.5 }, FAC.church);
       prop(slateCone(2.9, 7, 4), 0x4c525c, { x: chx, y: 14.9, z: chz + 7.5, ry: PI / 4 }, roofMat);
@@ -1446,17 +1480,20 @@ export default {
       const shadeCols = [0xc8302e, 0x2f7a52, 0x2a5aa0, 0xe09a2a, 0x8a3a6a];
       for (const f of fronts) {
         if (f.kind !== 'shop') continue;
-        const ci = (r() * cafeCols.length) | 0, fr = frame(f.x, f.y, f.z, f.ry);
+        const ci = (r() * cafeCols.length) | 0, fr = hide(frame(f.x, f.y, f.z, f.ry)), spot = (lx, lz) => local(f.x, f.z, -f.ry + PI / 2, lz, -lx);
+        { const [x, z] = spot(0, f.dep / 2); note('awning', x, f.y + 0.1, z, { ry: f.ry, sx: (f.len - 0.8) / 7.4, color: shadeCols[ci] }); }
         const ag2 = new T.PlaneGeometry(f.len - 0.8, 2.0, 1, 1).rotateX(-PI / 2 + 0.5);
         const uvA = ag2.attributes.uv; for (let k = 0; k < uvA.count; k++) uvA.setXY(k, uvA.getX(k) * (f.len - 0.8) / 2, 1 - (ci + 0.1 + uvA.getY(k) * 0.8) / 5);
         const g3 = colorize(xf(ag2, { y: 3.7, z: f.dep / 2 + 0.9 }), 0xffffff);
         g3.applyMatrix4(new T.Matrix4().compose(new T.Vector3(f.x, f.y, f.z), new T.Quaternion().setFromEuler(new T.Euler(0, f.ry, 0)), new T.Vector3(1, 1, 1)));
-        bake(g3, awnMat, f.x, f.z);
+        if (!BL) bake(g3, awnMat, f.x, f.z);
         fr(new T.BoxGeometry(f.len - 0.8, 0.32, 0.06), shadeCols[ci], { y: 3.12, z: f.dep / 2 + 1.75 }, vc);
         // planters with flowers at the terrace corners
         for (const e of [-1, 1]) {
           fr(new T.BoxGeometry(0.9, 0.7, 0.9), 0x6a4a32, { x: e * (f.len / 2 - 0.6), y: 0.35, z: f.dep / 2 + 6.0 }, vc);
-          fr(new T.IcosahedronGeometry(0.6, 0), r.pick([0xd8242a, 0xf08ab0, 0xf2d84a]), { x: e * (f.len / 2 - 0.6), y: 0.95, z: f.dep / 2 + 6.0, sy: 0.7 }, vc);
+          const blossom = r.pick([0xd8242a, 0xf08ab0, 0xf2d84a]);
+          { const [x, z] = spot(e * (f.len / 2 - 0.6), f.dep / 2 + 6.0); note('planter', x, f.y, z, { s: 1.1, ry: x, color: blossom }); }
+          fr(new T.IcosahedronGeometry(0.6, 0), blossom, { x: e * (f.len / 2 - 0.6), y: 0.95, z: f.dep / 2 + 6.0, sy: 0.7 }, vc);
         }
         // tables between the facade and the kerb, a parasol over each table in the outer row
         const nT = f.len > 8.5 ? 3 : 2;
@@ -1464,7 +1501,7 @@ export default {
           const lx = -f.len / 2 + 1.6 + (k * (f.len - 3.2)) / Math.max(1, nT - 1) + r.range(-0.3, 0.3), lz = f.dep / 2 + dz;
           const [tx, tz] = local(f.x, f.z, -f.ry + PI / 2, lz, -lx);
           if (PLAZA.some(([px, pz, pr]) => Math.hypot(tx - px, tz - pz) < pr) || roadD(tx, tz) < 1.4) continue;
-          terrace.tables.push({ x: tx, y: f.y, z: tz, ry: r() * TAU });
+          terrace.tables.push({ x: tx, y: f.y, z: tz, ry: r() * TAU, along: -f.ry + (k % 2 ? 0.5 : -0.5) });
           for (let c = 0; c < 2; c++) { const a = r() * TAU + c * PI; terrace.chairs.push({ x: tx + Math.cos(a) * 0.95, y: f.y, z: tz + Math.sin(a) * 0.95, ry: -a + PI / 2, color: r.pick([0x2a2a2a, 0x8a6a4a, 0x3a5a4a]) }); if (r() < 0.6) terrace.sitters.push([tx + Math.cos(a) * 0.95, tz + Math.sin(a) * 0.95, f.y, -a - PI / 2]); }
           if (dz > 4) terrace.shades.push({ x: tx, y: f.y, z: tz, ry: r() * TAU, color: shadeCols[ci] });
         }
@@ -1506,6 +1543,10 @@ export default {
       const q = K.rng(5);
       for (let i = 0; i < 90; i++) { const x = q() * 128; fg.strokeStyle = `rgba(255,255,255,${0.25 + q() * 0.55})`; fg.lineWidth = 1 + q() * 4; fg.beginPath(); fg.moveTo(x, 0); fg.bezierCurveTo(x + (q() - 0.5) * 8, 80, x + (q() - 0.5) * 10, 170, x + (q() - 0.5) * 12, 256); fg.stroke(); }
       for (let i = 0; i < 260; i++) { fg.fillStyle = `rgba(255,255,255,${0.3 + q() * 0.5})`; fg.beginPath(); fg.arc(q() * 128, 180 + q() * 76, 1 + q() * 3, 0, TAU); fg.fill(); }
+      if (BL) { // white only where it tumbles; streaks run out above and below
+        const fade = fg.createLinearGradient(0, 0, 0, 256); for (const [t, k] of [[0, 0], [0.3, 0.12], [0.44, 0.75], [0.6, 0.6], [1, 0]]) fade.addColorStop(1 - t, `rgba(0,0,0,${k})`);
+        fg.globalCompositeOperation = 'destination-in'; fg.fillStyle = fade; fg.fillRect(0, 0, 128, 256);
+      }
       const ft = TX.toTexture(foam); ft.repeat.set(2, 1);
       A.foam = ft;
       const fm = K.std({ map: ft, transparent: true, depthWrite: false, roughness: 0.3, emissive: 0x405058, emissiveMap: ft });
@@ -1554,7 +1595,7 @@ export default {
         colorize(new T.BoxGeometry(0.1, 0.62, 0.66).translate(-1.05, 0.31, 0), 0x2e3a30),
         colorize(new T.BoxGeometry(0.1, 0.62, 0.66).translate(1.05, 0.31, 0), 0x2e3a30),
       ]);
-      if (benches.length) K.instances(benchGeo, vc, benches);
+      if (BL) for (const b of benches) note('bench', b.x, b.y, b.z, { ry: b.ry }); else if (benches.length) K.instances(benchGeo, vc, benches);
       for (const bn of benches) AO(bn.x, bn.z, 1.6, 0.8, 0.35, -bn.ry, 0);
     }
 
@@ -1707,10 +1748,26 @@ export default {
         else { const con = r() < 0.3; addTree(con ? 'con' : 'dec', x, z, r.range(7, 11.5), con ? r.pick(conCols) : r.pick(decCols)); }
         n++;
       }
-      chunked(decGeo, treeMat, decs, { colors: true }, 85);
-      chunked(conGeo, treeMat, cons, { colors: true }, 110);
-      chunked(bushGeo, treeMat, bushes.filter((b) => b.sy > b.sx * 0.79), { colors: true, cast: false }, 85);
-      chunked(bushGeo, treeMat, bushes.filter((b) => b.sy <= b.sx * 0.79), { colors: true, cast: false }, 110);
+      if (BL) {
+        // crowns must not grow into a house: move the tree away from it, or make it smaller where its trunk is a collider
+        const wall = (x, z) => { let m = 9, g = null; for (const h of homes) { const c = Math.cos(h.ry), q = Math.sin(h.ry), dx = x - h.x, dz = z - h.z, a = dx * c - dz * q, b = dx * q + dz * c, u = Math.max(0, Math.abs(a) - h.len / 2 - 0.3), v = Math.max(0, Math.abs(b) - h.dep / 2 - 0.5), d = Math.hypot(u, v); if (d < m) { m = d; g = [a, b, c, q, u, v]; } } return [m, g]; };
+        const bright = (c, k) => new T.Color(c).multiplyScalar(k);
+        decs.forEach((t, i) => {
+          let { x, z } = t, s = t.sy * 0.1; const near = roadD(x, z) < 17, [m, g] = wall(x, z);
+          if (m < 3.3 * s) {
+            if (roadD(x, z) > 16 && g) { const [a, b, c, q, u, v] = g, k = 3.3 * s - m, n = u + v > 0 ? [u * Math.sign(a) / m, v * Math.sign(b) / m] : [0, Math.sign(b)], px = x + (n[0] * c + n[1] * q) * k, pz = z + (-n[0] * q + n[1] * c) * k; if (roadD(px, pz) > 6 && !inRiver(px, pz, 1.5) && wall(px, pz)[0] > m + 0.5) { x = px; z = pz; } }
+            s = Math.min(s, Math.max(0.45, wall(x, z)[0] / 3.3));
+          }
+          note(`${near ? 'tree' : 'far'}${1 + (i % 2)}`, x, Math.min(t.y, gy(x, z)), z, { s, ry: t.ry, color: bright(t.color, 1.55) });
+        });
+        cons.forEach((t, i) => note(`fir${1 + (i % 2)}`, t.x, t.y, t.z, { s: t.sy * 0.115, ry: t.ry, color: bright(t.color, 1.7) }));
+        bushes.forEach((t, i) => note(`bush${1 + (i % 2)}`, t.x, t.y + 0.1, t.z, { sx: t.sx * 0.5, sz: t.sz * 0.5, sy: t.sy * 0.62, ry: t.ry, color: bright(t.color, 1.45) }));
+      } else {
+        chunked(decGeo, treeMat, decs, { colors: true }, 85);
+        chunked(conGeo, treeMat, cons, { colors: true }, 110);
+        chunked(bushGeo, treeMat, bushes.filter((b) => b.sy > b.sx * 0.79), { colors: true, cast: false }, 85);
+        chunked(bushGeo, treeMat, bushes.filter((b) => b.sy <= b.sx * 0.79), { colors: true, cast: false }, 110);
+      }
       // static grass tufts and flowers
       const Q = (K.quality && K.quality.grass) || 0.7;
       const pos = [], nrm = [], col = [], idx = [];
@@ -1770,8 +1827,8 @@ export default {
         K.circle(p.x, p.z, 0.35, y + 6, { mat: 'metal' });
         AO(p.x, p.z, 0.7, 0.7, 0.4, 0, y);
       }
-      K.instances(lampGeo, vcSatin, lamps, { colors: true });
-      K.instances(glassGeo, glowMat, lamps.map((l) => ({ ...l, color: 0xfff0c8 })), { colors: true, cast: false });
+      if (BL) for (const l of lamps) note('lamp', l.x, l.y, l.z, { ry: Math.round(l.x) }); else K.instances(lampGeo, vcSatin, lamps, { colors: true });
+      if (!BL) K.instances(glassGeo, glowMat, lamps.map((l) => ({ ...l, color: 0xfff0c8 })), { colors: true, cast: false });
       // blue enamel street-name plates on posts
       const NAMES = ['Grund', 'Rue Münster', 'Neimënster', 'Montée du Rham', 'Plateau du Rham', 'Clausen', 'Rives de Clausen', 'Bock'];
       const atlas = TX.labelTexture(256, 64 * NAMES.length, (g) => {
@@ -1840,16 +1897,28 @@ export default {
       for (const [x, z] of [[-74, -4.5], [-69, -4], [-60, 4]]) person(x, z);
       for (const [x, z] of strollers) person(x, z, 0.04);
       const sitters = terrace.sitters.map(([x, z, y, a]) => ({ x, y, z, ry: a, s: 1, color: r.pick(shirt) }));
-      K.instances(figGeo, vcSatin, people, { colors: true });
-      K.instances(sitGeo, vcSatin, sitters, { colors: true });
-      K.instances(headGeo, K.std({ color: 0xffffff, roughness: 0.6 }), heads.concat(sitters.map((q) => ({ ...q, y: q.y - 0.5, color: r.pick(skin) }))), { colors: true });
+      const faces = heads.concat(sitters.map((q) => ({ ...q, y: q.y - 0.5, color: r.pick(skin) })));
+      if (BL) {
+        people.forEach((p, i) => note(i % 2 ? 'folkB' : 'folkA', p.x, p.y, p.z, { ry: p.ry, s: p.s, color: p.color }));
+        // two chairs face each other across every table, set along the front of the café, so that nobody sits in the next table
+        terrace.tables.forEach((t, i) => [0, 1].forEach((e) => {
+          const a = t.along + e * PI, x = t.x + Math.cos(a) * 0.98, z = t.z + Math.sin(a) * 0.98, old = terrace.chairs[i * 2 + e], n = terrace.sitters.findIndex((q) => Math.hypot(q[0] - old.x, q[1] - old.z) < 0.01);
+          note('chair', x, t.y, z, { ry: -a - PI / 2, color: old.color }); if (n >= 0) note(`sit${n % 2}`, x, t.y, z, { ry: -a - PI / 2, color: sitters[n].color });
+        }));
+      } else {
+        K.instances(figGeo, vcSatin, people, { colors: true });
+        K.instances(sitGeo, vcSatin, sitters, { colors: true });
+        K.instances(headGeo, K.std({ color: 0xffffff, roughness: 0.6 }), faces, { colors: true });
+      }
       // café furniture (instanced)
       const tableGeo = merge([colorize(new T.CylinderGeometry(0.55, 0.55, 0.07, 14).translate(0, 0.92, 0), 0xf2efe8), colorize(new T.CylinderGeometry(0.05, 0.05, 0.9, 6).translate(0, 0.45, 0), 0x2a2a2a), colorize(new T.CylinderGeometry(0.28, 0.28, 0.04, 10).translate(0, 0.02, 0), 0x2a2a2a)]);
       const chairGeo = merge([colorize(new T.BoxGeometry(0.45, 0.06, 0.45).translate(0, 0.5, 0), 0xffffff), colorize(new T.BoxGeometry(0.45, 0.55, 0.06).translate(0, 0.78, -0.2), 0xffffff), colorize(new T.BoxGeometry(0.05, 0.5, 0.05).translate(0.18, 0.25, 0.18), 0xffffff), colorize(new T.BoxGeometry(0.05, 0.5, 0.05).translate(-0.18, 0.25, 0.18), 0xffffff)]);
       const shadeGeo = merge([colorize(new T.ConeGeometry(1.6, 0.6, 8, 1, true).translate(0, 2.55, 0), 0xffffff), colorize(new T.CylinderGeometry(0.04, 0.04, 2.5, 5).translate(0, 1.25, 0), 0xd8d8d8)]);
-      K.instances(tableGeo, vcSatin, terrace.tables, { colors: false });
-      K.instances(chairGeo, vc, terrace.chairs, { colors: true });
-      K.instances(shadeGeo, K.std({ vertexColors: true, roughness: 0.75, side: T.DoubleSide }), terrace.shades, { colors: true });
+      if (BL) { for (const t of terrace.tables) note('ctable', t.x, t.y, t.z, { ry: t.ry }); for (const t of terrace.shades) note('sunshade', t.x, t.y, t.z, { ry: t.ry, s: 0.82, sy: 1.1, color: t.color }); } else {
+        K.instances(tableGeo, vcSatin, terrace.tables, { colors: false });
+        K.instances(chairGeo, vc, terrace.chairs, { colors: true });
+        K.instances(shadeGeo, K.std({ vertexColors: true, roughness: 0.75, side: T.DoubleSide }), terrace.shades, { colors: true });
+      }
       for (const t of terrace.tables) AO(t.x, t.z, 1.1, 1.1, 0.3, 0, t.y);
     }
 
@@ -1858,11 +1927,13 @@ export default {
       const p = GLUE.p;
       const glue = K.phys({ color: 0xece8de, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.8, sheen: 0.5, sheenColor: new T.Color(0xffffff) });
       const sp = K.spill(p.x, p.z, 4.6, glue, { lump: 0.4, stretch: 1.6, angle: p.angle, y: PL.h + 0.12, thick: 0.22 });
-      K.surface('sticky', { poly: sp.poly });
-      for (let i = 1; i < 5; i++) K.spill(p.x + r.range(-1.5, 1.5) + i * 0.6, p.z + 5 + i * 2.2, r.range(0.6, 1.2), glue, { y: PL.h + 0.1, thick: 0.15, n: 18 });
+      K.surface('sticky', { poly: sp.poly, ...(BL && { liquid: 'glue' }) });
+      const pools = [{ poly: sp.poly, x: p.x, z: p.z, y: PL.h + 0.06, h: 0.26 }]; sp.mesh.visible = !BL;
+      for (let i = 1; i < 5; i++) { const x = p.x + r.range(-1.5, 1.5) + i * 0.6, z = p.z + 5 + i * 2.2, d = K.spill(x, z, r.range(0.6, 1.2), glue, { y: PL.h + 0.1, thick: 0.15, n: 18 }); d.mesh.visible = !BL; pools.push({ poly: d.poly, x, z, y: PL.h + 0.05, h: 0.2 }); }
+      if (BL) pour(K, pools, 'glue');
       // the brush: wooden handle, crimped ferrule, white bristles tipped with glue
       const { bx, bz, ba } = GLUE;
-      const fb = frame(bx, PL.h + 0.75, bz, ba);
+      const fb = hide(frame(bx, PL.h + 0.75, bz, ba)); note('gluebrush', bx, PL.h + 0.74, bz, { ry: ba });
       fb(new T.CylinderGeometry(0.62, 0.45, 15, 16).rotateZ(PI / 2), 0xb83a2a, { x: -6 }, vcSatin);
       fb(new T.CylinderGeometry(0.68, 0.62, 3.2, 16).rotateZ(PI / 2), 0xd8d8dc, { x: 3.1 }, vcMetal);
       fb(new T.CylinderGeometry(0.9, 0.66, 3.4, 16).rotateZ(PI / 2), 0xf0e8d8, { x: 6.4, sy: 0.7 }, vc);
@@ -2007,6 +2078,22 @@ export default {
       K.mesh(new T.PlaneGeometry(2400, 2400), K.std({ color: 0x3a3430, roughness: 0.9 }), 0, -76, 0, { rx: -PI / 2, cast: false });
     }
 
+    if (BL) {
+      // houses in a row must not stand inside each other: narrow the two that do until they are apart
+      const corners = (h) => { const c = Math.cos(h.ry), q = Math.sin(h.ry); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const u = a * (h.len / 2 + 0.12), v = b * (h.dep / 2 + 0.1); return [h.x + u * c + v * q, h.z - u * q + v * c]; }); };
+      const apart = (g, h) => { const P = corners(g), Q = corners(h); return [g.ry, h.ry].some((t) => [[Math.cos(t), -Math.sin(t)], [Math.sin(t), Math.cos(t)]].some(([a, b]) => { const p = P.map((c) => c[0] * a + c[1] * b), q = Q.map((c) => c[0] * a + c[1] * b); return Math.max(...p) < Math.min(...q) || Math.max(...q) < Math.min(...p); })); };
+      for (let i = 0; i < homes.length; i++) for (let j = i + 1; j < homes.length; j++) {
+        const g = homes[i], h = homes[j]; if (Math.hypot(g.x - h.x, g.z - h.z) > 16 || !g.free || !h.free) continue;
+        for (let k = 0; k < 24 && !apart(g, h); k++) { g.len *= 0.985; h.len *= 0.985; if (k > 7) { g.dep *= 0.985; g.sz *= 0.985; h.dep *= 0.985; h.sz *= 0.985; } }
+        if (!apart(g, h)) console.warn(`grund: houses at ${g.x.toFixed(0)},${g.z.toFixed(0)} and ${h.x.toFixed(0)},${h.z.toFixed(0)} overlap`);
+      }
+      for (const h of homes) note(h.name, h.x, h.y, h.z, { ry: h.ry, sx: h.len / h.w, sy: h.sy, sz: h.sz, color: h.color });
+      const leafy = BL.thin.clone(); leafy.clearcoat = 0; // leaves are seen from both sides, but have no lacquer
+      for (const [name, cell, o] of [...['town1', 'town2', 'town3', 'shop1', 'shop2', 'cottage1', 'cottage2', 'upper1', 'upper2', 'upper3'].map((n) => [n, 75, { plain: true }]), ...['barracks', 'abbey1', 'abbey2', 'church', 'cone', 'awning'].map((n) => [n, 110, { plain: true }]),
+        ['tree1', 110, { plain: true, mat: leafy }], ['tree2', 110, { plain: true, mat: leafy }], ['far1', 75, { plain: true, mat: leafy }], ['far2', 75, { plain: true, mat: leafy }], ['fir1', 110, { plain: true }], ['fir2', 110, { plain: true }], ['bush1', 110, { cast: false, mat: leafy }], ['bush2', 110, { cast: false, mat: leafy }],
+        ['hedge1', 0, { plain: true, mat: leafy }], ['hedge2', 0, { plain: true, mat: leafy }], ...['sit0', 'sit1', 'ctable', 'chair', 'sunshade', 'planter', 'bench', 'gluebrush', 'well'].map((n) => [n, 0, {}]), ['lamp', 110, {}]]) if (placed[name]) BL.many(name, placed[name], { cell, ...o });
+      BL.many([0, 1, 2, 3, 4].map((k) => `folk${k}`), placed.folkA, { cell: 90, plain: true }); BL.many([3, 0, 4, 1, 2].map((k) => `folk${k}`), placed.folkB, { cell: 90, plain: true });
+    }
     flushBake();
     // ---------------------------------------------------------------- contact shadows (one instanced draw) + merge
     {
@@ -2024,7 +2111,7 @@ export default {
       const isKept = (o) => { for (let q = o; q; q = q.parent) if (keep.includes(q)) return true; return false; };
       const buckets = new Map();
       K.group.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
+        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o) || o.geometry.attributes.aCol || !o.visible) return;
         if (o.material.transparent || o.renderOrder) return;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);

@@ -269,6 +269,8 @@ two-sided leaves get a copy of `BL.thin` without lacquer. `clear` in the world f
 
 Fouer Frenzy: one function (`stall`) makes all nine kinds of stall from a table of sizes and colours; `moving` in the world file hands out the copies that `animate()` places every frame. A bar whose ends are both inside other parts needs `.lit`, otherwise it is taken for hidden and left out.
 
+Grund Prix: houses come in one size per kind (`town`, `shop`, `cottage`; `upper` is the light version for the row on the cliffs) and are stretched to the length, depth and height the world file asks for. Houses that would touch are narrowed there, and trees are moved off the walls. `SHOWN_AT` in `_dev/viewer/assets.js` picks the moment the viewer shows of tables with moving things.
+
 Objects without any lacquer get `matte` instead of `mat` by themselves (`fit` in `js/props.js`): the same picture without the clearcoat step, up to 1.5 ms
 less on an Intel chip. Merge passes must leave out whatever has the attribute `aCol`.
 

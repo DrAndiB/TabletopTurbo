@@ -10,6 +10,7 @@ import { QUALITY } from '../../js/render.js';
 
 export const world = async (id) => (await import(`../../js/worlds/${id}.js`)).default;
 // A whole table as the game builds it, once with the old and once with the new objects.
+const SHOWN_AT = { grund: 41 }; // seconds: a moment at which the trains can be seen
 const tables = new Map();
 function table(id, set) {
   const key = `${id} ${set}`;
@@ -17,7 +18,7 @@ function table(id, set) {
     const def = await world(id), track = new Track(def.track.points, { width: def.track.width ?? 14 });
     const physics = new PhysicsWorld(track, { bounds: def.bounds, fallOffEdges: true, floorY: def.floorY ?? -70, offroad: null, gravity: 1 });
     const kit = makeKit({ scene: new THREE.Scene(), track, physics, quality: QUALITY.medium, seed: def.seed ?? 7 });
-    kit.simpleProps = set === 'old'; await def.build(kit, {}); def.animate?.(0, 0, { state: 'show', cars: [], onScreen: () => false, sound: {} });
+    kit.simpleProps = set === 'old'; await def.build(kit, {}); def.animate?.(SHOWN_AT[id] ?? 0, 0, { state: 'show', cars: [], onScreen: () => false, sound: {} });
     kit.group.updateMatrixWorld(true); return { kit, track };
   })());
   return tables.get(key);
@@ -112,4 +113,9 @@ export const ASSETS = [
     ['march', 'Sheep, musicians and caravans', 48, [-46, 87], 2, 1.57, 0.65], ['tent', 'Beer tent', 58, [56, -76], 5, 1.57, 0.5], ['tree', 'Chestnut trees', 44, [22, 16], 7, 1.57, 0.5], ['floss', 'Molten candy floss', 34, [-22, -14], 0, 1.57, 0.85], ['riesling', 'Spilt Riesling', 40, [-130, 12], 0, 1.57, 0.85],
     ['visitors', 'Visitors and litter', 26, [-36, 44], 2, 1.57, 0.7]].map((a) => whole('fouer', 'Fouer Frenzy', ...a)),
   whole('fouer', 'Fouer Frenzy', 'fouer', 'Whole table', 330),
+  // Grund Prix
+  ...[['street', 'Town houses and shops', 40, [-16, 66], 4, 1.45, 0.55], ['cottages', 'Cottages', 44, [-30, 88], 3, -1.6, 0.6], ['cafes', 'Cafés on the Rives', 34, [52, -77], 3, 1.45, 0.55], ['train', 'Tourist train', 24, [58, -67], 1, 1.45, 0.6], ['railcar', 'Railcar on the viaduct', 40, [105, -28], 12, 0.5, 0.55],
+    ['abbey', 'Neimënster abbey', 60, [-72, -4], 4, 1.45, 0.75], ['clausen', 'St Cunegonde and its houses', 54, [60, 10], 4, 1.45, 0.75], ['barracks', 'Barracks on the Rham', 48, [60, 60], 10, 1.45, 0.65], ['tower', 'Hairpin tower', 44, [24, 10], 8, 1.45, 0.7], ['glue', 'Spilt glue and brush', 34, [62, 78], 8, 1.45, 0.85],
+    ['river', 'Alzette and ford', 50, [118, -50], 0, 1.45, 0.75], ['weir', 'Weir', 34, [104, -45], 0, 1.45, 0.7], ['trees', 'Trees, bushes and a hedge', 44, [-88, 46], 3, 1.45, 0.6], ['bock', 'Castle bridge and rock', 60, [0, -66], 6, 1.45, 0.6]].map((a) => whole('grund', 'Grund Prix', ...a)),
+  whole('grund', 'Grund Prix', 'grund', 'Whole table', 360),
 ];

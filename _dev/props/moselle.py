@@ -181,7 +181,7 @@ def winery():      # 13 x 8.5, eaves at 6.6, ridge at 11.4; the sign comes from 
     return out
 
 
-def church():      # middle of the nave at x = 2; tower at x = -7.6, apse at x = 10
+def church(apse=True):      # middle of the nave at x = 2; tower at x = -7.6, apse at x = 10
     out = []; w, d, h, rh = 16., 9., 8., 5.5; R = rot('y', PI / 2); white = (.95, .93, .88); prof = [(-d / 2, 0), (d / 2, 0), (d / 2, h), (0, h + rh), (-d / 2, h)]
     sh = [extr([(x * .96, y - .15 * (y > h)) for x, y in prof], -7.9, 7.9, 'plast').moved(R, (2, 0, 0)), bx((-7.6, 7, 0), (5.4, 14, 5.4), 'plast'), lathe([(14, 3.6), (25.6, 0)], 'plast', 8, 'y', (-7.6, 0, 0)), lathe([(0, 4.0), (7, 4.0), (7.1, 4.4), (11.2, 0)], 'plast', 10, 'y', (10, 0, 0))]; out.append(join(sh))
     pl = lambda p: (setattr(p, 'lit', .55), p.tint(lambda x, y, z: lay(np.tile(white, (len(x), 1)) * (.95 + .06 * wob(x, y, z, .6))[:, None], (.66, .62, .52), .55 * step(1.3, 0, y))))[1]; cutl = lambda p: split(p, lambda x, y, z: y, 1.2)
@@ -216,6 +216,10 @@ def church():      # middle of the nave at x = 2; tower at x = -7.6, apse at x =
         out += [p.moved(M, at(11.2)) for p in o]
         for s in (-1.1, 1.1): out += [p.moved(M, at(6.2, s)) for p in [arch(1.05, 1.6, 'sand', .05), col(arch(.72, 1.6, 'door', .08), (.14, .11, .09))] + [bx((0, .25 + .32 * k, .12), (.70, .09, .10), 'door', skip=('-z',)) for k in range(6)]]
     dz = 2.8; out += [arch(2.4, 2.5, 'sand', .12).moved(t=(-7.6, 0, dz)), col(arch(1.7, 2.4, 'door', .18), (.35, .20, .12)).moved(t=(-7.6, 0, dz)), bx((-7.6, 1.6, dz + .19), (.05, 3.1, .02), 'iron', skip=('-z',)), bx((-7.6, .12, dz + .6), (3.0, .24, 1.2), 'sand', skip=('-y',))]
+    if not apse:
+        for p in out:      # the choir is everything beyond the nave's gable
+            k = p.V[p.F][..., 0].min(1) < 9.99; p.F, p.N, p.C = p.F[k], p.N[k], None if p.C is None else p.C[k]
+        out = [p for p in out if len(p.F)]
     return out
 
 
