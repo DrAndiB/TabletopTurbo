@@ -106,4 +106,10 @@ export const ASSETS = [
     ['flutes', 'Crémant', 40, [42, -15], 10, 1.45, 0.5], ['wine', 'Spilt wine', 34, [-93, -27], 0, 1.45, 0.85], ['honey', 'Spilt honey', 32, [130, -13], 1, 1.45, 0.8], ['boat', 'Excursion boat', 60, [-105, 71], 1, 1.45, 0.75], ['napkin', 'Napkin, card and pencil', 60, [-82, 24], 0, 1.45, 0.85],
     ['corks', 'Corks and path', 30, { s: 128, off: 0 }, 0, 1.45, 0.8]].map((a) => whole('moselle', 'Crémant Curves', ...a)),
   whole('moselle', 'Crémant Curves', 'moselle', 'Whole table', 330),
+  // Fouer Frenzy
+  ...[['stalls', 'Waffles and hearts', 44, [-34, 51], 4, 1.57, 0.65], ['fritters', 'Potato fritters and gate', 46, [-84, 52], 5, 1.57, 0.6], ['midway', 'Midway', 54, [-26, -8], 5, 1.57, 0.8], ['fish', 'Fish stall and tables', 50, [-106, -5], 4, 1.57, 0.75], ['ducks', 'Hook-a-duck', 38, [8, -68], 4, 1.57, 0.5],
+    ['target', 'Shooting gallery', 30, [104, -70], 4, 1.57, 1.0], ['swing', 'Chair-o-plane', 46, [-104, 29], 8, 1.57, 0.45], ['carousel', 'Carousel', 40, [-55, -9], 6, 1.57, 0.32], ['octopus', 'Octopus', 54, [112, 42], 6, 1.57, 0.6], ['wheel', 'Ferris wheel', 74, [108, -2], 20, 1.57, 0.35], ['mouse', 'Wild mouse', 44, [58, -28], 5, 1.57, 0.5],
+    ['march', 'Sheep, musicians and caravans', 48, [-46, 87], 2, 1.57, 0.65], ['tent', 'Beer tent', 58, [56, -76], 5, 1.57, 0.5], ['tree', 'Chestnut trees', 44, [22, 16], 7, 1.57, 0.5], ['floss', 'Molten candy floss', 34, [-22, -14], 0, 1.57, 0.85], ['riesling', 'Spilt Riesling', 40, [-130, 12], 0, 1.57, 0.85],
+    ['visitors', 'Visitors and litter', 26, [-36, 44], 2, 1.57, 0.7]].map((a) => whole('fouer', 'Fouer Frenzy', ...a)),
+  whole('fouer', 'Fouer Frenzy', 'fouer', 'Whole table', 330),
 ];

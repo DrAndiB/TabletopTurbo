@@ -267,6 +267,8 @@ the glove). The towel is a small cloth simulation (`towel`). The pins stay a tur
 Crémant Curves: a vineyard is one bay of trellis (`vine`: post, four vines, wires) repeated along the rows; its dark green heart alone casts the shadow. The
 two-sided leaves get a copy of `BL.thin` without lacquer. `clear` in the world file makes glass denser at its flanks, so that flutes and decanter can be seen.
 
+Fouer Frenzy: one function (`stall`) makes all nine kinds of stall from a table of sizes and colours; `moving` in the world file hands out the copies that `animate()` places every frame. A bar whose ends are both inside other parts needs `.lit`, otherwise it is taken for hidden and left out.
+
 Objects without any lacquer get `matte` instead of `mat` by themselves (`fit` in `js/props.js`): the same picture without the clearcoat step, up to 1.5 ms
 less on an Intel chip. Merge passes must leave out whatever has the attribute `aCol`.
 

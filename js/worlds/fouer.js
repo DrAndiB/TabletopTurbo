@@ -6,6 +6,9 @@
 // Fouerfësch, candy floss, a shooting gallery and hook-a-duck (the ducks got loose on the road). Spilled candy
 // floss is sticky, a spilled glass of Riesling is slick.
 
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
+
 // ---- track: straights and arcs (south straight east, rink, octopus bend, coaster north, Ferris wheel straight,
 // the midway south, the carousel pocket, the food court and back). Generated from straights + arcs.
 const TRACK = [
@@ -88,6 +91,7 @@ export default {
     sticky: { color: 0xff9ad6, size: 0.8, life: 0.5, up: 1.5, grav: 6, alpha: 0.8, grow: 1.4, rate: 1.2 },
     slick: { color: 0xf3e9a0, size: 0.6, life: 0.45, up: 3, grav: 24, alpha: 0.85, grow: 1, rate: 1.8 },
   },
+  wetColors: { syrup: 0xff8ac8, wine: 0xd8c060 }, // tracks that wheels carry out of the puddles
   lighting: {
     sunDir: [-0.42, 1, -0.5], sunColor: 0x8a9ee0, sunIntensity: 0.6,
     hemiSky: 0x2c3866, hemiGround: 0x140f0a, hemiIntensity: 0.26,
@@ -102,6 +106,11 @@ export default {
     const lowQ = K.quality && K.quality.tilt === false;
     A = { uT: { value: 0 }, octoLb: 15, m4: new T.Matrix4(), m5: new T.Matrix4() };
     const V2 = (a, b = a) => new T.Vector2(a, b);
+    // objects made in Blender: noted here, set up at the end. hide: a frame whose parts have a model and are not built
+    const BL = K.simpleProps ? null : await loadProps('fouer', K.group);
+    const placed = {}, note = (name, x, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y: 0, z, ...o }); }, hide = (f) => (BL ? Object.assign(() => null, f) : f);
+    // copies that animate() moves every frame
+    const moving = (name, n, colors = null) => { const [im] = BL.many(name, Array.from({ length: n }, (_, i) => ({ x: 0, y: 0, z: 0, ...(colors && { color: colors[i % colors.length] }) })), { cell: 0, plain: true }); im.frustumCulled = false; return im; };
 
     // ============================================================ helpers: baking parts into few meshes
     const _q = new T.Quaternion(), _e = new T.Euler(), _v = new T.Vector3(), _s = new T.Vector3(), _c = new T.Color();
@@ -135,10 +144,11 @@ export default {
       bins.get(key).parts.push(g);
     };
     // put(geo, colour, {x,y,z,rx,ry,rz,s..}, material, castShadow): one part in world space
-    const put = (geo, c, o = {}, mat = M.paint, cast = true) => {
+    const puts = (geo, c, o = {}, mat = M.paint, cast = true) => {
       const g = prep(geo, c, mtx(o)), pa = g.attributes.position;
       binPush(mat, cast, o.x ?? pa.getX(0), o.z ?? pa.getZ(0), g);
     };
+    const put = puts;
     // frame(): a local frame for a whole prop. f(geo, c, o, mat, cast); f.pt(lx, lz) -> world [x, z]; f.ang(a) -> physics angle
     const frame = (cx, cy, cz, ry = 0, sc = 1) => {
       const F = new T.Matrix4().compose(new T.Vector3(cx, cy, cz), new T.Quaternion().setFromEuler(new T.Euler(0, ry, 0)), new T.Vector3(sc, sc, sc));
@@ -313,8 +323,8 @@ export default {
 
     // ============================================================ ground: fine gravel, asphalt lanes, painted lines
     {
-      const gv = TX.mottledTextures({ size: 512, a: 0x5a544b, b: 0x4a453e, c: 0x665f55, seed: 61, period: 6, speck: 0.1, bump: 1.4, pebbles: 260, pebbleColor: 0x6e675c });
-      for (const t of [gv.map, gv.normalMap]) t.repeat.set(316 / 26, 200 / 26);
+      const gv = TX.mottledTextures(BL ? { size: 512, a: 0x625a4f, b: 0x4e4840, c: 0x6e6559, seed: 61, period: 7, speck: 0.3, bump: 2, pebbles: 800, pebbleColor: 0x7f7668 } : { size: 512, a: 0x5a544b, b: 0x4a453e, c: 0x665f55, seed: 61, period: 6, speck: 0.1, bump: 1.4, pebbles: 260, pebbleColor: 0x6e675c });
+      for (const t of [gv.map, gv.normalMap]) t.repeat.set(316 / (BL ? 19 : 26), 200 / (BL ? 19 : 26));
       K.mesh(new T.PlaneGeometry(BOUNDS.maxX - BOUNDS.minX, BOUNDS.maxZ - BOUNDS.minZ), K.std({ map: gv.map, normalMap: gv.normalMap, normalScale: V2(0.9), roughness: 0.95 }), 0, 0, 0, { rx: -PI / 2, cast: false });
     }
     // key positions along the route
@@ -457,7 +467,7 @@ export default {
       }
       // cash booth outside the north-west edge
       {
-        const f = frame(cx - a + 6, 0, cz - b - 4.5, 0);
+        const f = hide(frame(cx - a + 6, 0, cz - b - 4.5, 0)); note('booth', f.cx, f.cz, { sx: 1.4, sy: 1.08, sz: 1.2, color: 0xb03028 });
         f(box(5, 4.6, 4), 0xd8c9a6, { y: 2.3 });
         f(box(5.8, 0.4, 4.8), 0xc0302a, { y: 4.8 });
         f(box(3.6, 1.6, 0.1), [1.1, 0.85, 0.5], { y: 3.0, z: 2.02 }, M.glow);
@@ -642,10 +652,10 @@ export default {
           ...[-0.15, -0.95].map((x) => prep(cyl(0.34, 0.4, 0.5, 8), 0x2f4a7a, mtx({ x, y: 1.1 }))),
           ...[-0.8, 0.8].flatMap((x) => [-0.62, 0.62].map((z) => prep(cyl(0.2, 0.2, 0.18, 8), 0x1a1a1a, mtx({ x, y: 0.28, z, rx: PI / 2 })))),
         ], false);
-        const bodies = new T.InstancedMesh(bodyG, K.phys({ vertexColors: true, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 }), MOUSE.n);
-        const dets = new T.InstancedMesh(detG, M.paint, MOUSE.n);
-        [0xffd43a, 0xf4f0e6, 0xff7a1a].forEach((c, i) => bodies.setColorAt(i, new T.Color(c)));
-        for (const m of [bodies, dets]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; K.group.add(m); }
+        const dets = BL ? null : new T.InstancedMesh(detG, M.paint, MOUSE.n);
+        const bodies = BL ? moving('mousecar', MOUSE.n, [0xffd43a, 0xf4f0e6, 0xff7a1a]) : new T.InstancedMesh(bodyG, K.phys({ vertexColors: true, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 }), MOUSE.n);
+        if (!BL) [0xffd43a, 0xf4f0e6, 0xff7a1a].forEach((c, i) => bodies.setColorAt(i, new T.Color(c)));
+        if (!BL) for (const m of [bodies, dets]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; K.group.add(m); }
         A.mouse = { P, tc, T: tc[N], N, bodies, dets, f: new T.Vector3(), u: new T.Vector3(), s: new T.Vector3(), p: new T.Vector3(), Y: new T.Vector3(0, 1, 0) };
       }
     }
@@ -671,7 +681,7 @@ export default {
       for (let i = 0; i < 22; i++) put(box(1.42, 0.2, 15.4), i % 2 ? 0x5a4232 : 0x4e3a2c, { x: wx - 15.75 + i * 1.5, y: 1.55, z: wz }, M.matte);
       put(box(32.6, 0.35, 0.5), 0xd8282a, { x: wx, y: 1.5, z: wz + 7.5 }, M.paint);
       // a queue of riders on the platform
-      for (let i = 0; i < 7; i++) { const x = wx - 9 + i * 1.3 + (i % 2) * 0.3, z = wz + 4.6 - (i % 3) * 0.6; put(cyl(0.45, 0.58, 2.1, 8), [0x2f4a7a, 0x8a2a2a, 0xd8b85a, 0x2a6a4a, 0x5a3a7a][i % 5], { x, y: 2.75, z }); put(sph(0.4, 8, 6), 0xf0c8a0, { x, y: 4.1, z }); put(cyl(0.38, 0.3, 1.2, 6), 0x222228, { x, y: 1.95 + 0.0, z }); }
+      for (let i = 0; i < 7; i++) { const x = wx - 9 + i * 1.3 + (i % 2) * 0.3, z = wz + 4.6 - (i % 3) * 0.6; if (BL) { note(`person${i % 4}`, wx - 9.6 + i * 1.55, wz + 4.9 - (i % 2) * 1.1, { y: 1.65, ry: PI / 2 - 0.5 + (i % 3) * 0.4, color: [0x3a5a92, 0xa03434, 0xd8b85a, 0x2f7a55, 0x6a4590][i % 5] }); continue; } put(cyl(0.45, 0.58, 2.1, 8), [0x2f4a7a, 0x8a2a2a, 0xd8b85a, 0x2a6a4a, 0x5a3a7a][i % 5], { x, y: 2.75, z }); put(sph(0.4, 8, 6), 0xf0c8a0, { x, y: 4.1, z }); put(cyl(0.38, 0.3, 1.2, 6), 0x222228, { x, y: 1.95 + 0.0, z }); }
       for (let i = 0; i < 3; i++) put(box(6, 0.5, 1.2), 0xc9b48a, { x: wx, y: 0.25 + i * 0.5, z: wz + 7.5 + (2 - i) * 1.1 + 0.6 }, M.matte);
       for (const sx of [-1, 1]) for (let i = 0; i < 8; i++) put(cyl(0.08, 0.08, 1.4, 5), 0xd8d8d8, { x: wx + sx * (5 + i * 1.4), y: 2.3, z: wz + 7.4 }, M.metal);
       for (const sx of [-1, 1]) put(box(10.5, 0.12, 0.12), 0xd8d8d8, { x: wx + sx * 9.9, y: 3.0, z: wz + 7.4 }, M.metal);
@@ -683,7 +693,7 @@ export default {
       put(signGeo(16, 2.4, SIGN.rad), 0xffffff, { x: wx - 15, y: 4.6, z: wz + 8.62 }, M.sign);
       for (const sx of [-1, 1]) put(cyl(0.15, 0.15, 3.4, 6), 0x888888, { x: wx - 15 + sx * 7, y: 1.7, z: wz + 8.4 }, M.metal);
       // ticket booth
-      { const f = frame(wx + 15, 1.6, wz + 4.5, 0); f(box(4, 4, 3.4), 0x2f6fd2, { y: 2 }); f(cone(3.2, 1.8, 4), 0xf0ebe0, { y: 4.9, ry: PI / 4 }); f(box(2.6, 1.4, 0.1), [1.1, 0.9, 0.55], { y: 2.6, z: 1.72 }, M.glow); }
+      { const f = hide(frame(wx + 15, 1.6, wz + 4.5, 0)); note('booth', f.cx, f.cz, { y: 1.6, s: 1.12, color: 0x2f6fd2 }); f(box(4, 4, 3.4), 0x2f6fd2, { y: 2 }); f(cone(3.2, 1.8, 4), 0xf0ebe0, { y: 4.9, ry: PI / 4 }); f(box(2.6, 1.4, 0.1), [1.1, 0.9, 0.55], { y: 2.6, z: 1.72 }, M.glow); }
       // warm pool under the wheel and a pink glow on the north straight behind it
       POOL(wx, wz + 6, 24, 11, 0xff9a6a, 0.28);
       POOL(wx, wz - 14, 22, 8, 0xff8ab0, 0.2);
@@ -728,12 +738,13 @@ export default {
       const cabGeo = BU.mergeGeometries(body, false);
       const winGeo = prep(cyl(1.58, 1.58, 0.95, 6, true), 0xffffff, mtx({ y: -2.95 }));
       const cabCols = [0xd8282a, 0xffc12a, 0x2f6fd2, 0x2fa04a, 0xff7a1a, 0x8a4fd8, 0x1ab8b0, 0xff4a8a];
-      const cabs = new T.InstancedMesh(cabGeo, K.phys({ vertexColors: true, roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.25 }), n);
-      const wins = new T.InstancedMesh(winGeo, new T.MeshBasicMaterial({ vertexColors: true }), n);
-      for (let i = 0; i < n; i++) { cabs.setColorAt(i, new T.Color(cabCols[i % cabCols.length])); wins.setColorAt(i, new T.Color(1.25, 0.95, 0.6)); }
+      const cabs = BL ? moving('gondola', n, cabCols) : new T.InstancedMesh(cabGeo, K.phys({ vertexColors: true, roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.25 }), n);
+      const wins = new T.InstancedMesh(BL ? prep(cyl(1.55, 1.55, 1.0, 12, true), 0xffffff, mtx({ y: -2.93 })) : winGeo, new T.MeshBasicMaterial({ vertexColors: true }), n);
+      for (let i = 0; i < n; i++) { if (!BL) cabs.setColorAt(i, new T.Color(cabCols[i % cabCols.length])); wins.setColorAt(i, new T.Color(1.25, 0.95, 0.6)); }
       cabs.castShadow = true; cabs.receiveShadow = true; wins.castShadow = false;
       cabs.frustumCulled = false; wins.frustumCulled = false;
-      K.group.add(cabs); K.group.add(wins);
+      if (!BL) K.group.add(cabs);
+      K.group.add(wins);
       A.cabs = { cabs, wins, n, R };
       // real light: warm pink glow between the wheel and the north straight
       const pl = new T.PointLight(0xff9ab8, 460, 95, 1.7); pl.position.set(wx + 21, 15, wz - 6); K.group.add(pl); A.wheelLight = pl;
@@ -796,7 +807,7 @@ export default {
       hp.push(prep(box(0.9, 0.18, 1.15), 0xd8282a, mtx({ y: 0.6 })));
       hp.push(prep(box(0.95, 0.06, 1.2), GOLD, mtx({ y: 0.72 })));
       const hgeo = BU.mergeGeometries(hp, false);
-      const him = new T.InstancedMesh(hgeo, K.phys({ vertexColors: true, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 }), HN);
+      const him = BL ? moving('horse', HN) : new T.InstancedMesh(hgeo, K.phys({ vertexColors: true, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 }), HN);
       him.castShadow = true; him.receiveShadow = true; him.frustumCulled = false;
       rot.add(him);
       A.caro = { rot, horses, him };
@@ -828,11 +839,13 @@ export default {
       // rotating head: an octopus head with big eyes on the column
       const head = new T.Group(); head.position.set(ox, OCTO.hub, oz); K.group.add(head);
       const hs = asm();
+      if (!BL) {
       hs(sph(2.8, 20, 14), 0x9a4fe0, { y: 1.9, sy: 1.25 }, M.paint);
       hs(cyl(3.0, 2.4, 1.2, 20), 0x7a3ac0, { y: 0 }, M.paint);
       for (const a2 of [-0.45, 0.45]) { hs(sph(0.75, 12, 8), 0xffffff, { x: Math.cos(a2) * 2.55, y: 2.3, z: Math.sin(a2) * 2.55 }); hs(sph(0.36, 10, 6), 0x111111, { x: Math.cos(a2) * 3.05, y: 2.3, z: Math.sin(a2) * 3.05 }); }
       for (let i = 0; i < 10; i++) { const t = (i / 10) * TAU; hs(sph(0.35, 8, 6), 0xc48aff, { x: Math.cos(t) * 2.4, y: 3.6, z: Math.sin(t) * 2.4 }); }
       hs.build(head, true);
+      } else { const m = BL.mesh('octohead'); head.add(m); }
       A.octoHead = head;
       // arms (instanced lattice beams) and tubs (instanced), posed in animate
       const Lb = A.octoLb;
@@ -841,26 +854,26 @@ export default {
       ap.push(prep(box(Lb, 0.4, 0.5), 0x8a3fd0, mtx({ x: Lb / 2, y: -0.55 })));
       for (let k = 0; k < Math.floor(Lb / 1.2); k++) ap.push(prep(box(0.16, 1.1, 0.16), 0xe8e4f0, mtx({ x: 0.6 + k * 1.2, rz: k % 2 ? 0.7 : -0.7 })));
       const armGeo = BU.mergeGeometries(ap, false);
-      const arms = new T.InstancedMesh(armGeo, M.paint, OCTO.n);
+      const tubCols = [0xff3b6a, 0x2fd0ff, 0xffd43a, 0x5ae05a, 0xff8a2a];
+      const arms = BL ? moving('tentacle', OCTO.n) : new T.InstancedMesh(armGeo, M.paint, OCTO.n);
       const tp = [];
       tp.push(prep(cyl(OCTO.tubR, OCTO.tubR * 0.85, 1.7, 16), 0xffffff, mtx({ y: 0.85 })));
       tp.push(prep(cyl(OCTO.tubR * 0.86, OCTO.tubR * 0.86, 0.15, 16), 0x2a2a2a, mtx({ y: 1.55 })));
       tp.push(prep(box(0.2, 2.2, 0.2), 0xd8d8d8, mtx({ y: 2.8 })));
       tp.push(prep(sph(0.5, 10, 6), 0xffd43a, mtx({ y: 3.85 })));
       for (const a2 of [0, 2.1, 4.2]) tp.push(prep(sph(0.42, 8, 6), 0xf0c8a0, mtx({ x: Math.cos(a2) * 1.1, y: 2.2, z: Math.sin(a2) * 1.1 })));
-      const tubs = new T.InstancedMesh(BU.mergeGeometries(tp, false), K.phys({ vertexColors: true, roughness: 0.35, clearcoat: 0.6 }), OCTO.n);
-      const tubCols = [0xff3b6a, 0x2fd0ff, 0xffd43a, 0x5ae05a, 0xff8a2a];
-      for (let i = 0; i < OCTO.n; i++) { tubs.setColorAt(i, new T.Color(tubCols[i])); arms.setColorAt(i, new T.Color(0xffffff)); }
-      const ring = new T.InstancedMesh(prep(new T.TorusGeometry(OCTO.tubR + 0.05, 0.13, 4, 24), 0xffffff, mtx({ rx: PI / 2, y: 1.72 })), new T.MeshBasicMaterial({ vertexColors: true }), OCTO.n);
+      const tubs = BL ? moving('tub', OCTO.n, tubCols) : new T.InstancedMesh(BU.mergeGeometries(tp, false), K.phys({ vertexColors: true, roughness: 0.35, clearcoat: 0.6 }), OCTO.n);
+      if (!BL) for (let i = 0; i < OCTO.n; i++) { tubs.setColorAt(i, new T.Color(tubCols[i])); arms.setColorAt(i, new T.Color(0xffffff)); }
+      const ring = new T.InstancedMesh(prep(new T.TorusGeometry(OCTO.tubR + 0.05, 0.13, 4, 24), 0xffffff, mtx({ rx: PI / 2, y: BL ? 1.8 : 1.72 })), new T.MeshBasicMaterial({ vertexColors: true }), OCTO.n);
       for (let i = 0; i < OCTO.n; i++) ring.setColorAt(i, new T.Color(tubCols[i]).multiplyScalar(1.6));
-      for (const m of [arms, tubs]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; K.group.add(m); }
+      if (!BL) for (const m of [arms, tubs]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; K.group.add(m); }
       ring.frustumCulled = false; K.group.add(ring);
       const strip2 = new T.InstancedMesh(prep(box(Lb - 1, 0.12, 0.2), 0xffffff, mtx({ x: Lb / 2 + 0.3, y: 0.82 })), new T.MeshBasicMaterial({ vertexColors: true }), OCTO.n);
       for (let i = 0; i < OCTO.n; i++) strip2.setColorAt(i, new T.Color(tubCols[i]).multiplyScalar(1.4));
       strip2.frustumCulled = false; K.group.add(strip2);
       const sg = new T.PlaneGeometry(1, 1); sg.rotateX(-PI / 2);
       const shadows = new T.InstancedMesh(sg, contactMat, OCTO.n); shadows.renderOrder = 1; shadows.frustumCulled = false; K.group.add(shadows);
-      A.octo = { arms, tubs, ring, shadows, strip2, cols: tubCols.map((c) => new T.Color(c).multiplyScalar(1.6)), warn: new T.Color(3.2, 0.25, 0.15), tmp: new T.Color() };
+      A.octo = { stretch: BL ? Lb / 15 : 0, arms, tubs, ring, shadows, strip2, cols: tubCols.map((c) => new T.Color(c).multiplyScalar(1.6)), warn: new T.Color(3.2, 0.25, 0.15), tmp: new T.Color() };
       // movers: a tub low over the inside of the bend shoves you; up high it passes over
       for (let i = 0; i < OCTO.n; i++) {
         K.mover({ type: 'circle', r: OCTO.tubR + 0.15, h: 0 }, (t) => {
@@ -909,10 +922,12 @@ export default {
       cp.push(prep(sph(0.42, 8, 6), 0xf0c8a0, mtx({ y: -CHL + 1.25, z: -0.1 })));
       cp.push(prep(box(0.9, 0.9, 0.5), 0x3a5a9a, mtx({ y: -CHL + 0.55, z: -0.05 })));
       for (const lx of [-0.6, 0.6]) cp.push(prep(box(0.05, CHL, 0.05), 0xb8bcc0, mtx({ x: lx, y: -CHL / 2 })));
-      const chairs = new T.InstancedMesh(BU.mergeGeometries(cp, false), K.phys({ vertexColors: true, roughness: 0.4, clearcoat: 0.4 }), NC);
       const chCols = [0xff3b30, 0xffd43a, 0x2fd0ff, 0x5ae05a];
-      for (let i = 0; i < NC; i++) chairs.setColorAt(i, new T.Color(chCols[i % 4]));
-      chairs.castShadow = true; chairs.receiveShadow = true; chairs.frustumCulled = false; K.group.add(chairs);
+      const chairs = BL ? moving('chair', NC, chCols) : new T.InstancedMesh(BU.mergeGeometries(cp, false), K.phys({ vertexColors: true, roughness: 0.4, clearcoat: 0.4 }), NC);
+      if (!BL) {
+        for (let i = 0; i < NC; i++) chairs.setColorAt(i, new T.Color(chCols[i % 4]));
+        chairs.castShadow = true; chairs.receiveShadow = true; chairs.frustumCulled = false; K.group.add(chairs);
+      }
       A.swing = { rot, chairs, NC, CHL };
       POOL(cx, cz, 15, 15, 0x7ac8ff, 0.2);
     }
@@ -921,13 +936,14 @@ export default {
     // stall(): local frame, front faces +z towards the road. o: {w, d, h, sign, col, stripes:[a,b], goods(f)}
     const stall = (cx, cz, ry, o) => {
       const w = o.w ?? 12, d = o.d ?? 6.5, h = o.h ?? 7.2;
-      const f = frame(cx, 0, cz, ry);
+      const f0 = frame(cx, 0, cz, ry), f = hide(f0); // f0: what is built with a model, too: sign and lit back wall
+      if (BL) BL.place(`st_${Object.keys(SIGN).find((k) => SIGN[k] === o.sign)}`, cx, 0, cz, { ry, plain: true });
       const col = o.col ?? 0xd8c9a6, dark = new T.Color(col).multiplyScalar(0.7).getHex();
       const [s1, s2] = o.stripes ?? [0xd8282a, 0xf4ecdc];
       f(box(w, 0.5, d), 0x4a3426, { y: 0.25 }, M.matte);
       f(box(w, h, 0.35), col, { y: h / 2, z: -d / 2 + 0.18 });
       for (const sx of [-1, 1]) f(box(0.35, h, d), dark, { x: sx * (w / 2 - 0.18), y: h / 2 });
-      f(box(w - 1.2, h - 3.2, 0.06), [0.75, 0.58, 0.36], { y: 1.0 + (h - 3.2) / 2 + 1.0, z: -d / 2 + 0.4 }, M.glow);
+      f0(box(w - 1.2, h - 3.2, 0.06), [0.75, 0.58, 0.36], { y: 1.0 + (h - 3.2) / 2 + 1.0, z: -d / 2 + 0.4 }, M.glow);
       // counter with a striped front
       const ns = Math.max(4, Math.round((w - 0.8) / 1.1));
       for (let i = 0; i < ns; i++) f(box((w - 0.8) / ns + 0.01, 2.0, 0.25), i % 2 ? s1 : s2, { x: -(w - 0.8) / 2 + ((i + 0.5) * (w - 0.8)) / ns, y: 1.5, z: d / 2 - 0.15 });
@@ -962,14 +978,14 @@ export default {
       }
       if (o.sign != null) {
         const sw = o.signW ?? (o.gable ? w - 4.2 : w - 1.2), lean = o.lean ?? 0.2, sy = h + 2.0, sz = d / 2 + 0.15;
-        f(box(sw + 0.5, 2.3, 0.3), 0x15100c, { y: sy, z: sz, rx: -lean });
-        f(signGeo(sw, 1.95, o.sign), 0xffffff, { y: sy + Math.sin(lean) * 0.17, z: sz + Math.cos(lean) * 0.17, rx: -lean }, M.sign);
-        for (const sx of [-1, 1]) f(box(0.2, 1.6, 0.2), 0x222222, { x: sx * (sw / 2 - 0.5), y: h + 0.6, z: sz - 0.3 });
+        f0(box(sw + 0.5, 2.3, 0.3), 0x15100c, { y: sy, z: sz, rx: -lean });
+        f0(signGeo(sw, 1.95, o.sign), 0xffffff, { y: sy + Math.sin(lean) * 0.17, z: sz + Math.cos(lean) * 0.17, rx: -lean }, M.sign);
+        for (const sx of [-1, 1]) f0(box(0.2, 1.6, 0.2), 0x222222, { x: sx * (sw / 2 - 0.5), y: h + 0.6, z: sz - 0.3 });
       }
       // bulbs along the awning edge
       const nb = Math.round(w / 1.15);
       for (let i = 0; i <= nb; i++) { const [x, z] = f.pt(-w / 2 + (i * w) / nb, d / 2 + aw + 0.1); BULB('twinkle', x, h - drop - 0.25, z, i % 2 ? 0xffe1a0 : (o.bulb ?? 0xff6a4a), i * 0.37, 0.85, 0.8); }
-      if (o.goods) o.goods(f, w, d, h);
+      if (o.goods) o.goods(o.sign === SIGN.inten ? f0 : f, w, d, h);
       f.box(0, 0.2, w / 2 + 0.2, d / 2 + 0.25, h + 2.5);
       AO(cx, cz, w / 2 + 1.5, d / 2 + 1.5, 0.5, f.ang());
       const [px, pz] = f.pt(0, d / 2 + 4.5);
@@ -1034,7 +1050,7 @@ export default {
         for (let i = 0; i < 12; i++) f(rbox(1.0, 0.5, 0.8, 0.2), [0xff3b6a, 0xffd43a, 0x2fd0ff, 0x5ae05a][i % 4], { x: -w / 2 + 1 + i * 1.0, y: 5.4, z: -d / 2 + 0.9 }, M.matte);
         f(box(w - 1, 0.9, 2.2), 0x2f6fd2, { y: 0.45, z: d / 2 + 1.4 });
         f(box(w - 1.6, 0.06, 1.7), [0.25, 0.55, 0.95], { y: 0.92, z: d / 2 + 1.4 }, M.glow);
-        for (let i = 0; i < 8; i++) f(duckGeo, 0xffffff, { x: -w / 2 + 1.5 + i * 1.35, y: 0.95, z: d / 2 + 1.4 + (i % 2 ? 0.35 : -0.35), s: 0.55, ry: i % 2 ? PI : 0 });
+        for (let i = 0; i < 8; i++) if (BL) note('ducky', ...f.pt(-w / 2 + 1.5 + i * 1.35, d / 2 + 1.4 + (i % 2 ? 0.35 : -0.35)), { y: 1.05, s: 0.55, ry: i % 2 ? PI : 0 }); else f(duckGeo, 0xffffff, { x: -w / 2 + 1.5 + i * 1.35, y: 0.95, z: d / 2 + 1.4 + (i % 2 ? 0.35 : -0.35), s: 0.55, ry: i % 2 ? PI : 0 });
         for (let i = 0; i < 4; i++) f(cyl(0.05, 0.05, 3.2, 4), 0xc9a06a, { x: -3 + i * 2, y: 3.5, z: d / 2 - 0.3, rx: 0.9 });
         f.box(0, d / 2 + 1.4, (w - 1) / 2, 1.2, 1.0);
       },
@@ -1087,10 +1103,15 @@ export default {
       },
     });
     // food court tables with benches, wine glasses (west infield)
-    const glassMat = K.glass(0xfff8e0, 0.35);
+    // glass that can be seen: the rim and the flanks, where one looks through more of it, are denser and catch the light
+    const clear = (m, k = 0.6, wide = 1.8, light = 0.12) => {
+      if (BL) m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `float flank = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), ${wide.toFixed(1)}); diffuseColor.a = mix(diffuseColor.a, ${k.toFixed(2)}, flank); outgoingLight += vec3(${light.toFixed(2)}) * flank;\n#include <opaque_fragment>`); };
+      return m;
+    };
+    const glassMat = clear(K.glass(0xfff8e0, 0.35));
     const glasses = [];
     for (const [tx, tz] of [[-118.5, -9], [-118.5, 1], [-118.5, 11], [-91, -8]]) {
-      const f = frame(tx, 0, tz, PI / 2);
+      const f = hide(frame(tx, 0, tz, PI / 2)); note('table', tx, tz, { ry: PI / 2 });
       f(box(6, 0.3, 2.2), 0x8a6a4a, { y: 2.2 }, M.matte);
       for (const sx of [-1, 1]) { f(box(0.25, 2.1, 1.8), 0x5a4a3a, { x: sx * 2.4, y: 1.05 }, M.matte); f(box(6, 0.25, 0.9), 0x8a6a4a, { y: 1.3, z: sx * 1.9 }, M.matte); }
       f.box(0, 0, 3.1, 2.5, 2.4);
@@ -1104,7 +1125,7 @@ export default {
     }
     // the wine bar ("Wäibar"): small counter and a lit umbrella
     {
-      const f = frame(-92, 0, 4, ry4dir.w);
+      const f = hide(frame(-92, 0, 4, ry4dir.w)); if (BL) BL.place('bar', -92, 0, 4, { ry: ry4dir.w });
       f(box(7, 2.4, 2), 0xf4ecdc, { y: 1.2 }); f(box(7.4, 0.25, 2.4), 0x8a6a4a, { y: 2.5 }, M.matte);
       for (let i = 0; i < 6; i++) f(cyl(0.22, 0.22, 1.6, 8), 0x2a4a1a, { x: -2.5 + i * 0.9, y: 3.4, z: -0.4 }, M.paint);
       f(cyl(0.12, 0.12, 6, 6), 0xd8d8d8, { y: 3, z: 0 }, M.metal);
@@ -1120,13 +1141,14 @@ export default {
       const q = track.place(sAt(-24, -12), 3.2);
       const flossMat = K.phys({ color: 0xf08ac8, roughness: 1, sheen: 1, sheenColor: new T.Color(0xffd8f0), sheenRoughness: 0.8 });
       const sp = K.spill(q.x, q.z, 4.6, flossMat, { lump: 0.5, stretch: 1.5, angle: q.angle, y: 0.16, thick: 0.12 });
-      K.surface('sticky', { poly: sp.poly });
+      K.surface('sticky', { poly: sp.poly, ...(BL && { liquid: 'syrup' }) });
+      if (BL) { sp.mesh.visible = false; pour(K, [{ poly: sp.poly, x: q.x, z: q.z, y: 0.06, h: 0.26 }], 'syrup'); }
       const tufts = [];
       const ca = Math.cos(q.angle), sa = Math.sin(q.angle);
       for (let i = 0; i < 44; i++) { const a = r() * TAU, dd = Math.sqrt(r()) * 3.6, u = Math.cos(a) * dd * 1.45, v = Math.sin(a) * dd; const s0 = r.range(0.5, 1.35) * (1 - dd / 6); tufts.push({ x: q.x + u * ca - v * sa, y: 0.2 + s0 * 0.25, z: q.z + u * sa + v * ca, sx: s0 * 1.3, sy: s0 * 0.55, sz: s0, ry: r() * TAU, color: r() < 0.22 ? 0xa8dcff : r() < 0.5 ? 0xffc0e6 : 0xff9ad6 }); }
-      K.instances(new T.IcosahedronGeometry(1, 1), K.phys({ roughness: 1, color: 0xffffff, sheen: 1, sheenColor: new T.Color(0xffffff) }), tufts, { colors: true, cast: false });
+      if (BL) for (const k of [0, 1]) BL.many(`tuft${k}`, tufts.filter((_, i) => i % 5 < 3 && i % 2 === k).map((o) => ({ ...o, y: o.y + 0.12, sy: o.sy * 1.35 })), { cell: 0, cast: false }); else K.instances(new T.IcosahedronGeometry(1, 1), K.phys({ roughness: 1, color: 0xffffff, sheen: 1, sheenColor: new T.Color(0xffffff) }), tufts, { colors: true, cast: false });
       // the stick it came on
-      put(cyl(0.08, 0.08, 3.2, 5), 0xf4ecdc, { x: q.x + 2.5, y: 0.3, z: q.z - 1, rz: PI / 2, ry: 0.4 });
+      if (BL) BL.place('flossstick', q.x + 1.6, 0.22, q.z - 1.2, { ry: 0.7 }); else put(cyl(0.08, 0.08, 3.2, 5), 0xf4ecdc, { x: q.x + 2.5, y: 0.3, z: q.z - 1, rz: PI / 2, ry: 0.4 });
     }
     // --- a toppled glass of Riesling on the far west lane (slick)
     {
@@ -1134,24 +1156,25 @@ export default {
       const q = track.place(s0, -2.4);
       const wine = K.phys({ color: 0xb89a3a, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.5, envMapIntensity: 0.45 });
       const sp = K.spill(q.x, q.z, 4.8, wine, { lump: 0.35, stretch: 1.8, angle: q.angle, y: 0.1, thick: 0.18 });
-      K.surface('slick', { poly: sp.poly });
+      K.surface('slick', { poly: sp.poly, ...(BL && { liquid: 'wine' }) });
+      const pools = [{ poly: sp.poly, x: q.x, z: q.z, y: 0.05, h: 0.16 }];
       // the glass lying on its side at the road edge
       const g = track.place(s0 - 2, -W / 2 - 1.8);
       const gl = K.lathe([[0.001, 0], [1.0, 0], [1.0, 0.12], [0.15, 0.3], [0.15, 1.9], [0.9, 2.4], [1.05, 3.8], [0.98, 4.0]], 20);
-      const m = new T.Mesh(gl, K.glass(0xfff8e0, 0.3, { envMapIntensity: 0.5 })); m.position.set(g.x, 1.05, g.z); m.rotation.set(0, -g.angle + 0.5, PI / 2); K.group.add(m);
+      const m = new T.Mesh(gl, clear(K.glass(0xfff8e0, 0.3, { envMapIntensity: BL ? 1.5 : 0.5 }), 0.8, 1.3, 0.22)); m.position.set(g.x, 1.05, g.z); m.rotation.set(0, -g.angle + 0.5, PI / 2); K.group.add(m);
       K.circle(g.x, g.z, 1.2, 2, { mat: 'glass' });
       const drops = [sp.mesh];
-      for (let i = 0; i < 4; i++) { const d = track.place(s0 + 8 + i * 3, r.range(-3, 3)); drops.push(K.spill(d.x, d.z, r.range(0.5, 1.0), wine, { y: 0.08, thick: 0.1, n: 16 }).mesh); }
+      for (let i = 0; i < 4; i++) { const d = track.place(s0 + 8 + i * 3, r.range(-3, 3)); const w = K.spill(d.x, d.z, r.range(0.5, 1.0), wine, { y: 0.08, thick: 0.1, n: 16 }); drops.push(w.mesh); pools.push({ poly: w.poly, x: d.x, z: d.z, y: 0.05, h: 0.1 }); }
       const dg = BU.mergeGeometries(drops.map((m) => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); }), false);
       for (const m of drops) K.group.remove(m);
-      const wm = new T.Mesh(dg, wine); wm.receiveShadow = true; K.group.add(wm);
+      if (BL) pour(K, pools, 'wine', { look: 'riesling' }); else { const wm = new T.Mesh(dg, wine); wm.receiveShadow = true; K.group.add(wm); }
     }
     // --- escaped plastic ducks on the north straight (pushable)
     {
       const dm = K.phys({ vertexColors: true, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.2 });
       for (const [s, lat] of [[sAt(18, -54), -3], [sAt(12, -54), 2.5], [sAt(26, -54), 1], [sAt(-2, -54), -1.5], [sAt(34, -54), 4]]) {
         const p = track.place(s, lat);
-        const m = new T.Mesh(duckGeo, dm); m.scale.setScalar(1.25); m.position.set(p.x, 0.75, p.z); m.rotation.y = r() * TAU; m.castShadow = true; K.group.add(m);
+        const m = BL ? BL.mesh('duck') : new T.Mesh(duckGeo, dm); m.scale.setScalar(1.25); m.position.set(p.x, 0.75, p.z); m.rotation.y = r() * TAU; m.castShadow = true; K.group.add(m);
         K.physics.addDynamic({ x: p.x, z: p.z, r: 1.15, m: 0.45, h: 2.0, mesh: m, slide: true, friction: 14, baseY: 0.75, respawn: 4, mat: 'plastic' });
       }
     }
@@ -1174,16 +1197,19 @@ export default {
       for (let i = 0; i <= 26; i++) { const t = i / 26, x = gx - hw + t * 2 * hw, y = 13.4 + Math.sin(t * PI) * 2.6; BULB('chase', x, y, gz + 0.1, i % 2 ? 0xffe7a8 : 0xff4f6a, i / 9, 1.05); }
       for (let i = 0; i <= 22; i++) BULB('chase', gx - hw + (i / 22) * 2 * hw, 9.9, gz + 0.3, i % 2 ? 0xff4f6a : 0xffe7a8, i / 9 + 0.5, 0.9);
       // ticket windows either side
-      for (const sx of [-1, 1]) { f(box(4, 4.4, 3.2), 0xf0e6cc, { x: sx * (hw + 3.2), y: 2.2, z: -0.6 }); f(box(4.6, 0.4, 3.8), 0xd8282a, { x: sx * (hw + 3.2), y: 4.6, z: -0.6 }); f(box(2.8, 1.4, 0.08), [1.1, 0.9, 0.55], { x: sx * (hw + 3.2), y: 2.9, z: 1.02 }, M.glow); f.box(sx * (hw + 3.2), -0.6, 2.2, 1.8, 5); }
+      for (const sx of [-1, 1]) { const g = f, f0 = hide(g); note('booth', ...g.pt(sx * (hw + 3.3), -0.6), { s: 1.12, color: 0xc02a30 }); f0(box(4, 4.4, 3.2), 0xf0e6cc, { x: sx * (hw + 3.2), y: 2.2, z: -0.6 }); f0(box(4.6, 0.4, 3.8), 0xd8282a, { x: sx * (hw + 3.2), y: 4.6, z: -0.6 }); f0(box(2.8, 1.4, 0.08), [1.1, 0.9, 0.55], { x: sx * (hw + 3.2), y: 2.9, z: 1.02 }, M.glow); f.box(sx * (hw + 3.2), -0.6, 2.2, 1.8, 5); }
       POOL(gx, 60, 16, 9, 0xffc890, 0.45);
     }
 
     // ============================================================ lamp masts with warm light pools
     const mast = (x, z, h = 16, poolOn = null) => {
+      note('mast', x, z, { sy: h / 16 });
+      if (!BL) {
       put(cyl(0.3, 0.42, h, 8), 0x3a3d42, { x, y: h / 2, z }, M.metal);
       put(cyl(0.9, 1.0, 0.5, 10), 0x2a2d32, { x, y: 0.25, z }, M.metal);
       put(box(5, 0.3, 0.3), 0x3a3d42, { x, y: h, z }, M.metal);
-      for (const sx of [-1, 1]) { put(box(1.3, 0.8, 1.0), 0x2a2d32, { x: x + sx * 2, y: h - 0.3, z }, M.metal); put(box(1.1, 0.06, 0.8), [1.6, 1.4, 1.1], { x: x + sx * 2, y: h - 0.72, z }, M.glow); BULB('steady', x + sx * 2, h - 0.85, z, 0xfff0d0, 0, 0.01, 2.2); }
+      }
+      for (const sx of [-1, 1]) { if (!BL) put(box(1.3, 0.8, 1.0), 0x2a2d32, { x: x + sx * 2, y: h - 0.3, z }, M.metal); put(box(1.1, 0.06, 0.8), [1.6, 1.4, 1.1], { x: x + sx * 2, y: h - (BL ? 0.88 : 0.72), z }, M.glow); BULB('steady', x + sx * 2, h - 0.85, z, 0xfff0d0, 0, 0.01, 2.2); }
       K.circle(x, z, 0.6, h);
       AO(x, z, 1.2, 1.2, 0.45);
       const [qx, qz] = poolOn ?? [x, z];
@@ -1288,7 +1314,7 @@ export default {
     // ============================================================ the beer tent (north edge), trees, a Hämmelsmarsch flock
     {
       // big white tent with a striped roof and open, glowing sides
-      const f = frame(56, 0, -80, 0);
+      const f0 = frame(56, 0, -80, 0), f = hide(f0); if (BL) BL.place('tent', 56, 0, -80, { plain: true });
       const TW = 34, TD = 20, TH = 7;
       for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-0.5, -1], [0.5, -1], [-0.5, 1], [0.5, 1]]) f(cyl(0.25, 0.25, TH, 6), 0xe8e4dc, { x: x * TW / 2, y: TH / 2, z: z * TD / 2 }, M.metal);
       const nt = 12;
@@ -1302,7 +1328,7 @@ export default {
       for (const sz of [-1, 1]) for (let i = 0; i < 17; i++) f(new T.CircleGeometry(1.0, 8, PI, PI), i % 2 ? 0x2f6fd2 : 0xf4f0e6, { x: -TW / 2 + 1 + i * 2, y: TH, z: sz * (TD / 2 + 0.05), ry: sz > 0 ? 0 : PI }, M.matte);
       f(box(TW - 1, 0.2, TD - 1), 0x6a4a32, { y: 0.1 }, M.matte);
       for (let row = 0; row < 3; row++) { f(box(TW - 8, 0.3, 1.8), 0x9a7a5a, { y: 2.2, z: -6 + row * 6 }, M.matte); for (const sz of [-1.6, 1.6]) f(box(TW - 8, 0.25, 0.8), 0x7a5a3a, { y: 1.3, z: -6 + row * 6 + sz }, M.matte); }
-      f(box(TW - 2, 0.12, TD - 2), [0.55, 0.42, 0.26], { y: TH - 0.2 }, M.glow);
+      f0(box(TW - 2, 0.12, TD - 2), [0.55, 0.42, 0.26], { y: TH - 0.2 }, M.glow);
       f.box(0, 0, TW / 2 + 0.4, TD / 2 + 0.4, TH + 5);
       AO(f.cx, f.cz, TW / 2 + 2, TD / 2 + 2, 0.45);
       POOL(f.cx, f.cz, TW / 2 + 4, TD / 2 + 5, 0xffc078, 0.4);
@@ -1314,8 +1340,10 @@ export default {
       for (const [x, z, s] of [[18, -14, 1.1], [30, 18, 0.95], [86, 22, 1.05], [92, -32, 0.95], [-150, -88, 1.1], [-110, -90, 1.0], [-80, -92, 0.9], [-2, -92, 1.0], [118, -90, 1.05], [146, -92, 0.95], [-150, 88, 0.9], [150, 88, 1.0], [8, 24, 0.9], [-58, -78, 0.9]]) {
         if (dRoad(x, z) < 6 * s + 2 || colliderHit(x, z, 4)) continue;
         trees.push([x, z, s]);
+        if (BL) note(`chestnut${1 + (trees.length % 2)}`, x === -58 ? -71 : x, x === -58 ? -81 : z, { s, ry: x * 0.7 }); else {
         put(cyl(0.7 * s, 1.0 * s, 7 * s, 8), 0x4a3424, { x, y: 3.5 * s, z }, M.matte);
         for (const [ox, oy, oz, rr] of [[0, 10, 0, 4.6], [2.6, 8.4, 1.2, 3.4], [-2.4, 8.8, -1.4, 3.6], [0.6, 12.6, -0.8, 3.2], [-1.2, 7.6, 2.4, 3.0]]) put(new T.IcosahedronGeometry(rr * s, 1), [0x1f3a22, 0x264a2a, 0x2c5230][(ox > 0) + (oz > 0)], { x: x + ox * s, y: oy * s, z: z + oz * s }, M.matte);
+        }
         K.circle(x, z, 1.2 * s, 8);
         AO(x, z, 5.5 * s, 5.5 * s, 0.4);
       }
@@ -1323,14 +1351,16 @@ export default {
     {
       // the Hämmelsmarsch: a few sheep and two musicians in the south strip
       const sheep = (x, z, ry) => {
-        const f = frame(x, 0, z, ry);
+        const f = hide(frame(x, 0, z, ry));
         f(rbox(2.6, 1.6, 1.6, 0.7, 3), 0xf0ebe0, { y: 1.9 }, M.matte);
         f(rbox(0.9, 0.9, 0.8, 0.3), 0x2a2420, { x: 1.55, y: 2.4 }, M.matte);
         for (const [lx, lz] of [[0.8, 0.5], [0.8, -0.5], [-0.8, 0.5], [-0.8, -0.5]]) f(cyl(0.14, 0.12, 1.2, 5), 0x2a2420, { x: lx, y: 0.6, z: lz });
         AO(x, z, 1.8, 1.4, 0.35, -ry);
       };
-      for (const [x, z, ry] of [[-44, 86, 0.1], [-48, 89, -0.2], [-41, 90, 0.3], [-52, 85, 0.05], [-47, 93, 0.2]]) { sheep(x, z, ry); K.circle(x, z, 1.4, 3); }
+      for (const [x, z, ry] of [[-44, 86, 0.1], [-48, 89, -0.2], [-41, 90, 0.3], [-52, 85, 0.05], [-47, 93, 0.2]]) { if (BL) { const [mx, mz] = { '-44': [-46.5, 85.5], '-48': [-50.5, 89], '-41': [-44.5, 89.8], '-52': [-52.6, 84.2], '-47': [-49, 93.5] }[x]; note('sheep', mx, mz, { ry: ry - 0.3, s: 1.05 }); AO(mx, mz, 2, 1.5, 0.35, -ry); } else sheep(x, z, ry); K.circle(x, z, 1.4, 3); }
       for (const [x, z, c] of [[-36, 87, 0x1a3a7a], [-36, 91, 0xd8282a]]) {
+        if (BL) note('person4', x - (z < 90 ? 0 : 4), 85, { ry: -PI / 2 + 0.5, s: 1.05, color: c });
+        const put = BL ? () => null : puts;
         put(cyl(0.5, 0.6, 2.2, 8), c, { x, y: 2.6, z }); put(cyl(0.38, 0.32, 1.5, 6), 0x1a1a1a, { x, y: 0.75, z }); put(sph(0.42, 10, 8), 0xf0c8a0, { x, y: 4.1, z }); put(cyl(0.45, 0.45, 0.3, 10), c, { x, y: 4.5, z });
         put(new T.TorusGeometry(0.6, 0.15, 6, 12), 0xd8b25a, { x: x + 0.6, y: 2.9, z, ry: PI / 2 }, M.metal);
         K.circle(x, z, 0.8, 4);
@@ -1339,7 +1369,7 @@ export default {
 
     // ============================================================ showmen's caravans and back-of-house (outside the lanes)
     const caravan = (cx, cz, ry, col = 0xf0ebe0) => {
-      const f = frame(cx, 0, cz, ry);
+      const f = hide(frame(cx, 0, cz, ry)); note('caravan', cx, cz, { ry, color: col });
       f(rbox(13, 5.4, 5, 0.6), col, { y: 3.4 });
       f(box(12.2, 0.2, 4.2), 0x8a8a84, { y: 6.12 }, M.matte);
       for (const lx of [-3.5, 2.5]) f(box(1.4, 0.5, 1.2), 0x6a6a66, { x: lx, y: 6.4 }, M.metal);
@@ -1355,7 +1385,7 @@ export default {
     caravan(150, -78, PI / 2 + 0.02, 0xe0dccc);
     // generator truck with cables
     {
-      const f = frame(-94, 0, -72, PI);
+      const f = hide(frame(-94, 0, -72, PI)); if (BL) BL.place('truck', -94, 0, -72, { ry: PI, plain: true });
       f(rbox(9, 4.6, 4.2, 0.4), 0x2f6f3a, { y: 3.1 }); f(rbox(3.4, 4.0, 4.2, 0.5), 0xe8e4d8, { x: 5.8, y: 2.8 });
       for (const sx of [-3, 3, 6]) f(cyl(0.9, 0.9, 4.4, 12), 0x1a1a1a, { x: sx, y: 0.9, rx: PI / 2 });
       f.box(1, 0, 6.4, 2.3, 5);
@@ -1363,10 +1393,12 @@ export default {
     }
     // ticket booths / blockers in the tight pocket bend and the midway entry
     const booth = (x, z, col) => {
+      if (BL) note('booth', x, z, { color: col }); else {
       put(box(3.2, 4.2, 3.2), col, { x, y: 2.1, z });
       put(cone(2.7, 1.6, 4), 0xf4ecdc, { x, y: 5.0, z, ry: PI / 4 });
       put(sph(0.35, 8, 6), 0xffd43a, { x, y: 6.0, z });
       put(box(2.2, 1.2, 0.08), [1.1, 0.9, 0.55], { x, y: 2.8, z: z + 1.62 }, M.glow);
+      }
       K.box(x, z, 1.7, 1.7, 0, 5);
       AO(x, z, 2.6, 2.6, 0.45);
       POOL(x, z + 3, 4, 3, 0xffc070, 0.3);
@@ -1396,9 +1428,11 @@ export default {
           K.circle(x, z, 0.75, 4);
         }
       }
+      if (BL) ppl.forEach((p, i) => (placed[i % 2 ? 'folk1' : 'folk0'] ||= []).push({ x: p.x, y: 0, z: p.z, ry: p.ry, s: p.h, color: p.c === 0x1a1a1a ? 0x4a4e58 : p.c })); else {
       K.instances(prep(cyl(0.48, 0.62, 2.2, 8), 0xffffff, mtx({ y: 2.75 })), M.paint, ppl.map((p) => ({ x: p.x, y: 0, z: p.z, s: p.h, color: p.c })), { colors: true });
       const lh = BU.mergeGeometries([prep(cyl(0.42, 0.34, 1.7, 6), [0.06, 0.06, 0.08], mtx({ y: 0.85 })), prep(sph(0.42, 10, 8), 0xffffff, mtx({ y: 4.2 }))], false);
       K.instances(lh, M.paint, ppl.map((p) => ({ x: p.x, y: 0, z: p.z, s: p.h, color: p.k })), { colors: true });
+      }
       for (const p of ppl) AO(p.x, p.z, 0.9, 0.9, 0.35);
     }
 
@@ -1423,9 +1457,20 @@ export default {
       }
       for (const [cx, cz] of [[-12, -14], [-36, -18], [-56, 51], [-110, -9], [8, -66]]) for (let i = 0; i < 30; i++) corn.push({ x: cx + r.range(-6, 6), y: 0.15, z: cz + r.range(-5, 5), s: r.range(0.18, 0.28), rx: r() * 6, ry: r() * 6, color: r.pick([0xfff2c8, 0xf4e0a0, 0xe8c070]) });
       K.instances(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), K.std({ roughness: 0.7, side: T.DoubleSide }), conf, { colors: true, cast: false });
-      for (const c of cups) put(cyl(0.45, 0.35, 1.1, 8), c.color, c, M.matte);
-      for (const c of cones) put(cone(0.4, 1.1, 8), c.color, c, M.matte);
+      if (BL) { for (const c of cups) note('cup', c.x, c.z, { y: 0.44, ry: c.ry, color: c.color }); for (const c of cones) note('fries', c.x, c.z, { y: 0.38, ry: c.ry }); } else {
+        for (const c of cups) put(cyl(0.45, 0.35, 1.1, 8), c.color, c, M.matte);
+        for (const c of cones) put(cone(0.4, 1.1, 8), c.color, c, M.matte);
+      }
       K.instances(new T.IcosahedronGeometry(1, 0), K.std({ roughness: 0.9 }), corn.filter((c) => dRoad(c.x, c.z) > 0.5), { colors: true, cast: false });
+    }
+
+    if (BL) {
+      const P = (...k) => k.map((i) => `person${i}`), leafy = BL.thin.clone(); leafy.clearcoat = 0; // leaves are seen from both sides, but have no lacquer
+      BL.many(P(0, 1, 2, 3), placed.folk0, { cell: 110, plain: true }); BL.many(P(3, 2, 1, 0), placed.folk1, { cell: 110, plain: true });
+      for (const n of P(0, 1, 2, 3, 4)) if (placed[n]) BL.many(n, placed[n], { cell: 0, plain: true });
+      BL.many('chestnut1', placed.chestnut1, { cell: 130, plain: true, mat: leafy }); BL.many('chestnut2', placed.chestnut2, { cell: 130, plain: true, mat: leafy });
+      for (const n of ['booth', 'table', 'mast', 'ducky', 'sheep']) BL.many(n, placed[n], { cell: 0 });
+      BL.many('caravan', placed.caravan, { cell: 100, plain: true }); BL.many('cup', placed.cup, { cell: 0, cast: false }); BL.many('fries', placed.fries, { cell: 0, cast: false });
     }
 
     // ============================================================ flush: baked bins, contacts, pools, bulbs and halos
@@ -1547,7 +1592,7 @@ export default {
         const q = octoArm(i, time);
         // arm: from the hub, pitched; local +x outward
         m4.makeRotationY(-q.az); m5.makeRotationZ(q.p); m4.multiply(m5); m4.setPosition(OCTO.x + Math.cos(q.az) * 1.0, OCTO.hub, OCTO.z + Math.sin(q.az) * 1.0);
-        O.arms.setMatrixAt(i, m4); O.strip2.setMatrixAt(i, m4);
+        O.strip2.setMatrixAt(i, m4); O.arms.setMatrixAt(i, O.stretch ? m4.multiply(m5.makeScale(O.stretch, 1, 1)) : m4);
         const tx = OCTO.x + Math.cos(q.az) * q.rad, tz = OCTO.z + Math.sin(q.az) * q.rad;
         m4.makeRotationY(time * 2.2 + i);
         m4.setPosition(tx, q.bottom, tz);
@@ -1577,9 +1622,9 @@ export default {
         Mo.s.crossVectors(Mo.f, Mo.Y).normalize();
         Mo.u.crossVectors(Mo.s, Mo.f);
         m4.makeBasis(Mo.f, Mo.u, Mo.s); m4.setPosition(Mo.p);
-        Mo.bodies.setMatrixAt(k, m4); Mo.dets.setMatrixAt(k, m4);
+        Mo.bodies.setMatrixAt(k, m4); if (Mo.dets) Mo.dets.setMatrixAt(k, m4);
       }
-      Mo.bodies.instanceMatrix.needsUpdate = true; Mo.dets.instanceMatrix.needsUpdate = true;
+      Mo.bodies.instanceMatrix.needsUpdate = true; if (Mo.dets) Mo.dets.instanceMatrix.needsUpdate = true;
     }
     // chair-o-plane: chairs swing out as it turns
     if (A.swing) {

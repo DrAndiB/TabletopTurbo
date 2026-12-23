@@ -17,6 +17,8 @@ const LOOKS = {
   butter: { rim: 0xf2cc50, deep: 0xd99416, clear: 0.62, solid: 0.92, wave: 0.14, size: 4, depth: 2.4, rough: 0.04, soak: 0x9a7430, dark: 0.32, shade: 0.10, wide: 1.6 }, // melted
   oil: { rim: 0xd9a24a, deep: 0xa8661c, clear: 0.30, solid: 0.62, wave: 0.10, size: 5, depth: 3.0, rough: 0.02, soak: 0x4a2a10, dark: 0.34, shade: 0.10, wide: 1.8 }, // lane oil: thin and clear
   wine: { rim: 0xa01228, deep: 0x3a0410, clear: 0.62, solid: 0.94, wave: 0.03, size: 5, depth: 2.6, rough: 0.03, soak: 0x4a1018, dark: 0.40, shade: 0.08, wide: 1.8 }, // red
+  riesling: { rim: 0xd9c46a, deep: 0xa98a2c, clear: 0.40, solid: 0.72, wave: 0.03, size: 5, depth: 2.8, rough: 0.03, soak: 0x2a2416, dark: 0.45, shade: 0.08, wide: 1.8 }, // white wine
+  syrup: { rim: 0xff9ad2, deep: 0xd23f92, clear: 0.72, solid: 0.97, wave: 0.13, size: 4.2, depth: 3.0, rough: 0.10, soak: 0x5a2444, dark: 0.45, shade: 0.18 }, // molten candy floss
   honey: { rim: 0xe39418, deep: 0x984300, clear: 0.42, solid: 0.90, wave: 0.12, size: 5.5, depth: 4.2, rough: 0.05, soak: 0x5a3206, dark: 0.45, shade: 0.12 },
 };
 
@@ -100,7 +102,7 @@ export function pour(K, pools, kind, extra = {}) { // extra: material settings; 
 // What wheels do to a puddle, on a grid of heights: grooves that slowly close in jam, honey and cocoa, ripples in milk.
 // Looks only. A puddle nobody has touched for a while costs nothing.
 const CELL = 0.2;
-const FLOW = { jam: { close: 2.6 }, butter: { close: 0.9 }, oil: { close: 0.8 }, wine: { wave: 6, calm: 1.6 }, honey: { close: 1.7 }, mud: { close: 5 }, cocoa: { close: 1.1 }, slime: { close: 3.2 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
+const FLOW = { jam: { close: 2.6 }, butter: { close: 0.9 }, oil: { close: 0.8 }, wine: { wave: 6, calm: 1.6 }, syrup: { close: 2.2 }, honey: { close: 1.7 }, mud: { close: 5 }, cocoa: { close: 1.1 }, slime: { close: 3.2 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
 export class Stir {
   constructor(pool, kind) {
     const xs = pool.poly.map((p) => p[0]), zs = pool.poly.map((p) => p[1]), x0 = Math.min(...xs) - 0.6, z0 = Math.min(...zs) - 0.6;
