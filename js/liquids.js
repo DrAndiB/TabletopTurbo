@@ -9,6 +9,7 @@ const LOOKS = {
   jam: { rim: 0x9c0a14, deep: 0x4c030c, clear: 1, solid: 1, wave: 0.15, size: 3.6, depth: 3.2, rough: 0.12, soak: 0x4a0508, dark: 0.55, shade: 0.3 },
   // rain puddle and mud on a dirt path; sky: clouds mirrored in it, more strongly than real water would from above
   water: { rim: 0x6a4f34, deep: 0x40352a, clear: 0.25, solid: 0.90, wave: 0.02, size: 6, depth: 2.6, rough: 0.04, soak: 0x2e1f12, dark: 0.62, shade: 0.05, wide: 2.0, sky: 0.62 },
+  lake: { rim: 0x86c4b4, deep: 0x0d4552, clear: 0.30, solid: 0.94, wave: 0.02, size: 7, depth: 8.5, rough: 0.04, soak: 0x2c3a22, dark: 0.40, shade: 0.06, wide: 1.6, sky: 0.34 }, // mountain lake: pale green shallows, dark in the middle
   mud: { rim: 0x5c3a1c, deep: 0x3e220c, clear: 0.80, solid: 1, wave: 0.10, size: 2.7, depth: 1.8, rough: 0.30, soak: 0x3a2716, dark: 0.55, shade: 0.35, wide: 1.8 },
   cocoa: { rim: 0x7a4326, deep: 0x32150a, clear: 1, solid: 1, wave: 0.12, size: 4.2, depth: 2.6, rough: 0.10, soak: 0x3a1c10, dark: 0.50, shade: 0.25 },
   // toy slime: glows through at the thin rim, slow to close again
@@ -32,8 +33,8 @@ function refine(poly) {
 // pools: [{ poly, x, z, y, h }]: outline around the centre x, z; y: table height, h: depth of the liquid.
 // near: colour by the distance to the nearest edge instead of along the ray from the centre (calmer in lobed puddles).
 // The first pool is the one on the road: wheels stir it (Stir). Returns { mesh, top(pool, x, z), stir }.
-export function pour(K, pools, kind, extra = {}) { // extra: material settings
-  const L = LOOKS[kind], rim = new THREE.Color(L.rim), deep = new THREE.Color(L.deep), soak = new THREE.Color(L.soak), c = new THREE.Color();
+export function pour(K, pools, kind, extra = {}) { // extra: material settings; look: another appearance for the same kind of liquid
+  const { look = kind, ...settings } = extra, L = LOOKS[look], rim = new THREE.Color(L.rim), deep = new THREE.Color(L.deep), soak = new THREE.Color(L.soak), c = new THREE.Color();
   const pos = [], col = [], idx = [], ePos = [], eCol = [], eIdx = [];
   const swell = (x, z) => { const k = 6.283 / L.size; return (Math.sin(x * k + 1.7 * Math.sin(z * k * 0.6)) + Math.sin(z * k * 1.13 + 1.4 * Math.sin(x * k * 0.7 + 2)) + 0.6 * Math.sin((x + z) * k * 1.7 + 1)) / 2.6; };
   const heightAt = (p, x, z, d, w) => { const u = Math.min(1, d / w), body = Math.sqrt(Math.max(0, 1 - (1 - u) ** 2)); return p.h * (body + smooth(w * 0.5, w * 3, d) * (L.wave / 0.33) * swell(x, z)); };
@@ -70,9 +71,9 @@ export function pour(K, pools, kind, extra = {}) { // extra: material settings
   const edge = new THREE.Mesh(make(ePos, eCol, eIdx), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
   edge.renderOrder = 1; K.group.add(edge);
   const g = make(pos, col, idx); g.computeVertexNormals();
-  const mat = K.phys({ vertexColors: true, transparent: L.clear < 1, roughness: L.rough, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.3, ...extra }), stir = new Stir(pools[0], kind);
+  const mat = K.phys({ vertexColors: true, transparent: L.clear < 1, roughness: L.rough, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.3, ...settings }), stir = new Stir(pools[0], kind);
   mat.addEventListener('dispose', () => stir.tex.dispose());
-  mat.customProgramCacheKey = () => `stirred-${kind === 'milk' ? 'milk' : L.sky ? 'sky' : 'other'}`;
+  mat.customProgramCacheKey = () => `stirred-${kind === 'milk' ? 'milk' : L.sky ? `sky ${L.sky}` : 'other'}`;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uStir: { value: stir.tex }, uBox: { value: stir.box }, uThin: { value: new THREE.Vector4(rim.r, rim.g, rim.b, L.clear) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPool;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPool = position.xz;');

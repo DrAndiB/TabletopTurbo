@@ -1534,7 +1534,7 @@ export default {
       const buckets = new Map();
       K.group.traverse((o) => {
         if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
-        if (o.material.transparent || o.renderOrder || (BL && (o.material === BL.mat || o.material === BL.thin))) return;
+        if (o.material.transparent || o.renderOrder || o.geometry.attributes.aCol) return;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
         if (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 70) return;

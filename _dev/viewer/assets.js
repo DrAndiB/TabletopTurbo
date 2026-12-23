@@ -89,4 +89,10 @@ export const ASSETS = [
     ['melted', 'Melted butter', 22, { s: 184, off: -4 }, 0, 1.45, 0.8], ['timer', 'Kitchen timer', 22, [148, -86], 2, 1.45, 0.6], ['cups', 'Measuring spoons', 28, [-60, -44], 1, 1.45, 0.8], ['cutters', 'Cutter and chocolate', 24, { s: 188, off: 6 }, 0, 1.45, 0.8],
     ['cases', 'Cake cases and brush', 40, [72, 46], 1, 1.45, 0.8], ['lemon', 'Lemons', 26, [-143, -8], 1, 1.45, 0.7]].map((a) => whole('butter', 'Butter Slide', ...a)),
   whole('butter', 'Butter Slide', 'butter', 'Whole table', 350),
+  // Switchback Pass
+  ...[['inn', 'Gasthof Kehre', 48, [-12, 34], 7, 1.45, 0.5], ['terrace', 'Terrace', 26, [-12, 41], 1, 1.35, 0.55], ['parking', 'Car park', 40, [-14, 50], 0, 1.45, 0.8], ['spruces', 'Spruces and larches', 54, [-40, -20], 6, 1.5, 0.6],
+    ['forest', 'Forest', 70, { s: 455, off: 24 }, 4, 1.45, 0.85], ['cliff', 'Cliff and boulders', 70, [-20, -84], 28, 1.45, 0.6], ['gallery', 'Avalanche gallery', 62, { s: 480, off: 0 }, 5, 1.45, 0.75], ['lake', 'Mountain lake', 62, [96, 5], 0, 1.45, 0.85],
+    ['boat', 'Jetty and rowing boat', 24, [93, -2], 0, 1.35, 0.65], ['station', 'Lift station', 34, [17, 36], 6, 1.2, 0.5], ['lift', 'Chairlift', 44, [28, -12], 16, 1.5, 0.5], ['stream', 'Stream', 38, [62, 26], 0, 1.45, 0.85],
+    ['gorge', 'Gorge', 60, [40, 82], -8, 1.45, 0.8], ['view', 'Viewpoint', 20, [-15, 82], 1, 1.45, 0.65], ['tins', 'Paint tins and brush', 40, [-22, 124], -14, 1.45, 0.75]].map((a) => whole('pass', 'Switchback Pass', ...a)),
+  whole('pass', 'Switchback Pass', 'pass', 'Whole table', 370),
 ];

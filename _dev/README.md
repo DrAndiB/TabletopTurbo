@@ -258,11 +258,17 @@ there (`BL`). `softBlob` is its texture for contact shadows and glows, a little 
 Butter Slide builds its old shapes in any case and leaves them out (`Mo`, `Bo`, `SPo`) when there is a model, again for the random numbers. The icing
 border is one shell (`pipe`) repeated along both edges; the flour thins out into grains like the sugar snow (`flourSoft`).
 
+Switchback Pass has a forest of about 500 trees, so a tree is small: folded boughs of two triangles each (`boughs`) around a dark jagged core, and only the
+core casts the shadow (`plain`). The inn's first part is a hidden set of boxes with the same job. Models go in after the table's merge pass.
+
+Objects without any lacquer get `matte` instead of `mat` by themselves (`fit` in `js/props.js`): the same picture without the clearcoat step, up to 1.5 ms
+less on an Intel chip. Merge passes must leave out whatever has the attribute `aCol`.
+
 Spilt liquids are not models: `js/liquids.js` (`pour`) builds them from the outlines `K.spill` returns, which stay the physics
 surface, and merges all puddles of one liquid into one mesh. `water` mirrors painted clouds, `mud` closes slowly behind the wheels (Garden), `cocoa` a little faster (Gingerbread Village),
 `slime` in between, with a glowing rim (Toy Box Mayhem); `butter` is thin and closes fastest (Butter Slide). `near: true` on a pool colours it by the
 distance to the nearest edge, which looks calmer in puddles with deep lobes;
-the last argument of `pour` takes extra material settings. Creases in the breakfast tablecloth are shading only.
+`look: 'lake'` gives a surface its own colours while it keeps the behaviour of the liquid (Switchback Pass); the last argument of `pour` takes extra material settings. Creases in the breakfast tablecloth are shading only.
 
 Driving through them (looks only, the driving is in physics.js): give the surface a name, `K.surface('sticky', { poly, liquid: 'jam' })`.
 Wheels then carry tracks out (`WetTracks`, fx.js; colour from the table's `wetColors`), droplets use `dust.<name>` if there is one, and a

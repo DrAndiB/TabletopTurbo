@@ -5,6 +5,8 @@
 // through a run of fast S-bends under the chairlift, sweeps round past the alpine lake and drops back along the
 // gorge, past a gap in the guard rail and over the old stone bridge. Raced on drift coupes.
 import * as THREE from '../../vendor/three.bundle.js';
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
 
 const TRACK = [
   [-35, 66], [-122, 68.8, 17], [-135.6, 58.5, 17], [-136.4, 42.9, 17], [-123.9, 31.3, 17], [-62.1, 34.7, 17],
@@ -24,6 +26,10 @@ const SHW = 2.2;
 const LAKE = { x: 96, z: 6, rx: 22, rz: 12.5, a: -0.22 };
 // chairlift: valley station by the inn, top station on the shoulder of the peak
 const LIFT = { x0: 16, z0: 37, x1: 46, z1: -100 };
+// lush and dry patches in the meadow, so that it does not look like one even carpet
+const MEADOW = `
+          float lush = clamp((texture2D(map, vMapUv * 0.071).g * 0.6 + texture2D(map, vMapUv * 0.29 + 0.37).g * 0.4 - 0.19) / 0.13, 0.0, 1.0);
+          gC.rgb *= mix(vec3(0.60, 0.74, 0.66), vec3(1.02, 0.94, 0.80), lush);`;
 const PI = Math.PI, TAU = PI * 2;
 let A = null; // runtime state shared by build / animate
 
@@ -50,6 +56,7 @@ export default {
     slick: { color: 0xeef6ff, size: 0.6, life: 0.4, up: 2.5, grav: 20, alpha: 0.85, grow: 1.2, rate: 1.6 },
     water: { color: 0xe8f4f8, size: 0.9, life: 0.5, up: 6, grav: 28, alpha: 0.8, grow: 1.5, rate: 2.6 },
   },
+  wetColors: { water: 0x26282c }, // tracks that wheels carry out of the lake and the stream
   lighting: {
     sunDir: [0.72, 0.66, 0.44], sunColor: 0xfff3e2, sunIntensity: 2.95,
     hemiSky: 0xc2d6ff, hemiGround: 0x4a4840, hemiIntensity: 0.6,
@@ -62,6 +69,8 @@ export default {
     const V2 = (a, b = a) => new T.Vector2(a, b);
     const BU = K.BufferGeometryUtils;
     const lowQ = K.quality && K.quality.tilt === false;
+    // the models made in Blender (_dev/props/pass.py), or null: then the simple shapes below are built
+    const BL = K.simpleProps ? null : await loadProps('pass', K.group);
     A = { L, fade: 0, lastT: null };
     const keep = []; // meshes that must not be merged (animated, transparent, already batched)
     const sAt = (x, z) => track.distTo(x, z).s;
@@ -344,8 +353,29 @@ export default {
       for (let i = 0; i < 50; i++) { g.fillStyle = `rgba(70,96,46,${0.12 + rr() * 0.22})`; g.beginPath(); g.arc(rr() * 256, 100 + rr() * 28, 2 + rr() * 5, 0, TAU); g.fill(); }
       return TX.toTexture(c);
     };
-    const masonry = stoneTex(71, [176, 170, 158]);
-    const stoneMat = K.std({ map: masonry, vertexColors: true, roughness: 0.9, side: T.DoubleSide });
+    // new look: dry-stone rubble, every stone its own size and shade, joints in shadow; 4 units wide and 2 tall like the old one
+    const rubble = !BL ? null : (() => {
+      const Wd = 512, Hd = 256, NX = 9, NY = 7, q = K.rng(71), S = [], h = new Float32Array(Wd * Hd);
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) S.push({ x: (i + (j % 2) * 0.5 + 0.5 + (q() - 0.5) * 0.5) / NX, y: (j + 0.5 + (q() - 0.5) * 0.42) / NY, w: 0.8 + q() * 0.5, k: 0.72 + q() * 0.42, t: q(), a: (q() - 0.5) * 0.5 });
+      const nA = TX.noiseField(256, { seed: 73, period: 18, oct: 3 });
+      const c = TX.paint(Wd, Hd, (x, y, u, v, o) => {
+        const n = TX.sampleField(nA, 256, x / 2, y) - 0.5, uu = u + n * 0.02, vv = v + n * 0.03, jj = Math.floor(vv * NY), ii = Math.floor(uu * NX);
+        let d1 = 9, d2 = 9, st = S[0];
+        for (let dj = -1; dj <= 1; dj++) for (let di = -2; di <= 1; di++) {
+          const j = ((jj + dj) % NY + NY) % NY, i = ((ii + di) % NX + NX) % NX, e = S[j * NX + i];
+          let dx = uu - e.x; dx -= Math.round(dx); let dy = vv - e.y; dy -= Math.round(dy);
+          const d = Math.max(Math.abs(dx * NX * 0.92 + dy * e.a * 4), Math.abs(dy * NY) * 1.04) * 0.55 + Math.hypot(dx * NX * 0.9, dy * NY) * 0.45; const dd = d / e.w;
+          if (dd < d1) { d2 = d1; d1 = dd; st = e; } else if (dd < d2) d2 = dd;
+        }
+        const f = ss(0.02, 0.20, d2 - d1), g = f * (0.92 + n * 0.5) * st.k, moss = st.t > 0.86 ? 0.25 : 0;
+        h[y * Wd + x] = f * (0.75 + st.k * 0.25) + n * 0.25;
+        const base = st.t < 0.3 ? [196, 186, 166] : st.t < 0.65 ? [178, 175, 168] : st.t < 0.86 ? [160, 160, 162] : [182, 180, 142];
+        for (let k = 0; k < 3; k++) o[k] = 46 + (base[k] * (1 - moss * 0.2) - 46) * g;
+      });
+      return { map: TX.toTexture(c), normalMap: TX.toTexture(TX.normalFromHeight(h, Wd, Hd, 3.2), { srgb: false }) };
+    })();
+    const masonry = rubble ? rubble.map : stoneTex(71, [176, 170, 158]);
+    const stoneMat = K.std({ map: masonry, ...(rubble && { normalMap: rubble.normalMap }), vertexColors: true, roughness: 0.9, side: T.DoubleSide });
     const asphalt = (() => { // fine grey asphalt, white edge lines and a dashed centre line; 256 px across, 16 units along
       const Wd = 256, Hd = 512, q = K.rng(61);
       const nA = TX.noiseField(256, { seed: 63, period: 32, oct: 3 });
@@ -389,7 +419,7 @@ export default {
     const waterN = (() => {
       const Sz = 256, h = new Float32Array(Sz * Sz);
       const nA = TX.noiseField(256, { seed: 81, period: 10, oct: 3 });
-      for (let y = 0; y < Sz; y++) for (let x = 0; x < Sz; x++) h[y * Sz + x] = TX.sampleField(nA, 256, x, y) + 0.12 * Math.sin((x * 0.4 + y) * 0.32);
+      for (let y = 0; y < Sz; y++) for (let x = 0; x < Sz; x++) h[y * Sz + x] = TX.sampleField(nA, 256, x, y) + (BL ? 0 : 0.12 * Math.sin((x * 0.4 + y) * 0.32));
       return TX.toTexture(TX.normalFromHeight(h, Sz, Sz, 2.4), { srgb: false });
     })();
 
@@ -472,6 +502,11 @@ export default {
       const M = new T.Matrix4().compose(new T.Vector3(cx, cy, cz), new T.Quaternion().setFromEuler(new T.Euler(0, ry, 0)), new T.Vector3(s, s, s));
       return (geo, col, o = {}, mat = vc, cast = true) => { let g = colorize(xf(geo, o), col); g.applyMatrix4(M); g = uvb(g, mat); bake(g, mat, cx, cz, cast); return g; };
     };
+    // models made in Blender: noted here, set up at the very end (the merging of small meshes below must not touch them)
+    const placed = {}, singles = [];
+    const put = (name, o) => { if (BL) (placed[name] ||= []).push(o); }; // many copies
+    const one = (name, x, y, z, ry = 0) => { if (BL) singles.push([name, x, y, z, ry]); };
+    const propO = BL ? () => null : prop, frameO = BL ? () => () => null : frame; // for old shapes that have a model
     const blocked = [];
     const block = (x, z, hw, hd, ang = 0, pad = 0) => blocked.push({ x, z, hw: hw + pad, hd: hd + pad, c: Math.cos(ang), s: Math.sin(ang) });
     const isBlocked = (x, z, m = 0) => { for (const b of blocked) { const dx = x - b.x, dz = z - b.z; const a = dx * b.c + dz * b.s, c = -dx * b.s + dz * b.c; if (Math.abs(a) < b.hw + m && Math.abs(c) < b.hd + m) return true; } return false; };
@@ -530,7 +565,7 @@ export default {
       sh.fragmentShader = 'uniform sampler2D rockMap;\nvarying float vRock;\nvarying float vSnow;\nvarying vec3 vWP;\nvarying vec3 vWN;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
         #ifdef USE_MAP
           vec4 gC = texture2D( map, vMapUv );
-          vec4 rC = gC;
+          vec4 rC = gC;${BL ? MEADOW : ''}
           vec3 bw = pow( abs( normalize( vWN ) ), vec3( 4.0 ) ); bw /= bw.x + bw.y + bw.z;
           vec3 q = vWP / 22.0;
           if ( vRock > 0.01 || vSnow > 0.01 ) {
@@ -639,6 +674,27 @@ export default {
     };
     const rockParts = [];
 
+    // running water: two layers of ripples and streaks of foam, both carried along by the offset of waterN; `foam`: how much
+    const running = (m, foam) => {
+      if (!BL) return m;
+      m.vertexColors = true;
+      m.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          vec2 wu = vNormalMapUv; float fo = texture2D(normalMap, wu * vec2(2.1, 0.33) + 0.4).r * 0.6 + texture2D(normalMap, wu * vec2(4.3, 0.9)).g * 0.4;
+          fo = smoothstep(0.53, 0.66, fo + ${foam.toFixed(2)}); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.90, 0.90), 0.75 * fo); diffuseColor.a = mix(diffuseColor.a, 1.0, fo);`)
+          .replace('#include <normal_fragment_maps>', `vec3 rip = texture2D(normalMap, wu).xyz + texture2D(normalMap, wu * vec2(1.9, 0.7) + 0.31).xyz - 1.0; rip.xy *= normalScale; normal = normalize(tbn * rip);`)
+          .replace('#include <clearcoat_normal_fragment_maps>', 'clearcoatNormal = normal;');
+      };
+      return m;
+    };
+    // a ribbon of it along frames { x, z, nx, nz, d }: pale and shallow at the banks, deep in the middle
+    const ribbon = (fr, hw, y, len) => {
+      const P = [], U = [], C = [], I = [], cu = new T.Color(), a = new T.Color(0x8fc9bd), b = new T.Color(0x1d5f66);
+      fr.forEach((f, i) => { const w = hw(f); for (let k = 0; k < 5; k++) { const e = k / 2 - 1; P.push(f.x + f.nx * w * e, y(f), f.z + f.nz * w * e); U.push(e * w / len, f.d / len); cu.copy(b).lerp(a, Math.abs(e) ** 1.6); C.push(cu.r, cu.g, cu.b); } if (i) for (let k = 0; k < 4; k++) { const q = (i - 1) * 5 + k; I.push(q, q + 1, q + 5, q + 1, q + 6, q + 5); } });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3));
+      g.setAttribute('normal', new T.Float32BufferAttribute(P.map((v, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(I); return g;
+    };
+
     // ---------------------------------------------------------------- the gorge: rock walls down to the workbench, a stream in its bed, holes
     {
       const fr = [];
@@ -684,7 +740,7 @@ export default {
       for (let i = 0; i < n; i++) { const p = g.attributes.position; uv[i * 2] = p.getX(i) / 6; uv[i * 2 + 1] = p.getZ(i) / 6; }
       const m = new T.Mesh(g, terrainMat); m.receiveShadow = true; m.castShadow = true; keep.push(m); K.group.add(m);
       // the stream in the gorge bed: glossy water with a moving ripple
-      const resin = K.phys({ color: 0x3a6a62, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04, normalMap: waterN, normalScale: V2(0.35), transparent: true, opacity: 0.88, envMapIntensity: 1.3 });
+      const resin = running(K.phys({ color: BL ? 0xffffff : 0x3a6a62, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04, normalMap: waterN, normalScale: V2(BL ? 0.9 : 0.35), transparent: true, opacity: 0.88, envMapIntensity: 1.3 }), 0.0);
       A.water = waterN;
       const wp = [], wu = [], wi = [];
       fr.forEach((f) => { const hw = 2.4 + 0.6 * n1(f.d, 0, 0.1, 5); for (const e of [-1, 1]) { wp.push(f.x + f.nx * hw * e, FL + 0.22, f.z + f.nz * hw * e); wu.push(e * hw / 10 + 0.5, f.d / 10); } });
@@ -693,7 +749,7 @@ export default {
       wg.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); wg.setAttribute('uv', new T.Float32BufferAttribute(wu, 2));
       wg.setIndex(wi); wg.computeVertexNormals();
       const wnr = wg.attributes.normal; for (let i = 0; i < wnr.count; i++) wnr.setXYZ(i, 0, 1, 0);
-      const wm = new T.Mesh(wg, resin); wm.receiveShadow = true; wm.renderOrder = 1; keep.push(wm); K.group.add(wm);
+      const wm = new T.Mesh(BL ? ribbon(fr, (f) => 2.5 + 0.6 * n1(f.d, 0, 0.1, 5), () => FL + 0.22, 10) : wg, resin); wm.receiveShadow = true; wm.renderOrder = 1; keep.push(wm); K.group.add(wm);
       A.resin = resin;
       // boulders and scree down in the bed
       const bl = [];
@@ -833,7 +889,7 @@ export default {
       for (let i = 0; i < bw.length - 3; i += 3) { const a = bw[i], b = bw[Math.min(bw.length - 1, i + 4)]; K.capsule(a.x + a.nx * 0.7, a.z + a.nz * 0.7, b.x + b.nx * 0.7, b.z + b.nz * 0.7, 0.7, 8); }
       // roof slab + scree on top, and the arcade of stone arches on the valley side: one fading material each
       const roofMat = K.std({ map: grassTex.map, normalMap: grassTex.normalMap, vertexColors: true, roughness: 0.95, transparent: true, opacity: 1 });
-      const arcMat = K.std({ map: masonry, vertexColors: true, roughness: 0.9, transparent: true, opacity: 1, side: T.DoubleSide });
+      const arcMat = K.std({ map: masonry, ...(rubble && { normalMap: rubble.normalMap }), vertexColors: true, roughness: 0.9, transparent: true, opacity: 1, side: T.DoubleSide });
       const fr = roadFrames(g0 - 1.5, g1 + 1.5, 1, 0, 0.8);
       const roofG = sweep(fr, (f) => { const w = track.at(f.s).w, a = 0.84 + 0.3 * n1(f.s * 3, 1, 1, 9), b = 0.84 + 0.3 * n1(f.s * 3, 7, 1, 2); return [[-w - 2.3, 7.2, 0.8], [-w - 2.3, 9.4, 1.25], [-w * 0.6, 8.9, a], [-w * 0.25, 8.6, b], [-0.3, 8.42, a * 0.95], [0.55, 8.3, 2.3], [0.9, 8.1, 2.4], [0.9, 6.9, 2.2]]; }, { uS: 6, vS: 6 });
       tint(roofG, 0xffffff);
@@ -860,6 +916,18 @@ export default {
       { const pq = track.place(g1, track.at(g1).w / 2 + 1.1); K.circle(pq.x, pq.z, 0.75, 7); }
       const arc = new T.Mesh(merge(parts), arcMat); arc.castShadow = true; arc.receiveShadow = true; keep.push(arc); K.group.add(arc);
       A.gallery = { s0: g0 - 2, s1: g1 + 2, mats: [roofMat, arcMat], meshes: [roof, arc] };
+      if (BL) { // the hillside goes on over the roof: stones, dwarf pines; they fade with it
+        roofMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `vec4 gC = texture2D(map, vMapUv);${MEADOW} diffuseColor.rgb *= gC.rgb;`); };
+        const soft = BL.matte.clone(), q = K.rng(23), top = {}, taken = []; soft.transparent = true; A.gallery.mats.push(soft);
+        for (let i = 0; i < 95; i++) {
+          const s = lerp(g0 - 0.5, g1 + 0.5, q()), p = track.at(s), u = q() ** 0.7, o = p.w / 2 - u * p.w, y = u < 0.25 ? lerp(8.42, 8.6, u * 4) : u < 0.6 ? lerp(8.6, 8.9, (u - 0.25) / 0.35) : lerp(8.9, 9.4, (u - 0.6) / 0.4), k = q();
+          const name = k < 0.4 ? `latsche${1 + (i % 2)}` : `lump${1 + (i % 2)}`, sc = k < 0.4 ? 0.7 + q() * 0.5 : 0.1 + q() * q() * 0.42, sp = { x: p.x + p.nx * o, z: p.z + p.nz * o, r: sc * (k < 0.4 ? 1.7 : 1.1) };
+          if (taken.some((t) => Math.hypot(t.x - sp.x, t.z - sp.z) < t.r + sp.r)) continue; // nothing grows through a stone
+          taken.push(sp);
+          (top[name] ||= []).push({ x: p.x + p.nx * o, y: y - 0.1, z: p.z + p.nz * o, s: sc, ry: q() * TAU, color: k < 0.4 ? [0x4d7a45, 0x5a8648, 0x446e42][i % 3] : [0xc8c4bc, 0xb4b2ac, 0xd4d0c8][i % 3] });
+        }
+        singles.push(() => { for (const [name, l] of Object.entries(top)) BL.many(name, l, { cell: 0, mat: soft }); });
+      }
       // dark shade under the roof (soft, so the road stays readable)
       // the icy patch: meltwater from the cliff froze along the back wall, off the racing line
       const ip = track.place(g0 + 27, -(track.at(g0 + 27).w / 2 - 2.6));
@@ -889,10 +957,14 @@ export default {
       for (let i = 0; i <= SF.n; i++) { const q = SF.P[i]; fr.push({ x: q[0], z: q[1], nx: -SF.Tn[i][1], nz: SF.Tn[i][0], d: i * SF.step, y: 0 }); }
       const chan = sweep(fr, (f) => {
         const dp = sDepth(f.d), a = n1(f.d, 3, 0.5, 2) - 0.5;
+        if (BL) { // a low bank of stones over the ragged edge of the meadow; flat where the road crosses
+          const b = 0.16 * ss(2.2, 3.5, roadD(f.x, f.z)), c = n2(f.d * 2, 5, 0.6, 4) * 0.6;
+          return [[-SHW - 1.9 - c, 0.02 - b, 1.1], [-SHW - 1.0, 0.02 + b, 1.12], [-SHW + 0.66, b, 0.95], [-SHW + 0.8, -dp * 0.6, 0.7], [-SHW * 0.45, -dp, 0.55], [SHW * 0.45, -dp, 0.55], [SHW - 0.8, -dp * 0.6, 0.7], [SHW - 0.66, b, 0.95], [SHW + 1.0, 0.02 + b, 1.12], [SHW + 1.9 + c, 0.02 - b, 1.1]];
+        }
         return [[-SHW - 1.2, 0.02, 1], [-SHW, -0.1, 0.9], [-SHW + 0.3 + a * 0.3, -dp * 0.6, 0.7], [-SHW * 0.45, -dp, 0.55], [SHW * 0.45, -dp, 0.55], [SHW - 0.3 - a * 0.3, -dp * 0.6, 0.7], [SHW, -0.1, 0.9], [SHW + 1.2, 0.02, 1]];
       }, { uS: 4, vS: 2 });
       rockParts.push(chan);
-      const water = K.phys({ color: 0x3e7a78, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, normalMap: waterN, normalScale: V2(0.4), transparent: true, opacity: 0.85, envMapIntensity: 1.3 });
+      const water = running(K.phys({ color: BL ? 0xffffff : 0x3e7a78, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, normalMap: waterN, normalScale: V2(BL ? 0.9 : 0.4), transparent: true, opacity: 0.85, envMapIntensity: 1.3 }), 0.02);
       A.streamMat = water;
       const wp = [], wu = [], wi = [];
       fr.forEach((f) => { const dp = sDepth(f.d), y = -dp + 0.45, hw = SHW * 0.62; for (const e of [-1, 1]) { wp.push(f.x + f.nx * hw * e, y, f.z + f.nz * hw * e); wu.push(e * hw / 6 + 0.5, f.d / 6); } });
@@ -901,7 +973,7 @@ export default {
       wg.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); wg.setAttribute('uv', new T.Float32BufferAttribute(wu, 2));
       wg.setIndex(wi); wg.computeVertexNormals();
       const wn = wg.attributes.normal; for (let i = 0; i < wn.count; i++) wn.setXYZ(i, 0, 1, 0);
-      const wm = new T.Mesh(wg, water); wm.receiveShadow = true; wm.renderOrder = 1; keep.push(wm); K.group.add(wm);
+      const wm = new T.Mesh(BL ? ribbon(fr, () => SHW * 0.74, (f) => -sDepth(f.d) + 0.45, 6) : wg, water); wm.receiveShadow = true; wm.renderOrder = 1; keep.push(wm); K.group.add(wm);
       // off the road the stream is a wet, slow scramble
       const poly = [];
       for (const e of [-1, 1]) {
@@ -914,7 +986,7 @@ export default {
       const sbA = strA(sb.x, sb.z);
       for (const part of [(q) => q[2] < sbA, (q) => q[2] > sbA]) {
         const a = poly[0].filter(part), b = poly[1].filter(part);
-        if (a.length > 1 && b.length > 1) K.surface('water', { poly: a.map((q) => [q[0], q[1]]).concat(b.reverse().map((q) => [q[0], q[1]])) });
+        if (a.length > 1 && b.length > 1) K.surface('water', { poly: a.map((q) => [q[0], q[1]]).concat(b.reverse().map((q) => [q[0], q[1]])), ...(BL && { liquid: 'water' }) });
       }
       // the old stone bridge: segmental arch faces on both road edges, parapets with end piers
       const p = track.at(S.bridge);
@@ -992,10 +1064,9 @@ export default {
         pts.push([LAKE.x + u * c - v * s, LAKE.z + u * s + v * c]);
       }
       const lakeMat = K.phys({ color: 0x2e6a78, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, normalMap: waterN, normalScale: V2(0.3), transparent: true, opacity: 0.84, envMapIntensity: 1.4 });
-      const lm = K.flatShape(pts, lakeMat, -0.38);
-      lm.renderOrder = 1; keep.push(lm);
+      if (BL) { const w = pour(K, [{ poly: pts, x: LAKE.x, z: LAKE.z, y: -0.46, h: 0.08 }], 'water', { look: 'lake' }); keep.push(w.mesh); } else { const lm = K.flatShape(pts, lakeMat, -0.38); lm.renderOrder = 1; keep.push(lm); }
       A.lakeMat = lakeMat;
-      K.surface('water', { poly: pts });
+      K.surface('water', { poly: pts, ...(BL && { liquid: 'water' }) });
       // reeds on the south-west shore, pebbles all round, a few boulders
       const reeds = [], pebbles = [];
       for (let k = 0; k < 72; k++) {
@@ -1007,10 +1078,10 @@ export default {
       A.pebbles = pebbles;
       // the jetty and the rowing boat on the north shore
       const jx = LAKE.x - 4, jz = LAKE.z - LAKE.rz * 0.92;
-      const jf = frame(jx, 0, jz, 0.15);
+      const jf = frameO(jx, 0, jz, 0.15); one('jetty', jx, 0, jz, 0.15);
       jf(new T.BoxGeometry(2.4, 0.22, 8), 0xe8dcc8, { y: 0.15, z: 3.4 }, woodMat);
       for (const [ex, ez] of [[-1.1, 0.4], [1.1, 0.4], [-1.1, 6.8], [1.1, 6.8]]) jf(new T.CylinderGeometry(0.14, 0.14, 1.4, 6), 0x5a4430, { x: ex, y: -0.4, z: ez }, vc);
-      const bf = frame(jx + 2.6, -0.3, jz + 5.2, 0.5);
+      const bf = frameO(jx + 2.6, -0.3, jz + 5.2, 0.5); one('boat', jx + 3.4, -0.36, jz + 5.2, 0.5);
       const hull = K.lathe([[0.01, 0], [0.75, 0.05], [0.95, 0.5], [0.98, 0.62]], 14);
       bf(hull, 0xf0ece0, { sz: 2.4 }, vcSatin);
       bf(new T.BoxGeometry(1.7, 0.08, 0.35), 0x8a6a48, { y: 0.5 }, woodMat);
@@ -1022,7 +1093,7 @@ export default {
     // ---------------------------------------------------------------- the Gasthof Kehre: stone ground floor, timber upper floor, balcony, terrace
     const INN = { x: -12, z: 31, w: 17, d: 12 };
     {
-      const { x: cx, z: cz } = INN, f = frame(cx, 0, cz, 0);
+      const { x: cx, z: cz } = INN, f = frameO(cx, 0, cz, 0); one('inn', cx, 0, cz);
       const hw = INN.w / 2, hd = INN.d / 2;
       f(new T.BoxGeometry(INN.w, 4.2, INN.d), 0xf2eee6, { y: 2.1 }, stoneMat); // whitewashed rubble stone
       f(new T.BoxGeometry(INN.w + 0.1, 4.8, INN.d + 0.1), 0x9a6a44, { y: 6.6 }, woodMat); // larch boards
@@ -1043,7 +1114,7 @@ export default {
       f(new T.BoxGeometry(1.7, 0.3, 1.7), 0x8a8a86, { x: 3.6, y: 13.4, z: -2.4 }, vc);
       // windows with green shutters (ground floor and upper floor, south and side faces)
       const win = (x, y, z, ry, w = 1.3, h = 1.5) => {
-        const fw = frame(cx + x, y, cz + z, ry);
+        const fw = frameO(cx + x, y, cz + z, ry);
         fw(new T.BoxGeometry(w + 0.3, h + 0.3, 0.12), 0xf6f2ea, { z: 0.02 }, vcSatin);
         fw(new T.BoxGeometry(w, h, 0.14), 0x1e2a32, { z: 0.04 }, vcSatin);
         fw(new T.BoxGeometry(w + 0.3, 0.12, 0.3), 0xf6f2ea, { y: -h / 2 - 0.1, z: 0.12 }, vcSatin);
@@ -1053,17 +1124,17 @@ export default {
       for (const x of [-5.6, -2.0, 2.0, 5.6]) win(x, 6.8, hd + 0.05, 0);
       for (const z of [-3, 1.5]) { win(hw + 0.05, 6.8, z, PI / 2); win(-hw - 0.05, 6.8, z, -PI / 2); win(hw, 2.3, z, PI / 2); }
       // door with a stone arch
-      const fd = frame(cx + 1.4, 0, cz + hd, 0);
+      const fd = frameO(cx + 1.4, 0, cz + hd, 0);
       fd(new T.BoxGeometry(1.8, 2.8, 0.2), 0x5a3a22, { y: 1.4, z: 0.05 }, woodMat);
       fd(new T.TorusGeometry(1.15, 0.22, 6, 12, PI), 0xd8d0c4, { y: 2.8, z: 0.12 }, vc);
       // the name board hangs on the balcony rail (over the door it sat under the balcony, out of the player's sight)
       const board = K.mesh(new T.PlaneGeometry(6.4, 0.96), labelMat(512, 88, (g) => {
         g.fillStyle = '#4a2e1a'; g.fillRect(0, 0, 512, 88); g.strokeStyle = '#d8b878'; g.lineWidth = 4; g.strokeRect(5, 5, 502, 78);
         g.fillStyle = '#f2dcae'; g.textAlign = 'center'; g.font = '700 50px Georgia, serif'; g.fillText('Gasthof Kehre', 256, 62);
-      }), cx, 5.2, cz + hd + 1.83, { cast: false });
+      }), cx, 5.2, cz + hd + (BL ? 1.92 : 1.83), { cast: false });
       void board;
       // the balcony across the gable, with geraniums in flower boxes
-      const fb = frame(cx, 0, cz + hd, 0);
+      const fb = frameO(cx, 0, cz + hd, 0);
       fb(new T.BoxGeometry(INN.w + 0.6, 0.25, 1.8), 0x7a5234, { y: 4.55, z: 0.9 }, woodMat);
       fb(new T.BoxGeometry(INN.w + 0.6, 1.0, 0.12), 0x8a5c3a, { y: 5.2, z: 1.75 }, woodMat);
       fb(new T.BoxGeometry(INN.w + 0.6, 0.14, 0.2), 0x5a3a24, { y: 5.75, z: 1.75 }, vc);
@@ -1071,7 +1142,7 @@ export default {
       const ger = [];
       for (let k = 0; k < 46; k++) ger.push({ x: cx + r.range(-hw + 0.2, hw - 0.2), y: 6.25 + r.range(0, 0.25), z: cz + hd + 1.75 + r.range(-0.2, 0.2), s: r.range(0.16, 0.28), color: r.pick([0xd8243a, 0xe83a52, 0xc81830, 0xf05a78, 0x3a7a2a, 0x4a8a34]) });
       for (const z of [-3, 1.5]) for (let k = 0; k < 6; k++) ger.push({ x: cx + hw + 0.4, y: 6.0 + r.range(0, 0.2), z: cz + z + r.range(-0.8, 0.8), s: r.range(0.15, 0.25), color: r.pick([0xd8243a, 0xe83a52, 0x3a7a2a]) });
-      K.instances(new T.IcosahedronGeometry(1, 0), K.std({ color: 0xffffff, roughness: 0.6 }), ger, { colors: true, cast: false });
+      if (!BL) K.instances(new T.IcosahedronGeometry(1, 0), K.std({ color: 0xffffff, roughness: 0.6 }), ger, { colors: true, cast: false });
       AO(cx, cz, hw + 1.5, hd + 1.5, 0.5);
       K.box(cx, cz, hw + 0.2, hd + 0.2, 0, 14, { mat: 'wood' });
       block(cx, cz, hw + 1, hd + 4);
@@ -1081,12 +1152,11 @@ export default {
       const para = TX.labelTexture(128, 32, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f4f0e8' : '#c8242e'; g.fillRect(i * 16, 0, 16, 32); } });
       const paraMat = K.std({ map: para, roughness: 0.7, side: T.DoubleSide });
       for (const [tx, tz] of [[-5.5, 3.0], [0.2, 3.4], [5.8, 2.8]]) {
-        const ft = frame(cx + tx, 0, cz + hd + tz, r() * 2);
+        const ta = r() * 2, ft = frameO(cx + tx, 0, cz + hd + tz, ta); put('terrace', { x: cx + tx, y: 0, z: cz + hd + tz, ry: ta });
         ft(new T.CylinderGeometry(0.75, 0.75, 0.1, 14), 0x8a5c3a, { y: 0.95 }, woodMat);
         ft(new T.CylinderGeometry(0.07, 0.07, 3.0, 6), 0xe8e4dc, { y: 1.5 }, vcSatin);
         for (const e of [-1, 1]) ft(new T.BoxGeometry(1.6, 0.1, 0.4), 0x7a5234, { y: 0.55, z: e * 1.15 }, woodMat);
-        const pm = K.mesh(new T.ConeGeometry(1.9, 0.75, 16, 1, true), paraMat, cx + tx, 3.0, cz + hd + tz, {});
-        void pm;
+        if (!BL) K.mesh(new T.ConeGeometry(1.9, 0.75, 16, 1, true), paraMat, cx + tx, 3.0, cz + hd + tz, {});
         AO(cx + tx, cz + hd + tz, 1.6, 1.6, 0.3);
       }
     }
@@ -1107,13 +1177,14 @@ export default {
       // bollards along the road side, an opening in the middle
       for (let x = x0 + 1; x <= x1 - 1; x += 3.2) {
         if (x > -15 && x < -8) continue;
-        prop(new T.CylinderGeometry(0.22, 0.25, 1.1, 8), 0xe8e4dc, { x, y: 0.55, z: z1 + 0.6 }, vcSatin);
-        prop(new T.CylinderGeometry(0.26, 0.26, 0.2, 8), 0xc8242e, { x, y: 0.9, z: z1 + 0.6 }, vcSatin);
+        propO(new T.CylinderGeometry(0.22, 0.25, 1.1, 8), 0xe8e4dc, { x, y: 0.55, z: z1 + 0.6 }, vcSatin);
+        propO(new T.CylinderGeometry(0.26, 0.26, 0.2, 8), 0xc8242e, { x, y: 0.9, z: z1 + 0.6 }, vcSatin);
+        put('bollard', { x, y: 0, z: z1 + 0.6 });
         K.circle(x, z1 + 0.6, 0.3, 1.2);
       }
       // parked cars: little generic hatchbacks
       const car = (x, z, ry, col) => {
-        const fc = frame(x, 0, z, ry);
+        const fc = frameO(x, 0, z, ry); put('car', { x, y: 0, z, ry, color: col });
         fc(new K.RoundedBoxGeometry(4.0, 1.1, 1.9, 2, 0.35), col, { y: 0.8 }, vcSatin);
         fc(new K.RoundedBoxGeometry(2.3, 0.8, 1.7, 2, 0.3), col, { x: -0.3, y: 1.6 }, vcSatin);
         fc(new T.BoxGeometry(2.2, 0.62, 1.74), 0x1e2630, { x: -0.3, y: 1.62 }, vcSatin);
@@ -1125,7 +1196,7 @@ export default {
       block((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2 + 1, (z1 - z0) / 2 + 1);
       // the viewpoint: a flagstone terrace on the gorge rim, a railing, a coin telescope and a bench
       const vs = sAt(-14, 66), vp = track.place(vs, -(track.at(vs).w / 2 + 6.4));
-      const vf = frame(vp.x, 0, vp.z, -vp.angle);
+      const vf = frameO(vp.x, 0, vp.z, -vp.angle); one('view', vp.x, 0, vp.z, -vp.angle);
       vf(new T.BoxGeometry(9, 0.12, 4.2), 0xf4efe6, { y: 0.04 }, stoneMat);
       for (let k = -4; k <= 4; k += 2) vf(new T.CylinderGeometry(0.07, 0.07, 1.1, 6), 0x3a3e44, { x: k, y: 0.6, z: -2.0 }, vcMetal);
       vf(new T.BoxGeometry(8.4, 0.1, 0.1), 0x3a3e44, { y: 1.1, z: -2.0 }, vcMetal);
@@ -1156,7 +1227,7 @@ export default {
       const steel = 0x8e9298;
       // valley and top stations: concrete base, a roof, the big horizontal bull wheel
       for (const [i, ry] of [[0, 0], [pts.length - 1, PI]]) {
-        const p = pts[i], fs = frame(p.x, p.g, p.z, -Math.atan2(uz, ux) + ry);
+        const p = pts[i], fs = frameO(p.x, p.g, p.z, -Math.atan2(uz, ux) + ry); one('station', p.x, p.g + p.h - 6.6, p.z, -Math.atan2(uz, ux) + ry);
         fs(new T.BoxGeometry(7, 3.6, 6), 0xd8d4cc, { x: -1.6, y: 1.8 }, stoneMat);
         fs(new T.BoxGeometry(8.4, 0.4, 7.4), 0x5a6068, { x: -1.4, y: p.h + 1.6 }, vcMetal);
         for (const [ex, ez] of [[-4.6, -3.2], [-4.6, 3.2], [2.2, -3.2], [2.2, 3.2]]) fs(new T.CylinderGeometry(0.18, 0.18, p.h + 1.6, 8), steel, { x: ex, y: (p.h + 1.6) / 2, z: ez }, vcMetal);
@@ -1168,7 +1239,8 @@ export default {
       }
       // pylons: a tapered steel tube with a crossarm and sheave trains
       for (let i = 1; i < pts.length - 1; i++) {
-        const p = pts[i], fp = frame(p.x, p.g - 0.3, p.z, -Math.atan2(uz, ux));
+        const p = pts[i], ry = -Math.atan2(uz, ux), fp = frameO(p.x, p.g - 0.3, p.z, ry);
+        put('pylonfoot', { x: p.x, y: p.g - 0.2, z: p.z }); put('pylon', { x: p.x, y: p.g, z: p.z, ry, sy: p.h + 0.5 }); put('pylonhead', { x: p.x, y: p.g + p.h + 0.15, z: p.z, ry });
         fp(new T.CylinderGeometry(0.42, 0.62, p.h + 0.3, 10), steel, { y: (p.h + 0.3) / 2 }, vcMetal);
         fp(new T.BoxGeometry(0.4, 0.4, 4.8), steel, { y: p.h + 0.3 }, vcMetal);
         for (const e of [-1, 1]) fp(new T.BoxGeometry(1.6, 0.35, 0.3), 0x3a3e44, { y: p.h + 0.05, z: e * 1.75 }, vcMetal);
@@ -1199,7 +1271,7 @@ export default {
       const chairGeo = merge(P);
       const NCH = 26;
       const list = []; for (let i = 0; i < NCH; i++) list.push({ x: 0, y: -50, z: 0, color: [0xc8302a, 0x2a5aa8, 0xe8b830, 0x2a8a4a][i % 4] });
-      const chairs = K.instances(chairGeo, K.phys({ vertexColors: true, roughness: 0.45, clearcoat: 0.4 }), list, { colors: true });
+      const chairs = BL ? BL.many('chair', list, { cell: 0, plain: true })[0] : K.instances(chairGeo, K.phys({ vertexColors: true, roughness: 0.45, clearcoat: 0.4 }), list, { colors: true });
       chairs.frustumCulled = false; keep.push(chairs);
       // the loop: up on the east line (e = +1), round the top wheel, down the west line
       const segs = [];
@@ -1442,9 +1514,14 @@ export default {
         if (hides(x, z, h0 + 2.5, 1)) continue;
         addTree('pine', x, z, r.range(2.0, 3.6), r.pick([0x2a4a2a, 0x34522e, 0x3e5a34, 0x2e4426]));
       }
-      chunked(spruceGeo, treeMat, thin(spruces), { colors: true }, 130);
-      chunked(larchGeo, treeMat, thin(larches), { colors: true }, 140);
-      chunked(pineGeo, treeMat, thin(pines), { colors: true, cast: false }, 140);
+      if (BL) { // models 20 high (dwarf pines 1.4), variants by square
+        const as = (l, k, ky, bright) => thin(l).map((t) => ({ x: t.x, y: t.y, z: t.z, ry: t.ry, sx: t.sx / k, sy: t.sy / ky, sz: t.sz / k, color: new T.Color(t.color).multiplyScalar(bright) }));
+        singles.push(() => { BL.many(['spruce1', 'spruce2', 'spruce3'], as(spruces, 20, 20, 2.2), { cell: 130, plain: true }); BL.many(['larch1', 'larch2'], as(larches, 20, 20, 1.25), { cell: 140, plain: true }); BL.many(['latsche1', 'latsche2'], as(pines, 2.9, 1.9, 1.9), { cell: 140, cast: false }); });
+      } else {
+        chunked(spruceGeo, treeMat, thin(spruces), { colors: true }, 130);
+        chunked(larchGeo, treeMat, thin(larches), { colors: true }, 140);
+        chunked(pineGeo, treeMat, thin(pines), { colors: true, cast: false }, 140);
+      }
       // boulders: verges, meadows, the foot of the cliffs, the gorge bed
       const bGeo = (() => { // an angular, faceted block of limestone
         let g = new T.IcosahedronGeometry(1, 1); g.deleteAttribute('uv'); g = BU.mergeVertices(g);
@@ -1481,8 +1558,20 @@ export default {
         boulders.push({ x, y: h0 - sc * 0.2, z, sx: sc * r.range(0.8, 1.3), sy: sc * r.range(0.8, 1.4), sz: sc * r.range(0.7, 1.1), ry: r() * TAU, rx: r.range(-0.4, 0.2), color: r.pick([0xd0ccc4, 0xc0bcb4, 0xd8d4cc, 0xb4b0a8]) });
         nc++;
       }
-      chunked(bGeo, bMat, boulders.filter((b) => (b.s ?? 2) >= 0.95), { colors: true }, 140);
-      chunked(bGeo0, bMat, boulders.filter((b) => b.s != null && b.s < 0.95), { colors: true, cast: false }, 140);
+      if (BL) {
+        const wall = boulders.filter((b) => b.s == null); // the ones on the cliff have no colliders: moved apart until none stands in another
+        const down = (b) => { b.x = clamp(b.x, TX0 + 4, TX1 - 4); b.z = Math.max(TZ0 + 4, Math.min(b.z, zFoot(b.x) - 1)); };
+        for (const b of wall) b.z -= Math.abs(b.ry * 100) % 6;
+        for (let k = 0; k < 120; k++) for (const a of wall) for (const b of wall) {
+          const dx = b.x - a.x, dz = (b.z - a.z) * 1.5, d = Math.hypot(dx, dz) || 1, miss = (Math.max(a.sx, a.sz) + Math.max(b.sx, b.sz)) * 1.02 - d;
+          if (a !== b && miss > 0) { a.x -= dx / d * miss / 2; b.x += dx / d * miss / 2; a.z -= dz / d * miss / 3; b.z += dz / d * miss / 3; down(a); down(b); }
+        }
+        for (const b of wall) { if (roadD(b.x, b.z) > 5) put('big', { x: b.x, y: gy(b.x, b.z) - 0.3 * b.sy, z: b.z, ry: b.ry, sx: b.sx / 2.8, sy: b.sy / 2.6, sz: b.sz / 2.6, color: b.color }); }
+        for (const b of boulders) if (b.s != null) put(b.s < 0.95 ? 'small' : 'big', { x: b.x, y: b.y - 0.35 * b.s, z: b.z, ry: b.ry, s: b.s / 2.75, color: b.color });
+      } else {
+        chunked(bGeo, bMat, boulders.filter((b) => (b.s ?? 2) >= 0.95), { colors: true }, 140);
+        chunked(bGeo0, bMat, boulders.filter((b) => b.s != null && b.s < 0.95), { colors: true, cast: false }, 140);
+      }
       // scree fans at the foot of the cliffs, pebbles round the lake
       const scree = A.pebbles.slice();
       for (let i = 0; i < 40000 && scree.length < 3200; i++) {
@@ -1574,7 +1663,7 @@ export default {
       const tins = [[-22, 122, 0x6a6e74], [-17.5, 124.5, 0xf2f2ee], [-23.5, 127, 0x2e4a2e], [-14, 121.5, 0x8a7a5a], [-18.5, 129, 0xd8d0b8], [96, 124, 0x3a4a6a], [100.5, 126, 0xb8b4aa], [-196, 30, 0x5a6a4a], [-198, 36, 0x7a8088], [196, -40, 0x4a3a2a]];
       for (const [x, z, c] of tins) {
         prop(new T.CylinderGeometry(1.75, 1.75, 2.3, 28, 1, true), 0xffffff, { x, y: MY + 1.15, z, ry: r() * TAU }, tinSide);
-        prop(new T.CylinderGeometry(1.82, 1.82, 0.3, 28), c, { x, y: MY + 2.42, z }, vcMetal);
+        propO(new T.CylinderGeometry(1.82, 1.82, 0.3, 28), c, { x, y: MY + 2.42, z }, vcMetal); put('tinlid', { x, y: MY + 2.4, z, ry: x, color: c });
         AO(x, z, 2.4, 2.4, 0.45, 0, MY - 0.05);
       }
       // dabs of grey and white on a palette lid
@@ -1589,7 +1678,7 @@ export default {
       fk(new T.CylinderGeometry(0.5, 0.5, 0.9, 12).rotateZ(PI / 2), 0x2a2a2a, { x: 5.2 }, vcMetal);
       AO(62, 124, 7, 0.9, 0.3, 0.4, MY - 0.05);
       const brush = (x, z, ry, len = 17, col = 0x1e3a6a) => {
-        const fb2 = frame(x, MY + 0.35, z, ry);
+        const fb2 = frameO(x, MY + 0.35, z, ry); put('brush', { x, y: MY + 0.35, z, ry, sx: len / 17, color: col });
         fb2(new T.CylinderGeometry(0.32, 0.2, len, 12).rotateZ(PI / 2), col, { x: -len / 2 }, vcSatin);
         fb2(new T.CylinderGeometry(0.34, 0.3, 1.8, 12).rotateZ(PI / 2), 0xc8b070, { x: 0.9 }, vcMetal);
         fb2(new T.ConeGeometry(0.3, 1.6, 10).rotateZ(-PI / 2), 0x3a2a1e, { x: 2.6 }, vc);
@@ -1688,6 +1777,8 @@ export default {
       }
     }
     void wAt; void masonryList; void inStream;
+    for (const q of singles) if (typeof q === 'function') q(); else BL.place(q[0], q[1], q[2], q[3], { ry: q[4], plain: q[0] === 'inn' });
+    for (const [name, list] of Object.entries(placed)) BL.many(name === 'big' ? ['block1', 'block2', 'block3'] : name === 'small' ? ['lump1', 'lump2'] : name, list, { cell: name === 'big' || name === 'small' ? 140 : 0, cast: name !== 'small', plain: name === 'car' });
   },
 
   animate(time, dt, game) {
@@ -1719,6 +1810,7 @@ export default {
       const fdt = Math.min(0.2, Math.max(dt || 0, time - (A.lastT ?? time))); A.lastT = time;
       A.fade += ((under ? 1 : 0) - A.fade) * (1 - Math.exp(-fdt * (under ? 10 : 3)));
       G.mats[0].opacity = 1 - 0.8 * A.fade; G.mats[1].opacity = 1 - 0.7 * A.fade;
+      if (G.mats[2]) G.mats[2].opacity = G.mats[0].opacity;
       for (const m of G.mats) m.depthWrite = A.fade < 0.4;
     }
   },

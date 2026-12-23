@@ -19,15 +19,16 @@ const TiltShiftShader = {
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse; uniform vec2 dir; uniform float focus; uniform float band; uniform float amount; uniform float vignette; uniform float aspect;
     varying vec2 vUv;
+    vec4 pick(vec2 at) { return clamp(texture2D(tDiffuse, at), 0.0, 1000.0); } // an invalid pixel at some edge must not grow into a blot
     void main(){
       float d = abs(vUv.y - focus);
       float b = smoothstep(band, band + 0.32, d) * amount;
-      vec4 sum = texture2D(tDiffuse, vUv) * 0.2270270270;
+      vec4 sum = pick(vUv) * 0.2270270270;
       vec2 o1 = dir * 1.3846153846 * b, o2 = dir * 3.2307692308 * b;
-      sum += texture2D(tDiffuse, vUv + o1) * 0.3162162162;
-      sum += texture2D(tDiffuse, vUv - o1) * 0.3162162162;
-      sum += texture2D(tDiffuse, vUv + o2) * 0.0702702703;
-      sum += texture2D(tDiffuse, vUv - o2) * 0.0702702703;
+      sum += pick(vUv + o1) * 0.3162162162;
+      sum += pick(vUv - o1) * 0.3162162162;
+      sum += pick(vUv + o2) * 0.0702702703;
+      sum += pick(vUv - o2) * 0.0702702703;
       if (vignette > 0.0) {
         vec2 q = (vUv - 0.5) * vec2(aspect, 1.0);
         float v = 1.0 - vignette * smoothstep(0.35, 1.05, length(q));
@@ -53,18 +54,19 @@ const TiltShiftDiskShader = {
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse; uniform vec2 px; uniform float focus; uniform float band; uniform float amount; uniform float vignette; uniform float aspect;
     varying vec2 vUv;
+    vec4 pick(vec2 at) { return clamp(texture2D(tDiffuse, at), 0.0, 1000.0); } // an invalid pixel at some edge must not grow into a blot
     void main(){
       float d = abs(vUv.y - focus);
       float b = smoothstep(band, band + 0.32, d) * amount;
       vec2 r1 = px * 2.1 * b, r2 = px * 4.2 * b;
-      vec4 sum = texture2D(tDiffuse, vUv) * 0.2;
-      vec4 inner = texture2D(tDiffuse, vUv + vec2(r1.x, 0.0)) + texture2D(tDiffuse, vUv - vec2(r1.x, 0.0))
-                 + texture2D(tDiffuse, vUv + vec2(0.0, r1.y)) + texture2D(tDiffuse, vUv - vec2(0.0, r1.y));
+      vec4 sum = pick(vUv) * 0.2;
+      vec4 inner = pick(vUv + vec2(r1.x, 0.0)) + pick(vUv - vec2(r1.x, 0.0))
+                 + pick(vUv + vec2(0.0, r1.y)) + pick(vUv - vec2(0.0, r1.y));
       vec2 a = r2 * 0.9238795, c = r2 * 0.3826834;
-      vec4 outer = texture2D(tDiffuse, vUv + vec2(a.x, c.y)) + texture2D(tDiffuse, vUv + vec2(c.x, a.y))
-                 + texture2D(tDiffuse, vUv + vec2(-c.x, a.y)) + texture2D(tDiffuse, vUv + vec2(-a.x, c.y))
-                 + texture2D(tDiffuse, vUv - vec2(a.x, c.y)) + texture2D(tDiffuse, vUv - vec2(c.x, a.y))
-                 + texture2D(tDiffuse, vUv - vec2(-c.x, a.y)) + texture2D(tDiffuse, vUv - vec2(-a.x, c.y));
+      vec4 outer = pick(vUv + vec2(a.x, c.y)) + pick(vUv + vec2(c.x, a.y))
+                 + pick(vUv + vec2(-c.x, a.y)) + pick(vUv + vec2(-a.x, c.y))
+                 + pick(vUv - vec2(a.x, c.y)) + pick(vUv - vec2(c.x, a.y))
+                 + pick(vUv - vec2(-c.x, a.y)) + pick(vUv - vec2(-a.x, c.y));
       sum += inner * 0.12 + outer * 0.04;
       if (vignette > 0.0) {
         vec2 q = (vUv - 0.5) * vec2(aspect, 1.0);

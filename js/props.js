@@ -12,33 +12,35 @@ export async function loadProps(table, group = null) {
   let model;
   try { model = await cache.get(table); } catch (e) { cache.delete(table); console.warn(`objects of ${table} not loaded, using the simple ones`, e); return null; }
   const mat = new PropMaterial(), thin = new PropMaterial(); thin.side = THREE.DoubleSide;
+  const matte = new PropMaterial(); matte.clearcoat = 0; matte.glow = mat.glow; // for objects without any lacquer: looks the same and costs a good part less per pixel
+  const fit = (own, geo) => (own === mat && !lacquered(geo) ? matte : own);
   return {
-    mat, thin, head: model.head, // thin: for leaves and petals, drawn from both sides
+    mat, thin, matte, head: model.head, // thin: for leaves and petals, drawn from both sides
     // many copies as instanced meshes, one per name and square of the table, so what is out of sight costs nothing.
     // list: { x, y, z, ry, s, sx, sy, sz (stretched), color }; cell: size of the squares, or 0 for one mesh that stays editable;
     // name: may be a list of variants, one per square: a variant costs no extra draw call that way;
     // plain: only the main solid (the first part in the Blender script) casts a shadow, not the wheels, lamps and handles on it
-    many(name, list, { cell = 80, cast = true, plain = false, mat: own = mat } = {}) {
+    many(name, list, { cell = 80, cast = true, plain = false, mat: wish = mat } = {}) {
       const sorted = new Map(), out = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
       for (const o of list) { const a = cell ? Math.floor(o.x / cell) : 0, b = cell ? Math.floor(o.z / cell) : 0, key = `${a} ${b}`; if (!sorted.has(key)) sorted.set(key, Object.assign([], { geo: model.geo[Array.isArray(name) ? name[(((a + b * 2) % name.length) + name.length) % name.length] : name] })); sorted.get(key).push(o); }
       for (const part of sorted.values()) {
-        const im = new THREE.InstancedMesh(own.wear(part.geo), own, part.length);
+        const own = fit(wish, part.geo), im = new THREE.InstancedMesh(own.wear(part.geo), own, part.length);
         part.forEach((o, i) => {
           const s = o.s ?? 1; m4.compose(new THREE.Vector3(o.x, o.y ?? 0, o.z), q.setFromAxisAngle(up, o.ry ?? 0), new THREE.Vector3(s * (o.sx ?? 1), s * (o.sy ?? 1), s * (o.sz ?? 1))); im.setMatrixAt(i, m4);
           if (part[0].color != null) im.setColorAt(i, c.set(o.color));
         });
-        if (plain) { const g = im.geometry, n = g.userData.first * 3; im.onBeforeShadow = () => g.setDrawRange(0, n); im.onAfterShadow = () => g.setDrawRange(0, Infinity); }
+        if (plain) firstCasts(im);
         im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); this.group.add(im); out.push(im);
       }
       return out;
     },
-    mesh(name, own = mat) { const m = new THREE.Mesh(own.wear(model.geo[name]), own); m.castShadow = m.receiveShadow = true; return m; },
-    place(name, x, y, z, { ry = 0, scale = 1, mat: own = mat } = {}) { const m = this.mesh(name, own); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(scale); this.group.add(m); return m; },
+    mesh(name, wish = mat) { const own = fit(wish, model.geo[name]), m = new THREE.Mesh(own.wear(model.geo[name]), own); m.castShadow = m.receiveShadow = true; return m; },
+    place(name, x, y, z, { ry = 0, scale = 1, plain = false, mat: own = mat } = {}) { const m = this.mesh(name, own); if (plain) firstCasts(m); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(scale); this.group.add(m); return m; },
     // a mesh built here, in one of the surfaces of PropMaterial. color: sRGB hex; code: see below
     dress(geo, { color = 0xffffff, rough = 0.8, metal = 0, coat = 0, code = 0 } = {}, x = 0, y = 0, z = 0, ry = 0) {
       const n = geo.attributes.position.count, c = [color >> 16 & 255, color >> 8 & 255, color & 255, code], k = [rough, metal, coat, 1].map((v) => v * 255), fill = (v) => { const a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) a.set(v, i * 4); return new THREE.BufferAttribute(a, 4, true); };
       geo.setAttribute('aCol', fill(c)); geo.setAttribute('aMat', fill(k));
-      const m = new THREE.Mesh(mat.wear(geo), mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; this.group.add(m); return m;
+      const own = fit(mat, geo), m = new THREE.Mesh(own.wear(geo), own); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; this.group.add(m); return m;
     },
     group,
   };
@@ -49,7 +51,7 @@ export async function loadProps(table, group = null) {
 // 1 times the instance's colour, 20 glowing (aMat.x: strength / 4), 21 concrete in the instance's colour, 22 concrete,
 // 24 glass over a lit atrium, 25 pebble in the instance's colour, 26 stone, 27 fired clay, 28 weathered wood along X, 29 sand,
 // 30 gingerbread, times the instance's colour, 31 icing and sugar, 32 the same with the instance's colour underneath,
-// 33 fur and wool, 34 dinosaur skin, 35 toy wood along X, 36 toy wood upright.
+// 33 fur and wool, 34 dinosaur skin, 35 toy wood along X, 36 toy wood upright, 37 needles (times the instance's colour).
 // The surfaces, as pieces of shader: [[codes], relief height at p] and [[codes], change of the colour `own`]. A material only gets those
 // that its objects use: all of them together take Windows browsers 20 seconds to compile.
 const RELIEF = [
@@ -82,6 +84,7 @@ const TINT = [
             own *= 0.80 + 0.34 * vnoise(vObj * vec3(1.7, 1.0, 1.7)) + nearby * 0.46 * (vnoise(vObj * vec3(7.0, 3.5, 7.0)) - 0.5) + 0.55 * rim * rim; }`], // light caught in the hairs at the outline
   [[34], `own *= 0.92 + 0.14 * vnoise(vObj * 0.9) - 0.16 * nearby * smoothstep(0.34, 0.60, pits(vObj * 1.5));`],
   [[35], `own *= 0.88 + 0.20 * vnoise(vObj * vec3(0.22, 2.6, 2.6)) + nearby * 0.18 * (vnoise(vObj * vec3(0.9, 13.0, 13.0)) - 0.5);`],
+  [[37], `own *= 0.62 + 0.70 * vnoise(vObj * vec3(3.1, 2.3, 3.1));`],
   [[36], `own *= 0.88 + 0.20 * vnoise(vObj * vec3(2.6, 0.22, 2.6)) + nearby * 0.18 * (vnoise(vObj * vec3(13.0, 0.9, 13.0)) - 0.5);`],
   [[10], `own *= 1.0 - nearby * (0.42 * smoothstep(0.40, 0.10, pits(vObj * 2.6)) + 0.25 * smoothstep(0.42, 0.12, pits(vObj * 5.5)));`],
   [[11], `own *= 1.0 - 0.12 * nearby * smoothstep(0.4, 0.1, pits(vObj * 4.6));`],
@@ -115,6 +118,14 @@ const ARCADE = `// the shopping arcade under a skylight: a tiled floor about 6 b
         return c * (0.55 + 0.45 * smoothstep(5.0, 1.0, length(q * vec2(0.7, 1.0)))) + vec3(1.6, 1.35, 0.95) * lamp;
       }`;
 
+function firstCasts(m) { const g = m.geometry, n = g.userData.first * 3; m.onBeforeShadow = () => g.setDrawRange(0, n); m.onAfterShadow = () => g.setDrawRange(0, Infinity); }
+
+// is there lacquer anywhere on this geometry?
+function lacquered(geo) {
+  if (geo.userData.coat === undefined) { const a = geo.attributes.aMat.array; let c = false; for (let i = 2; i < a.length && !c; i += 4) c = a[i] > 0; geo.userData.coat = c; }
+  return geo.userData.coat;
+}
+
 export class PropMaterial extends CarMaterial {
   constructor() { super(); this.glow = { uGlow: { value: 1 } }; this.codes = new Set(); } // glow: brightness of the glowing parts
 
@@ -129,7 +140,7 @@ export class PropMaterial extends CarMaterial {
 
   copy(src) { super.copy(src); this.codes = new Set(src.codes); return this; }
 
-  customProgramCacheKey() { return `prop-vertex-surface ${[...this.codes].sort()}`; }
+  customProgramCacheKey() { return `prop-vertex-surface ${this.clearcoat ? '' : 'matte '}${[...this.codes].sort()}`; }
 
   onBeforeCompile(s) {
     super.onBeforeCompile(s); Object.assign(s.uniforms, this.glow);
@@ -168,12 +179,13 @@ export class PropMaterial extends CarMaterial {
         }`)
       .replace('diffuseColor.rgb = own', `
         #ifdef USE_COLOR
-          if (kind == 1 || kind == 21 || kind == 25 || kind == 30 || kind == 32) own *= vColor.rgb;
+          if (kind == 1 || kind == 21 || kind == 25 || kind == 30 || kind == 32 || kind == 37) own *= vColor.rgb;
         #endif
         if (kind >= 10) {
           ${pick(TINT)}
         }
         diffuseColor.rgb = own`)
       .replace(/if \(paintCode > 2\.5\)[^;]*;/, 'totalEmissiveRadiance += gleam * uGlow;');
+    if (!this.clearcoat) s.fragmentShader = s.fragmentShader.replace('material.clearcoat = clamp(vMat.z, 0.0, 1.0);', '').replace(/clearcoatSpecularIndirect \*= occ;[^;]*;/, '');
   }
 }
