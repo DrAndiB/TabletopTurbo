@@ -3,6 +3,9 @@
 // lanes, ten pushable pool balls that can be knocked into the leather-and-net pockets, a beer-mat jump
 // over spilt cola, slippery blue chalk dust, and two side pockets waiting for anyone running wide.
 
+import { loadProps } from '../props.js';
+import { pour, joined } from '../liquids.js';
+
 const TRACK = [
   [-72, 47], [-28, 47.5], [0, 52], [28, 47.5], [92, 47], [105.64, 39.12], [105.64, 23.38], [92, 15.5], [48, 15],
   [24, 19.5], [0, 17], [-14, 15.5], [-25, 11], [-29.5, 0], [-25, -11], [-14, -15.5], [20, -12], [52, -17],
@@ -54,6 +57,7 @@ export default {
     slick: { color: 0x4f86d8, size: 1.0, life: 0.7, up: 3, grav: 6, alpha: 0.75, grow: 2.2, rate: 2 },
     sticky: { color: 0x2a1206, size: 0.7, life: 0.45, up: 3, grav: 35, alpha: 0.95, grow: 1, rate: 2 },
   },
+  wetColors: { cola: 0x2a0f06 }, // tracks that wheels carry out of the spilt cola
   lighting: {
     sunDir: [-0.2, 1, -0.3], sunColor: 0xffdcae, sunIntensity: 1.15,
     hemiSky: 0x8c7a62, hemiGround: 0x140d08, hemiIntensity: 0.24,
@@ -64,7 +68,10 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const PI = Math.PI, L = track.length;
     const V2 = (a, b = a) => new T.Vector2(a, b);
-    A = { anim: [] };
+
+    const BL = K.simpleProps ? null : await loadProps('pool', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };    A = { anim: [] };
     const keep = []; // objects that must not be merged (dynamic)
     const warnRoad = (what, x, z, m = 0.5) => { if (!K.offRoad(x, z, m)) console.warn(`pool: ${what} on road at ${x.toFixed(1)},${z.toFixed(1)}`); };
     const sAt = (x, z) => track.distTo(x, z).s;
@@ -281,9 +288,13 @@ export default {
       const inner = K.std({ map: pocketTex, color: 0x9a9a9a, roughness: 0.7, envMapIntensity: 0.3, side: T.DoubleSide });
       const rimGeos = [];
       for (const p of POCKETS) {
-        const cup = K.lathe([[p.r - 0.18, RAIL_Y + 0.05], [p.r - 0.18, -1.0], [p.r - 0.5, -7], [p.r - 1.4, -12.4], [0.01, -13]], 32);
+        const cup = BL ? K.lathe([[p.r - 0.18, RAIL_Y + 0.05], [p.r - 0.18, -1.0], [p.r - 0.22, -2.7]], 32) : K.lathe([[p.r - 0.18, RAIL_Y + 0.05], [p.r - 0.18, -1.0], [p.r - 0.5, -7], [p.r - 1.4, -12.4], [0.01, -13]], 32);
         // the liner only rises above the cloth where it lines the cushion/rail cut-out; on the
         // playing-surface side the pocket simply opens at felt level
+        if (BL) { // only the leather collar, the net below is a model
+          const uv = cup.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 0.25);
+          const side = Math.abs(p.x) < 20; note('net', p.x, 0, p.z); note(side ? 'leathers' : 'leatherc', p.x, RAIL_Y, p.z, { ry: Math.atan2(Math.sign(p.z), side ? 0 : -Math.sign(p.x)) });
+        }
         const cp = cup.attributes.position;
         for (let i = 0; i < cp.count; i++) if (cp.getY(i) > 0 && Math.abs(p.x + cp.getX(i)) < HX - 0.05 && Math.abs(p.z + cp.getZ(i)) < HZ - 0.05) cp.setY(i, -0.03);
         K.mesh(cup, inner, p.x, 0, p.z, { cast: true });
@@ -303,7 +314,7 @@ export default {
         // leather apron down the jaws
         AO(p.x - Math.sign(p.x) * 2.5, p.z - Math.sign(p.z) * 2.5, 6.5, 6.5, 0.35);
       }
-      K.add(new T.Mesh(K.BufferGeometryUtils.mergeGeometries(rimGeos, false), leather));
+      if (!BL) K.add(new T.Mesh(K.BufferGeometryUtils.mergeGeometries(rimGeos, false), leather));
       for (const p of POCKETS) K.hole(p.x, p.z, p.r);
     }
     // table body, legs, floor, rug
@@ -352,6 +363,7 @@ export default {
         const ringGeo = new T.TorusGeometry(17, 0.85, 8, 40);
         const up = new T.Vector3(0, 1, 0);
         for (const [sx, sz, rot] of [[-171, 14, 0.4], [173, -24, 1.1]]) {
+          if (BL) { note('stool', sx, -76, sz, { ry: -rot }); continue; }
           const top = -13.3;
           K.mesh(seatGeo, vinyl, sx, top, sz);
           K.mesh(pipeGeo, vinyl, sx, top + 5.6, sz, { rx: PI / 2 });
@@ -510,7 +522,8 @@ export default {
       return g;
     })();
     const chalkCube = (x, z, { y = 0, ry = r() * 6.28, push = false } = {}) => {
-      const m = K.mesh(chalkGeo, chalkMat, x, y + 1.15, z, { ry });
+      const m = !BL ? K.mesh(chalkGeo, chalkMat, x, y + 1.15, z, { ry }) : push ? BL.mesh('chalk') : note('chalk', x, y + 1.15, z, { ry });
+      if (BL && push) { m.position.set(x, y + 1.15, z); m.rotation.y = ry; K.add(m); }
       if (push) {
         keep.push(m);
         K.physics.addDynamic({ x, z, r: 1.45, m: 0.6, h: 2.3, mesh: m, slide: true, friction: 24, baseY: y + 1.15, mat: 'sugar' });
@@ -624,12 +637,13 @@ export default {
       const backX = ax - 4 * dx - off;
       const halfW = (4 * (BALL_R * 2) / 2) + off * Math.sqrt(3);
       const P = [apex, [backX, az - halfW], [backX, az + halfW]];
+      if (BL) note('rack', apex[0], 0, apex[1]);
       for (let i = 0; i < 3; i++) {
         const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % 3];
         const len = Math.hypot(x1 - x0, z1 - z0) + 1.2, ang = Math.atan2(z1 - z0, x1 - x0);
         const bar = new T.Mesh(new K.RoundedBoxGeometry(len, 3.0, 1.5, 2, 0.45), lightWoodMat);
         bar.position.set((x0 + x1) / 2, 1.5, (z0 + z1) / 2); bar.rotation.y = -ang;
-        K.add(bar);
+        if (!BL) K.add(bar);
         K.capsule(x0, z0, x1, z1, 0.9, 3.0);
         AO((x0 + x1) / 2, (z0 + z1) / 2, len / 2 + 1, 1.6, 0.42, ang);
       }
@@ -722,7 +736,8 @@ export default {
         keep.push(grp);
         // the chalk cube propping it up
         const cx = p.x + Math.cos(ang) * (len / 2 - 1.3), cz = p.z + Math.sin(ang) * (len / 2 - 1.3);
-        const cm = K.mesh(chalkGeo, chalkMat, cx, 1.15, cz, { ry: -ang + 0.08 });
+        if (BL) note('chalk', cx, 0.55, cz, { ry: -ang + 0.08 }); // a little lower, so that it stays under the mat
+         else K.mesh(chalkGeo, chalkMat, cx, 1.15, cz, { ry: -ang + 0.08 });
         // no collider for the cube: it sits under the mat, and the ramp's own sides already block cars
         AO(p.x, p.z, 6, 5.5, 0.38, ang);
         // chalk arrow on the road pointing at the jump
@@ -734,31 +749,37 @@ export default {
       const sp = track.place(sR + 14, -0.5);
       const spill = K.spill(sp.x, sp.z, 6.7, colaMat, { lump: 0.32, stretch: 1.3, angle: sp.angle + 0.15, y: 0.12, thick: 0.12, n: 56 });
       // amber meniscus where the film thins out, then the wet, darkened felt around it
-      K.flatShape(spill.poly.map(([x, z]) => [sp.x + (x - sp.x) * 1.05, sp.z + (z - sp.z) * 1.05]), K.std({ color: 0x8a4214, roughness: 0.15, transparent: true, opacity: 0.55, depthWrite: false }), 0.055).renderOrder = 1;
-      const halo = K.flatShape(spill.poly.map(([x, z]) => [sp.x + (x - sp.x) * 1.16, sp.z + (z - sp.z) * 1.16]), K.std({ color: 0x0a1c10, roughness: 0.6, transparent: true, opacity: 0.42, depthWrite: false }), 0.045);
+      if (!BL) K.flatShape(spill.poly.map(([x, z]) => [sp.x + (x - sp.x) * 1.05, sp.z + (z - sp.z) * 1.05]), K.std({ color: 0x8a4214, roughness: 0.15, transparent: true, opacity: 0.55, depthWrite: false }), 0.055).renderOrder = 1;
+      const halo = BL ? {} : K.flatShape(spill.poly.map(([x, z]) => [sp.x + (x - sp.x) * 1.16, sp.z + (z - sp.z) * 1.16]), K.std({ color: 0x0a1c10, roughness: 0.6, transparent: true, opacity: 0.42, depthWrite: false }), 0.045);
       // lamp reflections make it read as liquid
-      for (const [a, b, sx, sz, op] of [[-1.5, -1.2, 5.5, 1.1, 0.32], [2.2, 1.6, 2.6, 0.6, 0.26], [-3.6, 2.2, 1.4, 0.4, 0.22]]) {
+      if (!BL) for (const [a, b, sx, sz, op] of [[-1.5, -1.2, 5.5, 1.1, 0.32], [2.2, 1.6, 2.6, 0.6, 0.26], [-3.6, 2.2, 1.4, 0.4, 0.22]]) {
         const hl = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0xfff1dc, transparent: true, opacity: op, alphaMap: TX.blobShadowTexture(), depthWrite: false }));
         hl.rotation.order = 'YXZ'; hl.rotation.y = -sp.angle - 0.3; hl.rotation.x = -PI / 2; hl.scale.set(sx, sz, 1);
         hl.position.set(sp.x + a, 0.27, sp.z + b); hl.renderOrder = 3;
         K.group.add(hl);
       }
       halo.renderOrder = 0;
-      K.surface('sticky', { poly: spill.poly });
+      K.surface('sticky', { poly: spill.poly, ...(BL && { liquid: 'cola' }) });
       // stream from the glass mouth
       const gp = track.place(sR + 13, -15.2); // glass centre, in the infield south of the road
       const gAng = Math.atan2(sp.z - gp.z, sp.x - gp.x); // glass axis points at the puddle
+      const stream = [];
       for (let i = 0; i < 4; i++) {
         const t = 0.36 + i * 0.11;
-        K.spill(gp.x + (sp.x - gp.x) * t + r.range(-0.5, 0.5), gp.z + (sp.z - gp.z) * t, 2.3 - i * 0.15, colaMat, { lump: 0.3, stretch: 1.6, angle: gAng, y: 0.1, thick: 0.1, n: 28 });
+        stream.push(K.spill(gp.x + (sp.x - gp.x) * t + r.range(-0.5, 0.5), gp.z + (sp.z - gp.z) * t, 2.3 - i * 0.15, colaMat, { lump: 0.3, stretch: 1.6, angle: gAng, y: 0.1, thick: 0.1, n: 28 }));
+      }
+      if (BL) {
+        for (const m of [spill, ...stream]) m.mesh.removeFromParent();
+        const slim = (p) => { const cx = p.reduce((v, q) => v + q[0], 0) / p.length, cz = p.reduce((v, q) => v + q[1], 0) / p.length; return p.map(([x, z]) => [cx + (x - cx) * 0.55, cz + (z - cz) * 0.55]); }; // narrower where it leaves the glass
+        pour(K, [{ poly: joined([spill.poly, ...stream.map((m) => slim(m.poly))], sp.x, sp.z, 110, 3), x: sp.x, z: sp.z, y: 0.08, h: 0.3, near: true }], 'cola', { envMapIntensity: 1.2 });
       }
       // bubbles along the puddle rim
       const bub = [];
       for (let i = 0; i < spill.poly.length; i += 2) {
         const [x, z] = spill.poly[i];
         const k = r.range(0.9, 0.98);
-        bub.push({ x: sp.x + (x - sp.x) * k, y: 0.13, z: sp.z + (z - sp.z) * k, s: r.range(0.1, 0.24), sy: 0.08 });
-        if (r() < 0.5) bub.push({ x: sp.x + (x - sp.x) * (k - 0.05), y: 0.13, z: sp.z + (z - sp.z) * (k - 0.05), s: r.range(0.06, 0.14), sy: 0.06 });
+        bub.push({ x: sp.x + (x - sp.x) * k, y: BL ? 0.3 : 0.13, z: sp.z + (z - sp.z) * k, s: r.range(0.1, 0.24), sy: 0.08 });
+        if (r() < 0.5) bub.push({ x: sp.x + (x - sp.x) * (k - 0.05), y: BL ? 0.33 : 0.13, z: sp.z + (z - sp.z) * (k - 0.05), s: r.range(0.06, 0.14), sy: 0.06 });
       }
       K.instances(new T.SphereGeometry(1, 8, 5), K.phys({ color: 0xb48a62, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.7 }), bub, { cast: false });
       // the tumbler lying on its side
@@ -799,7 +820,7 @@ export default {
         for (const [a, b, push] of spots) {
           const x = sp.x + a, z = sp.z + b;
           const m = K.mesh(iceGeo, iceMat, x, 0.95 + 0.1, z, { ry: r() * 6 });
-          m.renderOrder = 2;
+          m.renderOrder = BL ? 4 : 2;
           if (push) { keep.push(m); K.physics.addDynamic({ x, z, r: 1.35, m: 0.4, h: 1.9, mesh: m, slide: true, friction: 16, baseY: 1.05, mat: 'glass' }); }
           else { keep.push(m); AO(x, z, 1.6, 1.6, 0.25); }
         }
@@ -807,7 +828,7 @@ export default {
         lg.fillStyle = '#f2d23a'; lg.beginPath(); lg.arc(64, 64, 63, 0, 6.283); lg.fill();
         lg.fillStyle = '#fbf3c2'; lg.beginPath(); lg.arc(64, 64, 56, 0, 6.283); lg.fill();
         for (let i = 0; i < 9; i++) { const a0 = i / 9 * 6.283 + 0.06, a1 = (i + 1) / 9 * 6.283 - 0.06; lg.fillStyle = '#f4dd5a'; lg.beginPath(); lg.moveTo(64 + Math.cos((a0 + a1) / 2) * 6, 64 + Math.sin((a0 + a1) / 2) * 6); lg.arc(64, 64, 52, a0, a1); lg.closePath(); lg.fill(); }
-        const lemon = K.mesh(new T.CylinderGeometry(2.6, 2.6, 0.5, 28), [K.std({ color: 0xf0cf2a, roughness: 0.5 }), K.std({ map: TX.toTexture(lc, { wrap: false }), roughness: 0.55, envMapIntensity: 0.5 }), K.std({ color: 0xf0cf2a })], gp.x + 6, 0.3, gp.z + 5.5, { ry: 0.5 });
+        const lemon = BL ? note('lemon', gp.x + 6, 0, gp.z + 5.5, { ry: 0.5 }) : K.mesh(new T.CylinderGeometry(2.6, 2.6, 0.5, 28), [K.std({ color: 0xf0cf2a, roughness: 0.5 }), K.std({ map: TX.toTexture(lc, { wrap: false }), roughness: 0.55, envMapIntensity: 0.5 }), K.std({ color: 0xf0cf2a })], gp.x + 6, 0.3, gp.z + 5.5, { ry: 0.5 });
         keep.push(lemon);
         AO(gp.x + 6, gp.z + 5.5, 2.8, 2.8, 0.3);
       }
@@ -830,7 +851,7 @@ export default {
         const x = cx + (p.x - cx) * t * 1.2 + Math.cos(a) * r() * 3.5, z = cz + (p.z - cz) * t * 1.2 + Math.sin(a) * r() * 4.5;
         crumbs.push({ x, y: 0.1, z, s: r.range(0.12, 0.42), ry: r() * 6, rx: r() * 6, color: r.pick([0x3f74c4, 0x2f5fae, 0x6c9ae0]) });
       }
-      K.instances(new T.DodecahedronGeometry(1, 0), K.std({ color: 0xffffff, roughness: 0.95 }), crumbs, { colors: true, cast: false });
+      if (BL) for (const q of crumbs) note('chalkbit', q.x, 0.06, q.z, { s: q.s * 1.25, ry: q.ry, color: q.color }); else K.instances(new T.DodecahedronGeometry(1, 0), K.std({ color: 0xffffff, roughness: 0.95 }), crumbs, { colors: true, cast: false });
       const w = track.place(s0 - 26, -11.5); decal('slow', w.x, w.z, 9, 3.4, 0);
     }
 
@@ -846,7 +867,7 @@ export default {
       g.fillStyle = 'rgba(30,30,40,0.9)'; g.font = 'italic 700 24px Georgia, serif'; g.fillText('Mia', 64, 70); g.fillText('Leo', 192, 70);
       const tally = (x, y, n) => { g.strokeStyle = 'rgba(30,30,40,0.85)'; g.lineWidth = 2.5; for (let i = 0; i < n; i++) { g.beginPath(); g.moveTo(x + i * 9, y - 9); g.lineTo(x + i * 9 + 1, y + 9); g.stroke(); } if (n >= 5) { g.beginPath(); g.moveTo(x - 4, y + 6); g.lineTo(x + 40, y - 6); g.stroke(); } };
       tally(30, 98, 5); tally(30, 126, 3); tally(160, 98, 5); tally(160, 126, 4); tally(30, 154, 2);
-      const pad = K.mesh(new K.RoundedBoxGeometry(9.5, 0.5, 12.6, 1, 0.15), [K.std({ color: 0xece6d6, roughness: 0.9 }), K.std({ color: 0xece6d6 }), K.std({ map: TX.toTexture(c, { wrap: false }), roughness: 0.85 }), K.std({ color: 0xece6d6 }), K.std({ color: 0xece6d6 }), K.std({ color: 0xece6d6 })], -113, 0.26, 53, { ry: 0.35 });
+      const pad = BL ? (note('pad', -113, 0, 53, { ry: 0.35 }), K.mesh(new T.PlaneGeometry(9.3, 12.2).rotateX(-PI / 2), K.std({ map: TX.toTexture(c, { wrap: false }), roughness: 0.85 }), -113, 0.57, 53, { ry: 0.35, cast: false })) : K.mesh(new K.RoundedBoxGeometry(9.5, 0.5, 12.6, 1, 0.15), [K.std({ color: 0xece6d6, roughness: 0.9 }), K.std({ color: 0xece6d6 }), K.std({ map: TX.toTexture(c, { wrap: false }), roughness: 0.85 }), K.std({ color: 0xece6d6 }), K.std({ color: 0xece6d6 }), K.std({ color: 0xece6d6 })], -113, 0.26, 53, { ry: 0.35 });
       keep.push(pad);
       AO(-113, 53, 5.8, 7.4, 0.35, -0.35);
       // stubby pencil
@@ -855,7 +876,7 @@ export default {
       const wood = new T.Mesh(new T.ConeGeometry(0.42, 1.4, 6), lightWoodMat); wood.rotation.z = -PI / 2; wood.position.x = 4.45; pg.add(wood);
       const lead = new T.Mesh(new T.ConeGeometry(0.13, 0.42, 6), K.std({ color: 0x222222, roughness: 0.4 })); lead.rotation.z = -PI / 2; lead.position.x = 5.3; pg.add(lead);
       pg.position.set(-104.5, 0.42, 55.5); pg.rotation.y = 1.9;
-      K.add(pg);
+      if (BL) note('stub', -104.5, 0, 55.5, { ry: 1.9 }); else K.add(pg);
       AO(-104.5, 55.5, 4.2, 0.8, 0.35, -1.9);
       warnRoad('scorepad', -113, 53, 3);
     }
@@ -876,7 +897,7 @@ export default {
         for (let k = 0; k < n; k++) coins.push({ x: x + k * 0.5, y: 0.11 + k * 0.21, z: z + k * 0.3, ry: r() * 6, rx: k ? 0.04 : 0, color: r.pick([0xd9b45a, 0xc8ccd2, 0xb87348]) });
         warnRoad('coin', x, z, 0.8);
       }
-      K.instances(new T.CylinderGeometry(1.2, 1.2, 0.2, 28), coinMat, coins, { colors: true, cast: false });
+      if (BL) for (const q of coins) note('coin', q.x, q.y, q.z, { ry: q.ry, color: q.color }); else K.instances(new T.CylinderGeometry(1.2, 1.2, 0.2, 28), coinMat, coins, { colors: true, cast: false });
       chalkCube(-95, 73.1, { y: RAIL_Y, ry: 0.3 });
       chalkCube(136.6, 30, { y: RAIL_Y, ry: 1.1 });
       chalkCube(-120, 73.4, { y: RAIL_Y, ry: 2.2 });
@@ -887,7 +908,7 @@ export default {
         K.mesh(K.lathe(prof, 40), K.glass(0xfff8ea, 0.2), x, RAIL_Y, z, { cast: false }).renderOrder = 2;
         const ale = K.phys({ color: 0xc87a16, roughness: 0.1, transparent: true, opacity: 0.88, clearcoat: 1 });
         K.mesh(K.lathe([[0.01, 1.05], [3.0, 1.05], [3.45, 9.5], [3.72, 11.6], [0.01, 11.6]], 36), ale, x, RAIL_Y, z);
-        const foam = K.mesh(new T.CylinderGeometry(3.95, 3.75, 2.2, 36), K.phys({ color: 0xfaf3e0, roughness: 0.75, sheen: 1, sheenColor: new T.Color(0xffffff) }), x, RAIL_Y + 12.7, z);
+        if (BL) note('froth', x, RAIL_Y + 11.6, z, { s: 0.97 }); else K.mesh(new T.CylinderGeometry(3.95, 3.75, 2.2, 36), K.phys({ color: 0xfaf3e0, roughness: 0.75, sheen: 1, sheenColor: new T.Color(0xffffff) }), x, RAIL_Y + 12.7, z);
         AO(x, z, 4.4, 4.4, 0.5, 0, RAIL_Y + 0.06);
       }
       // a longneck of the same made-up ale as the beer mat, standing on the north rail
@@ -903,22 +924,31 @@ export default {
         lg.fillStyle = '#1b1b1b'; lg.font = '700 20px Rubik, sans-serif'; lg.fillText('RAIL ALE · 5.2%', 128, 96); lg.fillText('RAIL ALE · 5.2%', 384, 96);
         K.mesh(new T.CylinderGeometry(3.16, 3.16, 6.2, 36, 1, true), K.std({ map: TX.toTexture(lc, { wrap: false }), roughness: 0.6 }), x, RAIL_Y + 7.4, z, { ry: PI / 2 + 0.15 }); // one of the two prints squarely to the player
         const foil = K.metal(0xc9a24a, 0.3);
-        K.mesh(new T.CylinderGeometry(1.36, 1.5, 1.6, 24, 1, true), foil, x, RAIL_Y + 19.6, z);
-        K.mesh(new T.CylinderGeometry(1.55, 1.55, 0.55, 21), foil, x, RAIL_Y + 23.4, z);
+        if (BL) note('crownfoil', x, RAIL_Y, z); else K.mesh(new T.CylinderGeometry(1.36, 1.5, 1.6, 24, 1, true), foil, x, RAIL_Y + 19.6, z);
+        if (!BL) K.mesh(new T.CylinderGeometry(1.55, 1.55, 0.55, 21), foil, x, RAIL_Y + 23.4, z);
         AO(x, z, 3.8, 3.8, 0.5, 0, RAIL_Y + 0.06);
       }
       // bowl of peanuts on the north rail + shells on the felt
       {
         const x = -46, z = -73.2;
-        K.mesh(K.lathe([[0.01, 0], [2.6, 0], [3.0, 0.3], [4.3, 2.4], [4.5, 3.4], [4.2, 3.4], [3.9, 2.4], [2.6, 0.9], [0.01, 0.8]], 32), K.ceramic(0x2c3d52, { roughness: 0.3 }), x, RAIL_Y, z);
+        if (BL) note('bowl', x, RAIL_Y, z); else K.mesh(K.lathe([[0.01, 0], [2.6, 0], [3.0, 0.3], [4.3, 2.4], [4.5, 3.4], [4.2, 3.4], [3.9, 2.4], [2.6, 0.9], [0.01, 0.8]], 32), K.ceramic(0x2c3d52, { roughness: 0.3 }), x, RAIL_Y, z);
         const nuts = [];
         for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 3.1; nuts.push({ x: x + Math.cos(a) * d, y: RAIL_Y + 2.2 + r() * 0.8 - d * 0.15, z: z + Math.sin(a) * d, sx: 0.6, sy: 0.42, sz: 0.42, ry: r() * 6, rz: r.range(-0.4, 0.4), color: r.pick([0xb07a44, 0xc08850, 0x9a6a3a]) }); }
         const shells = [];
         const shellAt = (cx, cz, n, spread, y = 0.2) => { for (let i = 0; i < n; i++) shells.push({ x: cx + r.gauss() * spread, y, z: cz + r.gauss() * spread, sx: 0.95, sy: 0.4, sz: 0.55, ry: r() * 6, rx: r.range(-0.3, 0.3), color: r.pick([0xc9a272, 0xb48c5c, 0xd8b88a, 0x8a6a48]) }); };
         shellAt(-52, -60.2, 4, 1.5); shellAt(-40, 25, 5, 2.4); shellAt(116, -6, 4, 2.2); shellAt(-118, 40, 4, 2); shellAt(30, 60, 3, 1.4); shellAt(-28, -60.5, 3, 1.5);
         for (let i = 0; i < 5; i++) shells.push({ x: x + r.range(-6, 6), y: RAIL_Y + 0.25, z: z + r.range(-2.5, 2.5), sx: 0.95, sy: 0.4, sz: 0.55, ry: r() * 6, color: 0xc9a272 });
+        if (BL) {
+          const rn = K.rng(5); // a layer below them, so that the bowl is full
+          for (let i = 0; i < 22; i++) { const a = i * 2.4, d = Math.sqrt((i + 0.5) / 22) * 2.7; note('nut', x + Math.cos(a) * d, RAIL_Y + 1.35 + d * 0.28, z + Math.sin(a) * d, { ry: rn() * 6, color: [0xb07a44, 0xc08a52][i % 2] }); }
+          for (const q of nuts) note('nut', q.x, q.y, q.z, { ry: q.ry, color: q.color });
+          for (let n = 0; n < 20; n++) shells.forEach((q, i) => { // they are larger than the nuts were: move them apart
+            for (const p of shells.slice(0, i)) { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1, k = (2.3 - d) / 2 / d; if (k > 0) { q.x += dx * k; q.z += dz * k; p.x -= dx * k; p.z -= dz * k; } }
+          });
+          shells.forEach((q, i) => note(i % 3 ? 'shell1' : 'shell0', q.x, q.y > 2 ? RAIL_Y : 0, q.z, { ry: q.ry, s: 0.95, color: q.color }));
+        }
         const nutGeo = new T.SphereGeometry(1, 10, 7);
-        K.instances(nutGeo, K.std({ color: 0xffffff, roughness: 0.75 }), nuts.concat(shells), { colors: true });
+        if (!BL) K.instances(nutGeo, K.std({ color: 0xffffff, roughness: 0.75 }), nuts.concat(shells), { colors: true });
         AO(x, z, 5, 5, 0.5, 0, RAIL_Y + 0.06);
       }
     }
@@ -982,17 +1012,19 @@ export default {
     {
       const brass = K.metal(0xc9a14a, 0.28);
       const x = 122.4, z0 = -47, z1 = 47;
-      const shaft = K.mesh(new T.CylinderGeometry(0.62, 0.78, z1 - z0 - 3, 16), K.phys({ color: 0x2a1a10, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.2, map: railWood.map }), x, 0.78, (z0 + z1) / 2 + 1.5, { rx: PI / 2 });
-      K.mesh(new T.CylinderGeometry(0.8, 0.8, 1.6, 16), K.std({ color: 0x111111, roughness: 0.6 }), x, 0.8, z1 + 0.5, { rx: PI / 2 });
-      K.mesh(new T.CylinderGeometry(0.72, 0.72, 2.4, 16), brass, x, 0.75, z0 + 1.2, { rx: PI / 2 });
-      // flat brass head with three notches, lying on its side
-      const hs = new T.Shape();
-      hs.moveTo(-4.6, 0); hs.lineTo(4.6, 0); hs.lineTo(4.6, 3.2);
-      for (const nx of [3.0, 0, -3.0]) { hs.lineTo(nx + 1.0, 3.2); hs.absarc(nx, 3.2, 1.0, 0, PI, true); }
-      hs.lineTo(-4.6, 3.2); hs.closePath();
-      const hg = new T.ExtrudeGeometry(hs, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2, curveSegments: 10 });
-      hg.rotateX(-PI / 2); // shape y -> -z
-      K.mesh(hg, brass, x, 0.12, z0 - 0.2, { cast: true });
+      if (BL) { note('bridge', x, 0, 0); } else {
+        const shaft = K.mesh(new T.CylinderGeometry(0.62, 0.78, z1 - z0 - 3, 16), K.phys({ color: 0x2a1a10, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.2, map: railWood.map }), x, 0.78, (z0 + z1) / 2 + 1.5, { rx: PI / 2 });
+        K.mesh(new T.CylinderGeometry(0.8, 0.8, 1.6, 16), K.std({ color: 0x111111, roughness: 0.6 }), x, 0.8, z1 + 0.5, { rx: PI / 2 });
+        K.mesh(new T.CylinderGeometry(0.72, 0.72, 2.4, 16), brass, x, 0.75, z0 + 1.2, { rx: PI / 2 });
+        // flat brass head with three notches, lying on its side
+        const hs = new T.Shape();
+        hs.moveTo(-4.6, 0); hs.lineTo(4.6, 0); hs.lineTo(4.6, 3.2);
+        for (const nx of [3.0, 0, -3.0]) { hs.lineTo(nx + 1.0, 3.2); hs.absarc(nx, 3.2, 1.0, 0, PI, true); }
+        hs.lineTo(-4.6, 3.2); hs.closePath();
+        const hg = new T.ExtrudeGeometry(hs, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2, curveSegments: 10 });
+        hg.rotateX(-PI / 2); // shape y -> -z
+        K.mesh(hg, brass, x, 0.12, z0 - 0.2, { cast: true });
+      }
       K.capsule(x, z0 - 3, x, z1 + 1.3, 0.9, 1.7, { mat: 'metal' });
       for (let i = 0; i < 5; i++) AO(x, z0 + (i + 0.5) * (z1 - z0) / 5, 1.2, (z1 - z0) / 10 + 1, 0.4);
       AO(x, z0 - 1.8, 5, 2.4, 0.4);
@@ -1012,11 +1044,13 @@ export default {
         return g;
       };
       const kx = -112, kz = -51;
-      const kg = keyShape();
-      K.mesh(kg, K.metal(0xd4b25c, 0.3), kx + 1.6, 0.2, kz + 0.3, { ry: 0.25 });
-      K.mesh(kg, K.metal(0xc8ccd2, 0.25), kx + 1.1, 0.34, kz - 1.0, { ry: -0.6 });
-      K.mesh(new T.TorusGeometry(1.5, 0.11, 6, 28), K.metal(0xbfc3c8, 0.25), kx, 0.14, kz, { rx: PI / 2 });
-      const fob = K.mesh(new K.RoundedBoxGeometry(2.6, 0.6, 1.6, 2, 0.3), K.plastic(0x1d1d22, 0.4), kx - 2.6, 0.3, kz + 0.9, { ry: 0.7 });
+      if (BL) { note('keys', kx, 0, kz); } else {
+        const kg = keyShape();
+        K.mesh(kg, K.metal(0xd4b25c, 0.3), kx + 1.6, 0.2, kz + 0.3, { ry: 0.25 });
+        K.mesh(kg, K.metal(0xc8ccd2, 0.25), kx + 1.1, 0.34, kz - 1.0, { ry: -0.6 });
+        K.mesh(new T.TorusGeometry(1.5, 0.11, 6, 28), K.metal(0xbfc3c8, 0.25), kx, 0.14, kz, { rx: PI / 2 });
+        const fob = K.mesh(new K.RoundedBoxGeometry(2.6, 0.6, 1.6, 2, 0.3), K.plastic(0x1d1d22, 0.4), kx - 2.6, 0.3, kz + 0.9, { ry: 0.7 });
+      }
       AO(kx, kz, 4, 2.6, 0.3);
       warnRoad('keys', kx, kz, 2);
       // bottle cap, crimped edge
@@ -1032,8 +1066,9 @@ export default {
       ccg.closePath(); ccg.fill();
       const capTop = K.std({ map: TX.toTexture(capC, { wrap: false }), metalness: 0.6, roughness: 0.35 });
       const liner = K.std({ color: 0xd9d0b4, roughness: 0.7 });
-      K.mesh(capG, [K.metal(0xb83228, 0.35), capTop, liner], 118, 0.3, 57, { ry: 0.3 });
-      K.mesh(capG, [K.metal(0xd9b84a, 0.3), K.metal(0xd9b84a, 0.3), liner], -118, 0.3, -30, { rx: PI, ry: 0.3 });
+      if (BL) { note('crown', 118, 0, 57, { ry: 0.3 }); note('crownin', -118, 0, -30, { ry: 0.3 }); }
+      if (!BL) K.mesh(capG, [K.metal(0xb83228, 0.35), capTop, liner], 118, 0.3, 57, { ry: 0.3 });
+      if (!BL) K.mesh(capG, [K.metal(0xd9b84a, 0.3), K.metal(0xd9b84a, 0.3), liner], -118, 0.3, -30, { rx: PI, ry: 0.3 });
       AO(118, 57, 1.8, 1.8, 0.35); AO(-118, -30, 1.8, 1.8, 0.35);
     }
 
@@ -1223,6 +1258,11 @@ export default {
       const im = K.instances(g, mat, contacts, { cast: false, receive: false });
       im.renderOrder = 1;
     }
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], { cell: 0, ...o }); };
+      set(['rack', 'chalk', 'leatherc', 'leathers', 'lemon', 'stub', 'pad', 'bowl', 'crown', 'crownin', 'keys', 'bridge', 'froth', 'crownfoil', 'shell0', 'shell1']);
+      set(['net', 'coin', 'nut', 'chalkbit', 'stool'], { cast: false });
+    }
     // merge static meshes per material and area (fewer draw calls)
     {
       const BU = K.BufferGeometryUtils;
@@ -1231,7 +1271,7 @@ export default {
       const buckets = new Map();
       K.group.traverse((o) => {
         if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
-        if (o.material.transparent || o.renderOrder) return;
+        if (o.material.transparent || o.renderOrder || o.geometry.attributes.aCol) return; // models stay as they are
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         if (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 60) return;
         const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
