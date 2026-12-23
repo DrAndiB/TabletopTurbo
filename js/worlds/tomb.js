@@ -8,6 +8,8 @@
 // and a clank 1.5 s before they drop; a closed door makes you wait); two cracked ceiling blocks pour sand onto
 // marked spots on the north side of a passage (a trickle first, then a heavy pour that bogs you down).
 
+import { loadProps } from '../props.js';
+
 const PI = Math.PI, TAU = PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -99,7 +101,10 @@ export default {
     const L = track.length;
     const lowQ = !!(K.quality && K.quality.tilt === false);
     const V2 = (a, b = a) => new T.Vector2(a, b);
-    const sAt = (x, z) => track.distTo(x, z).s;
+
+    const BL = K.simpleProps ? null : await loadProps('tomb', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };    const sAt = (x, z) => track.distTo(x, z).s;
     const sRel = (s, a) => mod(s - a, L);
     const inZ = (s, a, b) => sRel(s, a) <= sRel(b, a);
     A = { L, t0: 0, prevState: null, prevCountT: 0, doors: [], sands: [], step: 0 };
@@ -220,6 +225,30 @@ export default {
     const normalTex = (hf, w, h, k) => tex(TX.normalFromHeight(hf, w, h, k), [1, 1], true, false);
     const fr = K.rng(9701); // drawing RNG (deterministic)
 
+    // cut blocks in courses (for the modelled version): worn edges, chisel marks, sand in the joints
+    const dressed = (w, h, rows, seed, { base, joint, len = [1.1, 2.2], bev = 7, chisel = 0.05, vary = 0.12, line = 2 }) => {
+      const q = K.rng(seed), rh = h / rows, map = TX.makeCanvas(w, h), g = map.getContext('2d'), img = g.createImageData(w, h), d = img.data, hf = new Float32Array(w * h);
+      const L0 = new Float32Array(w), R0 = new Float32Array(w), B0 = new Int16Array(w);
+      for (let j = 0; j < rows; j++) {
+        const cuts = [], off = q() * w; let x = 0;
+        while (x < w) { let l = rh * lerp(len[0], len[1], q()); if (w - x - l < rh * len[0]) l = w - x; cuts.push([x, x + l, 1 + (q() - 0.5) * 2 * vary, q() * PI, q()]); x += l; }
+        cuts.forEach(([a, b], k) => { for (let i = Math.ceil(a); i < b; i++) { L0[i] = a; R0[i] = b; B0[i] = k; } });
+        for (let yy = 0; yy < rh; yy++) for (let i = 0; i < w; i++) {
+          const y = Math.round(j * rh) + yy; if (y >= h) continue;
+          const n1 = bil(NF, i * 256 / w * 2, y * 256 / w * 2 + seed) - 0.5, n2 = bil(NF2, i * 256 / w * 4, y * 256 / w * 4 + seed * 3) - 0.5;
+          const xx = Math.min(w - 1, Math.floor((((i + off + n1 * 4) % w) + w) % w)), k = cuts[B0[xx]];
+          const e = Math.min(xx - L0[xx], R0[xx] - xx, yy, rh - yy) - line + n1 * bev * 0.5 + n2 * bev * 0.35, up = clamp(e / bev, 0, 1), top = up * (2 - up);
+          const ang = 0.5 + k[3] * 0.4, cz = Math.sin((i * Math.cos(ang) + y * Math.sin(ang)) * 0.62 * 512 / w + n1 * 9) * chisel * (0.4 + k[4]) * clamp(0.6 + n1 * 3, 0, 1);
+          const hh = top * 0.8 + n2 * 0.16 + n1 * 0.10 + cz, o = (y * w + i) * 4, c = k[2] * (0.80 + 0.20 * top) * (1 + n1 * 0.20 + n2 * 0.22 + cz * 1.4);
+          for (let m = 0; m < 3; m++) d[o + m] = clamp(lerp(joint[m] * (1 + n2 * 0.5), base[m] * c * (m === 2 ? 1 - k[4] * 0.08 : 1), Math.min(1, up * 2.2)), 0, 255);
+          d[o + 3] = 255; hf[y * w + i] = hh;
+        }
+      }
+      g.putImageData(img, 0, 0); return [map, hf];
+    };
+    // short strokes of the chisel in patches, each in its own direction
+    const chiselled = (g, w, h, n, q) => { for (let i = 0; i < n; i++) { const cx = q() * w, cy = q() * h, a = q() * PI, c = Math.cos(a), s = Math.sin(a); for (let k = -4; k <= 4; k++) { const l = 9 + q() * 12, x = cx - s * k * 6 + q() * 4, y = cy + c * k * 6 + q() * 4; g.lineWidth = 2.4; g.strokeStyle = `rgba(52,36,22,${0.16 + q() * 0.2})`; g.beginPath(); g.moveTo(x - c * l, y - s * l); g.lineTo(x + c * l, y + s * l); g.stroke(); g.lineWidth = 1.6; g.strokeStyle = `rgba(236,206,164,${0.12 + q() * 0.16})`; g.beginPath(); g.moveTo(x - c * l - s * 2.2, y - s * l + c * 2.2); g.lineTo(x + c * l - s * 2.2, y + s * l + c * 2.2); g.stroke(); } } };
+
     // ============================================================ textures
     // sandstone courses for the cut tops (world-mapped, 16 units per tile)
     const masC = canvas(512, 512, (g) => {
@@ -236,7 +265,8 @@ export default {
       }
     });
     const masH = grain(masC, 0.22, 3);
-    const masTex = tex(masC, [1, 1]), masN = normalTex(masH, 512, 512, 2.2);
+    const masB = BL && dressed(1024, 1024, 8, 9711, { base: [206, 184, 148], joint: [134, 110, 78], len: [1.0, 2.1], bev: 9, line: 1.5, chisel: 0.02 });
+    const masTex = tex(BL ? masB[0] : masC, [1, 1]), masN = BL ? normalTex(masB[1], 1024, 1024, 4) : normalTex(masH, 512, 512, 2.2);
     // limestone courses for the gallery and the passages (u along the wall, v up; 10 units per tile)
     const limeC = canvas(256, 256, (g) => {
       g.fillStyle = '#9a8a70'; g.fillRect(0, 0, 256, 256);
@@ -251,7 +281,8 @@ export default {
       }
     });
     const limeH = grain(limeC, 0.14, 5);
-    const limeTex = tex(limeC, [1, 1]), limeN = normalTex(limeH, 256, 256, 2);
+    const limeB = BL && dressed(512, 512, 7, 9712, { base: [232, 214, 180], joint: [172, 152, 118], len: [1.2, 2.6], bev: 6, chisel: 0.012, vary: 0.05, line: 1 });
+    const limeTex = tex(BL ? limeB[0] : limeC, [1, 1]), limeN = BL ? normalTex(limeB[1], 512, 512, 3) : normalTex(limeH, 256, 256, 2);
     // granite: speckled red-grey
     const graC = canvas(256, 256, (g) => {
       g.fillStyle = '#6e5652'; g.fillRect(0, 0, 256, 256);
@@ -266,8 +297,9 @@ export default {
       g.strokeStyle = 'rgba(50,36,24,0.5)'; g.lineWidth = 1.2;
       for (let i = 0; i < 26; i++) { g.beginPath(); let x = fr() * 256, y = fr() * 256; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += fr() * 30 - 15; y += fr() * 30 - 15; g.lineTo(x, y); } g.stroke(); }
     });
-    const rockH = grain(rockC, 0.45, 11);
-    const rockTex = tex(rockC, [1, 1]), rockN = normalTex(rockH, 256, 256, 3.5);
+    const rockB = BL && canvas(512, 512, (g) => { g.fillStyle = '#96795a'; g.fillRect(0, 0, 512, 512); chiselled(g, 512, 512, 330, K.rng(9713)); });
+    const rockH = grain(rockB || rockC, BL ? 0.3 : 0.45, 11);
+    const rockTex = tex(rockB || rockC, [1, 1]), rockN = normalTex(rockH, rockB ? 512 : 256, rockB ? 512 : 256, 3.5);
     // the painted walls: dado, block borders, figures in profile and cartouches, a glyph band, a frieze of reed
     // bundles and plain stone above (v = 1 at 6 units; the texture clamps vertically, so taller walls are plain above)
     const GLYPH = (g, x, y, s, k, col) => {
@@ -315,7 +347,8 @@ export default {
       g.beginPath(); g.roundRect(x - 13, y - 40, 26, 74, 12); g.fill(); g.stroke(); g.fillStyle = '#16120e'; g.fillRect(x - 15, y + 34, 30, 4);
       for (let q = 0; q < 3; q++) GLYPH(g, x, y - 24 + q * 22, 16, k + q * 5, q % 2 ? '#c0392b' : '#1a3a80');
     };
-    const friezeC = canvas(1024, 256, (g) => {
+    const friezeC = canvas(BL ? 2048 : 1024, BL ? 512 : 256, (g) => {
+      if (BL) g.scale(2, 2);
       g.fillStyle = '#e4cf9f'; g.fillRect(0, 0, 1024, 256);
       g.fillStyle = '#d8cbb0'; g.fillRect(0, 0, 1024, 40); g.fillStyle = 'rgba(90,70,50,0.35)'; g.fillRect(0, 19, 1024, 2);
       for (let x = fr() * 40; x < 1024; x += 60 + fr() * 50) g.fillRect(x, 0, 2, 19);
@@ -338,17 +371,18 @@ export default {
       g.strokeStyle = 'rgba(60,40,24,0.4)'; g.lineWidth = 1;
       for (let i = 0; i < 14; i++) { g.beginPath(); let cx = fr() * 1024, cy = 40 + fr() * 60; g.moveTo(cx, cy); for (let q = 0; q < 6; q++) { cx += fr() * 16 - 8; cy += 10 + fr() * 14; g.lineTo(cx, cy); } g.stroke(); }
     });
-    grain(friezeC, 0.1, 13);
+    grain(friezeC, 0.1, 13, BL ? 0.5 : 1);
     const friezeTex = tex(friezeC, [1, 1]);
     friezeTex.wrapT = T.ClampToEdgeWrapping;
     // floors: worn flagstones with a light kerb and a worn red-ochre line near each edge (u across, v along)
     const floorCanvas = (kind) => {
-      const c = canvas(256, 512, (g) => {
+      const c = canvas(BL ? 512 : 256, BL ? 1024 : 512, (g) => {
+        if (BL) g.scale(2, 2);
         const base = kind === 'granite' ? [112, 88, 84] : kind === 'rock' ? [140, 114, 84] : [196, 176, 140];
         g.fillStyle = kind === 'granite' ? '#3a2e2c' : '#7a6448'; g.fillRect(0, 0, 256, 512);
         if (kind === 'rock') {
           g.fillStyle = `rgb(${base})`; g.fillRect(0, 0, 256, 512);
-          for (let i = 0; i < 140; i++) { g.fillStyle = `rgba(${fr() < 0.5 ? '70,52,34' : '200,170,130'},${0.1 + fr() * 0.2})`; g.beginPath(); g.ellipse(fr() * 256, fr() * 512, 6 + fr() * 24, 4 + fr() * 18, fr() * 3, 0, TAU); g.fill(); }
+          if (BL) { g.save(); g.scale(0.5, 0.5); chiselled(g, 512, 1024, 560, K.rng(9714)); g.restore(); } else for (let i = 0; i < 140; i++) { g.fillStyle = `rgba(${fr() < 0.5 ? '70,52,34' : '200,170,130'},${0.1 + fr() * 0.2})`; g.beginPath(); g.ellipse(fr() * 256, fr() * 512, 6 + fr() * 24, 4 + fr() * 18, fr() * 3, 0, TAU); g.fill(); }
         } else {
           let y = 0;
           while (y < 512) {
@@ -358,6 +392,11 @@ export default {
               const ww = i === n - 1 ? 256 - x : (256 / n) * (0.75 + fr() * 0.5), t = fr(), k = 0.9 + fr() * 0.18;
               g.fillStyle = `rgb(${(base[0] * k + t * 10) | 0},${(base[1] * k + t * 8) | 0},${(base[2] * k + t * 6) | 0})`;
               g.fillRect(x + 1.5, y + 1.5, ww - 3, hh - 3);
+              if (BL) { // worn edges and a chipped corner
+                for (let e = 0; e < 3; e++) { g.strokeStyle = `rgba(74,54,32,${0.26 - e * 0.07})`; g.lineWidth = 1; g.strokeRect(x + 2 + e, y + 2 + e, ww - 4 - 2 * e, hh - 4 - 2 * e); }
+                g.strokeStyle = 'rgba(255,240,208,0.35)'; g.beginPath(); g.moveTo(x + 5, y + hh - 5.5); g.lineTo(x + 5, y + 5.5); g.lineTo(x + ww - 5, y + 5.5); g.stroke();
+                const cx = x + (t < 0.5 ? 2 : ww - 2), cy = y + (k < 1 ? 2 : hh - 2), cs = 3 + t * 6; g.fillStyle = 'rgba(104,82,52,0.75)'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + (t < 0.5 ? cs : -cs), cy); g.lineTo(cx, cy + (k < 1 ? cs : -cs) * 0.8); g.fill();
+              }
               x += ww;
             }
             y += hh;
@@ -373,8 +412,8 @@ export default {
         g.fillStyle = 'rgba(60,40,24,0.6)'; g.fillRect(8, 0, 2, 512); g.fillRect(246, 0, 2, 512);
         for (const x0 of [16, 236]) for (let y = 0; y < 512; y += 6) { if (bil(NF, x0 * 3, y * 0.4) < 0.4) continue; g.fillStyle = `rgba(190,70,32,${0.55 + fr() * 0.35})`; g.fillRect(x0 + fr() * 1.5, y, 4.5, 6); }
       });
-      const hf = grain(c, kind === 'rock' ? 0.35 : 0.16, kind === 'rock' ? 21 : 17);
-      return { map: tex(c, [1, 1]), normalMap: normalTex(hf, 256, 512, kind === 'rock' ? 3 : 1.6) };
+      const hf = grain(c, kind === 'rock' ? (BL ? 0.24 : 0.35) : 0.16, kind === 'rock' ? 21 : 17);
+      return { map: tex(c, [1, 1]), normalMap: normalTex(hf, c.width, c.height, kind === 'rock' ? 3 : BL ? 2.2 : 1.6) };
     };
     const flFlags = floorCanvas('flags'), flGran = floorCanvas('granite'), flRock = floorCanvas('rock');
     // sand (piles, the pour)
@@ -470,6 +509,9 @@ export default {
       if (k <= 0) return h;
       return lerp(h, Math.min(h, y0 + 1.4 + Math.max(0, n.dist - track.w[n.i] / 2 - 1.6) * 1.6), k);
     };
+    // side chambers sunk into the masonry between the passages: name, middle, half size of the opening, depth
+    const ROOMS = BL ? [['boatroom', 26, 41, 13, 4.5, 4.6], ['embalm', -76, 41, 7, 5, 4.4], ['shaft', -38, 41, 3, 3, 9], ['stores', 75, 41, 7, 5, 4.2], ['army', 2, -1, 7, 5, 3.8], ['queen', 27, -1, 7, 5, 4.6], ['scarabroom', 45, -44, 7, 5, 4.6], ['catroom', 80, -44, 7, 5, 4.2]] : [];
+    const inRoom = (x, z, o = 0) => ROOMS.some(([, a, b, w, d]) => Math.abs(x - a) < w + o && Math.abs(z - b) < d + o);
     const stoneTint = (x, z, y) => {
       const n = bil(NF, x * 0.9 + 40, z * 0.9 + 70), n2 = bil(NF2, x * 0.25, z * 0.25);
       const k = 0.44 + n * 0.12 + (n2 - 0.5) * 0.08 + (y - 6) * 0.004;
@@ -483,7 +525,7 @@ export default {
       const edgeTop = []; // the boundary heights (the outer faces start there)
       for (let iz = 0; iz <= nz; iz++) for (let ix = 0; ix <= nx; ix++) {
         const x = FP.x0 + ix * dx, z = FP.z0 + iz * dz, n = track.distTo(x, z), k = iz * (nx + 1) + ix;
-        on[k] = n.dist < track.w[n.i] / 2 + 0.15 ? 1 : 0;
+        on[k] = n.dist < track.w[n.i] / 2 + 0.15 || inRoom(x, z) ? 1 : 0;
         const y = topAt(x, z, n);
         pos.set([x, y, z], k * 3); uv.set([x / 24, -z / 24], k * 2);
         col.set(stoneTint(x, z, y), k * 3);
@@ -674,11 +716,13 @@ export default {
         const jh = DOOR.top + DOOR.sh + 1.4;
         for (const sd of [-1, 1]) {
           const jz = sd * (w / 2 + 1.25);
-          f(rbox(2.6, jh, 2.5, 0.12), 0xd8c8a8, { y: jh / 2, z: jz }, M.stone);
-          f(box(2.9, 0.6, 2.8), 0xc9a86a, { y: jh + 0.3, z: jz }, M.sand);
-          f(box(2.7, 0.4, 0.5), 0x2a5aa8, { y: jh - 1.6, z: jz - sd * 1.05 }, M.paint, false);
-          f(box(2.7, 0.4, 0.5), 0xc0392b, { y: jh - 2.2, z: jz - sd * 1.05 }, M.paint, false);
-          f(box(0.6, jh, 0.4), 0x2a2420, { x: 0, y: jh / 2, z: sd * (w / 2 + 0.05) }, M.matte, false); // the slot
+          if (BL) { note('jamb', p.x + p.nx * jz, y, p.z + p.nz * jz, { ry: -p.angle + (sd < 0 ? PI : 0) }); } else {
+            f(rbox(2.6, jh, 2.5, 0.12), 0xd8c8a8, { y: jh / 2, z: jz }, M.stone);
+            f(box(2.9, 0.6, 2.8), 0xc9a86a, { y: jh + 0.3, z: jz }, M.sand);
+            f(box(2.7, 0.4, 0.5), 0x2a5aa8, { y: jh - 1.6, z: jz - sd * 1.05 }, M.paint, false);
+            f(box(2.7, 0.4, 0.5), 0xc0392b, { y: jh - 2.2, z: jz - sd * 1.05 }, M.paint, false);
+            f(box(0.6, jh, 0.4), 0x2a2420, { x: 0, y: jh / 2, z: sd * (w / 2 + 0.05) }, M.matte, false); // the slot
+          }
           gemsL.push({ x: p.x + p.nx * jz, y: y + jh + 0.95, z: p.z + p.nz * jz, k });
           AO(p.x + p.nx * jz, y, p.z + p.nz * jz, 2.4, 2.4, 0.5, p.angle);
         }
@@ -687,9 +731,9 @@ export default {
         for (const sd of [-1, 1]) strips.push({ x: p.x + Math.cos(p.angle) * sd * 2.4, y: y + 0.08, z: p.z + Math.sin(p.angle) * sd * 2.4, ry: -p.angle, sx: 0.9, sy: 1, sz: w - 0.4, color: 0x000000, k });
         // the slab (moves): granite with gilded edges and a carved winged disc on top
         const g = new T.Group(); g.position.set(p.x, y + DOOR.top + DOOR.sh / 2, p.z); g.rotation.y = -p.angle; K.group.add(g);
-        const slab = new T.Mesh(box(DOOR.th, DOOR.sh, w + 1.1), [slabMat, slabMat, discMat, slabMat, slabMat, slabMat]); slab.castShadow = true; slab.receiveShadow = true; g.add(slab);
+        const slab = new T.Mesh(box(DOOR.th, DOOR.sh, w + 1.1), [slabMat, slabMat, discMat, slabMat, slabMat, slabMat]); slab.castShadow = true; slab.receiveShadow = true; if (!BL) g.add(slab);
         const gb = BU.mergeGeometries([box(0.14, 0.34, w + 1.2).translate(DOOR.th / 2, DOOR.sh / 2 - 0.12, 0), box(0.14, 0.34, w + 1.2).translate(-DOOR.th / 2, DOOR.sh / 2 - 0.12, 0), box(DOOR.th + 0.1, 0.3, w + 1.2).translate(0, -DOOR.sh / 2 + 0.15, 0), box(DOOR.th + 0.12, 1.6, 1.6).translate(0, 0.2, 0)], false);
-        const gm = new T.Mesh(gb, goldMat); g.add(gm);
+        const gm = BL ? BL.mesh('slab') : new T.Mesh(gb, goldMat); if (BL) gm.scale.z = (w + 1.1) / 15.1; g.add(gm);
         D.g = g;
         A.doors.push(D);
       });
@@ -729,10 +773,12 @@ export default {
         const reach = SAND.edge + 1.0, f = frame(ex, top, ez, -p.angle);
         // (local +z is the driver's right; the block juts towards the road centre)
         const inward = -side;
-        f(rbox(4.2, 1.3, reach + 4, 0.2), 0xd2c09c, { y: 0.75, z: inward * (reach / 2 - 2) }, M.stone);
-        f(rbox(1.6, 0.9, 1.6, 0.2), 0xb8a07a, { x: 1.4, y: 1.8, z: inward * (reach - 2.2), ry: 0.4 }, M.stone);
-        f(rbox(1.1, 0.7, 1.2, 0.2), 0xc8b088, { x: -1.5, y: 1.6, z: inward * (reach - 3.4), ry: 0.9 }, M.stone);
-        f(cyl(0.95, 0.7, 1.4, 12), 0x2a2018, { y: 0.75, z: inward * (reach - 0.4) }, M.matte, false);
+        if (BL) { note('crackblock', ex, top, ez, { ry: -p.angle + (inward < 0 ? PI : 0) }); } else {
+          f(rbox(4.2, 1.3, reach + 4, 0.2), 0xd2c09c, { y: 0.75, z: inward * (reach / 2 - 2) }, M.stone);
+          f(rbox(1.6, 0.9, 1.6, 0.2), 0xb8a07a, { x: 1.4, y: 1.8, z: inward * (reach - 2.2), ry: 0.4 }, M.stone);
+          f(rbox(1.1, 0.7, 1.2, 0.2), 0xc8b088, { x: -1.5, y: 1.6, z: inward * (reach - 3.4), ry: 0.9 }, M.stone);
+          f(cyl(0.95, 0.7, 1.4, 12), 0x2a2018, { y: 0.75, z: inward * (reach - 0.4) }, M.matte, false);
+        }
         AO(q.x, y, q.z, 3.5, 3.5, 0.2);
         // the mark on the floor
         const mk = new T.Mesh(flat(SAND.R * 2.2, SAND.R * 2.2), markMat); mk.position.set(q.x, y + 0.07, q.z); mk.receiveShadow = true; mk.renderOrder = 1; K.group.add(mk);
@@ -740,7 +786,7 @@ export default {
         const colH = top - y + 0.6;
         const pour = new T.Mesh(cyl(0.95, 1.45, colH, 16, true), pourMat.clone()); pour.position.set(q.x, y + colH / 2, q.z); pour.renderOrder = 3; K.group.add(pour);
         const core = new T.Mesh(cyl(0.36, 0.6, colH, 10, true), M.pile); core.position.y = 0; core.scale.set(1, 1, 1); pour.add(core);
-        const pile = new T.Mesh(pileGeo, M.pile); pile.position.set(q.x, y + 0.02, q.z); pile.castShadow = true; pile.receiveShadow = true; pile.scale.set(0.001, 0.001, 0.001); K.group.add(pile);
+        const pile = BL ? BL.mesh('heap') : new T.Mesh(pileGeo, M.pile); pile.position.set(q.x, y + 0.02, q.z); pile.castShadow = true; pile.receiveShadow = true; pile.scale.set(0.001, 0.001, 0.001); K.group.add(pile);
         S.pour = pour; S.pile = pile; S.colH = colH; S.top = top;
         A.sands.push(S);
       }
@@ -771,9 +817,11 @@ export default {
         fx = wx + nx2 * 0.9; fz = wz + nz2 * 0.9;
         const y = t.y, ry = Math.atan2(nx2, nz2);
         const f = frame(wx, y, wz, ry);
-        f(box(0.8, 0.5, 0.9), 0x3a2a1a, { y: 3.4, z: 0.45 }, M.metal);
-        f(cyl(0.38, 0.16, 1.3, 8), 0x6a4a2a, { y: 3.9, z: 0.9 }, M.metal);
-        f(cyl(0.42, 0.42, 0.25, 8), 0xc8a050, { y: 4.55, z: 0.9 }, M.gold);
+        if (BL) { note('torch', wx, y, wz, { ry }); } else {
+          f(box(0.8, 0.5, 0.9), 0x3a2a1a, { y: 3.4, z: 0.45 }, M.metal);
+          f(cyl(0.38, 0.16, 1.3, 8), 0x6a4a2a, { y: 3.9, z: 0.9 }, M.metal);
+          f(cyl(0.42, 0.42, 0.25, 8), 0xc8a050, { y: 4.55, z: 0.9 }, M.gold);
+        }
         t.fx = fx; t.fz = fz; t.fy = y + 5.1; t.ph = r() * 10;
         flames.push([fx, y + 5.0, fz]); halos.push([fx, y + 5.2, fz]);
         glows.push({ x: wx + nx2 * 0.08, y: y + 3.2, z: wz + nz2 * 0.08, ry, sx: 9, sy: 5.2, sz: 1, color: 0x000000 });
@@ -803,23 +851,28 @@ export default {
       const dg = new T.CircleGeometry(10.8, 40, PI / 2, PI).rotateX(-PI / 2);
       const dm = new T.Mesh(dg, FLOOR.granite); dm.position.set(KING.x + 0.4, y + 0.05, KING.z); dm.receiveShadow = true; K.group.add(dm);
       const f = frame(cx, y, cz, 0);
-      f(rbox(3.6, 2.6, 8.2, 0.25), 0xb09890, { y: 1.3 }, M.gran);
-      f(box(3.0, 0.3, 7.6), 0x1a1210, { y: 2.62 }, M.matte, false);
-      f(rbox(3.8, 0.8, 8.4, 0.3), 0xb8a098, { x: 0.9, y: 3.1, z: 1.4, ry: 0.22, rz: -0.08 }, M.gran);
-      f(box(0.2, 0.06, 6), 0xd8a838, { x: 0.9, y: 3.52, z: 1.4, ry: 0.22 }, M.gold);
+      if (BL) { note('sarco', cx, y, cz); } else {
+        f(rbox(3.6, 2.6, 8.2, 0.25), 0xb09890, { y: 1.3 }, M.gran);
+        f(box(3.0, 0.3, 7.6), 0x1a1210, { y: 2.62 }, M.matte, false);
+        f(rbox(3.8, 0.8, 8.4, 0.3), 0xb8a098, { x: 0.9, y: 3.1, z: 1.4, ry: 0.22, rz: -0.08 }, M.gran);
+        f(box(0.2, 0.06, 6), 0xd8a838, { x: 0.9, y: 3.52, z: 1.4, ry: 0.22 }, M.gold);
+      }
       AO(cx, y, cz, 4, 6, 0.55);
       // canopic jars and a gilded shrine
       for (let i = 0; i < 4; i++) {
         const jx = cx + 4.4, jz = cz - 3 + i * 2;
-        put(K.lathe([[0.001, 0], [0.55, 0], [0.7, 0.6], [0.65, 1.4], [0.45, 1.65], [0.5, 1.8], [0.001, 1.85]], 12), 0xe2d8c0, { x: jx, y, z: jz }, M.glaze);
-        put(sph(0.42, 10, 8), [0xd8a838, 0x2a2420, 0xd8a838, 0x6a4a2a][i], { x: jx, y: y + 2.05, z: jz }, i % 2 ? M.paint : M.gold);
+        if (BL) note(`canopic${i}`, jx, y, jz); else put(K.lathe([[0.001, 0], [0.55, 0], [0.7, 0.6], [0.65, 1.4], [0.45, 1.65], [0.5, 1.8], [0.001, 1.85]], 12), 0xe2d8c0, { x: jx, y, z: jz }, M.glaze);
+        if (!BL) put(sph(0.42, 10, 8), [0xd8a838, 0x2a2420, 0xd8a838, 0x6a4a2a][i], { x: jx, y: y + 2.05, z: jz }, i % 2 ? M.paint : M.gold);
         AO(jx, y, jz, 0.9, 0.9, 0.4);
       }
-      put(rbox(2.4, 2.4, 2.4, 0.1), 0xd8a838, { x: cx - 1.0, y: y + 1.2, z: cz + 6.6 }, M.gold);
-      put(new T.ConeGeometry(1.9, 1.3, 4), 0xd8a838, { x: cx - 1.0, y: y + 3.05, z: cz + 6.6, ry: PI / 4 }, M.gold);
-      put(box(2.5, 0.5, 2.5), 0x2a5aa8, { x: cx - 1.0, y: y + 1.6, z: cz + 6.6 }, M.paint);
+      if (BL) { note('shrine', cx - 1, y, cz + 6.6); } else {
+        put(rbox(2.4, 2.4, 2.4, 0.1), 0xd8a838, { x: cx - 1.0, y: y + 1.2, z: cz + 6.6 }, M.gold);
+        put(new T.ConeGeometry(1.9, 1.3, 4), 0xd8a838, { x: cx - 1.0, y: y + 3.05, z: cz + 6.6, ry: PI / 4 }, M.gold);
+        put(box(2.5, 0.5, 2.5), 0x2a5aa8, { x: cx - 1.0, y: y + 1.6, z: cz + 6.6 }, M.paint);
+      }
       // two guardians at the chamber door, on the north side
       const guardian = (x, z, ry, yb) => {
+        if (BL) { note('guardian', x, yb, z, { ry }); AO(x, yb, z, 1.4, 1.6, 0.5); return; }
         const g = frame(x, yb, z, ry);
         g(box(1.6, 0.8, 2.4), 0xc9b48a, { y: 0.4 }, M.stone);
         g(K.lathe([[0.001, 0], [0.5, 0], [0.55, 1.6], [0.7, 1.9], [0.62, 2.9], [0.4, 3.1], [0.001, 3.1]], 12), 0x1e1a18, { y: 0.8 }, M.paint);
@@ -844,55 +897,62 @@ export default {
       const y = 0.7, gmat = M.gold;
       const tg = new T.CircleGeometry(9.8, 40, -PI / 2, PI).rotateX(-PI / 2);
       const tm = new T.Mesh(tg, K.std({ map: flFlags.map, color: 0xe8c890, roughness: 0.7 })); tm.position.set(TREAS.x - 0.4, y + 0.05, TREAS.z); tm.receiveShadow = true; K.group.add(tm);
-      const chest = (x, z, ry, sc = 1) => {
-        const f = frame(x, y, z, ry);
-        f(rbox(3.4 * sc, 1.8 * sc, 2.2 * sc, 0.12), 0x7a3a1c, { y: 0.9 * sc }, M.paint);
-        f(cyl(1.1 * sc, 1.1 * sc, 3.4 * sc, 12, false).rotateZ(PI / 2), 0x8a4420, { y: 1.8 * sc, sy: 0.5 }, M.paint);
-        for (const bx of [-1.2, 0, 1.2]) f(box(0.3 * sc, 2.5 * sc, 2.3 * sc), 0xd8a838, { x: bx * sc, y: 1.2 * sc }, gmat);
-        f(box(0.6 * sc, 0.6 * sc, 0.12), 0xd8a838, { y: 1.3 * sc, z: 1.12 * sc }, gmat);
-        AO(x, y, z, 2.2 * sc, 1.6 * sc, 0.5, -ry);
-      };
       // laid out round the dais (angle from east, radius), turned along the curve
       const at = (deg, rad) => [TREAS.x + Math.cos((deg * PI) / 180) * rad, TREAS.z + Math.sin((deg * PI) / 180) * rad, -((deg + 90) * PI) / 180];
-      { const [x, z, ry] = at(-58, 7.1); chest(x, z, ry); }
-      { const [x, z, ry] = at(-12, 7.4); chest(x, z, ry, 0.8); }
-      { const [x, z, ry] = at(62, 7.4); chest(x, z, ry, 0.9); }
-      POOL(TREAS.x + 4, y, TREAS.z, 9, 10, 0xffb040, 0.16);
-      POOL(KING.x - 5, H + 1.3, KING.z, 7, 9, 0xff9050, 0.12);
-      // the chariot
-      {
-        const f = frame(TREAS.x + 2.8, y, TREAS.z - 1.5, -PI / 2);
-        for (const sd of [-1, 1]) {
-          f(new T.TorusGeometry(1.35, 0.12, 6, 20), 0xd8a838, { y: 1.45, z: sd * 1.7 }, gmat);
-          for (let k = 0; k < 3; k++) f(box(2.6, 0.12, 0.12), 0xd8a838, { y: 1.45, z: sd * 1.7, rz: (k * PI) / 3 }, gmat);
+      if (BL) { // chests (open towards the camera), jars, the chariot, the cat, the jackal on its shrine: each with room around it
+        const set = (name, [x, z, ry], o = {}, rx = 1.4, rz = 1.4) => { const a = o.ry ?? ry; note(name, x, y, z, { ...o, ry: a }); AO(x, y, z, rx, rz, 0.5, -a); }, front = (q) => [q[0], q[1], Math.cos(q[2]) < 0 ? q[2] + PI : q[2]];
+        set('chest', front(at(-62, 7.3)), {}, 2.2, 1.6); set('chest', front(at(-12, 7.4)), { s: 0.8 }, 1.8, 1.3); set('chest', front(at(62, 7.4)), { s: 0.9 }, 2, 1.4);
+        set('chariot', [TREAS.x + 1.6, TREAS.z - 1.6, -PI / 2], {}, 2.6, 2.4); set('bast', [TREAS.x + 0.6, TREAS.z - 8, 0.3], {}, 1.2, 1.6); set('anubis', at(20, 8.2), {}, 2.6, 1.2);
+        set('vase1', at(-38, 8.2), { s: 0.9, color: 0xb85a2a }); set('vase2', at(86, 7.4), { s: 0.8, color: 0x2f8a8a }); set('vase1', [TREAS.x + 0.9, TREAS.z + 4.9, 0], { s: 0.7, color: 0x2a5aa8 }, 1, 1);
+        POOL(TREAS.x + 4, y, TREAS.z, 9, 10, 0xffb040, 0.16); POOL(KING.x - 5, H + 1.3, KING.z, 7, 9, 0xff9050, 0.12); } else {
+        const chest = (x, z, ry, sc = 1) => {
+          const f = frame(x, y, z, ry);
+          f(rbox(3.4 * sc, 1.8 * sc, 2.2 * sc, 0.12), 0x7a3a1c, { y: 0.9 * sc }, M.paint);
+          f(cyl(1.1 * sc, 1.1 * sc, 3.4 * sc, 12, false).rotateZ(PI / 2), 0x8a4420, { y: 1.8 * sc, sy: 0.5 }, M.paint);
+          for (const bx of [-1.2, 0, 1.2]) f(box(0.3 * sc, 2.5 * sc, 2.3 * sc), 0xd8a838, { x: bx * sc, y: 1.2 * sc }, gmat);
+          f(box(0.6 * sc, 0.6 * sc, 0.12), 0xd8a838, { y: 1.3 * sc, z: 1.12 * sc }, gmat);
+          AO(x, y, z, 2.2 * sc, 1.6 * sc, 0.5, -ry);
+        };
+        { const [x, z, ry] = at(-58, 7.1); chest(x, z, ry); }
+        { const [x, z, ry] = at(-12, 7.4); chest(x, z, ry, 0.8); }
+        { const [x, z, ry] = at(62, 7.4); chest(x, z, ry, 0.9); }
+        POOL(TREAS.x + 4, y, TREAS.z, 9, 10, 0xffb040, 0.16);
+        POOL(KING.x - 5, H + 1.3, KING.z, 7, 9, 0xff9050, 0.12);
+        // the chariot
+        {
+          const f = frame(TREAS.x + 2.8, y, TREAS.z - 1.5, -PI / 2);
+          for (const sd of [-1, 1]) {
+            f(new T.TorusGeometry(1.35, 0.12, 6, 20), 0xd8a838, { y: 1.45, z: sd * 1.7 }, gmat);
+            for (let k = 0; k < 3; k++) f(box(2.6, 0.12, 0.12), 0xd8a838, { y: 1.45, z: sd * 1.7, rz: (k * PI) / 3 }, gmat);
+          }
+          f(cyl(0.12, 0.12, 3.6, 6).rotateX(PI / 2), 0x6a4a2a, { y: 1.45 }, M.paint);
+          f(rbox(1.8, 1.4, 2.6, 0.3), 0xc8962e, { x: -0.3, y: 2.2 }, gmat);
+          f(box(0.12, 1.0, 2.4), 0x2a5aa8, { x: 0.62, y: 2.3 }, M.paint);
+          f(cyl(0.1, 0.1, 3.4, 6).rotateZ(PI / 2 - 0.12), 0x6a4a2a, { x: 2.3, y: 1.6 }, M.paint);
+          AO(TREAS.x + 2.8, y, TREAS.z, 2.6, 3.2, 0.5);
         }
-        f(cyl(0.12, 0.12, 3.6, 6).rotateX(PI / 2), 0x6a4a2a, { y: 1.45 }, M.paint);
-        f(rbox(1.8, 1.4, 2.6, 0.3), 0xc8962e, { x: -0.3, y: 2.2 }, gmat);
-        f(box(0.12, 1.0, 2.4), 0x2a5aa8, { x: 0.62, y: 2.3 }, M.paint);
-        f(cyl(0.1, 0.1, 3.4, 6).rotateZ(PI / 2 - 0.12), 0x6a4a2a, { x: 2.3, y: 1.6 }, M.paint);
-        AO(TREAS.x + 2.8, y, TREAS.z, 2.6, 3.2, 0.5);
-      }
-      // a seated cat and a recumbent dog in black with gold
-      {
-        const [cx0, cz0] = at(-86, 7.6), f = frame(cx0, y, cz0, PI);
-        f(box(1.4, 0.6, 2.6), 0xd8a838, { y: 0.3 }, gmat);
-        f(K.lathe([[0.001, 0], [0.7, 0], [0.8, 0.8], [0.5, 2.0], [0.35, 2.4], [0.001, 2.45]], 12), 0x1a1614, { y: 0.6, sz: 0.8 }, M.paint);
-        f(sph(0.42, 10, 8), 0x1a1614, { y: 3.2 }, M.paint);
-        for (const sd of [-1, 1]) f(new T.ConeGeometry(0.16, 0.5, 4), 0x1a1614, { x: sd * 0.2, y: 3.6 }, M.paint);
-        f(new T.TorusGeometry(0.42, 0.06, 4, 12), 0xd8a838, { y: 2.55, rx: PI / 2 }, gmat);
-        AO(cx0, y, cz0, 1.2, 1.6, 0.5);
-        const [dx0, dz0, dry] = at(26, 7.6), d = frame(dx0, y, dz0, dry);
-        d(box(3.6, 0.9, 1.4), 0x2a1e16, { y: 0.45 }, M.paint);
-        d(rbox(3.0, 1.0, 1.0, 0.4), 0x141210, { y: 1.4 }, M.paint);
-        d(sph(0.6, 10, 8), 0x141210, { x: 1.5, y: 2.3 }, M.paint);
-        for (const sd of [-1, 1]) d(new T.ConeGeometry(0.2, 0.9, 4), 0x141210, { x: 1.4, y: 3.0, z: sd * 0.25 }, M.paint);
-        d(box(1.2, 0.2, 1.2), 0xd8a838, { x: 1.2, y: 1.95 }, gmat);
-        AO(dx0, y, dz0, 2.4, 1.2, 0.5, -dry);
-      }
-      // urns and jars on the dais
-      for (const [x, z, sc, c] of [[...at(-34, 7.6), 0.9, 0xb85a2a], [...at(86, 7.4), 0.8, 0x2f8a8a], [...at(44, 4.2), 0.7, 0xc8a050]].map((q) => [q[0], q[1], q[3], q[4]])) {
-        put(K.lathe([[0.001, 0], [0.6, 0], [1.1, 0.7], [1.2, 1.5], [0.7, 2.4], [0.55, 2.7], [0.75, 2.9], [0.001, 2.9]].map(([a, b]) => [a * sc, b * sc]), 16), c, { x, y, z }, M.glaze);
-        AO(x, y, z, 1.4 * sc, 1.4 * sc, 0.5);
+        // a seated cat and a recumbent dog in black with gold
+        {
+          const [cx0, cz0] = at(-86, 7.6), f = frame(cx0, y, cz0, PI);
+          f(box(1.4, 0.6, 2.6), 0xd8a838, { y: 0.3 }, gmat);
+          f(K.lathe([[0.001, 0], [0.7, 0], [0.8, 0.8], [0.5, 2.0], [0.35, 2.4], [0.001, 2.45]], 12), 0x1a1614, { y: 0.6, sz: 0.8 }, M.paint);
+          f(sph(0.42, 10, 8), 0x1a1614, { y: 3.2 }, M.paint);
+          for (const sd of [-1, 1]) f(new T.ConeGeometry(0.16, 0.5, 4), 0x1a1614, { x: sd * 0.2, y: 3.6 }, M.paint);
+          f(new T.TorusGeometry(0.42, 0.06, 4, 12), 0xd8a838, { y: 2.55, rx: PI / 2 }, gmat);
+          AO(cx0, y, cz0, 1.2, 1.6, 0.5);
+          const [dx0, dz0, dry] = at(26, 7.6), d = frame(dx0, y, dz0, dry);
+          d(box(3.6, 0.9, 1.4), 0x2a1e16, { y: 0.45 }, M.paint);
+          d(rbox(3.0, 1.0, 1.0, 0.4), 0x141210, { y: 1.4 }, M.paint);
+          d(sph(0.6, 10, 8), 0x141210, { x: 1.5, y: 2.3 }, M.paint);
+          for (const sd of [-1, 1]) d(new T.ConeGeometry(0.2, 0.9, 4), 0x141210, { x: 1.4, y: 3.0, z: sd * 0.25 }, M.paint);
+          d(box(1.2, 0.2, 1.2), 0xd8a838, { x: 1.2, y: 1.95 }, gmat);
+          AO(dx0, y, dz0, 2.4, 1.2, 0.5, -dry);
+        }
+        // urns and jars on the dais
+        for (const [x, z, sc, c] of [[...at(-34, 7.6), 0.9, 0xb85a2a], [...at(86, 7.4), 0.8, 0x2f8a8a], [...at(44, 4.2), 0.7, 0xc8a050]].map((q) => [q[0], q[1], q[3], q[4]])) {
+          put(K.lathe([[0.001, 0], [0.6, 0], [1.1, 0.7], [1.2, 1.5], [0.7, 2.4], [0.55, 2.7], [0.75, 2.9], [0.001, 2.9]].map(([a, b]) => [a * sc, b * sc]), 16), c, { x, y, z }, M.glaze);
+          AO(x, y, z, 1.4 * sc, 1.4 * sc, 0.5);
+        }
       }
       // gold coin heaps on the dais
       const coins = [];
@@ -901,8 +961,9 @@ export default {
         const x = TREAS.x + Math.cos(a) * d, z = TREAS.z + Math.sin(a) * d;
         coins.push({ x, y: y + 0.08 + r() * 0.12, z, rx: r.range(-0.4, 0.4), rz: r.range(-0.4, 0.4), ry: r() * 6, s: r.range(0.85, 1.2), color: r.pick([0xe8b840, 0xd8a030, 0xf0c858]) });
       }
-      for (const [hx, hz] of [at(-30, 3.8), at(14, 4.6)]) {
-        for (let i = 0; i < 40; i++) { const a = r() * TAU, d = r() * 1.6; coins.push({ x: hx + Math.cos(a) * d, y: y + 0.1 + (1.6 - d) * 0.5 * r(), z: hz + Math.sin(a) * d, rx: r.range(-0.8, 0.8), rz: r.range(-0.8, 0.8), ry: r() * 6, s: 1, color: r.pick([0xe8b840, 0xd8a030, 0xf0c858]) }); }
+      for (const [hx, hz] of BL ? [[67, -3.3], [66.6, 1.2]] : [at(-30, 3.8), at(14, 4.6)]) {
+        note('coins', hx, y, hz, { ry: hx * 3, s: 0.95 });
+        for (let i = 0; i < 40; i++) { const a = r() * TAU, d = r() * 1.6, q = { x: hx + Math.cos(a) * d, y: y + 0.1 + (1.6 - d) * 0.5 * r(), z: hz + Math.sin(a) * d, rx: r.range(-0.8, 0.8), rz: r.range(-0.8, 0.8), ry: r() * 6, s: 1, color: r.pick([0xe8b840, 0xd8a030, 0xf0c858]) }; if (!BL) coins.push(q); }
       }
       A.coinGeo = cyl(0.32, 0.32, 0.08, 10);
       K.instances(A.coinGeo, IM.gold, coins, { colors: true, cast: false });
@@ -914,14 +975,14 @@ export default {
       for (const [ds, lat, kind] of [[-18, -8.2, 'urn'], [-9, -9.2, 'coins'], [2, -9.3, 'urn'], [12, -9, 'coins'], [21, -8.2, 'urn']]) {
         const q = track.place(sT + ds, lat), yy = roadY(sT + ds);
         if (kind === 'urn') {
-          const g = new T.Group(); const u = new T.Mesh(urnGeo, urnMat); u.position.y = -1.4; u.castShadow = true; g.add(u);
-          const b = new T.Mesh(new T.TorusGeometry(1.12, 0.08, 6, 20).rotateX(PI / 2), bandMat); b.position.y = 0.1; g.add(b);
+          const g = new T.Group(); const u = BL ? BL.mesh('urn') : new T.Mesh(urnGeo, urnMat); if (BL) u.scale.setScalar(0.96); u.position.y = -1.4; u.castShadow = true; g.add(u);
+          const b = new T.Mesh(new T.TorusGeometry(1.12, 0.08, 6, 20).rotateX(PI / 2), bandMat); b.position.y = 0.1; if (!BL) g.add(b);
           g.position.set(q.x, yy + 1.4, q.z); K.add(g); b.castShadow = false;
           K.physics.addDynamic({ x: q.x, z: q.z, r: 1.15, m: 1.3, h: 2.8, mesh: g, friction: 8, baseY: yy + 1.4, mat: 'ceramic' });
         } else {
           const g = new T.Group();
-          const heap = new T.Mesh(K.lathe([[0.001, 0.8], [0.8, 0.6], [1.4, 0.2], [1.5, 0]], 16), M.gold); heap.castShadow = true; g.add(heap);
-          heap.geometry = heap.geometry.clone(); const cc = new Float32Array(heap.geometry.attributes.position.count * 3).fill(1); cc.forEach((_, i) => { cc[i] = [0.95, 0.75, 0.3][i % 3]; }); heap.geometry.setAttribute('color', new T.BufferAttribute(cc, 3));
+          const heap = BL ? BL.mesh('coins') : new T.Mesh(K.lathe([[0.001, 0.8], [0.8, 0.6], [1.4, 0.2], [1.5, 0]], 16), M.gold); heap.castShadow = true; g.add(heap);
+          if (!BL) { heap.geometry = heap.geometry.clone(); const cc = new Float32Array(heap.geometry.attributes.position.count * 3).fill(1); cc.forEach((_, i) => { cc[i] = [0.95, 0.75, 0.3][i % 3]; }); heap.geometry.setAttribute('color', new T.BufferAttribute(cc, 3)); }
           g.position.set(q.x, yy, q.z); K.add(g);
           K.physics.addDynamic({ x: q.x, z: q.z, r: 1.5, m: 0.8, h: 1.0, mesh: g, friction: 24, slide: true, baseY: yy, mat: 'metal' });
         }
@@ -931,12 +992,15 @@ export default {
     // ============================================================ the shaft down to a lower chamber (in the masonry)
     {
       const x = -38, z = 41, yt = topAt(x, z);
-      const sc = canvas(128, 128, (g) => { const q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, '#2a1e14'); q.addColorStop(1, '#050302'); g.fillStyle = '#050302'; g.fillRect(0, 0, 128, 128); g.fillStyle = q; g.fillRect(0, 0, 128, 22); g.fillStyle = '#1e140c'; g.fillRect(0, 0, 18, 128); g.fillRect(110, 0, 18, 128); g.strokeStyle = '#6a4a2a'; g.lineWidth = 3; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(52, 20 + k * 18); g.lineTo(76, 20 + k * 18); g.stroke(); } g.beginPath(); g.moveTo(52, 10); g.lineTo(52, 128); g.moveTo(76, 10); g.lineTo(76, 128); g.stroke(); });
-      const m = K.mesh(flat(6, 6), K.std({ map: tex(sc, [1, 1], false), roughness: 1 }), x, yt + 0.08, z, { cast: false });
-      m.renderOrder = 1;
-      for (const [w, d, ox, oz] of [[8, 1, 0, -3.5], [8, 1, 0, 3.5], [1, 6, -3.5, 0], [1, 6, 3.5, 0]]) put(box(w, 0.5, d), 0xd8c8a8, { x: x + ox, y: yt + 0.25, z: z + oz }, M.stone);
-      put(box(0.3, 2.6, 0.3), 0x6a4a2a, { x: x - 0.7, y: yt + 1.3, z: z - 3.2 }, M.paint); put(box(0.3, 2.6, 0.3), 0x6a4a2a, { x: x + 0.7, y: yt + 1.3, z: z - 3.2 }, M.paint);
-      put(box(1.8, 0.25, 0.25), 0x6a4a2a, { x, y: yt + 2.5, z: z - 3.2 }, M.paint);
+      if (BL) { for (const [name, a, b, w, d, deep] of ROOMS) { note(name, a, topAt(a, b) + 0.05, b); if (name !== 'shaft') POOL(a, topAt(a, b) - deep + 0.08, b, w * 1.1, d * 1.2, 0xffa048, 0.42); }
+        for (const [k, a, b, ry] of [[1, -70, -45, 0.2], [2, -22, -44, -0.1], [3, 10, -46, 0.1], [2, -72, -1, 0.15], [1, -36, -2, -0.2], [3, 103, 2, 1.4], [1, 104, -34, 0.3], [3, -8, 41, 0.1], [2, 98, 40, 0.2]]) { note(`camp${k}`, a, topAt(a, b) - 0.05, b, { ry }); AO(a, topAt(a, b), b, 7, 5.5, 0.45); POOL(a, topAt(a, b), b, 9, 8, 0xffc48a, 0.20); } } else {
+        const sc = canvas(128, 128, (g) => { const q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, '#2a1e14'); q.addColorStop(1, '#050302'); g.fillStyle = '#050302'; g.fillRect(0, 0, 128, 128); g.fillStyle = q; g.fillRect(0, 0, 128, 22); g.fillStyle = '#1e140c'; g.fillRect(0, 0, 18, 128); g.fillRect(110, 0, 18, 128); g.strokeStyle = '#6a4a2a'; g.lineWidth = 3; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(52, 20 + k * 18); g.lineTo(76, 20 + k * 18); g.stroke(); } g.beginPath(); g.moveTo(52, 10); g.lineTo(52, 128); g.moveTo(76, 10); g.lineTo(76, 128); g.stroke(); });
+        const m = K.mesh(flat(6, 6), K.std({ map: tex(sc, [1, 1], false), roughness: 1 }), x, yt + 0.08, z, { cast: false });
+        m.renderOrder = 1;
+        for (const [w, d, ox, oz] of [[8, 1, 0, -3.5], [8, 1, 0, 3.5], [1, 6, -3.5, 0], [1, 6, 3.5, 0]]) put(box(w, 0.5, d), 0xd8c8a8, { x: x + ox, y: yt + 0.25, z: z + oz }, M.stone);
+        put(box(0.3, 2.6, 0.3), 0x6a4a2a, { x: x - 0.7, y: yt + 1.3, z: z - 3.2 }, M.paint); put(box(0.3, 2.6, 0.3), 0x6a4a2a, { x: x + 0.7, y: yt + 1.3, z: z - 3.2 }, M.paint);
+        put(box(1.8, 0.25, 0.25), 0x6a4a2a, { x, y: yt + 2.5, z: z - 3.2 }, M.paint);
+      }
     }
 
     // ============================================================ fine scatter: rubble, shards, coins, beads, dust drifts, figurines
@@ -952,7 +1016,9 @@ export default {
       const rubble = [], shards = [], drifts = [], beads = [], loose = [];
       nearWall((x, y, z) => rubble.push({ x, y: y + 0.12, z, rx: r() * 6, ry: r() * 6, rz: r() * 6, s: r.range(0.18, 0.55), color: r.pick([0xc8a878, 0xb09068, 0xd8c098, 0x9a8060]) }), n(260));
       nearWall((x, y, z) => shards.push({ x, y: y + 0.08, z, rx: r.range(-0.2, 0.2), ry: r() * 6, rz: r.range(-0.2, 0.2), sx: r.range(0.5, 1.1), sy: 1, sz: r.range(0.35, 0.8), color: r.pick([0xb85a2a, 0xa04a22, 0xc87040, 0x2f8a8a]) }), n(90));
-      nearWall((x, y, z, p, side) => drifts.push({ x: x + p.nx * side * 0.6, y: y + 0.02, z: z + p.nz * side * 0.6, ry: -p.angle, sx: r.range(2.5, 6), sy: r.range(0.18, 0.4), sz: r.range(0.9, 1.6), color: r.pick([0xd8bc88, 0xc8a878, 0xe0c898]) }), n(110));
+      nearWall((x, y, z, p, side, s) => { drifts.push({ x: x + p.nx * side * 0.6, y: y + 0.02, z: z + p.nz * side * 0.6, ry: -p.angle, sx: r.range(2.5, 6), sy: r.range(0.18, 0.4), sz: r.range(0.9, 1.6), color: r.pick([0xd8bc88, 0xc8a878, 0xe0c898]) });
+        const d = drifts[drifts.length - 1], q = track.place(s, side * (p.w / 2 - 0.12)); note('drift', q.x, y, q.z, { ry: -p.angle + (side < 0 ? PI : 0), sx: d.sx * 0.75, sy: d.sy * 3.6, sz: d.sz * 1.35 }); // sand blown against the wall
+      }, n(110));
       nearWall((x, y, z) => beads.push({ x, y: y + 0.18, z, s: r.range(0.8, 1.2), color: r.pick([0x1d3f8a, 0x30b8b0, 0xb83a20, 0xe8c040]) }), n(70));
       nearWall((x, y, z) => loose.push({ x, y: y + 0.06, z, rx: r.range(-0.3, 0.3), rz: r.range(-0.3, 0.3), ry: r() * 6, s: 1, color: r.pick([0xe8b840, 0xd8a030]) }), n(50));
       // rubble and drifts on the cut tops too
@@ -962,9 +1028,9 @@ export default {
         const y = topAt(x, z, nn);
         rubble.push({ x, y: y + 0.15, z, rx: r() * 6, ry: r() * 6, rz: r() * 6, s: r.range(0.25, 0.8), color: r.pick([0x8a7a62, 0x9a8a70, 0x7a6a56]) });
       }
-      K.instances(new T.DodecahedronGeometry(1, 0), IM.matte, rubble, { colors: true, cast: false });
-      K.instances(new T.CylinderGeometry(1, 0.9, 0.12, 5), IM.glaze, shards, { colors: true, cast: false });
-      K.instances(new T.SphereGeometry(1, 10, 6, 0, TAU, 0, PI / 2), IM.dust, drifts, { colors: true, cast: false });
+      if (BL) rubble.forEach((p, i) => { if (!inRoom(p.x, p.z, 2.4)) note(`pebble${1 + (i % 2)}`, p.x, p.y - 0.12, p.z, { ry: p.ry, s: p.s * 1.1, color: p.color }); }); else K.instances(new T.DodecahedronGeometry(1, 0), IM.matte, rubble, { colors: true, cast: false });
+      if (BL) shards.forEach((p) => note('sherd', p.x, p.y - 0.02, p.z, { ry: p.ry, s: p.sx * 1.2, color: p.color })); else K.instances(new T.CylinderGeometry(1, 0.9, 0.12, 5), IM.glaze, shards, { colors: true, cast: false });
+      if (!BL) K.instances(new T.SphereGeometry(1, 10, 6, 0, TAU, 0, PI / 2), IM.dust, drifts, { colors: true, cast: false });
       K.instances(sph(0.18, 6, 4), IM.glaze, beads, { colors: true, cast: false });
       K.instances(A.coinGeo, IM.gold, loose, { colors: true, cast: false });
       // little figurines along the copings
@@ -973,7 +1039,7 @@ export default {
         const s = r() * L, p = track.at(s), side = r.sign(), o = side * (p.w / 2 + r.range(1.0, 2.8)), x = p.x + p.nx * o, z = p.z + p.nz * o;
         figs.push({ x, y: wallTopAt(side, s) + 0.1, z, ry: r() * 6, s: r.range(0.8, 1.1), color: r.pick([0x30b8b0, 0x2a8aa0, 0xe8c040, 0x1e1a18]) });
       }
-      K.instances(K.lathe([[0.001, 0], [0.32, 0], [0.34, 0.3], [0.26, 1.0], [0.3, 1.25], [0.22, 1.55], [0.001, 1.6]], 8), IM.glaze, figs, { colors: true, cast: false });
+      if (BL) figs.forEach((p) => note('shabti', p.x, p.y, p.z, { ry: p.ry, s: p.s, color: p.color })); else K.instances(K.lathe([[0.001, 0], [0.32, 0], [0.34, 0.3], [0.26, 1.0], [0.3, 1.25], [0.22, 1.55], [0.001, 1.6]], 8), IM.glaze, figs, { colors: true, cast: false });
       // cobwebs in the top corners by the door jambs and in the chambers
       const webs = [];
       for (const D of A.doors) for (const sd of [-1, 1]) for (const fwd of [-1, 1]) {
@@ -981,6 +1047,14 @@ export default {
         webs.push({ x: D.x + D.c * fwd * 1.32 - D.sn * o, y: yt, z: D.z + D.sn * fwd * 1.32 + D.c * o, ry: -Math.atan2(D.sn, D.c) + (fwd < 0 ? PI : 0), s: 2.4 });
       }
       K.instances(new T.PlaneGeometry(1, 1).translate(0.5, -0.5, 0), new T.MeshBasicMaterial({ map: webTex, transparent: true, depthWrite: false, side: T.DoubleSide, opacity: 0.55, color: 0xd8d8e0 }), webs, { cast: false, receive: false });
+    }
+
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], o); };
+      const mixed = (names, o) => { const all = names.flatMap((n) => placed[n] || []); if (all.length) BL.many(names, all, o); }; // one variant per square: fewer draw calls
+      set(ROOMS.map((q) => q[0]), { cell: 0, cast: false }); set(['camp1', 'camp2', 'camp3'], { cell: 100 }); set(['jamb', 'crackblock', 'torch'], { cell: 120, plain: true });
+      set(['sarco', 'canopic0', 'canopic1', 'canopic2', 'canopic3', 'shrine', 'chest', 'chariot', 'bast', 'anubis', 'vase1', 'vase2', 'coins'], { cell: 0, plain: true }); set(['guardian'], { cell: 0 });
+      mixed(['pebble1', 'pebble2'], { cell: 140, cast: false }); set(['sherd', 'drift', 'shabti'], { cell: 140, cast: false });
     }
 
     // ============================================================ flush

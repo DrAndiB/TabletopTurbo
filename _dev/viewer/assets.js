@@ -131,4 +131,8 @@ export const ASSETS = [
   ...[['temple', 'Temple', 66, [-88, -90], 8, 1.45, 0.5], ['colossus', 'Seated colossus', 26, [-96.6, -91], 8, 1.45, 0.35], ['cataract', 'Cataract', 60, { s: 540 }, 0, 1.45, 0.85], ['harbour', 'Harbour and feluccas', 50, { s: 226 }, 2, 1.45, 0.75], ['croc', 'Crocodile', 22, { s: 72 }, 0, 1.45, 0.7],
     ['hippo', 'Hippo', 30, { s: 800 }, 0, 1.45, 0.7], ['village', 'Village', 40, [60, 38], 2, 1.45, 0.65], ['quarry', 'Quarry with obelisk', 58, [150, 0], 5, 1.45, 0.7], ['bank', 'River bank', 34, { s: 20 }, 0, 1.45, 0.75]].map((a) => whole('nile', 'Nile Cruise', ...a)),
   whole('nile', 'Nile Cruise', 'nile', 'Whole table', 400),
+  // Pharaoh's Tomb
+  ...[['treasury', 'Treasury', 22, [64, -1], 1, 1.35, 0.85], ['king', 'Sarcophagus and jars', 22, [-104, -43], 8, 1.45, 0.85], ['door', 'Stone door', 30, [60, 62], 6, 1.25, 0.8], ['boat', 'Solar boat', 36, [26, 41], 3, 1.5, 0.95], ['embalmers', 'Embalmers', 24, [-76, 41], 3, 1.5, 0.95],
+    ['army', 'Servant figures', 24, [2, -1], 3, 1.5, 0.95], ['scarab', 'Great scarab', 24, [45, -44], 6, 1.5, 0.95], ['cats', 'Cat goddess', 24, [80, -44], 6, 1.5, 0.95], ['camp', 'Camp of the diggers', 20, [-22, -44], 9, 1.45, 0.8], ['passage', 'Passage', 34, { s: 30 }, 1, 1.45, 0.8]].map((a) => whole('tomb', "Pharaoh's Tomb", ...a)),
+  whole('tomb', "Pharaoh's Tomb", 'tomb', 'Whole table', 330),
 ];
