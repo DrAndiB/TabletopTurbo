@@ -81,6 +81,6 @@ export const ASSETS = [
   ...[['cat', 'Sleeping cat', 46, [118, 6], 4, 1.7, 0.6], ['teddy', 'Teddy bear', 52, [-26, -34], 11, 1.3, 0.35], ['longneck', 'Long-neck dinosaur', 44, [84, 34], 7, 1.2, 0.4], ['trex', 'T-rex', 38, [-98, 4], 6, 1.2, 0.4],
     ['train', 'Wooden train', 46, [-156, 12], 2, 0.9, 0.55], ['book', 'Picture-book jump', 40, { s: 514, off: 0 }, 2, 1.3, 0.7], ['slime', 'Slime', 38, { s: 357, off: 1 }, 1, 1.2, 0.7], ['marbles', 'Marbles', 24, { s: 452, off: 0 }, 0, 1.2, 0.7],
     ['microcars', 'Little cars', 28, { s: 644, off: 0 }, 1, 1.2, 0.7], ['blocks', 'Letter blocks', 36, [87, -28], 8, 1.2, 0.4], ['chest', 'Toy chest', 80, [92, -84], 14, 1.45, 0.35], ['dollhouse', "Doll's house", 80, [152, -80], 18, 1.75, 0.3],
-    ['lamp', 'Night light', 32, [-40, -78], 6, 1.65, 0.6], ['slippers', 'Bunny slippers', 44, [-94, 85], 3, 1.4, 0.7], ['sheepskin', 'Sheepskin', 50, [114, 76], 1, 1.4, 0.75], ['crayons', 'Crayons', 26, { s: 128, off: 0 }, 0, 1.2, 0.8]].map((a) => whole('toybox', 'Toy Box Mayhem', ...a)),
+    ['lamp', 'Night light', 32, [-40, -78], 6, 1.65, 0.6], ['slippers', 'Bunny slippers', 44, [-94, 90], 3, 1.4, 0.7], ['sheepskin', 'Sheepskin', 50, [114, 76], 1, 1.4, 0.75], ['crayons', 'Crayons', 26, { s: 128, off: 0 }, 0, 1.2, 0.8]].map((a) => whole('toybox', 'Toy Box Mayhem', ...a)),
   whole('toybox', 'Toy Box Mayhem', 'toybox', 'Whole table', 360),
 ];

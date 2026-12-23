@@ -1177,7 +1177,7 @@ export default {
         }
         ao(x, z, 13, 6.5, 0.45, -rot);
       };
-      slipper(-84, 86, 0.25); slipper(-104, 84, -0.1);
+      if (BL) { slipper(-94, 85.6, 0.05); slipper(-97.5, 98, -0.13); } else { slipper(-84, 86, 0.25); slipper(-104, 84, -0.1); } // new: a pair side by side (the old ones stood in each other)
     }
 
     // ================================================================== THE WOODEN TRAIN SET (west straight)
