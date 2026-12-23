@@ -3,6 +3,8 @@
 // close one half of the road and then the other (the beam flickers before it turns solid and throws you back), two
 // guard robots slam an arm across the inside lane (their eyes turn red first), a conveyor belt runs against you in the
 // middle of the city, and a ramp jumps a row of sleeping service robots. Coolant has leaked into the west hairpin.
+import { loadProps } from '../props.js';
+import { pour, joined } from '../liquids.js';
 import { tmTools, fired, mod, ss, clamp } from './timemachine-kit.js';
 
 const TRACK = [
@@ -51,6 +53,7 @@ export default {
     slow: { color: 0x3fd0c0, size: 0.6, life: 0.35, up: 3, grav: 20, alpha: 0.5, grow: 1.2, rate: 1.2 },
     slick: { color: 0x40f0e0, size: 0.7, life: 0.5, up: 3, grav: 25, alpha: 0.8, grow: 1, rate: 2 },
   },
+  wetColors: { coolant: 0x1fe0d0 }, // tracks carried out of the coolant
   lighting: {
     sunDir: [-0.4, 1, 0.3], sunColor: 0x9aaef0, sunIntensity: 0.9,
     hemiSky: 0x3a4a8a, hemiGround: 0x101422, hemiIntensity: 0.5,
@@ -62,6 +65,8 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const TM = tmTools(K);
     const { G, P, toy, wedge, table, road, cutRibbon, startLine, scatter, sAt, geoOf } = TM;
+    const BL = K.simpleProps ? null : await loadProps('robot', K.group); // objects made in Blender
+    TM.use(BL);
     const L = track.length;
     A = { prevT: null, L, gates: [], bots: [], pads: [], blink: [], sR: 0, haz: [] };
     const paint = K.plastic(0xffffff, 0.4, { vertexColors: true });
@@ -137,7 +142,7 @@ export default {
       const m = K.ribbon({ mat: K.std({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.6 }), width: W - 1.4, y: 0.1, vScale: 5 });
       cutRibbon(m, (x, z) => { const n = track.nearest(x, z).s; return !(mod(n - A.sC0, L) < A.sC1 - A.sC0); });
       // rollers at both ends
-      for (const s of [A.sC0, A.sC1]) { const p = track.at(s); const m2 = K.mesh(G.cyl(0.6, 0.6, W, 10), K.metal(0x8a8f98, 0.4), p.x, 0.25, p.z, { rx: PI / 2, ry: -p.angle, cast: false }); m2.rotation.order = 'YXZ'; }
+      for (const s of [A.sC0, A.sC1]) { const p = track.at(s); if (BL) { BL.many('roller', [{ x: p.x, y: 0.25, z: p.z, ry: -p.angle }], { cast: false }); continue; } const m2 = K.mesh(G.cyl(0.6, 0.6, W, 10), K.metal(0x8a8f98, 0.4), p.x, 0.25, p.z, { rx: PI / 2, ry: -p.angle, cast: false }); m2.rotation.order = 'YXZ'; }
     }
 
     // ---------------- laser gates: one half of the road, then the other ----------------
@@ -148,6 +153,7 @@ export default {
         for (const side of [-1, 1]) {
           const q = track.place(s, side * (W / 2 + 1.6)), mid = track.place(s, side * (W / 4 + 0.2));
           posts.push(P(G.cyl(0.9, 1.2, 5, 8), 0x8a94a8, q.x, 2.5, q.z), P(G.sph(1, 8), 0xff5050, q.x, 5.4, q.z), P(G.cyl(1.5, 1.7, 0.6, 8), 0x3a4050, q.x, 0.3, q.z));
+          if (BL) BL.many('gatepost', [{ x: q.x, y: 0, z: q.z, ry: -p.angle }]);
           K.circle(q.x, q.z, 1.3, 7);
           const mat = glow(RD, 2.4); mat.transparent = true;
           const beam = K.mesh(beamGeo, mat, mid.x, 2.2, mid.z, { rx: PI / 2, ry: -p.angle, cast: false });
@@ -158,7 +164,7 @@ export default {
           const hi = gate.half.length - 1;
           A.haz.push({ s, lo: side < 0 ? -99 : -0.8, hi: side < 0 ? 0.8 : 99, busy: (t) => laser(gate, hi, t) === 2 });
         }
-        toy(posts, tin);
+        if (!BL) toy(posts, tin);
         A.gates.push(gate);
       });
     }
@@ -175,14 +181,14 @@ export default {
           P(G.rbox(1.6, 3.6, 2, 0.4), c2, 0, 1.8, 1.4), P(G.rbox(1.6, 3.6, 2, 0.4), c2, 0, 1.8, -1.4), P(G.rbox(2.6, 1, 2.2, 0.3), 0x3a4050, 0.4, 0.5, 1.4), P(G.rbox(2.6, 1, 2.2, 0.3), 0x3a4050, 0.4, 0.5, -1.4),
           P(G.box(0.2, 2.2, 3), YL, 2.55, 7.2, 0), P(G.cyl(1, 1, 1.2, 10), c2, 0, 8.6, 2.8, { rx: PI / 2 }), P(G.cyl(1, 1, 1.2, 10), c2, 0, 8.6, -2.8, { rx: PI / 2 }),
           P(G.cap(0.7, 4), c2, 0.4, 6, -3.4, { rz: 0.2 }),
-        ], tin, b.x, 0, b.z, p.angle + (side > 0 ? -PI / 2 : PI / 2));
+        ], tin, b.x, 0, b.z, p.angle + (side > 0 ? -PI / 2 : PI / 2), { model: 'guard' });
         K.circle(b.x, b.z, 3.2, 14); K.contact(b.x, b.z, 5, 5, 0.5);
         const eyes = glow(0x7fffe0, 2); eyes.userData.base = 1;
         const dir = p.angle + (side > 0 ? -PI / 2 : PI / 2);
         for (const d of [-0.9, 0.9]) K.mesh(G.sph(0.55, 8), eyes, b.x + Math.cos(dir) * 1.85 - Math.sin(dir) * d, 11.9, b.z + Math.sin(dir) * 1.85 + Math.cos(dir) * d, { cast: false });
         // the arm: parked along the kerb pointing up the road, swings out across the lane
         const sh = track.place(s, lat - side * 3.4);
-        const arm = toy([P(G.rbox(ARM.len - 2, 1.5, 1.5, 0.4), c1, (ARM.len - 2) / 2, 0, 0), P(G.rbox(2.4, 2.6, 2.6, 0.5), YL, ARM.len - 1, 0, 0), P(G.box(0.5, 2.7, 2.7), 0x15171c, ARM.len - 1, 0, 0), P(G.sph(1.2, 8), c2, 0, 0, 0)], tin, sh.x, 3.2, sh.z, 0);
+        const arm = toy([P(G.rbox(ARM.len - 2, 1.5, 1.5, 0.4), c1, (ARM.len - 2) / 2, 0, 0), P(G.rbox(2.4, 2.6, 2.6, 0.5), YL, ARM.len - 1, 0, 0), P(G.box(0.5, 2.7, 2.7), 0x15171c, ARM.len - 1, 0, 0), P(G.sph(1.2, 8), c2, 0, 0, 0)], tin, sh.x, 3.2, sh.z, 0, { model: 'guardarm' });
         const a0 = p.angle + PI, a1 = a0 + side * (PI / 2); // from pointing back down the road to pointing across it
         const B = { s, phase, x: sh.x, z: sh.z, a0, a1, arm, eyes, side };
         const ang = (t) => B.a0 + (B.a1 - B.a0) * swing(B, t);
@@ -199,20 +205,21 @@ export default {
       const s = sAt(72, -24), len = 8, h = 2.4, p = track.at(s);
       A.sR = s;
       K.ramp(p.x, p.z, p.angle, len, W + 1, h, 0);
-      toy([P(wedge(len, h, 0.01, W + 1), 0x3a4050, 0, 0.02, 0), ...[-1, 1].map((sd) => P(G.box(len + 0.4, 0.3, 0.5), YL, 0, h / 2 + 0.2, sd * (W / 2 + 0.2), { rz: Math.atan2(h, len) }))], tin, p.x, 0, p.z, p.angle);
+      toy([P(wedge(len, h, 0.01, W + 1), 0x3a4050, 0, 0.02, 0), ...[-1, 1].map((sd) => P(G.box(len + 0.4, 0.3, 0.5), YL, 0, h / 2 + 0.2, sd * (W / 2 + 0.2), { rz: Math.atan2(h, len) }))], tin, p.x, 0, p.z, p.angle, { model: 'launchramp' });
       const bot = geoOf([P(G.rbox(2.2, 1.3, 2, 0.3), 0x4f8fd0, 0, 0.65, 0), P(G.sph(0.9, 8), 0xc8d0dc, 0, 1.2, 0, { sy: 0.6 }), P(G.cyl(0.1, 0.1, 0.8, 4), 0xc8d0dc, 0.5, 1.7, 0)]);
       const row = [];
       for (let i = -2; i <= 2; i++) { const q = track.place(s + len / 2 + 5.5, i * 2.9); row.push({ x: q.x, y: 0, z: q.z, ry: -q.angle + (i % 2 ? 0.3 : -0.2) }); K.circle(q.x, q.z, 1.2, 1.5); }
-      K.instances(bot, tin, row);
+      TM.instances(bot, tin, row, { model: 'sbot' });
     }
 
     // ---------------- coolant in the west hairpin ----------------
     {
       const q = track.place(sAt(-54, -20), 1.5);
       const sp = K.spill(q.x, q.z, 6.5, K.phys({ color: 0x1fe0d0, emissive: 0x0a7a70, emissiveIntensity: 0.9, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.85 }), { lump: 0.4, stretch: 1.4, angle: q.angle, y: 0.12, thick: 0.15 });
-      K.surface('slick', { poly: sp.poly });
+      K.surface('slick', { poly: sp.poly, ...(BL && { liquid: 'coolant' }) });
+      if (BL) { sp.mesh.removeFromParent(); pour(K, [{ poly: joined([sp.poly], q.x, q.z, 90, 0), x: q.x, z: q.z, y: 0.09, h: 0.26, near: true }], 'coolant', { envMapIntensity: 1.6, emissive: 0x0a7a70, emissiveIntensity: 0.55 }); }
       const e = track.place(sAt(-54, -20), -(W / 2 + 4));
-      toy([P(G.cyl(2.2, 2.2, 5.4, 12), 0x4f8fd0, 0, 1.1, 0, { rz: PI / 2 + 0.0 }), P(G.cyl(2.3, 2.3, 0.5, 12), YL, 1.6, 1.1, 0, { rz: PI / 2 }), P(G.cyl(2.3, 2.3, 0.5, 12), YL, -1.6, 1.1, 0, { rz: PI / 2 })], tin, e.x, 1.1, e.z, q.angle + 0.5);
+      toy([P(G.cyl(2.2, 2.2, 5.4, 12), 0x4f8fd0, 0, 1.1, 0, { rz: PI / 2 + 0.0 }), P(G.cyl(2.3, 2.3, 0.5, 12), YL, 1.6, 1.1, 0, { rz: PI / 2 }), P(G.cyl(2.3, 2.3, 0.5, 12), YL, -1.6, 1.1, 0, { rz: PI / 2 })], tin, e.x, 1.1, e.z, q.angle + 0.5, { model: 'drum' });
       K.circle(e.x, e.z, 3, 4);
     }
 
@@ -232,7 +239,11 @@ export default {
         K.box(x, z, w / 2, w / 2, 0, h + 3); K.contact(x, z, w * 0.9, w * 0.9, 0.5);
         i++;
       }
-      K.instances(G.box(1, 1, 1), bm, blocks, { colors: true });
+      if (BL) {
+        // four kinds of tower block, each taken for the heights it was made for
+        const H = [8, 11, 14, 17], kind = blocks.map((b) => H.reduce((k, h, i) => (Math.abs(h - b.sy) < Math.abs(H[k] - b.sy) ? i : k), 0));
+        H.forEach((h, k) => { const l = blocks.filter((_, i) => kind[i] === k); if (l.length) BL.many('block' + k, l.map((b, i) => ({ x: b.x, y: 0, z: b.z, ry: (i % 4) * PI / 2, sx: b.sx / 6.5, sy: b.sy / h, sz: b.sz / 6.5, color: b.color })), { plain: true }); });
+      } else K.instances(G.box(1, 1, 1), bm, blocks, { colors: true });
       // on the roofs: air-conditioning boxes, and a mast with a blinking beacon on the tall ones
       const ac = [], masts = [], beacons = [];
       for (const b of blocks) {
@@ -240,21 +251,21 @@ export default {
         ac.push({ x: b.x - w * 0.22, y: h + 0.7, z: b.z + w * 0.2, sx: w * 0.28, sy: 0.9, sz: w * 0.22 }, { x: b.x + w * 0.24, y: h + 0.55, z: b.z - w * 0.22, sx: w * 0.2, sy: 0.6, sz: w * 0.2 });
         if (h > 12.5) { masts.push({ x: b.x + w * 0.25, y: h + 2.4, z: b.z + w * 0.25 }); beacons.push({ x: b.x + w * 0.25, y: h + 4.9, z: b.z + w * 0.25 }); }
       }
-      K.instances(G.box(1, 1, 1), K.metal(0x596274, 0.6), ac, { cast: false });
+      if (!BL) K.instances(G.box(1, 1, 1), K.metal(0x596274, 0.6), ac, { cast: false });
       K.instances(G.cyl(0.1, 0.16, 4.8, 4), K.metal(0x8a94a8, 0.5), masts, { cast: false });
       A.beacon = glow(RD, 2); K.instances(G.sph(0.4, 6), A.beacon, beacons, { cast: false });
       // dark roofs with a parapet, a small lit roof light in one of three colours
-      K.instances(G.box(1, 1, 1), K.std({ color: 0x2a2f3a, roughness: 0.8 }), tops.map((t) => ({ x: t.x, y: t.h + 0.15, z: t.z, sx: t.w + 0.5, sy: 0.3, sz: t.w + 0.5 })), { cast: false });
-      for (const c of [CY, MG, YL]) { const l = tops.filter((t) => t.color === c); if (l.length) K.instances(G.box(1, 1, 1), glow(c, 1.1), l, { cast: false }); }
+      if (!BL) K.instances(G.box(1, 1, 1), K.std({ color: 0x2a2f3a, roughness: 0.8 }), tops.map((t) => ({ x: t.x, y: t.h + 0.15, z: t.z, sx: t.w + 0.5, sy: 0.3, sz: t.w + 0.5 })), { cast: false });
+      for (const c of [CY, MG, YL]) { const l = tops.filter((t) => t.color === c && (!BL || t.h < 12.5)).map((t) => (BL ? { ...t, sx: t.sx * 0.45, sz: t.sz * 0.45 } : t)); if (l.length) K.instances(G.box(1, 1, 1), glow(c, 1.1), l, { cast: false }); }
       // street lamps along the outside of the road
       const lamps = [], heads = [];
       for (let s = 12; s < L; s += 34) { const sd = Math.floor(s / 34) % 2 ? 1 : -1, q = track.place(s, sd * (W / 2 + 2.6)); lamps.push({ x: q.x, y: 2.2, z: q.z }); heads.push({ x: q.x, y: 4.6, z: q.z }); }
-      K.instances(G.cyl(0.18, 0.25, 4.4, 5), K.metal(0x596274, 0.5), lamps);
+      TM.instances(G.cyl(0.18, 0.25, 4.4, 5), K.metal(0x596274, 0.5), BL ? lamps.map((o) => ({ ...o, y: 0 })) : lamps, { model: 'lamp' });
       K.instances(G.sph(0.55, 8), glow(0xeaf4ff, 1.8), heads, { cast: false });
       // the energy core in the south-west pocket: a pulsing sphere inside turning rings
       {
         const x = -96, z = 52;
-        toy([P(G.cyl(6, 6.6, 1, 16), 0x3a4050, 0, 0.5, 0), ...[0, 1, 2].map((i) => P(G.cyl(0.5, 0.7, 9, 6), 0x8a94a8, Math.cos(i * 2.094) * 5, 4.5, Math.sin(i * 2.094) * 5, { rz: Math.cos(i * 2.094) * 0.25, rx: -Math.sin(i * 2.094) * 0.25 }))], tin, x, 0, z);
+        toy([P(G.cyl(6, 6.6, 1, 16), 0x3a4050, 0, 0.5, 0), ...[0, 1, 2].map((i) => P(G.cyl(0.5, 0.7, 9, 6), 0x8a94a8, Math.cos(i * 2.094) * 5, 4.5, Math.sin(i * 2.094) * 5, { rz: Math.cos(i * 2.094) * 0.25, rx: -Math.sin(i * 2.094) * 0.25 }))], tin, x, 0, z, 0, { model: 'corebase' });
         A.coreMat = glow(CY, 2); K.mesh(G.sph(2.6, 14), A.coreMat, x, 7.4, z, { cast: false });
         A.rings = [0, 1].map((i) => K.mesh(G.tor(4 + i * 0.9, 0.22, PI * 2, 24), glow(i ? MG : YL, 1.4), x, 7.4, z, { cast: false }));
         K.circle(x, z, 6.4, 12, { mat: 'glass' }); K.contact(x, z, 8, 8, 0.5);
@@ -262,26 +273,26 @@ export default {
       // the giant robot in the north-west corner, a radar dish turning in the south-east
       {
         const x = -132, z = -92, c1 = 0x4f8fd0, c2 = 0xc8d0dc;
-        toy([P(G.rbox(9, 10, 6.5, 0.8), c1, 0, 13, 0), P(G.rbox(6, 5, 5, 0.8), c2, 0, 21, 0), P(G.rbox(3, 8, 3.4, 0.6), c2, -2.6, 4, 0), P(G.rbox(3, 8, 3.4, 0.6), c2, 2.6, 4, 0), P(G.rbox(2.4, 9, 2.8, 0.6), c2, -6, 13, 0), P(G.rbox(2.4, 9, 2.8, 0.6), c2, 6, 13, 0), P(G.cyl(0.2, 0.2, 4, 5), c2, 0, 25.5, 0), P(G.sph(0.7, 8), RD, 0, 27.6, 0), P(G.box(5, 3, 0.3), 0x15171c, 0, 13.6, 3.3), P(G.box(4, 0.8, 0.3), 0x15171c, 0, 19.8, 2.55)], tin, x, 0, z);
+        toy([P(G.rbox(9, 10, 6.5, 0.8), c1, 0, 13, 0), P(G.rbox(6, 5, 5, 0.8), c2, 0, 21, 0), P(G.rbox(3, 8, 3.4, 0.6), c2, -2.6, 4, 0), P(G.rbox(3, 8, 3.4, 0.6), c2, 2.6, 4, 0), P(G.rbox(2.4, 9, 2.8, 0.6), c2, -6, 13, 0), P(G.rbox(2.4, 9, 2.8, 0.6), c2, 6, 13, 0), P(G.cyl(0.2, 0.2, 4, 5), c2, 0, 25.5, 0), P(G.sph(0.7, 8), RD, 0, 27.6, 0), P(G.box(5, 3, 0.3), 0x15171c, 0, 13.6, 3.3), P(G.box(4, 0.8, 0.3), 0x15171c, 0, 19.8, 2.55)], tin, x, 0, z, 0, { model: 'giant' });
         for (const d of [-1.5, 1.5]) K.mesh(G.sph(0.8, 8), glow(YL, 2), x + d, 21.8, z + 2.6, { cast: false });
         for (let i = 0; i < 3; i++) K.mesh(G.box(0.9, 0.9, 0.2), glow([CY, MG, YL][i], 1.6), x - 1.4 + i * 1.4, 13.6, z + 3.5, { cast: false });
         K.box(x, z, 5.5, 3.5, 0, 30); K.contact(x, z, 9, 6, 0.5);
         const rx = 134, rz = 92;
-        toy([P(G.cyl(3, 3.6, 1.2, 12), 0x3a4050, 0, 0.6, 0), P(G.cyl(0.7, 0.9, 7, 8), 0x8a94a8, 0, 4.5, 0)], tin, rx, 0, rz);
-        A.dish = toy([P(K.lathe([[0.3, 0], [3, 0.6], [5, 1.8], [5.6, 2.8]], 20), 0xe8eef6, 0, 0, 0, { rx: PI / 2 - 0.5 }), P(G.cyl(0.12, 0.12, 4, 5), 0x8a94a8, 0, 1, 1.8, { rx: PI / 2 - 0.5 }), P(G.sph(0.45, 6), RD, 0, 2, 3.5)], tin, rx, 8.4, rz);
+        toy([P(G.cyl(3, 3.6, 1.2, 12), 0x3a4050, 0, 0.6, 0), P(G.cyl(0.7, 0.9, 7, 8), 0x8a94a8, 0, 4.5, 0)], tin, rx, 0, rz, 0, { model: 'radarbase' });
+        A.dish = toy([P(K.lathe([[0.3, 0], [3, 0.6], [5, 1.8], [5.6, 2.8]], 20), 0xe8eef6, 0, 0, 0, { rx: PI / 2 - 0.5 }), P(G.cyl(0.12, 0.12, 4, 5), 0x8a94a8, 0, 1, 1.8, { rx: PI / 2 - 0.5 }), P(G.sph(0.45, 6), RD, 0, 2, 3.5)], tin, rx, 8.4, rz, 0, { model: 'dish' });
         K.circle(rx, rz, 3.6, 10); K.contact(rx, rz, 5, 5, 0.5);
       }
       // small tin robots standing about
       const mini = geoOf([P(G.rbox(2.4, 2.8, 1.8, 0.3), 0xffffff, 0, 2.6, 0), P(G.rbox(1.8, 1.5, 1.6, 0.3), 0xc8d0dc, 0, 4.8, 0), P(G.cyl(0.08, 0.08, 1, 4), 0xc8d0dc, 0, 6, 0), P(G.box(0.7, 1.4, 0.8), 0x3a4050, 0, 0.7, 0.55), P(G.box(0.7, 1.4, 0.8), 0x3a4050, 0, 0.7, -0.55), P(G.box(0.6, 2, 0.5), 0xc8d0dc, 0, 2.8, 1.25), P(G.box(0.6, 2, 0.5), 0xc8d0dc, 0, 2.8, -1.25), P(G.box(0.1, 0.5, 1.1), 0x15171c, 0.92, 4.9, 0)]);
-      scatter(mini, tin, 34, [-144, 144, -100, 100], 3, (x, z) => (blocks.some((b) => Math.hypot(b.x - x, b.z - z) < 8) ? null : { x, y: 0, z, ry: r() * 6, s: r.range(0.8, 1.2), color: r.pick([0x4f8fd0, 0xd8423a, 0xf2c230, 0x6fc04b, 0xb46ad8]) }));
+      scatter(mini, tin, 34, [-144, 144, -100, 100], 3, (x, z) => (blocks.some((b) => Math.hypot(b.x - x, b.z - z) < 8) ? null : { x, y: 0, z, ry: r() * 6, s: r.range(0.8, 1.2), color: r.pick([0x4f8fd0, 0xd8423a, 0xf2c230, 0x6fc04b, 0xb46ad8]) }), { model: 'mini0 mini1 mini2' });
       // the rocket on its pad (north edge)
       toy([P(G.cyl(8, 8.6, 1, 20), 0x3a4050, 0, 0.5, 0), P(G.cyl(3.6, 4.2, 18, 16), 0xe8eef6, 0, 12, 0), P(G.cone(3.6, 8, 16), 0xd8423a, 0, 25, 0), P(G.cyl(3.7, 3.7, 1.4, 16), 0xd8423a, 0, 15, 0),
-        ...[0, 1, 2].map((i) => P(G.box(0.5, 8, 5), 0xd8423a, Math.cos(i * 2.094) * 5, 5, Math.sin(i * 2.094) * 5, { ry: -i * 2.094 + PI / 2 })), P(G.cyl(1.2, 1.2, 0.3, 12), 0x25e6ff, 0, 17.5, 3.7, { rx: PI / 2 })], paint, 0, 0, -92);
+        ...[0, 1, 2].map((i) => P(G.box(0.5, 8, 5), 0xd8423a, Math.cos(i * 2.094) * 5, 5, Math.sin(i * 2.094) * 5, { ry: -i * 2.094 + PI / 2 })), P(G.cyl(1.2, 1.2, 0.3, 12), 0x25e6ff, 0, 17.5, 3.7, { rx: PI / 2 })], paint, 0, 0, -92, 0, { model: 'rocket' });
       K.circle(0, -92, 8.6, 30); K.contact(0, -92, 11, 11, 0.5);
       // a flying saucer on a stand, its lights chasing round
       {
         const x = 80, z = 48;
-        toy([P(G.cyl(2.4, 3, 0.8, 12), 0x3a4050, 0, 0.4, 0), P(G.cyl(0.3, 0.3, 9, 6), 0x8a94a8, 0, 5, 0), P(G.sph(1, 20), 0xc8d0dc, 0, 10, 0, { sx: 8, sy: 1.5, sz: 8 }), P(G.sph(3.4, 14), 0x7fe8ff, 0, 10.8, 0, { sy: 0.8 })], tin, x, 0, z);
+        toy([P(G.cyl(2.4, 3, 0.8, 12), 0x3a4050, 0, 0.4, 0), P(G.cyl(0.3, 0.3, 9, 6), 0x8a94a8, 0, 5, 0), P(G.sph(1, 20), 0xc8d0dc, 0, 10, 0, { sx: 8, sy: 1.5, sz: 8 }), P(G.sph(3.4, 14), 0x7fe8ff, 0, 10.8, 0, { sy: 0.8 })], tin, x, 0, z, 0, { model: 'saucer' });
         K.circle(x, z, 3, 6); K.contact(x, z, 8, 8, 0.4);
         for (let i = 0; i < 8; i++) { const m = glow(YL, 0.2), a = i * PI / 4; K.mesh(G.sph(0.6, 6), m, x + Math.cos(a) * 6.6, 9.6, z + Math.sin(a) * 6.6, { cast: false }); A.blink.push(m); }
       }
@@ -296,7 +307,7 @@ export default {
       }
       // wind-up keys and batteries lying about
       const bat = geoOf([P(G.cyl(1.1, 1.1, 5, 10), 0xffffff, 0, 0, 0, { rz: PI / 2 }), P(G.cyl(1.12, 1.12, 1.4, 10), 0xc9a23a, 1.9, 0, 0, { rz: PI / 2 }), P(G.cyl(0.4, 0.4, 0.5, 6), 0xc8d0dc, 2.8, 0, 0, { rz: PI / 2 })]);
-      scatter(bat, tin, 12, [-144, 144, -100, 100], 5, (x, z) => (blocks.some((b) => Math.hypot(b.x - x, b.z - z) < 9) ? null : { x, y: 1.1, z, ry: r() * 6, color: r.pick([0x25e6ff, 0xff3fb4, 0x6fc04b, 0xf59a23]) }));
+      scatter(bat, tin, 12, [-144, 144, -100, 100], 5, (x, z) => (blocks.some((b) => Math.hypot(b.x - x, b.z - z) < 9) ? null : { x, y: 1.1, z, ry: r() * 6, color: r.pick([0x25e6ff, 0xff3fb4, 0x6fc04b, 0xf59a23]) }), { model: 'battery' });
     }
     // ================= detail pass: the start gantry, road markings, traffic in the air, adverts, the desk round the mat =================
     {
@@ -304,7 +315,7 @@ export default {
       // the start gantry with its row of lights
       {
         const p = track.at(31.5), hw = W / 2 + 1.7;
-        toy([P(G.box(0.9, 0.9, hw * 2), 0x596274, 0, 8, 0), P(G.cyl(0.5, 0.7, 8, 8), 0x8a94a8, 0, 4, hw), P(G.cyl(0.5, 0.7, 8, 8), 0x8a94a8, 0, 4, -hw), P(G.box(1.6, 0.5, 1.6), 0x3a4050, 0, 0.25, hw), P(G.box(1.6, 0.5, 1.6), 0x3a4050, 0, 0.25, -hw)], tin, p.x, 0, p.z, p.angle);
+        toy([P(G.box(0.9, 0.9, hw * 2), 0x596274, 0, 8, 0), P(G.cyl(0.5, 0.7, 8, 8), 0x8a94a8, 0, 4, hw), P(G.cyl(0.5, 0.7, 8, 8), 0x8a94a8, 0, 4, -hw), P(G.box(1.6, 0.5, 1.6), 0x3a4050, 0, 0.25, hw), P(G.box(1.6, 0.5, 1.6), 0x3a4050, 0, 0.25, -hw)], tin, p.x, 0, p.z, p.angle, { model: 'gantry' });
         for (const sg of [-1, 1]) { const q = track.place(31.5, sg * hw); K.circle(q.x, q.z, 0.8, 8); }
         A.startLights = [-2, -1, 0, 1, 2].map((i) => { const q = track.place(31.5, i * 2.4), m = glow(0x30ff80, 1.5); K.mesh(G.sph(0.55, 8), m, q.x, 8.75, q.z, { cast: false }); return m; });
       }
@@ -322,7 +333,7 @@ export default {
       A.drones = [];
       for (const [x, z] of [[-22, 62], [70, -52], [-74, 2], [22, -34], [100, -4], [-126, -12], [132, 12], [-30, -98]]) {
         if (!K.offRoad(x, z, 4) || !K.offRoad(x, z - 5, 3)) continue;
-        const m = K.add(new T.Mesh(drone, tin)); m.add(new T.Mesh(G.sph(0.45, 6), glow([CY, MG, YL][A.drones.length % 3], 2)));
+        const m = K.add(BL ? BL.mesh('drone') : new T.Mesh(drone, tin)); m.add(new T.Mesh(G.sph(0.45, 6), glow([CY, MG, YL][A.drones.length % 3], 2)));
         m.children[0].position.y = -0.5;
         A.drones.push({ m, x, z, ph: r() * 6, y: r.range(8, 11) });
       }
@@ -331,8 +342,8 @@ export default {
         const z = -102.5, x0 = -116, x1 = -18, y = 6;
         const parts = [P(G.box(x1 - x0, 0.5, 1), 0x8a94a8, (x0 + x1) / 2, y, z)];
         for (let x = x0; x <= x1; x += 14) parts.push(P(G.cyl(0.5, 0.7, y, 6), 0x596274, x, y / 2, z));
-        toy(parts, tin);
-        A.train = toy([0, 1, 2].flatMap((i) => [P(G.rbox(6, 2.2, 2.2, 0.7), i === 1 ? 0xe8eef6 : 0xff3fb4, i * 6.6, 1.5, 0), P(G.box(4.4, 0.8, 2.3), 0x15171c, i * 6.6, 1.8, 0)]), tin, x0 + 4, y, z);
+        if (BL) { const at = []; for (let x = x0; x <= x1; x += 14) at.push({ x, y: 0, z }); BL.many('monopost', at); BL.many('monorail', at.slice(0, -1)); } else toy(parts, tin);
+        A.train = toy([0, 1, 2].flatMap((i) => [P(G.rbox(6, 2.2, 2.2, 0.7), i === 1 ? 0xe8eef6 : 0xff3fb4, i * 6.6, 1.5, 0), P(G.box(4.4, 0.8, 2.3), 0x15171c, i * 6.6, 1.8, 0)]), tin, x0 + 4, y, z, 0, { model: 'train' });
         A.trainX = [x0 + 4, x1 - 18];
       }
       // neon adverts
@@ -344,7 +355,7 @@ export default {
         const g = new T.ConeGeometry(5, 46, 14, 1, true); g.translate(0, -23, 0); g.rotateX(PI);
         const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.1, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
         m.position.set(sg * 11, 1, -94); K.add(m, { cast: false });
-        toy([P(G.cyl(1.2, 1.5, 1.6, 10), 0x596274, 0, 0.8, 0), P(G.sph(1, 8), 0xdfe8ff, 0, 1.8, 0)], tin, sg * 11, 0, -94);
+        toy([P(G.cyl(1.2, 1.5, 1.6, 10), 0x596274, 0, 0.8, 0), P(G.sph(1, 8), 0xdfe8ff, 0, 1.8, 0)], tin, sg * 11, 0, -94, 0, { model: 'spot' });
         return m;
       });
     }
@@ -359,15 +370,15 @@ export default {
       }, { thick: 5, ang: 0.1, edge: 0x10182c, glow: 0.25 });
       K.box(-168, 42, 15, 20, 0.1, 5, { mat: 'plastic' }); K.contact(-168, 42, 17, 22, 0.5, 0.1);
       // a mug, a soldering iron on its stand, screwdrivers, gears and bolts, the plans on a tablet
-      toy([P(G.cyl(11, 10, 16, 22), 0xe8eef6, 0, 8, 0), P(G.cyl(9.8, 9.8, 0.3, 22), 0x3a2418, 0, 14.6, 0), P(G.tor(5.4, 1.5, PI, 14), 0xe8eef6, 12, 8, 0, { rz: -PI / 2 })], paint, -168, 0, -60, 0.6);
+      toy([P(G.cyl(11, 10, 16, 22), 0xe8eef6, 0, 8, 0), P(G.cyl(9.8, 9.8, 0.3, 22), 0x3a2418, 0, 14.6, 0), P(G.tor(5.4, 1.5, PI, 14), 0xe8eef6, 12, 8, 0, { rz: -PI / 2 })], paint, -168, 0, -60, 0.6, { model: 'mug' });
       K.circle(-168, -60, 11.4, 20, { mat: 'ceramic' }); K.contact(-168, -60, 14, 14, 0.5);
       toy([P(G.cyl(5, 6, 1.6, 14), 0x3a4050, 0, 0.8, 0), P(G.tor(2.6, 0.3, PI * 2, 10), 0xc8d0dc, 0, 5, 0, { ry: 0 }), P(G.cyl(0.3, 0.3, 4, 5), 0xc8d0dc, 0, 3, 0),
-        P(G.cyl(1.4, 1.6, 16, 10), 0xf59a23, 0, 6.6, 9, { rx: PI / 2 - 0.25 }), P(G.cyl(0.5, 0.6, 9, 8), 0xc8d0dc, 0, 4.4, -2.5, { rx: PI / 2 - 0.25 })], tin, 168, 0, -40, 0.3);
+        P(G.cyl(1.4, 1.6, 16, 10), 0xf59a23, 0, 6.6, 9, { rx: PI / 2 - 0.25 }), P(G.cyl(0.5, 0.6, 9, 8), 0xc8d0dc, 0, 4.4, -2.5, { rx: PI / 2 - 0.25 })], tin, 168, 0, -40, BL ? -0.3 : 0.3, { model: 'iron' });
       A.ironTip = glow(0xff7a2a, 1.6); K.mesh(G.cone(0.5, 2.4, 6), A.ironTip, 168 - 2.2, 3.3, -40 - 7.3, { rx: -PI / 2 - 0.25, ry: -0.3, cast: false });
       K.circle(168, -40, 6, 4); K.capsule(170.5, -32, 173.5, -22, 1.6, 8);
-      const sd = [];
-      for (const [x, z, a, c] of [[30, 122, 0.1, 0xe8443a], [62, 126, -0.2, 0xffd23a], [-96, 123, 0.3, 0x25e6ff], [172, 84, 1.3, 0x6fc04b]]) { sd.push(P(G.cyl(1.3, 1.3, 9, 8), c, x - Math.cos(a) * 6, 1.3, z - Math.sin(a) * 6, { rz: PI / 2, ry: -a }), P(G.cyl(0.4, 0.4, 13, 6), 0xc8d0dc, x + Math.cos(a) * 5, 1.3, z + Math.sin(a) * 5, { rz: PI / 2, ry: -a })); K.capsule(x - Math.cos(a) * 10, z - Math.sin(a) * 10, x + Math.cos(a) * 11, z + Math.sin(a) * 11, 1.2, 2.6); }
-      toy(sd, tin);
+      const sd = [], drivers = [];
+      for (const [x, z, a, c] of [[30, 122, 0.1, 0xe8443a], [62, 126, -0.2, 0xffd23a], [-96, 123, 0.3, 0x25e6ff], [172, 84, 1.3, 0x6fc04b]]) { drivers.push({ x, y: 0, z, ry: -a, color: c }); sd.push(P(G.cyl(1.3, 1.3, 9, 8), c, x - Math.cos(a) * 6, 1.3, z - Math.sin(a) * 6, { rz: PI / 2, ry: -a }), P(G.cyl(0.4, 0.4, 13, 6), 0xc8d0dc, x + Math.cos(a) * 5, 1.3, z + Math.sin(a) * 5, { rz: PI / 2, ry: -a })); K.capsule(x - Math.cos(a) * 10, z - Math.sin(a) * 10, x + Math.cos(a) * 11, z + Math.sin(a) * 11, 1.2, 2.6); }
+      if (BL) BL.many('driver', drivers); else toy(sd, tin);
       const gear = geoOf([P(G.cyl(2, 2, 0.5, 12), 0xffffff, 0, 0.25, 0), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => P(G.box(0.8, 0.5, 0.8), 0xffffff, Math.cos(i * 0.785) * 2.2, 0.25, Math.sin(i * 0.785) * 2.2, { ry: -i * 0.785 })), P(G.cyl(0.6, 0.6, 0.52, 8), 0x2a2f3a, 0, 0.26, 0)]);
       const bits = [], bolts = [];
       for (let i = 0; i < 40; i++) {
@@ -375,8 +386,8 @@ export default {
         if (Math.hypot(x + 168, z - 42) < 26 || Math.hypot(x + 168, z + 60) < 16 || Math.hypot(x - 168, z + 40) < 14 || (Math.abs(x - 60) < 26 && z < -106)) continue;
         if (i % 3) bolts.push({ x, y: 0.5, z, ry: r() * 6, rz: PI / 2, color: 0xc8d0dc }); else bits.push({ x, y: 0, z, ry: r() * 6, s: r.range(0.8, 1.6), color: r.pick([0xc9a23a, 0xc8d0dc, 0x8a94a8]) });
       }
-      K.instances(gear, K.metal(0xffffff, 0.4), bits, { colors: true });
-      K.instances(G.cyl(0.5, 0.5, 2.4, 6), K.metal(0xffffff, 0.4), bolts, { colors: true });
+      TM.instances(gear, K.metal(0xffffff, 0.4), bits, { colors: true, model: 'gear' });
+      TM.instances(G.cyl(0.5, 0.5, 2.4, 6), K.metal(0xffffff, 0.4), BL ? bolts.map((o) => ({ x: o.x, y: 0.62, z: o.z, ry: o.ry, s: 0.75, color: o.color })) : bolts, { colors: true, model: 'bolt' });
       TM.flat(60, -122, 44, 24, (g, w, h) => {
         g.fillStyle = '#06203a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#25e6ff'; g.lineWidth = 1.5; g.globalAlpha = 0.35; for (let x = 0; x < w; x += w / 22) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += h / 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
         g.globalAlpha = 1; g.lineWidth = 3; g.strokeRect(w * 0.12, h * 0.3, w * 0.2, h * 0.42); g.strokeRect(w * 0.16, h * 0.12, w * 0.12, h * 0.18); g.beginPath(); g.arc(w * 0.6, h * 0.5, h * 0.28, 0, 7); g.stroke(); g.beginPath(); g.arc(w * 0.6, h * 0.5, h * 0.1, 0, 7); g.stroke();

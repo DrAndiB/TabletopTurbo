@@ -3,6 +3,8 @@
 // the outer lane (it rears back with its jaws open first), a stegosaurus sweeps its spiked tail across the inside of
 // the road, the brachiosaurus holds its neck over the north straight, the road runs through a rib cage and over a
 // dirt hump, a tar pit sticks in the north-east bend and the eggs of a raided nest roll about.
+import { loadProps } from '../props.js';
+import { pour, joined } from '../liquids.js';
 import { tmTools, blast, fired, mod, ss } from './timemachine-kit.js';
 
 const TRACK = [
@@ -45,6 +47,7 @@ export default {
     slow: { color: 0x7fae5a, size: 0.8, life: 0.4, up: 3, grav: 14, alpha: 0.5, grow: 1.4, rate: 1.2 },
     sticky: { color: 0x15110e, size: 0.7, life: 0.45, up: 4, grav: 40, alpha: 0.95, grow: 1, rate: 2 },
   },
+  wetColors: { tar: 0x0c0906 }, // tracks carried out of the tar
   lighting: {
     sunDir: [-0.5, 1.2, 0.35], sunColor: 0xfff0d2, sunIntensity: 2.8,
     hemiSky: 0xd6ecff, hemiGround: 0x6f8a4a, hemiIntensity: 0.6,
@@ -55,6 +58,9 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const TM = tmTools(K);
     const { G, P, toy, wedge, table, road, startLine, edges, scatter, sAt, geoOf } = TM;
+    const BL = K.simpleProps ? null : await loadProps('dino', K.group); // objects made in Blender
+    TM.use(BL);
+    const own = (name) => BL.mesh(name); // a part that the game moves
     A = { prevT: null, rex: null, tail: null, bite: null };
     const paint = K.plastic(0xffffff, 0.5, { vertexColors: true });
     const matte = K.std({ color: 0xffffff, roughness: 0.9, vertexColors: true });
@@ -97,9 +103,9 @@ export default {
 
     // pebbles along both edges, a bone now and then
     const stoneCols = [0x9a948a, 0xb5ab98, 0x7d776f, 0xc9bda6, 0x8c8072];
-    edges(G.ico(0.62), stone, 2.3, 0.7, (p) => ({ x: p.x + r.range(-0.3, 0.3), y: 0.3, z: p.z + r.range(-0.3, 0.3), ry: r() * 6, rx: r() * 3, s: r.range(0.7, 1.25), sy: r.range(0.5, 0.8), color: r.pick(stoneCols) }));
+    edges(G.ico(0.62), stone, 2.3, 0.7, (p) => ({ x: p.x + r.range(-0.3, 0.3), y: 0.3, z: p.z + r.range(-0.3, 0.3), ry: r() * 6, rx: r() * 3, s: r.range(0.7, 1.25) * (BL ? 0.74 : 1), sy: r.range(0.5, 0.8) * (BL ? 0.8 : 1), color: r.pick(stoneCols) }), { model: 'stone0 stone1 stone2', cast: false });
     const boneGeo = geoOf([P(G.cyl(0.22, 0.22, 2.4, 8), 0xf1ead8, 0, 0, 0, { rz: PI / 2 }), P(G.sph(0.42, 8), 0xf1ead8, -1.2, 0, 0.22), P(G.sph(0.42, 8), 0xf1ead8, -1.2, 0, -0.22), P(G.sph(0.42, 8), 0xf1ead8, 1.2, 0, 0.22), P(G.sph(0.42, 8), 0xf1ead8, 1.2, 0, -0.22)]);
-    scatter(boneGeo, matte, 34, [-144, 144, -100, 100], 3, (x, z) => ({ x, y: 0.4, z, ry: r() * 6, s: r.range(0.8, 1.5) }));
+    scatter(boneGeo, matte, 34, [-144, 144, -100, 100], 3, (x, z) => ({ x, y: 0.4, z, ry: r() * 6, s: r.range(0.8, 1.5) }), { room: [1.4, 1.2], model: 'bone' });
 
     // ---------------- the dirt hump on the south straight ----------------
     {
@@ -110,14 +116,15 @@ export default {
       // two half-buried logs hold the hump's lip
       for (const side of [-1, 1]) {
         const q = track.place(s + len / 2 + 0.6, side * (W / 2 + 2.2));
-        K.mesh(G.cyl(1.25, 1.5, 2.6, 10), K.std({ color: 0x6d4a2b, roughness: 0.95 }), q.x, 1.3, q.z);
+        if (BL) BL.place('stump', q.x, 0, q.z, { ry: side });
+        else K.mesh(G.cyl(1.25, 1.5, 2.6, 10), K.std({ color: 0x6d4a2b, roughness: 0.95 }), q.x, 1.3, q.z);
         K.circle(q.x, q.z, 1.6, 2.4, { mat: 'wood' }); K.contact(q.x, q.z, 3, 2, 0.35);
       }
     }
 
     // ---------------- plants: ferns, cycads, rocks ----------------
     const fern = geoOf([0, 1, 2, 3, 4, 5, 6].map((i) => P(G.cone(0.7, 3.6, 5), i % 2 ? 0x2f8f3c : 0x3fa84a, Math.cos(i * 0.9) * 1.25, 0.95, Math.sin(i * 0.9) * 1.25, { rz: -Math.cos(i * 0.9) * 0.95, rx: Math.sin(i * 0.9) * 0.95, order: 'XZY', sz: 0.35 })));
-    scatter(fern, matte, 150, [-146, 146, -102, 102], 2.5, (x, z) => ({ x, y: 0, z, ry: r() * 6, s: r.range(0.7, 1.5) }));
+    scatter(fern, matte, 150, [-146, 146, -102, 102], 2.5, (x, z) => ({ x, y: 0, z, ry: r() * 6, s: r.range(0.7, 1.5) }), { room: [2.1, 1.7], model: 'fern0 fern1', thin: true, cell: 110 });
     const cycad = geoOf([
       P(G.cyl(0.9, 1.25, 6, 8), 0x7a5632, 0, 3, 0), P(G.cyl(1.0, 1.0, 0.5, 8), 0x5f4226, 0, 2, 0), P(G.cyl(0.95, 0.95, 0.5, 8), 0x5f4226, 0, 4, 0),
       ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => P(G.cone(0.9, 6.5, 5), i % 2 ? 0x2c8a3a : 0x49b050, Math.cos(i * 0.785) * 2.6, 6.2, Math.sin(i * 0.785) * 2.6, { rz: -Math.cos(i * 0.785) * 1.25, rx: Math.sin(i * 0.785) * 1.25, order: 'XZY', sz: 0.3 })),
@@ -129,8 +136,8 @@ export default {
       const t = { x, y: 0, z, ry: r() * 6, s: r.range(0.9, 1.35) };
       trees.push(t); K.circle(x, z, 1.3, 7); K.contact(x, z, 3.2, 3.2, 0.35);
       return t;
-    });
-    scatter(G.ico(1), stone, 60, [-146, 146, -102, 102], 2.5, (x, z) => ({ x, y: 0.3, z, ry: r() * 6, rx: r() * 3, s: r.range(0.6, 1.8), sy: r.range(0.4, 0.9), color: r.pick(stoneCols) }));
+    }, { model: 'cycad0 cycad1', thin: true, cell: 110 });
+    scatter(G.ico(1), stone, 60, [-146, 146, -102, 102], 2.5, (x, z) => ({ x, y: 0.3, z, ry: r() * 6, rx: r() * 3, s: r.range(0.6, 1.8), sy: r.range(0.4, 0.9), color: r.pick(stoneCols) }), { room: [1, 1], model: 'stone2 stone0 stone1', cell: 110 });
 
     // ---------------- the papier-mâché volcano (north-east corner) ----------------
     {
@@ -144,13 +151,14 @@ export default {
         cols.set([c.r, c.g, c.b], i * 3);
       }
       g.setAttribute('color', new T.BufferAttribute(cols, 3));
-      K.mesh(g, K.std({ vertexColors: true, roughness: 0.95, flatShading: true }), x, 0, z);
+      if (BL) BL.place('volc', x, 0, z);
+      else K.mesh(g, K.std({ vertexColors: true, roughness: 0.95, flatShading: true }), x, 0, z);
       K.mesh(new T.CircleGeometry(4.3, 20), K.std({ color: 0xff7a22, emissive: 0xff4a10, emissiveIntensity: 1.2, roughness: 0.4 }), x, 24.2, z, { rx: -PI / 2, cast: false });
       K.circle(x, z, 24, 30, { mat: 'paper' }); K.contact(x, z, 29, 29, 0.4);
       // cotton-wool smoke
       const puffs = [];
       for (let i = 0; i < 7; i++) puffs.push({ x: x + r.range(-2, 2) - i * 0.9, y: 27 + i * 2.6, z: z + r.range(-2, 2), s: 2.4 + i * 0.55 });
-      K.instances(G.sph(1, 10), K.std({ color: 0xf2efe8, roughness: 1 }), puffs);
+      TM.instances(G.sph(1, 10), K.std({ color: 0xf2efe8, roughness: 1 }), puffs, { model: 'puff0 puff1' });
     }
 
     // ---------------- the T-rex (east infield): tips forward and snaps at the outer lane ----------------
@@ -185,11 +193,11 @@ export default {
       ];
       const grp = new T.Group(); grp.position.set(rx, 0, rz); grp.rotation.y = -ang;
       const tip = new T.Group(); grp.add(tip);
-      tip.add(new T.Mesh(geoOf(body), paint));
+      tip.add(BL ? own('rexbody') : new T.Mesh(geoOf(body), paint));
       const hd = new T.Group(); hd.position.set(6.4, 14.4, 0); tip.add(hd);
-      hd.add(new T.Mesh(geoOf(head), paint));
+      hd.add(BL ? own('rexhead') : new T.Mesh(geoOf(head), paint));
       const jw = new T.Group(); jw.position.set(0.4, -1.0, 0); hd.add(jw);
-      jw.add(new T.Mesh(geoOf(jaw), paint));
+      jw.add(BL ? own('rexjaw') : new T.Mesh(geoOf(jaw), paint));
       K.add(grp);
       K.contact(rx, rz, 8, 6, 0.45, ang);
       K.circle(rx, rz, 4.4, 14);
@@ -218,14 +226,14 @@ export default {
         P(G.sph(0.3, 6), 0x111111, -13.6, 2.9, 1.0), P(G.sph(0.3, 6), 0x111111, -13.6, 2.9, -1.0),
         ...[0, 1, 2, 3, 4, 5, 6].map((i) => P(G.cone(1.7, 3.6 - Math.abs(i - 3) * 0.55, 4), pl, -6.6 + i * 2.2, 9.9 - Math.abs(i - 3) * 0.55, (i % 2 ? 0.6 : -0.6), { sz: 0.3 })),
       ];
-      toy(body, paint, STEG.x, 0, STEG.z, 0); // head to the west (local -x), the tail towards the road
+      toy(body, paint, STEG.x, 0, STEG.z, 0, { model: 'stego' }); // head to the west (local -x), the tail towards the road
       K.contact(STEG.x, STEG.z, 12, 6, 0.45);
       K.capsule(STEG.x - 13, STEG.z, STEG.x + 8, STEG.z, 4, 10);
       const tail = [
         P(G.cone(2.4, STEG.len, 10), o1, STEG.len / 2, 0, 0, { rz: -PI / 2, sz: 0.85 }),
         ...[0, 1].flatMap((i) => [1, -1].map((sg) => P(G.cone(0.42, 3.4, 6), 0xf6eed8, STEG.len - 1.6 - i * 2, 0.9, sg * 1.3, { rx: sg * 1.1 }))),
       ];
-      A.tail = toy(tail, paint, base.x, 3.2, base.z, STEG.a0);
+      A.tail = toy(tail, paint, base.x, 3.2, base.z, STEG.a0, { model: 'stegtail' });
       K.mover({ type: 'capsule', r: 1.5, h: 6 }, (t) => { const a = tailA(t); return { x1: base.x, z1: base.z, x2: base.x + Math.cos(a) * (STEG.len - 1), z2: base.z + Math.sin(a) * (STEG.len - 1) }; });
     }
 
@@ -245,14 +253,14 @@ export default {
         neck.push(P(G.sph(1, 10), i % 2 ? b1 : b2, 0, yy, zz, { sx: 2.3 - k * 0.9, sy: 2.3 - k * 0.9, sz: 2.2 }));
       }
       neck.push(P(G.rbox(3.4, 2.6, 5.4, 1), b1, 0, 2.3, 23.6), P(G.sph(0.5, 6), 0xffffff, 1.3, 3.5, 24.6), P(G.sph(0.5, 6), 0xffffff, -1.3, 3.5, 24.6), P(G.sph(0.26, 6), 0x111111, 1.4, 3.8, 24.9), P(G.sph(0.26, 6), 0x111111, -1.4, 3.8, 24.9), P(G.rbox(2.6, 0.5, 3, 0.2), b2, 0, 0.9, 24.4));
-      toy(parts, paint, x, 0, z, 0);
-      A.neck = toy(neck, paint, x, SH.y, z + SH.z, 0);
+      toy(parts, paint, x, 0, z, 0, { model: 'brachio' });
+      A.neck = toy(neck, paint, x, SH.y, z + SH.z, 0, { model: 'bneck' });
       // its tail swishes too
-      A.btail = toy([P(G.cone(2.2, 11, 10), b1, 0, 0, -5.5, { rx: -PI / 2 - 0.2 })], paint, x, 9, z - 7, 0);
+      A.btail = toy([P(G.cone(2.2, 11, 10), b1, 0, 0, -5.5, { rx: -PI / 2 - 0.2 })], paint, x, 9, z - 7, 0, { model: 'btail' });
       K.contact(x, z, 7, 10, 0.45);
       K.box(x, z, 5, 7.5, 0, 9);
       // the tree it is eating, south of the road
-      toy([P(G.cyl(1, 1.5, 11, 8), 0x7a5632, 0, 5.5, 0), P(G.sph(4.6, 10), 0x2f8f3c, 0, 13, 0, { sy: 0.7 }), P(G.sph(3.2, 10), 0x49b050, 1.5, 15, 1, { sy: 0.7 })], matte, x + 4, 0, z + 36.5, 0, { scale: 0.8 });
+      toy([P(G.cyl(1, 1.5, 11, 8), 0x7a5632, 0, 5.5, 0), P(G.sph(4.6, 10), 0x2f8f3c, 0, 13, 0, { sy: 0.7 }), P(G.sph(3.2, 10), 0x49b050, 1.5, 15, 1, { sy: 0.7 })], matte, x + 4, 0, z + 36.5, 0, { scale: 0.8, model: 'leaftree' });
       K.circle(x + 4, z + 36.5, 1.4, 10); K.contact(x + 4, z + 36.5, 3.4, 3.4, 0.4);
     }
 
@@ -261,17 +269,19 @@ export default {
       const s0 = sAt(-128, 2), ribs = [];
       for (let i = -2; i <= 2; i++) {
         const p = track.at(s0 + i * 4.2), R = W / 2 + 2.6 - Math.abs(i) * 0.5;
-        ribs.push(P(G.tor(R, 0.55, PI, 18), 0xf3ecd9, p.x, 0, p.z, { ry: -p.angle + PI / 2, sy: 0.92 }));
+        if (BL) BL.place('rib' + Math.abs(i), p.x, 0, p.z, { ry: -p.angle + PI / 2 });
+        else ribs.push(P(G.tor(R, 0.55, PI, 18), 0xf3ecd9, p.x, 0, p.z, { ry: -p.angle + PI / 2, sy: 0.92 }));
         for (const sd of [-1, 1]) { const q = track.place(s0 + i * 4.2, sd * R); K.circle(q.x, q.z, 0.9, 6); }
       }
       const pa = track.at(s0 - 10), pb = track.at(s0 + 10), R0 = (W / 2 + 2.6) * 0.92;
       ribs.push(P(G.cyl(0.8, 0.8, 21, 8), 0xe9dfc6, (pa.x + pb.x) / 2, R0, (pa.z + pb.z) / 2, { rz: PI / 2, ry: -track.at(s0).angle }));
       // the rest of the skeleton: the skull on the west side of the road, tail vertebrae on the east
       const pc = track.at(s0), ax = Math.cos(pc.angle), az = Math.sin(pc.angle);
-      for (let i = 0; i < 4; i++) { const d = -(W / 2 + 4 + i * 2); ribs.push(P(G.sph(0.9 - i * 0.12, 6), 0xe9dfc6, pc.x + pc.nx * d, 0.7, pc.z + pc.nz * d)); }
+      for (let i = 0; i < 4; i++) { const d = -(W / 2 + 4 + i * 2); ribs.push(P(G.sph(0.9 - i * 0.12, 6), 0xe9dfc6, pc.x + pc.nx * d, 0.7, pc.z + pc.nz * d)); if (BL) BL.place('vert', pc.x + pc.nx * d, 0.7 - i * 0.05, pc.z + pc.nz * d, { ry: -pc.angle + PI / 2 + i * 0.35, scale: 0.95 - i * 0.12 }); }
       const hd = W / 2 + 6.5;
       ribs.push(P(G.rbox(5.4, 2.6, 3.4, 0.9), 0xf3ecd9, pc.x + pc.nx * hd, 1.3, pc.z + pc.nz * hd, { ry: -pc.angle + PI / 2 }), P(G.sph(0.7, 6), 0x2a2620, pc.x + pc.nx * hd + ax * 1.3, 2.3, pc.z + pc.nz * hd + az * 1.3), P(G.sph(0.7, 6), 0x2a2620, pc.x + pc.nx * hd - ax * 1.3, 2.3, pc.z + pc.nz * hd - az * 1.3));
-      toy(ribs, matte);
+      if (BL) BL.place('dskull', pc.x + pc.nx * hd, 0, pc.z + pc.nz * hd, { ry: -pc.angle - 0.6 });
+      else toy(ribs, matte);
     }
 
     // ---------------- the tar pit in the north-east bend ----------------
@@ -279,20 +289,22 @@ export default {
       const s = sAt(62, -57), q = track.place(s, 3.2);
       const tar = K.phys({ color: 0x0e0c0b, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05 });
       const sp = K.spill(q.x, q.z, 6.2, tar, { lump: 0.4, stretch: 1.4, angle: q.angle, y: 0.12, thick: 0.2 });
-      K.surface('sticky', { poly: sp.poly });
+      K.surface('sticky', { poly: sp.poly, ...(BL && { liquid: 'tar' }) });
+      if (BL) { sp.mesh.removeFromParent(); pour(K, [{ poly: joined([sp.poly], q.x, q.z, 90, 0), x: q.x, z: q.z, y: 0.09, h: 0.42, near: true }], 'tar', { envMapIntensity: 1.4 }); }
       const bub = [];
-      for (let i = 0; i < 7; i++) bub.push({ x: q.x + r.range(-4, 4), y: 0.12, z: q.z + r.range(-3, 3), s: r.range(0.4, 0.9), sy: 0.35 });
+      for (let i = 0; i < 7; i++) bub.push({ x: q.x + r.range(-4, 4), y: BL ? 0.38 : 0.12, z: q.z + r.range(-3, 3), s: r.range(0.4, 0.9), sy: 0.35 });
       K.instances(G.sph(1, 10), tar, bub, { cast: false });
       // a tiny mammoth-tusk skull sinking at the edge
       const e = track.place(s, 11.5);
-      toy([P(G.sph(1.6, 10), 0xeee6d0, 0, 0.9, 0, { sy: 0.7 }), P(G.tor(1.8, 0.28, PI * 0.8, 10), 0xf7f1e0, 1.4, 0.8, 0.9, { rx: PI / 2 }), P(G.tor(1.8, 0.28, PI * 0.8, 10), 0xf7f1e0, 1.4, 0.8, -0.9, { rx: PI / 2 })], matte, e.x, 0, e.z, r() * 6);
+      toy([P(G.sph(1.6, 10), 0xeee6d0, 0, 0.9, 0, { sy: 0.7 }), P(G.tor(1.8, 0.28, PI * 0.8, 10), 0xf7f1e0, 1.4, 0.8, 0.9, { rx: PI / 2 }), P(G.tor(1.8, 0.28, PI * 0.8, 10), 0xf7f1e0, 1.4, 0.8, -0.9, { rx: PI / 2 })], matte, e.x, 0, e.z, r() * 6, { model: 'mammoth' });
     }
 
     // ---------------- the lake (west infield) and a triceratops drinking ----------------
     {
       const water = K.phys({ color: 0x3fa7d6, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.85 });
       const sp = K.spill(-104, 6, 10, water, { lump: 0.3, stretch: 1.25, angle: 1.4, y: 0.1, thick: 0.12 });
-      K.surface('water', { poly: sp.poly });
+      K.surface('water', { poly: sp.poly, ...(BL && { liquid: 'lake' }) });
+      if (BL) { sp.mesh.removeFromParent(); pour(K, [{ poly: joined([sp.poly], -104, 6, 100, 0), x: -104, z: 6, y: 0.08, h: 0.3 }], 'lake', { envMapIntensity: 1.2 }); }
       const t1 = 0xb86a4a, t2 = 0x8f4e36;
       toy([
         P(G.sph(1, 14), t1, 0, 3.6, 0, { sx: 5.2, sy: 3, sz: 3 }),
@@ -300,32 +312,34 @@ export default {
         P(G.cone(1.6, 6, 8), t1, -6.4, 3.2, 0, { rz: PI / 2 + 0.2 }),
         P(G.rbox(3.4, 2.6, 2.8, 0.8), t1, 6, 3, 0), P(G.cyl(3.4, 3.4, 0.6, 14), t2, 4.6, 4.4, 0, { rz: PI / 2 - 0.5 }),
         P(G.cone(0.4, 2.6, 6), 0xf7f1e0, 6.8, 5, 1, { rz: -0.9 }), P(G.cone(0.4, 2.6, 6), 0xf7f1e0, 6.8, 5, -1, { rz: -0.9 }), P(G.cone(0.4, 1.3, 6), 0xf7f1e0, 7.9, 3.4, 0, { rz: -0.9 }),
-      ], paint, -95, 0, 27, -1.95);
+      ], paint, -95, 0, 27, -1.95, { model: 'tricera' });
       K.circle(-95, 27, 5, 6); K.contact(-95, 27, 7, 5, 0.4, -1.95);
     }
 
     // ---------------- a pterodactyl on a wire stand (east infield) ----------------
     {
       const x = 46, z = 34, pc = 0x8f5fb8;
-      toy([P(G.cyl(3, 3.4, 0.8, 16), 0x3a3a3a, 0, 0.4, 0), P(G.cyl(0.18, 0.18, 12, 6), 0xb8b8b8, 0, 6.5, 0)], paint, x, 0, z, 0.5);
+      toy([P(G.cyl(3, 3.4, 0.8, 16), 0x3a3a3a, 0, 0.4, 0), P(G.cyl(0.18, 0.18, 12, 6), 0xb8b8b8, 0, 6.5, 0)], paint, x, 0, z, 0.5, { model: 'pstand' });
       A.ptero = toy([
         P(G.sph(1, 10), pc, 0, 0, 0, { sx: 2.6, sy: 1, sz: 1.1 }),
         P(G.cone(0.7, 4.6, 6), pc, 3.6, 0.3, 0, { rz: -PI / 2 }), P(G.cone(0.5, 3, 5), 0xe07a2a, 0.6, 0.9, 0, { rz: PI / 2 + 0.5 }),
         P(G.cone(3.2, 9, 3), 0xb48ad6, -0.3, 0, 4.6, { rx: PI / 2, sx: 1, sz: 0.12 }), P(G.cone(3.2, 9, 3), 0xb48ad6, -0.3, 0, -4.6, { rx: -PI / 2, sx: 1, sz: 0.12 }),
-      ], paint, x, 13, z, 0.5);
+      ], paint, x, 13, z, 0.5, { model: 'ptero' });
       K.circle(x, z, 3.4, 2); K.contact(x, z, 4.5, 4.5, 0.4);
     }
 
     // ---------------- the raided nest: eggs that roll about ----------------
     {
       const s = 186, n = track.place(s, -(W / 2 + 4.5));
-      K.mesh(G.tor(3.4, 1.1, PI * 2, 14), K.std({ color: 0x8a6a3a, roughness: 1 }), n.x, 0.5, n.z, { rx: PI / 2 });
+      if (BL) BL.place('nest', n.x, 0, n.z);
+      else K.mesh(G.tor(3.4, 1.1, PI * 2, 14), K.std({ color: 0x8a6a3a, roughness: 1 }), n.x, 0.5, n.z, { rx: PI / 2 });
       K.contact(n.x, n.z, 5, 5, 0.4);
       const eggGeo = G.sph(1.25, 12); eggGeo.scale(1, 1.25, 1);
       const eggMat = K.plastic(0xf4efd9, 0.4);
       for (let i = 0; i < 6; i++) {
         const q = i < 2 ? { x: n.x + (i ? 1.2 : -1.2), z: n.z } : track.place(s + r.range(-12, 16), r.range(-6.5, 6.5));
-        const m = K.mesh(eggGeo, eggMat, q.x, 1.3, q.z, { rz: PI / 2 });
+        const m = BL ? own('egg') : K.mesh(eggGeo, eggMat, q.x, 1.3, q.z, { rz: PI / 2 });
+        if (BL) { m.position.set(q.x, i < 2 ? 1.5 : 1.3, q.z); m.rotation.set(0, i * 1.3, PI / 2); K.group.add(m); }
         if (i >= 2) K.physics.addDynamic({ x: q.x, z: q.z, r: 1.3, m: 0.35, h: 2.6, mesh: m, friction: 9, baseY: 1.3 });
       }
     }
@@ -336,7 +350,7 @@ export default {
       const rg = geoOf(rp(0xc9573a, 0xe8b23a));
       const pack = [];
       for (const [x, z, a] of [[30, 6, 0.4], [37, 12, 0.2], [26, 15, 0.7], [-54, 62, -0.3], [-46, 66, -0.1], [-100, -30, 1.2], [70, 52, -2.6], [78, 46, -2.4]]) if (K.offRoad(x, z, 4)) { pack.push({ x, y: 0, z, ry: -a, s: r.range(0.9, 1.15) }); K.circle(x, z, 1.6, 4); K.contact(x, z, 3, 2, 0.35, a); }
-      K.instances(rg, paint, pack);
+      TM.instances(rg, paint, pack, { model: 'raptor' });
       // boulders you cannot drive through
       const big = [];
       for (let i = 0, t = 0; i < 9 && t < 300; t++) {
@@ -345,7 +359,7 @@ export default {
         const sz = r.range(2.6, 4.2); big.push({ x, y: sz * 0.45, z, ry: r() * 6, rx: r() * 0.5, s: sz, sy: sz * 0.7, color: r.pick(stoneCols) });
         K.circle(x, z, sz * 0.9, sz * 1.4, { mat: 'stone' }); K.contact(x, z, sz * 1.4, sz * 1.4, 0.4); i++;
       }
-      K.instances(G.ico(1), stone, big, { colors: true });
+      TM.instances(G.ico(1), stone, big, { colors: true, model: 'big0 big1' });
       // three-toed footprints wandering across the mat
       const print = geoOf([P(G.box(0.5, 0.02, 1.5), 0x3f7d3a, 0.9, 0, 0, { ry: 0 }), P(G.box(1.6, 0.02, 0.45), 0x3f7d3a, 0.2, 0, 0.55, { ry: -0.5 }), P(G.box(1.6, 0.02, 0.45), 0x3f7d3a, 0.2, 0, -0.55, { ry: 0.5 }), P(G.box(1.7, 0.02, 0.45), 0x3f7d3a, 0.3, 0, 0)]);
       const prints = [];
@@ -357,7 +371,7 @@ export default {
       // reeds round the lake
       const reeds = [];
       for (let i = 0; i < 34; i++) { const a = r() * 6.28, d = r.range(10.5, 14); const x = -104 + Math.cos(a) * d * 0.85, z = 6 + Math.sin(a) * d * 1.2; if (K.offRoad(x, z, 1.5)) reeds.push({ x, y: 1.6, z, rz: r.range(-0.2, 0.2), rx: r.range(-0.2, 0.2), sy: r.range(0.7, 1.3), color: r.pick([0x4f9a3f, 0x6fb04a, 0x3f8a3a]) }); }
-      K.instances(G.cyl(0.14, 0.2, 3.2, 5), stone, reeds, { colors: true });
+      TM.instances(G.cyl(0.14, 0.2, 3.2, 5), stone, reeds.map((o, i) => (BL ? { ...o, ry: i * 2.4 } : o)), { colors: true, model: 'reed', cell: 0 });
       // lava running down from the volcano into a pool
       const lava = K.std({ color: 0xff6a1f, emissive: 0xff3a08, emissiveIntensity: 0.9, roughness: 0.35 });
       for (const [x, z, rad, st, an] of [[100, -68, 4.2, 2.2, 0.5], [93, -62, 5.5, 1.2, 0.3]]) K.spill(x, z, rad, lava, { lump: 0.35, stretch: st, angle: an, y: 0.1, thick: 0.12 });
@@ -369,7 +383,7 @@ export default {
       const cr = [];
       const spots = [[-56, 58, 0.3], [-48, 62, -0.5], [20, -50, 1.1], [128, 84, 0.2], [-140, -92, 0.9], [70, 8, -0.3]];
       spots.forEach(([x, z, a], i) => { if (K.offRoad(x, z, 6)) { cr.push({ x, y: 0.55, z, ry: a, rz: PI / 2, color: [0xe8443a, 0x2f6fe0, 0xf5d331, 0x9a5cc7, 0xf59a23, 0x6fc04b][i] }); K.capsule(x - Math.cos(a) * 4, z + Math.sin(a) * 4, x + Math.cos(a) * 4, z - Math.sin(a) * 4, 0.6, 1.2, { mat: 'wood' }); } });
-      K.instances(G.cyl(0.55, 0.55, 9, 10), K.plastic(0xffffff, 0.5), cr, { colors: true });
+      TM.instances(G.cyl(0.55, 0.55, 9, 10), K.plastic(0xffffff, 0.5), cr.map((o) => (BL ? { ...o, s: 0.92 } : o)), { colors: true, model: 'crayon' });
     }
     // ================= detail pass: start line, more dinosaurs, small life, things left on the table =================
     {
@@ -387,7 +401,7 @@ export default {
         ...[[-3, 2.4], [-3, -2.4], [3, 2.4], [3, -2.4]].map(([x, z]) => P(G.cap(0.8, 1), a2, x, 1.1, z)),
         P(G.cone(1.3, 6.4, 8), a1, -7.6, 2.3, 0, { rz: PI / 2 }), P(G.sph(1.5, 8), a2, -11, 2.2, 0, { sx: 1.2 }),
         P(G.rbox(3, 2, 2.6, 0.7), a1, 6.2, 2.3, 0), P(G.sph(0.22, 5), 0x111111, 7.2, 3.1, 1), P(G.sph(0.22, 5), 0x111111, 7.2, 3.1, -1),
-      ], paint, -60, 0, -72, 0.3);
+      ], paint, -60, 0, -72, 0.3, { model: 'ankylo' });
       K.capsule(-66, -73.8, -55, -70.4, 3.6, 5); K.contact(-60, -72, 8, 5, 0.4, 0.3);
       const para = (c1, c2) => [
         P(G.sph(1, 12), c1, 0, 5.2, 0, { sx: 4, sy: 2.4, sz: 2 }), P(G.cone(1.4, 7.5, 8), c1, -6.4, 5, 0, { rz: PI / 2 + 0.15 }),
@@ -397,13 +411,14 @@ export default {
       ];
       for (const [x, z, a, sc, c1, c2] of [[-108, -15, 1.45, 1, 0x3fa7a0, 0xf59a23], [-98, -17, 1.75, 0.72, 0x55b8b0, 0xf5b84a]]) {
         if (!K.offRoad(x, z, 6)) continue;
-        toy(para(c1, c2), paint, x, 0, z, a, { scale: sc }); K.circle(x, z, 3.2 * sc, 8); K.contact(x, z, 6 * sc, 3.4 * sc, 0.4, a);
+        toy(para(c1, c2), paint, x, 0, z, a, { scale: sc, model: sc === 1 ? 'para0' : 'para1' }); K.circle(x, z, 3.2 * sc, 8); K.contact(x, z, 6 * sc, 3.4 * sc, 0.4, a);
       }
       // hatchlings and broken shells at the nest
       {
         const n = track.place(186, -(W / 2 + 4.5)), sh = [];
         for (const [dx, dz, a] of [[2.6, 2.2, 0.3], [-2.8, 1.6, 2], [0.6, -3.2, 4]]) sh.push(P(G.sph(1.1, 8), 0xf4efd9, n.x + dx, 0.3, n.z + dz, { sy: 0.55, ry: a }), P(G.sph(0.55, 6), 0x8fd06a, n.x + dx, 1.0, n.z + dz), P(G.sph(0.12, 4), 0x111111, n.x + dx + 0.3, 1.2, n.z + dz + 0.42), P(G.sph(0.12, 4), 0x111111, n.x + dx - 0.3, 1.2, n.z + dz + 0.42));
-        toy(sh, paint);
+        if (BL) for (const [dx, dz, a] of [[2.9, 2.6, 0.5], [-3.3, 1.9, -0.7], [0.6, -3.6, 0.1]]) BL.place('hatch', n.x + dx * 1.35, 0, n.z + dz * 1.35, { ry: a });
+        else toy(sh, paint);
       }
       // fallen logs, mushrooms, flowers, tufts of grass
       const log = geoOf([P(G.cyl(1.15, 1.25, 9, 9), 0x7a5632, 0, 1.15, 0, { rz: PI / 2 }), P(G.cyl(0.95, 0.95, 9.1, 9), 0xd9b98a, 0, 1.15, 0, { rz: PI / 2 }), P(G.cyl(0.5, 0.4, 1.6, 6), 0x7a5632, 1.5, 2.1, 0.5, { rx: 0.5 })]);
@@ -412,12 +427,12 @@ export default {
         if (!K.offRoad(x, z, 7)) continue;
         logs.push({ x, y: 0, z, ry: -a }); K.capsule(x - Math.cos(a) * 3.6, z - Math.sin(a) * 3.6, x + Math.cos(a) * 3.6, z + Math.sin(a) * 3.6, 1.2, 2.4, { mat: 'wood' }); K.contact(x, z, 6, 2.2, 0.4, a);
       }
-      K.instances(log, matte, logs);
+      TM.instances(log, matte, logs, { model: 'log0 log1' });
       const shroom = geoOf([P(G.cyl(0.22, 0.3, 0.9, 6), 0xf3ecd9, 0, 0.45, 0), P(G.sph(0.7, 8), 0xd8423a, 0, 0.95, 0, { sy: 0.6 }), P(G.sph(0.14, 4), 0xffffff, 0.3, 1.28, 0.2), P(G.sph(0.14, 4), 0xffffff, -0.25, 1.3, -0.2)]);
-      scatter(shroom, matte, 46, [-146, 146, -102, 102], 2, (x, z) => ({ x, y: 0, z, ry: r() * 6, s: r.range(0.7, 1.4) }));
-      scatter(G.sph(0.45, 6), stone, 170, [-146, 146, -102, 102], 1.6, (x, z) => ({ x, y: 0.3, z, s: r.range(0.6, 1.1), sy: 0.6, color: r.pick([0xf6e27a, 0xffffff, 0xf4a6c0, 0xff9a5a, 0xc9a0f0]) }), { cast: false });
+      scatter(shroom, matte, 46, [-146, 146, -102, 102], 2, (x, z) => ({ x, y: 0, z, ry: r() * 6, s: r.range(0.7, 1.4) }), { room: [1, 1], model: 'shroom', cell: 110 });
+      scatter(G.sph(0.45, 6), stone, 170, [-146, 146, -102, 102], 1.6, (x, z) => ({ x, y: 0.3, z, s: r.range(0.6, 1.1), sy: 0.6, color: r.pick([0xf6e27a, 0xffffff, 0xf4a6c0, 0xff9a5a, 0xc9a0f0]), ...(BL && { ry: x, sy: null }) }), { cast: false, model: 'flower', cell: 110 });
       const tuft = geoOf([-0.35, 0, 0.35].map((o, i) => P(G.cone(0.22, 1.5 + i * 0.3, 4), i === 1 ? 0x6fb04a : 0x4f9a3f, o, 0.8, (i - 1) * 0.2, { rz: -o * 0.6 })));
-      scatter(tuft, matte, 300, [-146, 146, -102, 102], 1.2, (x, z) => ({ x, y: 0, z, ry: r() * 6, s: r.range(0.7, 1.5) }), { cast: false });
+      scatter(tuft, matte, 300, [-146, 146, -102, 102], 1.2, (x, z) => ({ x, y: 0, z, ry: r() * 6, s: r.range(0.7, 1.5) }), { cast: false, room: [0.6, 0.5], model: 'tuft0 tuft1', thin: true, cell: 110 });
 
       // the volcano glows and smokes; dragonflies over the lake
       A.lavaMat = K.std({ color: 0xff8a2a, emissive: 0xff4a10, emissiveIntensity: 1.4, roughness: 0.4 });
@@ -442,16 +457,16 @@ export default {
       void book; K.box(-168, -44, 14, 18, 0.12, 2.6, { mat: 'paper' }); K.contact(-168, -44, 16, 20, 0.35, 0.12);
       // a tub of spare dinosaurs, a cup of juice with a straw
       toy([P(G.cyl(13, 11, 15, 22), 0xf5c531, 0, 7.5, 0), P(G.cyl(13.6, 13.6, 1.2, 22), 0xf59a23, 0, 15, 0), P(G.cyl(12, 12, 0.3, 22), 0x3a3a3a, 0, 14.8, 0),
-        P(G.cone(1.6, 9, 8), 0x6f9a3a, -4, 17, 2, { rz: 0.5 }), P(G.sph(2.6, 10), 0xd98a2b, 3, 16, -3, { sy: 0.8 }), P(G.cone(1.2, 6, 6), 0x4f8fb0, 5, 18, 4, { rz: -0.6 }), P(G.rbox(4, 2.4, 2.4, 0.7), 0xc9573a, -5, 16.4, -5, { ry: 0.6 })], paint, 169, 0, -52);
+        P(G.cone(1.6, 9, 8), 0x6f9a3a, -4, 17, 2, { rz: 0.5 }), P(G.sph(2.6, 10), 0xd98a2b, 3, 16, -3, { sy: 0.8 }), P(G.cone(1.2, 6, 6), 0x4f8fb0, 5, 18, 4, { rz: -0.6 }), P(G.rbox(4, 2.4, 2.4, 0.7), 0xc9573a, -5, 16.4, -5, { ry: 0.6 })], paint, 169, 0, -52, 0, { model: 'dinotub' });
       K.circle(169, -52, 13.6, 20); K.contact(169, -52, 16, 16, 0.4);
-      toy([P(G.cyl(7.6, 6.2, 17, 20), 0xd8ecf5, 0, 8.5, 0), P(G.cyl(7, 7, 0.3, 20), 0xf59a23, 0, 14.5, 0), P(G.cyl(0.6, 0.6, 24, 8), 0xe8443a, 2, 14, 0, { rz: -0.25 }), P(G.cyl(0.62, 0.62, 2, 8), 0xffffff, 3.6, 20.4, 0, { rz: -0.25 })], paint, 169, 0, 46);
+      toy([P(G.cyl(7.6, 6.2, 17, 20), 0xd8ecf5, 0, 8.5, 0), P(G.cyl(7, 7, 0.3, 20), 0xf59a23, 0, 14.5, 0), P(G.cyl(0.6, 0.6, 24, 8), 0xe8443a, 2, 14, 0, { rz: -0.25 }), P(G.cyl(0.62, 0.62, 2, 8), 0xffffff, 3.6, 20.4, 0, { rz: -0.25 })], paint, 169, 0, 46, 0, { model: 'juice' });
       K.circle(169, 46, 7.8, 20); K.contact(169, 46, 10, 10, 0.4);
       // crayons and their box, a drawing, a ruler, a magnifying glass
       TM.flat(-168, 44, 20, 28, (g, w, h) => { g.fillStyle = '#f5c531'; g.fillRect(0, 0, w, h); g.fillStyle = '#2f8a4a'; g.fillRect(0, 0, w, h * 0.24); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `${Math.round(h * 0.11)}px "Lilita One", sans-serif`; g.fillText('CRAYONS', w / 2, h * 0.16); const cs = ['#e8443a', '#f59a23', '#f5d331', '#6fc04b', '#2f6fe0', '#9a5cc7']; cs.forEach((c, i) => { g.fillStyle = c; g.fillRect(w * (0.08 + i * 0.145), h * 0.34, w * 0.11, h * 0.58); }); }, { thick: 3, ang: -0.2, edge: 0xf5c531 });
       K.box(-168, 44, 10, 14, -0.2, 3, { mat: 'paper' });
       const cr = [];
       for (const [x, z, a, c] of [[-166, 76, 0.5, 0xe8443a], [-172, 84, -0.3, 0x2f6fe0], [-160, 10, 1.3, 0x6fc04b], [-174, -96, 0.2, 0xf59a23], [150, 122, 0.1, 0x9a5cc7], [-60, 122, 0.3, 0xf5d331], [172, 100, 1.1, 0xe8443a]]) { cr.push({ x, y: 0.6, z, ry: -a, rz: PI / 2, color: c }); K.capsule(x - Math.cos(a) * 4.5, z - Math.sin(a) * 4.5, x + Math.cos(a) * 4.5, z + Math.sin(a) * 4.5, 0.6, 1.3, { mat: 'wood' }); }
-      K.instances(G.cyl(0.6, 0.6, 10, 10), K.plastic(0xffffff, 0.5), cr, { colors: true });
+      TM.instances(G.cyl(0.6, 0.6, 10, 10), K.plastic(0xffffff, 0.5), cr, { colors: true, model: 'crayon' });
       TM.flat(-40, -121, 44, 26, (g, w, h) => {
         g.fillStyle = '#fbf8ef'; g.fillRect(0, 0, w, h); g.lineCap = 'round'; g.lineWidth = w * 0.012;
         g.strokeStyle = '#6fc04b'; g.beginPath(); g.ellipse(w * 0.4, h * 0.55, w * 0.16, h * 0.16, 0, 0, 7); g.stroke();
@@ -461,10 +476,11 @@ export default {
         g.strokeStyle = '#2f6fe0'; g.beginPath(); for (let x = 0.04; x < 0.96; x += 0.04) g.lineTo(w * x, h * (0.92 + 0.02 * Math.sin(x * 60))); g.stroke();
       }, { y: 0.04, ang: 0.06 });
       TM.flat(40, 123, 86, 6, (g, w, h) => { g.fillStyle = '#e8c88a'; g.fillRect(0, 0, w, h); g.fillStyle = '#5e3c22'; for (let i = 0; i <= 43; i++) g.fillRect(w * (0.01 + i * 0.0228), 0, Math.max(1, w * 0.002), h * (i % 5 ? 0.3 : 0.55)); }, { thick: 0.5, px: 512, edge: 0xe8c88a });
-      toy([P(G.tor(8, 1, PI * 2, 28), 0x3a3a3a, 0, 1, 0, { rx: PI / 2 }), P(G.cyl(1.1, 1.3, 14, 10), 0xd8423a, 13.5, 1.2, 9.5, { rz: PI / 2, ry: -0.62 })], paint, 60, 0, -121);
+      toy([P(G.tor(8, 1, PI * 2, 28), 0x3a3a3a, 0, 1, 0, { rx: PI / 2 }), P(G.cyl(1.1, 1.3, 14, 10), 0xd8423a, 13.5, 1.2, 9.5, { rz: PI / 2, ry: -0.62 })], paint, 60, 0, -121, 0, { model: 'lens' });
       K.mesh(new T.CircleGeometry(7.4, 28), K.phys({ color: 0xcfeeff, roughness: 0.05, transparent: true, opacity: 0.35, clearcoat: 1 }), 60, 1.2, -121, { rx: -PI / 2, cast: false });
       K.circle(60, -121, 8.6, 2, { mat: 'glass' });
     }
+    TM.settle(K.physics.surfaces.filter((s) => s.poly).map((s) => s.poly));
 
   },
 

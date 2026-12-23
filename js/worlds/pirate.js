@@ -3,6 +3,7 @@
 // buoys: a whirlpool on the east side drags you round (ride its rim for a slingshot, or keep to the outside), the
 // rapids in the narrows hurry you along, the galleon fires its cannon at two foam marks on the west side (the mark
 // flashes before the splash), and a kraken reaches its tentacles into the south channel in turn.
+import { loadProps } from '../props.js';
 import { tmTools, blast, fired, mod, ss, clamp } from './timemachine-kit.js';
 
 const TRACK = [
@@ -53,6 +54,9 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const TM = tmTools(K);
     const { G, P, toy, table, startLine, edges, scatter, sAt, geoOf } = TM;
+    const BL = K.simpleProps ? null : await loadProps('pirate', K.group); // objects made in Blender
+    TM.use(BL);
+    const own = (name) => BL.mesh(name); // a part that the game moves
     const L = track.length;
     A = { prevT: null, L, spots: [], rings: [], tent: [], sN0: 0, sN1: 0, haz: [] };
     const paint = K.plastic(0xffffff, 0.5, { vertexColors: true });
@@ -106,7 +110,7 @@ export default {
 
     // buoys mark the channel: red on the left, white on the right, a mast on every fourth
     const buoy = geoOf([P(G.sph(0.95, 10), 0xffffff, 0, 0.2, 0, { sy: 0.8 }), P(G.cyl(0.98, 0.98, 0.3, 10), 0x222222, 0, 0.25, 0)]);
-    edges(buoy, plain, 6.5, 0.4, (p, side) => (Math.hypot(p.x - POOL.x, p.z - POOL.z) < POOL.r + 1 ? null : { x: p.x, y: 0, z: p.z, color: side < 0 ? 0xe8443a : 0xffe14a }));
+    edges(buoy, plain, 6.5, 0.4, (p, side) => (Math.hypot(p.x - POOL.x, p.z - POOL.z) < POOL.r + 1 ? null : { x: p.x, y: 0, z: p.z, color: side < 0 ? 0xe8443a : 0xffe14a }), { model: 'buoy' });
 
     // ---------------- islands: sand, palms, rocks ----------------
     const sandT = TX.mottledTextures({ size: 256, a: 0xecd9a0, b: 0xdcc486, seed: 3, period: 14, bump: 2 });
@@ -132,8 +136,9 @@ export default {
       for (let i = 0; i < 4; i++) rocks.push({ x: x + r.range(-1.6, 1.6), y: 0.6, z: z + r.range(-1.6, 1.6), ry: r() * 6, rx: r() * 3, s: r.range(1.4, 2.4), sy: r.range(0.8, 1.2), color: r.pick([0x8a8478, 0x9d968a, 0x777066]) });
       K.circle(x, z, 2.6, 6, { mat: 'stone' });
     }
-    K.instances(palm, matte, palms);
-    K.instances(G.ico(1), K.std({ color: 0xffffff, roughness: 0.95 }), rocks, { colors: true });
+    // palms bend outwards, away from the huts and rocks on the islands
+    TM.instances(palm, matte, palms.map((o) => (BL ? { ...o, s: o.s * 0.74 } : o)), { model: 'palm0 palm1', thin: true });
+    TM.instances(G.ico(1), K.std({ color: 0xffffff, roughness: 0.95 }), rocks, { colors: true, model: 'rock0 rock1 rock2' });
 
     // skull rock on the east island, with a waterfall of blue ribbon
     {
@@ -143,31 +148,31 @@ export default {
         P(G.sph(2.4, 10), 0x1c1a18, -3.4, 12.6, 5.0, { sz: 0.6, rx: -0.6 }), P(G.sph(2.4, 10), 0x1c1a18, 3.4, 12.6, 5.0, { sz: 0.6, rx: -0.6 }), P(G.cone(1.3, 2.4, 3), 0x1c1a18, 0, 9.4, 7.3, { rx: 0.5 }),
         ...[-3, -1.5, 0, 1.5, 3].map((xx) => P(G.box(1.1, 1.8, 0.8), 0xf1ead8, xx, 5.4, 6.0)),
         P(G.box(3, 0.2, 9), 0x6fd0f0, 9.5, 3.6, 3, { rx: 0.55 }),
-      ], matte, x, I.h * 0.5, z);
+      ], matte, x, I.h * 0.5 + (BL ? 1.1 : 0), z, 0, { model: 'skullrock' });
       K.circle(x, z, 9, 20, { mat: 'stone' });
       // the treasure chest and a few coins on the beach
-      toy([P(G.rbox(4.4, 2.4, 3, 0.3), 0x8a5a30, 0, 1.2, 0), P(G.cyl(1.5, 1.5, 4.4, 10, 1), 0x9a6a3a, 0, 2.4, 0, { rz: PI / 2, sx: 0.7 }), P(G.box(0.5, 3.4, 3.1), 0xf2c230, -1.3, 1.6, 0), P(G.box(0.5, 3.4, 3.1), 0xf2c230, 1.3, 1.6, 0), P(G.box(0.9, 0.9, 0.3), 0xf2c230, 0, 1.9, 1.55)], paint, I.x + 6, 2.2, I.z + 13, -0.4);
+      toy([P(G.rbox(4.4, 2.4, 3, 0.3), 0x8a5a30, 0, 1.2, 0), P(G.cyl(1.5, 1.5, 4.4, 10, 1), 0x9a6a3a, 0, 2.4, 0, { rz: PI / 2, sx: 0.7 }), P(G.box(0.5, 3.4, 3.1), 0xf2c230, -1.3, 1.6, 0), P(G.box(0.5, 3.4, 3.1), 0xf2c230, 1.3, 1.6, 0), P(G.box(0.9, 0.9, 0.3), 0xf2c230, 0, 1.9, 1.55)], paint, I.x + 6, 2.2, I.z + 13, -0.4, { model: 'chest' });
       const coins = [];
       for (let i = 0; i < 14; i++) coins.push({ x: I.x + 6 + r.range(-5, 5), y: 2.3 - 0.0, z: I.z + 17 + r.range(-2, 3), ry: r() * 6, rx: r.range(-0.3, 0.3) });
-      K.instances(G.cyl(0.45, 0.45, 0.12, 8), K.metal(0xf2c230, 0.3), coins, { cast: false });
+      TM.instances(G.cyl(0.45, 0.45, 0.12, 8), K.metal(0xf2c230, 0.3), coins, { cast: false, model: 'coin' });
     }
     // a beach hut and a jetty on the west island, a flag with crossed bones
     {
       const I = ISLES[1];
-      toy([P(G.cyl(4.2, 4.2, 4, 10), 0xcfae78, 0, 2, 0), P(G.cone(5.8, 4.6, 10), 0xb8904e, 0, 6.2, 0), P(G.box(1.6, 2.8, 0.3), 0x5e3c22, 0, 1.4, 4.1)], matte, I.x - 3, I.h * 0.75, I.z - 3);
+      toy([P(G.cyl(4.2, 4.2, 4, 10), 0xcfae78, 0, 2, 0), P(G.cone(5.8, 4.6, 10), 0xb8904e, 0, 6.2, 0), P(G.box(1.6, 2.8, 0.3), 0x5e3c22, 0, 1.4, 4.1)], matte, I.x - 3, I.h * 0.75, I.z - 3, 0, { model: 'hut' });
       K.circle(I.x - 3, I.z - 3, 4.6, 12);
       const j = [];
       for (let i = 0; i < 8; i++) j.push(P(G.box(1.5, 0.3, 4.4), i % 2 ? 0xb07a45 : 0x9a6a3a, 0, 1.4, i * 1.7), ...(i % 3 === 0 ? [P(G.cyl(0.35, 0.35, 3.4, 6), 0x6d4a2b, -2, 0.3, i * 1.7), P(G.cyl(0.35, 0.35, 3.4, 6), 0x6d4a2b, 2, 0.3, i * 1.7)] : []));
-      toy(j, matte, I.x + 4, 0, I.z + I.r - 6);
+      toy(j, matte, I.x + 4, 0, I.z + I.r - 6, 0, { model: 'jetty' });
       K.box(I.x + 4, I.z + I.r + 1, 2.4, 6.5, 0, 3);
-      toy([P(G.cyl(0.2, 0.2, 11, 5), 0x6d4a2b, 0, 5.5, 0), P(G.box(4.6, 3, 0.1), 0x1c1a18, 2.4, 9.3, 0), P(G.sph(0.6, 6), 0xf1ead8, 2.4, 9.6, 0.1), P(G.box(2.4, 0.3, 0.12), 0xf1ead8, 2.4, 8.5, 0.1, { rz: 0.4 }), P(G.box(2.4, 0.3, 0.12), 0xf1ead8, 2.4, 8.5, 0.1, { rz: -0.4 })], matte, I.x + 9, I.h * 0.4, I.z - 9);
+      toy([P(G.cyl(0.2, 0.2, 11, 5), 0x6d4a2b, 0, 5.5, 0), P(G.box(4.6, 3, 0.1), 0x1c1a18, 2.4, 9.3, 0), P(G.sph(0.6, 6), 0xf1ead8, 2.4, 9.6, 0.1), P(G.box(2.4, 0.3, 0.12), 0xf1ead8, 2.4, 8.5, 0.1, { rz: 0.4 }), P(G.box(2.4, 0.3, 0.12), 0xf1ead8, 2.4, 8.5, 0.1, { rz: -0.4 })], matte, I.x + 9, I.h * 0.4, I.z - 9, 0, { model: 'jolly' });
     }
     // the bath duck (north), a lighthouse on the north-east rock
     {
-      toy([P(G.sph(1, 16), 0xffd21f, 0, 3.4, 0, { sx: 8, sy: 5, sz: 6.4 }), P(G.sph(3.8, 14), 0xffd21f, 4.6, 9, 0), P(G.cone(1.6, 3.4, 8), 0xf58a1f, 8.8, 8.6, 0, { rz: -PI / 2, sz: 1.4, sx: 0.6 }), P(G.sph(0.55, 8), 0x111111, 6.6, 10.4, 2.6), P(G.sph(0.55, 8), 0x111111, 6.6, 10.4, -2.6), P(G.cone(3, 5, 8), 0xffd21f, -7.4, 5.4, 0, { rz: 0.9 })], paint, 20, 0, -90, 0.5);
+      toy([P(G.sph(1, 16), 0xffd21f, 0, 3.4, 0, { sx: 8, sy: 5, sz: 6.4 }), P(G.sph(3.8, 14), 0xffd21f, 4.6, 9, 0), P(G.cone(1.6, 3.4, 8), 0xf58a1f, 8.8, 8.6, 0, { rz: -PI / 2, sz: 1.4, sx: 0.6 }), P(G.sph(0.55, 8), 0x111111, 6.6, 10.4, 2.6), P(G.sph(0.55, 8), 0x111111, 6.6, 10.4, -2.6), P(G.cone(3, 5, 8), 0xffd21f, -7.4, 5.4, 0, { rz: 0.9 })], paint, 20, 0, -90, 0.5, { model: 'duck', scale: BL ? 3.4 : 1 });
       K.circle(20, -90, 7.6, 12, { mat: 'plastic' }); K.contact(20, -90, 9, 8, 0.25);
       const I = ISLES[4];
-      toy([P(G.cyl(2.6, 3.4, 14, 14), 0xffffff, 0, 7, 0), P(G.cyl(3.05, 3.2, 3.2, 14), 0xd8322a, 0, 4.4, 0), P(G.cyl(2.75, 2.9, 3.2, 14), 0xd8322a, 0, 10.6, 0), P(G.cyl(3.4, 3.4, 0.6, 14), 0x333333, 0, 14.3, 0), P(G.cyl(2, 2, 2.6, 10), 0xffe89a, 0, 15.9, 0), P(G.cone(3, 2.6, 12), 0xd8322a, 0, 18.5, 0)], paint, I.x, I.h * 0.8, I.z);
+      toy([P(G.cyl(2.6, 3.4, 14, 14), 0xffffff, 0, 7, 0), P(G.cyl(3.05, 3.2, 3.2, 14), 0xd8322a, 0, 4.4, 0), P(G.cyl(2.75, 2.9, 3.2, 14), 0xd8322a, 0, 10.6, 0), P(G.cyl(3.4, 3.4, 0.6, 14), 0x333333, 0, 14.3, 0), P(G.cyl(2, 2, 2.6, 10), 0xffe89a, 0, 15.9, 0), P(G.cone(3, 2.6, 12), 0xd8322a, 0, 18.5, 0)], paint, I.x, I.h * 0.8, I.z, 0, { model: 'lighthouse' });
       K.circle(I.x, I.z, 3.4, 20, { mat: 'stone' });
     }
 
@@ -182,7 +187,7 @@ export default {
       A.pool = K.mesh(new T.CircleGeometry(POOL.r + 1.5, 40), K.std({ map: TX.toTexture(c, { wrap: false }), transparent: true, roughness: 0.2, depthWrite: false }), POOL.x, 0.05, POOL.z, { rx: -PI / 2, cast: false });
       K.spinner(POOL.x, POOL.z, POOL.r, (t) => POOL.w * t, { h: 0, fling: 0.9, pull: -0.25 });
       // a rowing boat that has been going round for a while
-      A.dinghy = toy([P(G.sph(1, 10), 0xb07a45, 0, 0.5, 0, { sx: 2.8, sy: 1, sz: 1.3 }), P(G.box(3.6, 0.2, 1.6), 0x8a5a30, 0, 1.0, 0), P(G.cyl(0.12, 0.12, 4.6, 5), 0xe2c08a, 0.4, 1.2, 0, { rx: PI / 2 })], matte, POOL.x, 0, POOL.z);
+      A.dinghy = toy([P(G.sph(1, 10), 0xb07a45, 0, 0.5, 0, { sx: 2.8, sy: 1, sz: 1.3 }), P(G.box(3.6, 0.2, 1.6), 0x8a5a30, 0, 1.0, 0), P(G.cyl(0.12, 0.12, 4.6, 5), 0xe2c08a, 0.4, 1.2, 0, { rx: PI / 2 })], matte, POOL.x, 0, POOL.z, 0, { model: 'dinghy' });
     }
 
     // ---------------- the rapids in the narrows: a current that hurries you along ----------------
@@ -208,7 +213,7 @@ export default {
       for (const [s, lat] of [[sA, -3.4], [sB, 3.4]]) { const q = track.place(s, lat); A.spots.push({ x: q.x, z: q.z, s }); }
       [[sA, -3.4], [sB, 3.4]].forEach(([s, lat], i) => A.haz.push({ s, lo: lat - 6, hi: lat + 6, busy: (t) => { const u = shipU(t); return mod(shipShot(t), 2) === i && u > SHIP.fly - 0.35 && u < SHIP.fly + 0.15; } }));
       // broadside towards the marks: the ship's +z side faces west
-      toy(parts, paint, SHIP.x, 0, SHIP.z, -PI / 2);
+      toy(parts, paint, SHIP.x, 0, SHIP.z, -PI / 2, { model: 'ship' });
       K.box(SHIP.x, SHIP.z, 4.6, 12.5, 0, 12); K.contact(SHIP.x, SHIP.z, 7, 14, 0.25);
       A.ball = K.mesh(G.sph(1.3, 10), K.metal(0x2a2a2e, 0.5), SHIP.x, -5, SHIP.z);
       A.puff = K.mesh(G.sph(1, 10), K.std({ color: 0xf2efe8, roughness: 1, transparent: true, opacity: 0.9 }), SHIP.x - 6, 4, SHIP.z, { cast: false });
@@ -223,7 +228,7 @@ export default {
     // ---------------- the kraken in the south channel ----------------
     {
       const c1 = 0x8a3fa0, c2 = 0xf2a7c8;
-      toy([P(G.sph(1, 16), c1, 0, 2.4, 0, { sx: 6.4, sy: 5.4, sz: 6 }), P(G.sph(1, 12), c1, 0, 6, -3.4, { sx: 4.6, sy: 4.4, sz: 4.6 }), P(G.sph(1.5, 10), 0xffe14a, -2.8, 4.6, 4.6), P(G.sph(1.5, 10), 0xffe14a, 2.8, 4.6, 4.6), P(G.sph(0.7, 8), 0x111111, -2.8, 4.8, 5.8), P(G.sph(0.7, 8), 0x111111, 2.8, 4.8, 5.8)], paint, KRAK.x, 0, KRAK.z, PI);
+      toy([P(G.sph(1, 16), c1, 0, 2.4, 0, { sx: 6.4, sy: 5.4, sz: 6 }), P(G.sph(1, 12), c1, 0, 6, -3.4, { sx: 4.6, sy: 4.4, sz: 4.6 }), P(G.sph(1.5, 10), 0xffe14a, -2.8, 4.6, 4.6), P(G.sph(1.5, 10), 0xffe14a, 2.8, 4.6, 4.6), P(G.sph(0.7, 8), 0x111111, -2.8, 4.8, 5.8), P(G.sph(0.7, 8), 0x111111, 2.8, 4.8, 5.8)], paint, KRAK.x, 0, KRAK.z, PI, { model: 'kraken' });
       K.circle(KRAK.x, KRAK.z, 6.2, 10, { mat: 'plastic' });
       const seg = [];
       for (let i = 0; i < 9; i++) { const k = i / 8, rr = 2.2 - k * 1.5; seg.push(P(G.sph(rr, 8), c1, Math.sin(k * 2.4) * 3.4 * k, 0.4 + i * 1.4 - k * k * 2.6, 0)); if (i % 2) seg.push(P(G.sph(rr * 0.4, 5), c2, Math.sin(k * 2.4) * 3.4 * k + rr * 0.8, 0.4 + i * 1.4 - k * k * 2.6, 0)); }
@@ -235,7 +240,7 @@ export default {
         const out = W / 2 + 1.6, inn = 1.0;
         const b = { x: p.x, z: p.z, nx: p.nx * side, nz: p.nz * side, out, inn, k, a: Math.atan2(-p.nz * side, -p.nx * side) };
         void sg;
-        const m = K.add(new T.Mesh(tg, paint));
+        const m = K.add(BL ? own('tentacle') : new T.Mesh(tg, paint));
         const T0 = { ...b, m }; A.tent.push(T0);
         A.haz.push(side > 0 ? { s, lo: b.inn - 2.4, hi: 99, busy: (t) => reach(k, t) > 0.25 } : { s, lo: -99, hi: -(b.inn - 2.4), busy: (t) => reach(k, t) > 0.25 });
         T0.mv = K.mover({ type: 'circle', r: 1.9, h: 9, mat: 'plastic' }, (t) => { const q = b.out + (b.inn - b.out) * reach(k, t); return { x: b.x + b.nx * q, z: b.z + b.nz * q, angle: 0 }; });
@@ -247,33 +252,34 @@ export default {
       // coral heads on the painted reefs, just under the surface
       const coral = [];
       for (const q of REEFS) if (!q.sand) for (let k = 0; k < 6; k++) { const a = r() * 6.28, d = r() * q.rad * 0.7; coral.push({ x: q.x + Math.cos(a) * d, y: -0.3, z: q.z + Math.sin(a) * d, s: r.range(0.5, 1.1), color: r.pick([0xff7a8a, 0xffb347, 0xb46ad8, 0xff5f6d]) }); }
-      K.instances(G.ico(1), K.std({ color: 0xffffff, roughness: 0.8, transparent: true, opacity: 0.6 }), coral, { colors: true, cast: false });
+      TM.instances(G.ico(1), K.std({ color: 0xffffff, roughness: 0.8, transparent: true, opacity: 0.6 }), coral.map((o, i) => (BL ? { ...o, y: -0.2, ry: i * 2.4 } : o)), { colors: true, cast: false, model: 'coral' });
       // the wreck in the north-west corner
       const wx = -128, wz = -92;
-      toy([P(G.sph(1, 14), 0x5a3a22, 0, 0.6, 0, { sx: 10, sy: 3.6, sz: 4, rz: 0.22, rx: 0.35 }), P(G.box(13, 0.3, 5.6), 0x8a5a30, 0.4, 2.6, 0.6, { rz: 0.22, rx: 0.35 }), P(G.cyl(0.4, 0.45, 12, 6), 0x8a5a30, -1, 6.5, 2.4, { rz: 0.5, rx: 0.5 }), P(G.box(0.3, 4.5, 6), 0xd8cfb8, -3.2, 8.4, 4.4, { rz: 0.5, rx: 0.5 }), P(G.ico(1), 0x777066, 7, 0.8, -2, { s: 3 }), P(G.ico(1), 0x8a8478, -8, 0.6, 3, { s: 2.4 })], matte, wx, 0, wz, 0.4);
+      toy([P(G.sph(1, 14), 0x5a3a22, 0, 0.6, 0, { sx: 10, sy: 3.6, sz: 4, rz: 0.22, rx: 0.35 }), P(G.box(13, 0.3, 5.6), 0x8a5a30, 0.4, 2.6, 0.6, { rz: 0.22, rx: 0.35 }), P(G.cyl(0.4, 0.45, 12, 6), 0x8a5a30, -1, 6.5, 2.4, { rz: 0.5, rx: 0.5 }), P(G.box(0.3, 4.5, 6), 0xd8cfb8, -3.2, 8.4, 4.4, { rz: 0.5, rx: 0.5 }), P(G.ico(1), 0x777066, 7, 0.8, -2, { s: 3 }), P(G.ico(1), 0x8a8478, -8, 0.6, 3, { s: 2.4 })], matte, wx, 0, wz, 0.4, { model: 'wreck' });
       K.circle(wx, wz, 8.5, 10);
       // the sea serpent in the south-east: humps that rise and fall
       A.serp = [];
       const sx0 = 86, sz0 = 94, sc = 0x2fa86a;
-      for (let i = 0; i < 4; i++) { const m = toy([P(G.tor(2.6 - i * 0.3, 0.95 - i * 0.12, PI, 12), i % 2 ? 0x3fc07a : sc, 0, 0, 0)], paint, sx0 + i * 5.6, 0, sz0, 0); A.serp.push(m); }
-      A.serpHead = toy([P(G.cap(1, 3.4), sc, 0, 2.2, 0), P(G.rbox(3, 1.6, 1.8, 0.5), sc, -1.2, 4.6, 0), P(G.sph(0.3, 5), 0xffe14a, -1.8, 5.1, 0.8), P(G.sph(0.3, 5), 0xffe14a, -1.8, 5.1, -0.8), P(G.cone(0.5, 1.6, 4), 0xff7a3a, 0.2, 5.6, 0)], paint, sx0 - 5, 0, sz0, 0);
+      for (let i = 0; i < 4; i++) { const m = toy([P(G.tor(2.6 - i * 0.3, 0.95 - i * 0.12, PI, 12), i % 2 ? 0x3fc07a : sc, 0, 0, 0)], paint, sx0 + i * 5.6, 0, sz0, 0, { model: 'hump' + i }); A.serp.push(m); }
+      A.serpHead = toy([P(G.cap(1, 3.4), sc, 0, 2.2, 0), P(G.rbox(3, 1.6, 1.8, 0.5), sc, -1.2, 4.6, 0), P(G.sph(0.3, 5), 0xffe14a, -1.8, 5.1, 0.8), P(G.sph(0.3, 5), 0xffe14a, -1.8, 5.1, -0.8), P(G.cone(0.5, 1.6, 4), 0xff7a3a, 0.2, 5.6, 0)], paint, sx0 - 5, 0, sz0, 0, { model: 'serphead' });
       K.capsule(sx0 - 5, sz0, sx0 + 18, sz0, 2.4, 5, { mat: 'plastic' });
       // rowing boats moored off the islands, a gull on each
       const boat = geoOf([P(G.sph(1, 10), 0xc8423a, 0, 0.5, 0, { sx: 3.2, sy: 1.1, sz: 1.5 }), P(G.box(4.4, 0.25, 2), 0xe2c08a, 0, 1.05, 0), P(G.box(0.5, 0.3, 2.2), 0x8a5a30, 0.6, 1.25, 0), P(G.sph(0.5, 6), 0xffffff, -1.2, 1.7, 0, { sx: 1.4 }), P(G.sph(0.3, 5), 0xffffff, -0.6, 2.1, 0), P(G.cone(0.12, 0.5, 4), 0xf59a23, -0.2, 2.1, 0, { rz: -PI / 2 })]);
       const boats = [];
       for (const [x, z] of [[-48, 50], [96, 30], [-14, 10], [-44, -52], [112, -84], [50, -6]]) if (K.offRoad(x, z, 4) && !ISLES.some((I) => Math.hypot(I.x - x, I.z - z) < I.r)) { boats.push({ x, y: 0, z, ry: r() * 6, color: r.pick([0xffffff, 0xffd0d0, 0xd0e8ff]) }); K.circle(x, z, 2.6, 3, { bounce: 0.6 }); }
-      K.instances(boat, paint, boats, { colors: true });
+      TM.instances(boat, paint, boats, { colors: true, model: 'rowboat' });
     }
 
     // ---------------- flotsam: barrels and crates to shove about, lilos, a shark fin ----------------
     {
       const barrel = geoOf([P(G.cyl(1.25, 1.25, 2.6, 10), 0xb07a45, 0, 0, 0, { rz: PI / 2 }), P(G.cyl(1.3, 1.3, 0.3, 10), 0x3a3a3a, 0.7, 0, 0, { rz: PI / 2 }), P(G.cyl(1.3, 1.3, 0.3, 10), 0x3a3a3a, -0.7, 0, 0, { rz: PI / 2 })]);
       for (const [s, lat] of [[120, 5], [210, -5], [470, 4], [560, -3], [640, 5], [735, -4], [880, 3]]) {
-        const q = track.place(s, lat), m = K.mesh(barrel, matte, q.x, 0.5, q.z, { ry: r() * 6 });
+        const q = track.place(s, lat), a = r() * 6, m = BL ? own('barrel') : K.mesh(barrel, matte, q.x, 0.5, q.z, { ry: a });
+        if (BL) { m.position.set(q.x, 0.5, q.z); m.rotation.y = a; K.group.add(m); }
         K.physics.addDynamic({ x: q.x, z: q.z, r: 1.4, m: 0.4, h: 2.2, mesh: m, slide: true, friction: 5, baseY: 0.5 });
       }
-      scatter(geoOf([P(G.cone(1.3, 2.8, 3), 0x5a6a78, 0, 1.1, 0, { sz: 0.25, rz: -0.2 })]), matte, 5, [-136, 136, -100, 100], 9, (x, z) => (ISLES.some((I) => Math.hypot(I.x - x, I.z - z) < I.r + 6) ? null : { x, y: 0, z, ry: r() * 6 }));
-      scatter(G.tor(2.2, 0.8, PI * 2, 14), plain, 5, [-136, 136, -100, 100], 10, (x, z) => (ISLES.some((I) => Math.hypot(I.x - x, I.z - z) < I.r + 6) || Math.hypot(x - 20, z + 90) < 16 ? null : (K.circle(x, z, 3, 2, { bounce: 0.7, mat: 'plastic' }), { x, y: 0.3, z, rx: PI / 2, color: r.pick([0xe8443a, 0xffe14a, 0xf27aa8, 0x6fc04b]) })));
+      scatter(geoOf([P(G.cone(1.3, 2.8, 3), 0x5a6a78, 0, 1.1, 0, { sz: 0.25, rz: -0.2 })]), matte, 5, [-136, 136, -100, 100], 9, (x, z) => (ISLES.some((I) => Math.hypot(I.x - x, I.z - z) < I.r + 6) ? null : { x, y: 0, z, ry: r() * 6 }), { model: 'fin' });
+      scatter(G.tor(2.2, 0.8, PI * 2, 14), plain, 5, [-136, 136, -100, 100], 10, (x, z) => (ISLES.some((I) => Math.hypot(I.x - x, I.z - z) < I.r + 6) || Math.hypot(x - 20, z + 90) < 16 ? null : (K.circle(x, z, 3, 2, { bounce: 0.7, mat: 'plastic' }), { x, y: 0.3, z, rx: PI / 2, color: r.pick([0xe8443a, 0xffe14a, 0xf27aa8, 0x6fc04b]) })), { model: 'swimring' });
     }
     // ================= detail pass: the start, the islands, the crew, the galleon's rigging, gulls and dolphins =================
     {
@@ -291,10 +297,10 @@ export default {
           (i % 3 === 0 ? crab : i % 3 === 1 ? star : shell).push({ x, y, z, ry: r() * 6, s: r.range(0.8, 1.2) });
         }
       }
-      K.instances(G.sph(1, 7), K.std({ color: 0xffffff, roughness: 1 }), bush, { colors: true });
-      K.instances(geoOf([P(G.sph(0.5, 6), 0xe8443a, 0, 0.25, 0, { sy: 0.5, sx: 1.3 }), P(G.sph(0.22, 4), 0xe8443a, 0.7, 0.3, 0.45), P(G.sph(0.22, 4), 0xe8443a, -0.7, 0.3, 0.45), P(G.sph(0.08, 4), 0x111111, 0.2, 0.5, 0.3), P(G.sph(0.08, 4), 0x111111, -0.2, 0.5, 0.3)]), paint, crab, { cast: false });
-      K.instances(geoOf([0, 1, 2, 3, 4].map((i) => P(G.cone(0.22, 0.9, 4), 0xf59a23, Math.cos(i * 1.257) * 0.45, 0.1, Math.sin(i * 1.257) * 0.45, { rz: -PI / 2, ry: -i * 1.257, sy: 1, sz: 0.5 }))), paint, star, { cast: false });
-      K.instances(geoOf([P(G.cone(0.4, 0.8, 6), 0xf7e8d8, 0, 0.2, 0, { rz: PI / 2, sz: 0.6 }), P(G.sph(0.2, 4), 0xf4b8c8, 0.3, 0.2, 0)]), paint, shell, { cast: false });
+      TM.instances(G.sph(1, 7), K.std({ color: 0xffffff, roughness: 1 }), bush.map((o, i) => (BL ? { ...o, y: o.y - 0.15, ry: i * 2.4 } : o)), { colors: true, model: (o) => (o.color === 0xf27aa8 || o.color === 0xffe14a ? 'bush1' : 'bush0') });
+      TM.instances(geoOf([P(G.sph(0.5, 6), 0xe8443a, 0, 0.25, 0, { sy: 0.5, sx: 1.3 }), P(G.sph(0.22, 4), 0xe8443a, 0.7, 0.3, 0.45), P(G.sph(0.22, 4), 0xe8443a, -0.7, 0.3, 0.45), P(G.sph(0.08, 4), 0x111111, 0.2, 0.5, 0.3), P(G.sph(0.08, 4), 0x111111, -0.2, 0.5, 0.3)]), paint, crab, { cast: false, model: 'crab' });
+      TM.instances(geoOf([0, 1, 2, 3, 4].map((i) => P(G.cone(0.22, 0.9, 4), 0xf59a23, Math.cos(i * 1.257) * 0.45, 0.1, Math.sin(i * 1.257) * 0.45, { rz: -PI / 2, ry: -i * 1.257, sy: 1, sz: 0.5 }))), paint, star, { cast: false, model: 'star' });
+      TM.instances(geoOf([P(G.cone(0.4, 0.8, 6), 0xf7e8d8, 0, 0.2, 0, { rz: PI / 2, sz: 0.6 }), P(G.sph(0.2, 4), 0xf4b8c8, 0.3, 0.2, 0)]), paint, shell, { cast: false, model: 'shell' });
 
       // the crew: peg pirates with striped shirts and black hats
       const pirate = geoOf([P(G.cyl(0.6, 0.8, 0.8, 8), 0x1c1a18, 0, 0.4, 0), P(G.cyl(0.58, 0.62, 0.7, 8), 0xffffff, 0, 1.15, 0), P(G.cyl(0.56, 0.58, 0.7, 8), 0xffffff, 0, 1.85, 0), P(G.cyl(0.6, 0.6, 0.25, 8), 0x1c1a18, 0, 1.5, 0), P(G.sph(0.6, 8), 0xf2c9a0, 0, 2.7, 0), P(G.cyl(0.95, 0.95, 0.14, 10), 0x1c1a18, 0, 3.1, 0), P(G.sph(0.55, 8), 0x1c1a18, 0, 3.2, 0, { sy: 0.7 })]);
@@ -302,24 +308,25 @@ export default {
       const man = (x, y, z) => crew.push({ x, y, z, ry: r() * 6, color: r.pick(shirts) });
       for (const dz of [-8.5, -3, 2.5, 8]) man(SHIP.x + (dz % 2 ? 1.6 : -1.8), 4.55, SHIP.z + dz);
       man(SHIP.x, 22.6, SHIP.z + 3); // in the crow's nest
+      if (BL) { crew[0].y = 6.25; crew[3].y = 7.6; crew[4].y = 21.55; crew[4].x += 0.25; } // on the decks of the model
       for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.4; man(I1.x + 7 + Math.cos(a) * 3.4, I1.h * 0.55, I1.z - 1 + Math.sin(a) * 3.4); }
       man(I1.x + 4, 1.6, I1.z + I1.r - 1); man(I0.x + 10, 2.3, I0.z + 14); man(I0.x + 2, 2.6, I0.z + 15); man(ISLES[2].x + 2, ISLES[2].h * 0.8, ISLES[2].z + 3); man(ISLES[3].x - 2, ISLES[3].h * 0.8, ISLES[3].z + 2);
-      K.instances(pirate, paint, crew, { colors: true });
+      TM.instances(pirate, paint, crew.map((o, i) => (BL ? { ...o, ry: -PI / 2 + 1.5 * Math.sin(i * 2.4) } : o)), { colors: true, model: 'pirate0 pirate1 pirate2' });
       // their campfire on the west island, the X that marks the spot, a fort with a cannon on the east island
-      toy([...[0, 1, 2, 3, 4, 5].map((i) => P(G.ico(0.5), 0x8a8478, Math.cos(i * 1.047) * 1.4, 0.3, Math.sin(i * 1.047) * 1.4)), P(G.cyl(0.25, 0.25, 2.2, 5), 0x5e3c22, 0, 0.4, 0, { rz: PI / 2 }), P(G.cyl(0.25, 0.25, 2.2, 5), 0x5e3c22, 0, 0.4, 0, { rz: PI / 2, ry: 1.3 })], matte, I1.x + 7, I1.h * 0.55, I1.z - 1);
-      A.fire = K.mesh(G.cone(0.8, 2.2, 6), K.std({ color: 0xffb347, emissive: 0xff6a10, emissiveIntensity: 2.2, roughness: 0.6 }), I1.x + 7, I1.h * 0.55 + 1.3, I1.z - 1, { cast: false });
+      toy([...[0, 1, 2, 3, 4, 5].map((i) => P(G.ico(0.5), 0x8a8478, Math.cos(i * 1.047) * 1.4, 0.3, Math.sin(i * 1.047) * 1.4)), P(G.cyl(0.25, 0.25, 2.2, 5), 0x5e3c22, 0, 0.4, 0, { rz: PI / 2 }), P(G.cyl(0.25, 0.25, 2.2, 5), 0x5e3c22, 0, 0.4, 0, { rz: PI / 2, ry: 1.3 })], matte, I1.x + 7, I1.h * 0.55, I1.z - 1, 0, { model: 'firering', scale: BL ? 0.85 : 1 });
+      A.fire = K.mesh(BL ? K.lathe([[0.02, -1.1], [0.68, -0.6], [0.76, -0.2], [0.45, 0.6], [0.02, 1.4]], 12) : G.cone(0.8, 2.2, 6), K.std({ color: 0xffb347, emissive: 0xff6a10, emissiveIntensity: 2.2, roughness: 0.6 }), I1.x + 7, I1.h * 0.55 + 1.3, I1.z - 1, { cast: false });
       toy([P(G.box(3.4, 0.16, 0.7), 0xd8322a, 0, 0, 0, { ry: 0.785 }), P(G.box(3.4, 0.16, 0.7), 0xd8322a, 0, 0, 0, { ry: -0.785 }), P(G.cyl(0.14, 0.14, 3, 5), 0x7a5230, 2.6, 1.2, 0.6, { rz: 0.5 }), P(G.box(0.9, 1.1, 0.1), 0x9aa0a8, 3.4, 0.2, 0.6, { rz: 0.5 }),
-        ...[0, 1, 2, 3, 4, 5, 6].map((i) => P(G.sph(0.22, 4), 0x5e3c22, 2 + i * 1.5, 0.05 - i * 0.07, 3 + Math.sin(i * 0.9) * 1.6, { sy: 0.4 }))], matte, I1.x - 11, I1.h * 0.42, I1.z + 8);
+        ...[0, 1, 2, 3, 4, 5, 6].map((i) => P(G.sph(0.22, 4), 0x5e3c22, 2 + i * 1.5, 0.05 - i * 0.07, 3 + Math.sin(i * 0.9) * 1.6, { sy: 0.4 }))], matte, I1.x - 11, I1.h * 0.42, I1.z + 8, 0, { model: 'xmark' });
       {
         const fx = I0.x - 13, fz = I0.z + 9, fy = I0.h * 0.35, st = 0x9d968a;
-        toy([P(G.cyl(3.3, 3.7, 7, 12), st, 0, 3.5, 0), ...[0, 1, 2, 3, 4, 5].map((i) => P(G.box(1.3, 1.2, 1), 0x8a8478, Math.cos(i * 1.047) * 3.1, 7.5, Math.sin(i * 1.047) * 3.1, { ry: -i * 1.047 })), P(G.cyl(0.5, 0.6, 4.4, 8), 0x2a2a2a, -2.6, 7.6, 1, { rz: PI / 2 - 0.2 }), P(G.cyl(0.14, 0.14, 5, 4), 0x6d4a2b, 0.6, 9.6, -0.6), P(G.box(2.6, 1.6, 0.08), 0xd8322a, 2, 11.2, -0.6), P(G.box(1.2, 2.2, 0.2), 0x3a2a20, 0, 1.1, 3.6)], matte, fx, fy, fz);
+        toy([P(G.cyl(3.3, 3.7, 7, 12), st, 0, 3.5, 0), ...[0, 1, 2, 3, 4, 5].map((i) => P(G.box(1.3, 1.2, 1), 0x8a8478, Math.cos(i * 1.047) * 3.1, 7.5, Math.sin(i * 1.047) * 3.1, { ry: -i * 1.047 })), P(G.cyl(0.5, 0.6, 4.4, 8), 0x2a2a2a, -2.6, 7.6, 1, { rz: PI / 2 - 0.2 }), P(G.cyl(0.14, 0.14, 5, 4), 0x6d4a2b, 0.6, 9.6, -0.6), P(G.box(2.6, 1.6, 0.08), 0xd8322a, 2, 11.2, -0.6), P(G.box(1.2, 2.2, 0.2), 0x3a2a20, 0, 1.1, 3.6)], matte, fx, fy, fz, 0, { model: 'fort' });
         K.circle(fx, fz, 3.8, 12);
       }
 
       // the galleon: crow's nest, rigging, a stern lantern, a figurehead (ship's bow points north)
       {
         const rod = (x1, y1, x2, y2, zz = 0) => P(G.cyl(0.08, 0.08, Math.hypot(x2 - x1, y2 - y1), 4), 0x3a2a20, (x1 + x2) / 2, (y1 + y2) / 2, zz, { rz: Math.atan2(y2 - y1, x2 - x1) - PI / 2 });
-        toy([P(G.cyl(1.5, 1.2, 1.2, 10), 0x8a5a30, -3, 22.2, 0), rod(-3, 24.4, 12.5, 5.6), rod(-3, 24.4, -11, 8.2), rod(4.5, 21.4, 14, 6.4), rod(-3, 20, 4.5, 21.4), rod(-3, 14, -3.01, 4.5, 4.2), rod(-3, 14, -3.01, 4.5, -4.2), rod(4.5, 12, 4.51, 4.5, 4.2), rod(4.5, 12, 4.51, 4.5, -4.2),
+        if (!BL) toy([P(G.cyl(1.5, 1.2, 1.2, 10), 0x8a5a30, -3, 22.2, 0), rod(-3, 24.4, 12.5, 5.6), rod(-3, 24.4, -11, 8.2), rod(4.5, 21.4, 14, 6.4), rod(-3, 20, 4.5, 21.4), rod(-3, 14, -3.01, 4.5, 4.2), rod(-3, 14, -3.01, 4.5, -4.2), rod(4.5, 12, 4.51, 4.5, 4.2), rod(4.5, 12, 4.51, 4.5, -4.2),
           P(G.sph(0.9, 8), 0xf2c230, 15.6, 4.6, 0, { sx: 1.6 }), P(G.cyl(0.1, 0.1, 2.4, 4), 0x3a2a20, -11.2, 9.4, 0), P(G.tor(1.1, 0.3, PI * 2, 10), 0x4a4a4a, 8, 2.6, 4.7, { ry: 0 }), P(G.cyl(0.25, 0.25, 2.6, 5), 0x4a4a4a, 8, 2.2, 4.75)], matte, SHIP.x, 0, SHIP.z, -PI / 2);
         A.lantern = K.std({ color: 0xffe89a, emissive: 0xffc24a, emissiveIntensity: 1.6, roughness: 0.5 });
         K.mesh(G.sph(0.7, 8), A.lantern, SHIP.x, 10.9, SHIP.z + 11.2, { cast: false });
@@ -327,18 +334,19 @@ export default {
 
       // gulls wheeling overhead, two dolphins leaping in the west bay
       const gull = geoOf([P(G.box(2.6, 0.08, 0.7), 0xffffff, 1.2, 0.25, 0, { rz: 0.28 }), P(G.box(2.6, 0.08, 0.7), 0xffffff, -1.2, 0.25, 0, { rz: -0.28 }), P(G.sph(0.4, 6), 0xffffff, 0, 0, 0.1, { sz: 1.8 }), P(G.cone(0.14, 0.5, 4), 0xf59a23, 0, 0, 1, { rx: PI / 2 })]);
-      A.gulls = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ m: K.add(new T.Mesh(gull, paint)), cx: i < 4 ? SHIP.x + r.range(-8, 8) : I0.x + r.range(-8, 8), cz: i < 4 ? SHIP.z + r.range(-10, 10) : I0.z + r.range(-8, 8), rad: r.range(9, 22), sp: r.range(0.45, 0.8) * (i % 2 ? 1 : -1), ph: r() * 6, y: r.range(17, 24) }));
+      A.gulls = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ m: K.add(BL ? own('gull') : new T.Mesh(gull, paint)), cx: i < 4 ? SHIP.x + r.range(-8, 8) : I0.x + r.range(-8, 8), cz: i < 4 ? SHIP.z + r.range(-10, 10) : I0.z + r.range(-8, 8), rad: r.range(9, 22), sp: r.range(0.45, 0.8) * (i % 2 ? 1 : -1), ph: r() * 6, y: r.range(17, 24) }));
       const dol = geoOf([P(G.sph(1, 10), 0x6f8fa8, 0, 0, 0, { sx: 3.2, sy: 0.9, sz: 0.9 }), P(G.sph(1, 8), 0xd8e4ec, 0.2, -0.3, 0, { sx: 2.6, sy: 0.6, sz: 0.7 }), P(G.cone(0.5, 1.4, 4), 0x6f8fa8, -0.3, 1, 0, { rz: 0.5, sz: 0.3 }), P(G.cone(0.8, 1.2, 3), 0x6f8fa8, -3.4, 0, 0, { rz: PI / 2, sx: 0.25 }), P(G.cone(0.4, 1.4, 6), 0x6f8fa8, 3.6, -0.1, 0, { rz: -PI / 2 })]);
-      A.dolphins = [[-95, -42, 0.4, 0], [-90, -36, 0.4, 1.3]].map(([x, z, a, ph]) => ({ m: toy([dol], paint, x, -3, z, a), x, z, a, ph }));
+      A.dolphins = [[-95, -42, 0.4, 0], [-90, -36, 0.4, 1.3]].map(([x, z, a, ph]) => ({ m: toy([dol], paint, x, -3, z, a, { model: 'dolphin' }), x, z, a, ph }));
 
       // left on the table beside the tray: a towel, a bucket and spade, sun cream, flip-flops
       const ty = -6.95;
       TM.flat(-150, 134, 76, 30, (g, w, h) => { for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#f27a4a'; g.fillRect(0, i * h / 12, w, h / 12 + 1); } g.fillStyle = '#2f6fe0'; g.fillRect(0, 0, w * 0.04, h); g.fillRect(w * 0.96, 0, w * 0.04, h); }, { y: ty, thick: 0.6, edge: 0xf27a4a, ang: 0.05 });
-      toy([P(G.cyl(11, 8.6, 15, 20), 0xf2c230, 0, 7.5, 0), P(G.cyl(11.6, 11.6, 1, 20), 0xe8443a, 0, 15, 0), P(G.cyl(10, 10, 0.3, 20), 0xe8d49a, 0, 13, 0), P(G.tor(9, 0.4, PI, 16), 0xe8443a, 0, 15, 0)], paint, 178, -7, -70);
-      toy([P(G.cyl(0.9, 0.9, 20, 8), 0x2f6fe0, 0, 1, 0, { rz: PI / 2 }), P(G.rbox(9, 1, 7, 0.4), 0x2f6fe0, 13.5, 0.8, 0), P(G.tor(2.2, 0.8, PI * 2, 12), 0x2f6fe0, -11.5, 1, 0, { rx: PI / 2 })], paint, 176, -7, -30, 0.5);
-      toy([P(G.cyl(4, 4, 15, 14), 0xffa23a, 0, 4, 0, { rz: PI / 2 }), P(G.cyl(2, 2.6, 3, 12), 0xffffff, 9, 4, 0, { rz: -PI / 2 }), P(G.box(8, 0.2, 5), 0xfff3d6, 0, 8, 0)], paint, 176, -7, 60, 1.2);
-      for (const dx of [0, 13]) toy([P(G.rbox(9, 1.2, 20, 0.6), 0x3fb8a8, 0, 0.6, 0), P(G.tor(3, 0.5, PI, 10), 0xffe14a, 0, 1.2, -4, { ry: PI / 2 })], paint, -176 + dx, -7, -60 + dx * 0.3, 0.15 + dx * 0.02);
-      K.instances(G.ico(1), K.std({ color: 0xf7e8d8, roughness: 0.6 }), [[-178, 20], [-171, 28], [-182, 34], [60, -138], [72, -134], [-20, 138]].map(([x, z]) => ({ x, y: -6.4, z, s: r.range(1.2, 2.2), sy: 0.6, ry: r() * 6 })));
+      if (BL) { BL.many('bucket', [{ x: 178, y: -7, z: -70, ry: 0.4, s: 1.3, color: 0xf2c230 }]); BL.many('spade', [{ x: 174, y: -7, z: -28, ry: -1.1, s: 1.15, color: 0x2f6fe0 }]); }
+      if (!BL) toy([P(G.cyl(11, 8.6, 15, 20), 0xf2c230, 0, 7.5, 0), P(G.cyl(11.6, 11.6, 1, 20), 0xe8443a, 0, 15, 0), P(G.cyl(10, 10, 0.3, 20), 0xe8d49a, 0, 13, 0), P(G.tor(9, 0.4, PI, 16), 0xe8443a, 0, 15, 0)], paint, 178, -7, -70, 0);
+      if (!BL) toy([P(G.cyl(0.9, 0.9, 20, 8), 0x2f6fe0, 0, 1, 0, { rz: PI / 2 }), P(G.rbox(9, 1, 7, 0.4), 0x2f6fe0, 13.5, 0.8, 0), P(G.tor(2.2, 0.8, PI * 2, 12), 0x2f6fe0, -11.5, 1, 0, { rx: PI / 2 })], paint, 176, -7, -30, 0.5);
+      toy([P(G.cyl(4, 4, 15, 14), 0xffa23a, 0, 4, 0, { rz: PI / 2 }), P(G.cyl(2, 2.6, 3, 12), 0xffffff, 9, 4, 0, { rz: -PI / 2 }), P(G.box(8, 0.2, 5), 0xfff3d6, 0, 8, 0)], paint, 176, -7, 60, 1.2, { model: 'suncream' });
+      for (const dx of [0, 13]) toy([P(G.rbox(9, 1.2, 20, 0.6), 0x3fb8a8, 0, 0.6, 0), P(G.tor(3, 0.5, PI, 10), 0xffe14a, 0, 1.2, -4, { ry: PI / 2 })], paint, -176 + dx, -7, -60 + dx * 0.3, 0.15 + dx * 0.02, { model: 'flipflop' });
+      TM.instances(G.ico(1), K.std({ color: 0xf7e8d8, roughness: 0.6 }), [[-178, 20], [-171, 28], [-182, 34], [60, -138], [72, -134], [-20, 138]].map(([x, z]) => ({ x, y: BL ? -6.95 : -6.4, z, s: r.range(1.2, 2.2), sy: BL ? null : 0.6, ry: r() * 6, ...(BL && { color: 0xf7e0cc }) })), { model: 'scallop' });
     }
 
   },

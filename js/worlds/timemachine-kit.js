@@ -35,9 +35,59 @@ export function tmTools(K) {
     return geo;
   }
   const geoOf = (parts) => BU.mergeGeometries(parts);
+  // Objects made in Blender (js/props.js): after use(BL), whatever is built with { model: 'name' } comes from there;
+  // several names: variants taking turns, a function (o, i): the name for this one. thin: leaves, seen from both sides; plain: only the main part casts a shadow
+  let BL = null;
+  const use = (models) => { BL = models; }, rel = (a, s = 1) => (a == null ? undefined : a / s);
+  const waiting = [];
+  function instances(geo, mat, list, { model, thin, plain, cell, room, ...opts } = {}) {
+    if (!BL || !model) return K.instances(geo, mat, list, opts);
+    if (room) { waiting.push({ geo, mat, list, room, opts: { model, thin, plain, cell, ...opts } }); return null; }
+    list = list.map((o) => ({ ...o, sx: rel(o.sx, o.s), sy: rel(o.sy, o.s), sz: rel(o.sz, o.s) })); // here a stretch is absolute, in js/props.js it multiplies s
+    if (typeof model === 'function') {
+      const by = {}; list.forEach((o, i) => (by[model(o, i)] ||= []).push(o));
+      for (const [n, part] of Object.entries(by)) BL.many(n, part, { cast: opts.cast ?? true, plain, cell, ...(thin && { mat: BL.thin }) });
+      return null;
+    }
+    const names = model.split(' ');
+    names.forEach((n, k) => { const part = list.filter((_, i) => i % names.length === k); if (part.length) BL.many(n, part, { cast: opts.cast ?? true, plain, cell, ...(thin && { mat: BL.thin }) }); });
+    return null;
+  }
+  // Small things without a collider, given { room: [r, r2] }, are set up here, once everything else stands: nudged until they keep r
+  // from all colliders and r2 from each other, left out where there is no space or a pool. Only the models; nothing here can be hit.
+  function settle(pools = []) {
+    const solid = K.physics.colliders.filter((c) => !c.moverFn && c.h > 0.4), put = [];
+    const inside = (P, x, z) => { let k = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < ((P[j][0] - P[i][0]) * (z - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) k = !k; return k; };
+    const off = (c, x, z) => { // vector from the nearest point of the collider's core, and the core's radius
+      if (c.type === 'circle') return [x - c.x, z - c.z, c.r];
+      if (c.type === 'capsule') { const ax = c.x2 - c.x1, az = c.z2 - c.z1, t = Math.min(1, Math.max(0, ((x - c.x1) * ax + (z - c.z1) * az) / (ax * ax + az * az || 1))); return [x - c.x1 - ax * t, z - c.z1 - az * t, c.r]; }
+      const ca = Math.cos(c.angle || 0), sa = Math.sin(c.angle || 0), dx = x - c.x, dz = z - c.z, u = dx * ca + dz * sa, v = -dx * sa + dz * ca;
+      const m = Math.min(c.hw, c.hd), pu = Math.min(c.hw - m, Math.max(m - c.hw, u)), pv = Math.min(c.hd - m, Math.max(m - c.hd, v)), qu = u - pu, qv = v - pv; // a box as a thick line
+      return [qu * ca - qv * sa, qu * sa + qv * ca, m * (Math.abs(qu) > m * 0.4 && Math.abs(qv) > m * 0.4 ? 1.3 : 1)];
+    };
+    for (const w of waiting) {
+      const list = w.list.filter((o) => {
+        const s = o.s ?? 1, r = w.room[0] * s, r2 = w.room[1] * s; let { x, z } = o;
+        for (let k = 0; k < 16; k++) {
+          let deep = 0.02, by = null;
+          for (const c of solid) { const [a, b, q] = off(c, x, z), d = Math.hypot(a, b), e = q + r - d; if (e > deep) { deep = e; by = [a, b, d]; } }
+          for (const c of put) { const a = x - c.x, b = z - c.z, d = Math.hypot(a, b), e = c.r + r2 - d; if (e > deep) { deep = e; by = [a, b, d]; } }
+          if (!by) {
+            if (((x !== o.x || z !== o.z) && !K.offRoad(x, z, 1.5)) || pools.some((P) => inside(P, x, z))) return false;
+            o.x = x; o.z = z; put.push({ x, z, r: r2 }); return true;
+          }
+          if (by[2] < 0.05) return false;
+          x += (by[0] / by[2]) * (deep + 0.03); z += (by[1] / by[2]) * (deep + 0.03);
+        }
+        return false;
+      });
+      if (list.length) instances(w.geo, w.mat, list, w.opts);
+    }
+    waiting.length = 0;
+  }
   // a toy: its parts merged into one mesh at (x, y, z), turned to heading `angle` (local +x points along it)
   function toy(parts, mat, x = 0, y = 0, z = 0, angle = 0, opts = {}) {
-    const m = new T.Mesh(geoOf(parts), mat);
+    const m = BL && opts.model ? new T.Group().add(BL.mesh(opts.model)) : new T.Mesh(geoOf(parts), mat);
     m.position.set(x, y, z); m.rotation.y = -angle;
     if (opts.scale) m.scale.setScalar(opts.scale);
     return K.add(m, opts);
@@ -98,7 +148,7 @@ export function tmTools(K) {
   function edges(geo, mat, spacing, extra, fn, opts = {}) {
     const list = [];
     for (const side of [-1, 1]) track.edgePoints(side, spacing, extra).forEach((p, i) => { const t = fn(p, side, i); if (t) list.push(t); });
-    return K.instances(geo, mat, list, { colors: true, ...opts });
+    return instances(geo, mat, list, { colors: true, ...opts });
   }
   // scatter n instances off the road inside a rectangle; fn(x, z) -> instance or null
   function scatter(geo, mat, n, [x0, x1, z0, z1], margin, fn, opts = {}) {
@@ -109,7 +159,7 @@ export function tmTools(K) {
       const t = fn(x, z);
       if (t) { list.push(t); i++; }
     }
-    return list.length ? K.instances(geo, mat, list, { colors: true, ...opts }) : null;
+    return list.length ? instances(geo, mat, list, { colors: true, ...opts }) : null;
   }
   // ---------------- painted ground ----------------
   // A canvas covering the rectangle R = { x0, z0, w, d } of the table (north at the top), ppu pixels per unit.
@@ -233,7 +283,7 @@ export function tmTools(K) {
     return K.mesh(new T.PlaneGeometry(w, d), top, x, y, z, { rx: -PI / 2, rz: -ang, cast: false });
   }
   const sAt = (x, z) => track.nearest(x, z).s;
-  return { T, G, P, geoOf, toy, wedge, table, road, cutRibbon, groundCanvas, groundUV, signBoard, bunting, decal, flat, startLine, edges, scatter, sAt, PI, TAU };
+  return { T, G, P, geoOf, use, instances, settle, toy, wedge, table, road, cutRibbon, groundCanvas, groundUV, signBoard, bunting, decal, flat, startLine, edges, scatter, sAt, PI, TAU };
 }
 
 // shove every car within R of (x, z) outwards and spin it (a stomp, a cannonball, a punch)
