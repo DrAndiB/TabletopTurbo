@@ -100,4 +100,10 @@ export const ASSETS = [
     ['towel', 'Towel', 28, [40, -15], 1, 1.45, 0.75], ['rosin', 'Rosin bag', 18, [41, 74], 1, 1.45, 0.75], ['card', 'Score card and pencil', 24, [-93, 55], 0, 1.45, 0.85], ['oil', 'Lane oil', 24, { s: 122, off: -7 }, 0, 1.45, 0.85],
     ['bridge', 'Plank bridge', 60, [0, 45], 0, 1.45, 0.8], ['lying', 'Fallen pins', 60, [-82, -20], 6, 1.45, 0.7], ['return', 'Ball return', 60, [0, 160], 12, 1.45, 0.65], ['maple', 'Lane', 40, [-82, 28], 0, 1.45, 0.9]].map((a) => whole('bowling', 'Ten-Pin Drift', ...a)),
   whole('bowling', 'Ten-Pin Drift', 'bowling', 'Whole table', 340),
+  // Crémant Curves
+  ...[['village', 'Village street', 62, [-20, 34], 5, 1.45, 0.5], ['church', 'Church and fountain', 44, [8, 26], 8, 1.45, 0.45], ['winery', 'Winery', 30, [57, 35], 4, 1.45, 0.5], ['vines', 'Vines', 34, { s: 330, off: 14 }, 2, 1.45, 0.7], ['grapes', 'Grapes', 34, [-19, -8], 2, 1.45, 0.75],
+    ['cheese', 'Cheese board', 44, [107, -3], 3, 1.45, 0.75], ['bread', 'Bread board', 44, [-126, -4], 3, 1.45, 0.8], ['pie', 'Riesling pie', 40, [73, -22], 2, 1.45, 0.7], ['corkscrew', 'Corkscrew and glass of red', 30, [-65, -51], 4, 1.45, 0.6], ['decanter', 'Decanter', 40, [-9, -26], 9, 1.45, 0.55],
+    ['flutes', 'Crémant', 40, [42, -15], 10, 1.45, 0.5], ['wine', 'Spilt wine', 34, [-93, -27], 0, 1.45, 0.85], ['honey', 'Spilt honey', 32, [130, -13], 1, 1.45, 0.8], ['boat', 'Excursion boat', 60, [-105, 71], 1, 1.45, 0.75], ['napkin', 'Napkin, card and pencil', 60, [-82, 24], 0, 1.45, 0.85],
+    ['corks', 'Corks and path', 30, { s: 128, off: 0 }, 0, 1.45, 0.8]].map((a) => whole('moselle', 'Crémant Curves', ...a)),
+  whole('moselle', 'Crémant Curves', 'moselle', 'Whole table', 330),
 ];

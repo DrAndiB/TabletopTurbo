@@ -52,7 +52,7 @@ export async function loadProps(table, group = null) {
 // 24 glass over a lit atrium, 25 pebble in the instance's colour, 26 stone, 27 fired clay, 28 weathered wood along X, 29 sand,
 // 30 gingerbread, times the instance's colour, 31 icing and sugar, 32 the same with the instance's colour underneath,
 // 33 fur and wool, 34 dinosaur skin, 35 toy wood along X, 36 toy wood upright, 37 needles (times the instance's colour),
-// 38 marbled urethane of a bowling ball in the instance's colour.
+// 38 marbled urethane of a bowling ball in the instance's colour, 39 cork.
 // The surfaces, as pieces of shader: [[codes], relief height at p] and [[codes], change of the colour `own`]. A material only gets those
 // that its objects use: all of them together take Windows browsers 20 seconds to compile.
 const RELIEF = [
@@ -60,6 +60,7 @@ const RELIEF = [
   [[11], `h = -0.020 * smoothstep(0.5, 0.05, pits(p * 4.6));`],
   [[12], `h = 0.05 * vnoise(p * vec3(1.4, 3.5, 1.4)) + 0.02 * vnoise(p * 6.0);`],
   [[25, 26], `h = 0.05 * vnoise(p * 2.6) + 0.018 * vnoise(p * 8.0);`],
+  [[39], `h = 0.02 * vnoise(p * 6.0) - 0.07 * smoothstep(0.32, 0.10, pits(p * 1.6));`],
   [[27], `h = 0.022 * vnoise(p * 5.0) - 0.008 * smoothstep(0.30, 0.10, pits(p * 2.9));`],
   [[28], `h = 0.045 * vnoise(p * vec3(0.5, 8.0, 8.0)) - 0.04 * smoothstep(0.72, 0.80, vnoise(p * vec3(0.10, 6.0, 6.0) + 9.0));`],
   [[29], `h = 0.030 * vnoise(p * 5.0) + 0.016 * vnoise(p * 13.0);`],
@@ -74,6 +75,7 @@ const TINT = [
   [[24], `{ gleam = arcade(vObj, normalize(vWp - cameraPosition)); own *= 0.05; }`],
   [[25], `own *= 0.80 + 0.30 * vnoise(vWp * 1.7) + 0.22 * nearby * (vnoise(vWp * 7.0) - 0.5);`],
   [[26], `own *= 0.84 + 0.30 * vnoise(vWp * 0.9) + nearby * (0.30 * (vnoise(vWp * 6.0) - 0.5) - 0.16 * smoothstep(0.30, 0.12, pits(vWp * 1.9)));`],
+  [[39], `own *= (0.78 + 0.36 * vnoise(vObj * 1.2)) * (1.0 + nearby * (0.36 * (vnoise(vObj * 6.0) - 0.5) - 0.62 * smoothstep(0.32, 0.12, pits(vObj * 1.6))));`],
   [[27], `own *= 0.86 + 0.26 * vnoise(vWp * 0.8) + nearby * (0.22 * (vnoise(vWp * 5.5) - 0.5) - 0.12 * smoothstep(0.30, 0.12, pits(vWp * 2.9)));`],
   [[28], `own *= (0.74 + 0.44 * vnoise(vObj * vec3(0.12, 2.2, 2.2)) + nearby * 0.34 * (vnoise(vObj * vec3(0.5, 9.0, 9.0)) - 0.5)) * (1.0 - 0.45 * nearby * smoothstep(0.72, 0.80, vnoise(vObj * vec3(0.10, 6.0, 6.0) + 9.0)));`],
   [[29], `own *= 0.80 + 0.30 * vnoise(vWp * 1.1) * vnoise(vWp * 3.1 + 5.0) + 0.14 * vnoise(vWp * 0.5) + nearby * 0.40 * (vnoise(vObj * 9.0) - 0.5);`],

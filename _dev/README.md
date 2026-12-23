@@ -264,6 +264,9 @@ core casts the shadow (`plain`). The inn's first part is a hidden set of boxes w
 Ten-Pin Drift: `split` and `paint` (`_dev/props/garden.py`) cut a mesh along lines, so that colours end with a crisp edge (panels of the shoe, piping of
 the glove). The towel is a small cloth simulation (`towel`). The pins stay a turned shape in the world file, with one drawn texture for print and marks.
 
+Crémant Curves: a vineyard is one bay of trellis (`vine`: post, four vines, wires) repeated along the rows; its dark green heart alone casts the shadow. The
+two-sided leaves get a copy of `BL.thin` without lacquer. `clear` in the world file makes glass denser at its flanks, so that flutes and decanter can be seen.
+
 Objects without any lacquer get `matte` instead of `mat` by themselves (`fit` in `js/props.js`): the same picture without the clearcoat step, up to 1.5 ms
 less on an Intel chip. Merge passes must leave out whatever has the attribute `aCol`.
 

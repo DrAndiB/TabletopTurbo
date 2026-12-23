@@ -7,6 +7,8 @@
 // drags in the loop, a fenced vine plot in the hairpin), so no corner is worth cutting.
 
 import * as THREE from '../../vendor/three.bundle.js';
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
 
 const TRACK = [
   [-105, 46], [-25, 48], [50, 45], [94, 38], [124, 18], [139, -12], [133, -40], [112, -57], [75, -61], [40, -61],
@@ -63,6 +65,7 @@ export default {
     sticky: { color: 0xd48a12, size: 0.7, life: 0.45, up: 1, grav: 10, alpha: 0.9, grow: 1 },
     slow: { color: 0xa9c6f2, size: 0.5, life: 0.4, up: 1.2, grav: 6, alpha: 0.35, grow: 1.4, rate: 0.6 },
   },
+  wetColors: { wine: 0x5e0c1a, honey: 0xe08c14 }, // tracks that wheels carry out of the puddles
   lighting: {
     sunDir: [-0.74, 0.52, -0.3], sunColor: 0xffcb8e, sunIntensity: 3.0,
     hemiSky: 0xc6dbf6, hemiGround: 0x8a6442, hemiIntensity: 0.58,
@@ -75,6 +78,7 @@ export default {
     const PI = Math.PI, TAU = PI * 2;
     const V2 = (a, b = a) => new T.Vector2(a, b);
     const t0 = performance.now();
+    const BL = K.simpleProps ? null : await loadProps('moselle', K.group); // objects made in Blender
     A = { keep: [], bubbles: null, boat: null, lastTurn: -1 };
     const keep = A.keep;
     const warnRoad = (what, x, z, m = 0.5) => { if (!K.offRoad(x, z, m)) console.warn(`moselle: ${what} on road at ${x.toFixed(1)},${z.toFixed(1)}`); };
@@ -83,8 +87,16 @@ export default {
     const gY = (x, z) => K.physics.groundAt(x, z).g;
     const sAt = (x, z) => track.distTo(x, z).s;
     const local = (cx, cz, a, along, side) => [cx + Math.cos(a) * along - Math.sin(a) * side, cz + Math.sin(a) * along + Math.cos(a) * side];
-    const part = (grp, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); grp.add(m); return m; };
+    const parts = (grp, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); grp.add(m); return m; };
+    const part = parts;
     const cellOf = (x, z) => Math.min(3, Math.max(0, Math.floor((x - TB.x0) / 85))) + (z < 0 ? 0 : 4);
+    // models: noted here, set up at the end
+    const placed = {}, one = (name, x, y, z, ry = 0, scale = 1, plain = false) => { if (BL) BL.place(name, x, y, z, { ry, scale, plain }); }, put = (name, o) => { if (BL) (placed[name] ||= []).push(o); };
+    // glass that can be seen: the rim and the flanks, where one looks through more of it, are denser and catch the light
+    const clear = (m, k = 0.55, wide = 2.4, light = 0.18) => {
+      if (BL) m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `float flank = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), ${wide.toFixed(1)}); diffuseColor.a = mix(diffuseColor.a, ${k.toFixed(2)}, flank); outgoingLight += vec3(${light.toFixed(2)}) * flank;\n#include <opaque_fragment>`); };
+      return m;
+    };
     // instanced meshes split into table cells so off-screen parts are culled
     const inst = (geo, mat, list, opts = {}) => {
       if (list.length < 200) return [K.instances(geo, mat, list, opts)];
@@ -205,7 +217,7 @@ export default {
     const gold = K.metal(0xd8b25e, 0.28);
     const darkWood = K.std({ color: 0x5a3b24, roughness: 0.7 });
     const postWood = K.std({ color: 0x6d5a47, roughness: 0.85 });
-    const glassMat = K.glass(0xffffff, 0.1, { side: T.FrontSide, envMapIntensity: 1.1 });
+    const glassMat = clear(K.glass(0xffffff, 0.1, { side: T.FrontSide, envMapIntensity: 1.1 }));
     const stoneT = TX.mottledTextures({ size: 128, a: 0xf3eee4, b: 0xcfc6b5, seed: 17, period: 16, bump: 4 });
     const stoneMat = K.std({ map: stoneT.map, normalMap: stoneT.normalMap, roughness: 0.86, vertexColors: true });
     const stoneGeo = new T.IcosahedronGeometry(1, 0);
@@ -329,6 +341,10 @@ export default {
           if (lastPost && wires) {
             const [lx, ly, lz] = lastPost, len = Math.hypot(x - lx, z - lz);
             for (const hh of [1.75, 2.75]) VL.wires.push({ x: (x + lx) / 2, y: (y0 + ly) / 2 + hh, z: (z + lz) / 2, ry: -Math.atan2(z - lz, x - lx), sx: len });
+          }
+          if (BL && lastPost) { // one bay of the trellis
+            const [lx, ly, lz] = lastPost, i = (placed.vine ||= []).length, len = Math.hypot(x - lx, z - lz);
+            placed.vine.push({ x: (x + lx) / 2, y: (y0 + ly) / 2, z: (z + lz) / 2, ry: -Math.atan2(z - lz, x - lx) + (i % 2) * PI, sx: len / 5.4, sy: 0.96 + (i * 7 % 5) * 0.025, color: [0xffffff, 0xe6f2d8, 0xfff2c8, 0xdcecd6][(i * 5) % 4], red });
           }
           lastPost = [x, y0, z];
         }
@@ -511,26 +527,29 @@ export default {
     const doorMat = K.std({ color: 0x5b3a26, roughness: 0.6 });
     const house = (cx, cz, ang, { w, d, h, rh, v = 0, chim = false, sign = null, front = 1 }) => {
       const grp = new T.Group();
+      if (BL) { const t = { x: cx, y: 0, z: cz, ry: -ang + (front < 0 ? PI : 0), sx: w / 9, sy: (h + rh) / 10.6, sz: d / 7 }; if (sign) one('winery', cx, 0, cz, -ang, 1, true); else put(`house${1 + v}`, t); }
       const wm = wallMats[v % wallMats.length];
-      part(grp, boxUV(w, h, d), wm, 0, h / 2, 0);
-      // gable prism under the roof (wall material, attic window)
-      const sh = new T.Shape(); sh.moveTo(-d / 2, 0); sh.lineTo(d / 2, 0); sh.lineTo(0, rh); sh.closePath();
-      const gg = new T.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false });
-      const guv = gg.attributes.uv; for (let i = 0; i < guv.count; i++) guv.setXY(i, guv.getX(i) / 3.2 + 0.5, guv.getY(i) / 3 + 0.08);
-      gg.rotateY(PI / 2); gg.translate(-w / 2, h, 0);
-      part(grp, gg, wm);
-      // slate roof slabs
-      const over = 0.7, th = Math.atan2(rh, d / 2), slabL = (d / 2 + over) / Math.cos(th);
-      for (const sd of [-1, 1]) {
-        const sl = part(grp, boxUV(w + over * 2, 0.35, slabL, 4, 4), slateMat, 0, h + rh / 2 - (over * Math.tan(th)) / 2 + 0.15, sd * ((d / 2 + over) / 2 - 0.05), 0, 0, 0);
-        sl.rotation.x = sd * th;
+      if (!BL) {
+        part(grp, boxUV(w, h, d), wm, 0, h / 2, 0);
+        // gable prism under the roof (wall material, attic window)
+        const sh = new T.Shape(); sh.moveTo(-d / 2, 0); sh.lineTo(d / 2, 0); sh.lineTo(0, rh); sh.closePath();
+        const gg = new T.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false });
+        const guv = gg.attributes.uv; for (let i = 0; i < guv.count; i++) guv.setXY(i, guv.getX(i) / 3.2 + 0.5, guv.getY(i) / 3 + 0.08);
+        gg.rotateY(PI / 2); gg.translate(-w / 2, h, 0);
+        part(grp, gg, wm);
+        // slate roof slabs
+        const over = 0.7, th = Math.atan2(rh, d / 2), slabL = (d / 2 + over) / Math.cos(th);
+        for (const sd of [-1, 1]) {
+          const sl = part(grp, boxUV(w + over * 2, 0.35, slabL, 4, 4), slateMat, 0, h + rh / 2 - (over * Math.tan(th)) / 2 + 0.15, sd * ((d / 2 + over) / 2 - 0.05), 0, 0, 0);
+          sl.rotation.x = sd * th;
+        }
+        // ridge
+        part(grp, new T.BoxGeometry(w + over * 2 + 0.1, 0.4, 0.5), K.std({ color: 0x2c3036, roughness: 0.5 }), 0, h + rh + 0.12, 0);
+        if (chim) part(grp, boxUV(1.2, 3, 1.2), plaster, w * 0.28, h + rh * 0.7 + 0.5, -d * 0.12);
+        // front door facing the street
+        part(grp, new T.BoxGeometry(1.4, 2.3, 0.2), doorMat, w * (v % 2 ? 0.22 : -0.22), 1.15, front * (d / 2 + 0.05));
+        part(grp, new T.BoxGeometry(2.0, 0.25, 0.6), plaster, w * (v % 2 ? 0.22 : -0.22), 2.45, front * (d / 2 + 0.3));
       }
-      // ridge
-      part(grp, new T.BoxGeometry(w + over * 2 + 0.1, 0.4, 0.5), K.std({ color: 0x2c3036, roughness: 0.5 }), 0, h + rh + 0.12, 0);
-      if (chim) part(grp, boxUV(1.2, 3, 1.2), plaster, w * 0.28, h + rh * 0.7 + 0.5, -d * 0.12);
-      // front door facing the street
-      part(grp, new T.BoxGeometry(1.4, 2.3, 0.2), doorMat, w * (v % 2 ? 0.22 : -0.22), 1.15, front * (d / 2 + 0.05));
-      part(grp, new T.BoxGeometry(2.0, 0.25, 0.6), plaster, w * (v % 2 ? 0.22 : -0.22), 2.45, front * (d / 2 + 0.3));
       if (sign) {
         const sc = canvas(512, 128, (g, cw, chh) => {
           g.fillStyle = '#1f3b2a'; g.fillRect(0, 0, cw, chh); g.strokeStyle = '#d8b25e'; g.lineWidth = 6; g.strokeRect(8, 8, cw - 16, chh - 16);
@@ -541,7 +560,7 @@ export default {
           g.font = `italic ${Math.min(28, fs * 0.7)}px Georgia, serif`; g.fillText(sign[1], cw / 2, 100);
         });
         // low on the wall, beside the door: any higher and the eaves hide it from the player
-        part(grp, new T.PlaneGeometry(w * 0.6, w * 0.15), K.std({ map: tex(sc), roughness: 0.6 }), w * (v % 2 ? -0.13 : 0.13), 3.2, front * (d / 2 + 0.06), 0, front > 0 ? 0 : PI, 0);
+        part(grp, new T.PlaneGeometry(w * 0.6, w * 0.15), K.std({ map: tex(sc), roughness: 0.6 }), w * (v % 2 ? -0.13 : 0.13), 3.2, front * (d / 2 + (BL ? 0.12 : 0.06)), 0, front > 0 ? 0 : PI, 0);
       }
       grp.position.set(cx, 0, cz); grp.rotation.y = -ang;
       K.add(grp);
@@ -572,7 +591,7 @@ export default {
       }
       // church: nave, apse, west tower with an octagonal slate spire
       {
-        const cx = 10, cz = 21, grp = new T.Group();
+        const cx = 10, cz = 21, grp = new T.Group(); one('church', cx, 0, cz, 0, 1, true);
         const chC = canvas(128, 256, (g, w, h) => {
           g.fillStyle = '#f6f2ea'; g.fillRect(0, 0, w, h); speckle(g, w, h, K.rng(31), 300, 0.02, 0.04, 6);
           g.fillStyle = '#d6cab0'; g.beginPath(); g.moveTo(36, 200); g.lineTo(36, 92); g.arc(64, 92, 28, PI, 0); g.lineTo(92, 200); g.closePath(); g.fill();
@@ -616,7 +635,7 @@ export default {
         }
         part(grp, new T.BoxGeometry(1.6, 3, 0.2), doorMat, -7.6, 1.5, tw / 2 + 0.05);
         grp.position.set(cx, 0, cz);
-        K.add(grp);
+        if (!BL) K.add(grp);
         K.box(cx + 2, cz, 8, 4.5, 0, 13); K.circle(cx + 10, cz, 4.2, 9); K.box(cx - 7.6, cz, 2.8, 2.8, 0, 26);
         AO(cx + 1, cz, 15, 7, 0.45, 0, 0);
       }
@@ -653,17 +672,20 @@ export default {
         const p = track.at(sAt(56, 46));
         for (const [al, sd] of [[-7.6, -10.2], [-5.2, -10.4], [7.6, -10.3]]) {
           const [bx2, bz2] = local(p.x, p.z, p.angle, al, sd);
-          K.mesh(barrel, barrelMat, bx2, 0, bz2, { ry: r() * 6 });
+          const ry = r() * 6;
+          if (BL) put('barrel', { x: bx2, y: 0, z: bz2, ry, s: 0.87 }); else K.mesh(barrel, barrelMat, bx2, 0, bz2, { ry });
           K.circle(bx2, bz2, 1.35, 2.5);
         }
       }
       // little village square: fountain, trees, a bench, barrels outside the winery
       {
-        const fx = 10, fz = 32.5;
-        K.mesh(K.lathe([[0.01, 0], [2.6, 0], [2.7, 0.8], [2.4, 0.9], [2.3, 0.4], [0.01, 0.4]], 28), K.std({ color: 0xcfc2a6, roughness: 0.8 }), fx, 0, fz);
-        K.mesh(new T.CircleGeometry(2.3, 24), K.liquid(0x7aa6c8, { roughness: 0.05 }), fx, 0.7, fz, { rx: -PI / 2, cast: false });
-        K.mesh(new T.CylinderGeometry(0.35, 0.5, 2.6, 10), K.std({ color: 0xcfc2a6, roughness: 0.8 }), fx, 1.3, fz);
-        K.mesh(new T.SphereGeometry(0.55, 12, 8), K.std({ color: 0xcfc2a6, roughness: 0.8 }), fx, 2.8, fz);
+        const fx = 10, fz = 32.5; one('fountain', fx, 0, fz);
+        if (!BL) {
+          K.mesh(K.lathe([[0.01, 0], [2.6, 0], [2.7, 0.8], [2.4, 0.9], [2.3, 0.4], [0.01, 0.4]], 28), K.std({ color: 0xcfc2a6, roughness: 0.8 }), fx, 0, fz);
+          K.mesh(new T.CircleGeometry(2.3, 24), K.liquid(0x7aa6c8, { roughness: 0.05 }), fx, 0.7, fz, { rx: -PI / 2, cast: false });
+          K.mesh(new T.CylinderGeometry(0.35, 0.5, 2.6, 10), K.std({ color: 0xcfc2a6, roughness: 0.8 }), fx, 1.3, fz);
+          K.mesh(new T.SphereGeometry(0.55, 12, 8), K.std({ color: 0xcfc2a6, roughness: 0.8 }), fx, 2.8, fz);
+        }
         K.circle(fx, fz, 2.7, 1.5, { mat: 'stone' });
         AO(fx, fz, 3.2, 3.2, 0.35, 0, 0);
         warnRoad('fountain', fx, fz, 3);
@@ -675,6 +697,7 @@ export default {
       const tree = (x, z, s = 1) => {
         trunks.push({ x, y: 1.1 * s, z, s, sy: s * 1.1 });
         canopies.push({ x, y: (2.9 + r.range(-0.2, 0.2)) * s, z, ry: r() * 6, sx: s * r.range(0.95, 1.15), sy: s * r.range(1.05, 1.3), sz: s * r.range(0.95, 1.15), color: r.pick([0x5f8a3a, 0x6b9440, 0x58803a, 0x76994a]) });
+        { const c = canopies[canopies.length - 1]; put('tree', { x, y: 0, z, ry: c.ry, s: s * 0.94, sy: c.sy / s / 1.17, color: new T.Color(c.color).multiplyScalar(1.7) }); }
         AO(x, z, 2.2 * s, 2.2 * s, 0.38, 0, 0);
         K.circle(x, z, 0.5 * s, 4 * s);
         warnRoad('tree', x, z, 1.5);
@@ -684,8 +707,8 @@ export default {
       for (const x of [-46, -20, 6, 66, 82]) { const s = sAt(x, 46), p = track.place(s, W / 2 + 3); tree(p.x, p.z + 0.6, 0.72); }
       const canG = new T.IcosahedronGeometry(1.6, 1);
       const canT = TX.mottledTextures({ size: 128, a: 0xb8d48a, b: 0x5e7e3a, seed: 23, period: 10, bump: 5 });
-      inst(canG, K.std({ map: canT.map, normalMap: canT.normalMap, roughness: 0.85 }), canopies, { colors: true });
-      inst(new T.CylinderGeometry(0.18, 0.3, 2.2, 6), K.std({ color: 0x6a5240, roughness: 0.9 }), trunks);
+      if (!BL) inst(canG, K.std({ map: canT.map, normalMap: canT.normalMap, roughness: 0.85 }), canopies, { colors: true });
+      if (!BL) inst(new T.CylinderGeometry(0.18, 0.3, 2.2, 6), K.std({ color: 0x6a5240, roughness: 0.9 }), trunks);
     }
     // stone bridge across the Moselle (the boat passes under the middle arch)
     {
@@ -766,6 +789,8 @@ export default {
       hs.moveTo(-7.9, -2.0); hs.lineTo(4.4, -2.4); hs.quadraticCurveTo(7.3, -2.3, 8.4, 0); hs.quadraticCurveTo(7.3, 2.3, 4.4, 2.4); hs.lineTo(-7.9, 2.0); hs.quadraticCurveTo(-8.6, 0, -7.9, -2.0);
       const hull = new T.ExtrudeGeometry(hs, { depth: 1.6, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2, curveSegments: 10 });
       hull.rotateX(-PI / 2);
+      if (BL) body.add(BL.place('boat', 0, 0, 0, { plain: true }));
+      const part = BL ? () => null : parts;
       { // white topsides, a blue band and an oxblood waterline by height
         const p = hull.attributes.position, col = new Float32Array(p.count * 3), c = new T.Color();
         for (let i = 0; i < p.count; i++) { const y = p.getY(i); c.set(y < 0.35 ? 0x7a1f22 : y > 1.05 && y < 1.4 ? 0x2a5aa8 : 0xf7f6f2); col.set([c.r, c.g, c.b], i * 3); }
@@ -794,17 +819,17 @@ export default {
       part(body, new T.CylinderGeometry(0.45, 0.5, 1.1, 14), K.std({ color: 0x2a5aa8, roughness: 0.4 }), -3.6, 4.1, 0);
       part(body, new T.CylinderGeometry(0.06, 0.06, 2.0, 6), railM, -7.2, 2.7, 0);
       const flagC = canvas(96, 64, (g) => { g.fillStyle = '#e8242f'; g.fillRect(0, 0, 96, 22); g.fillStyle = '#ffffff'; g.fillRect(0, 21, 96, 22); g.fillStyle = '#28a4e0'; g.fillRect(0, 42, 96, 22); });
-      const flag = part(body, new T.PlaneGeometry(1.5, 1.0), K.std({ map: tex(flagC), roughness: 0.7, side: T.DoubleSide }), -7.95, 3.2, 0);
+      const flag = parts(body, new T.PlaneGeometry(1.5, 1.0), K.std({ map: tex(flagC), roughness: 0.7, side: T.DoubleSide }), -7.95, 3.2, 0);
       for (const sd of [-1, 1]) part(body, new T.TorusGeometry(0.42, 0.13, 6, 14), K.std({ color: 0xf06a1e, roughness: 0.5 }), 2.0, 2.6, sd * 1.9, 0, 0, 0);
       const nameC = canvas(512, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#1d3f7a'; g.font = '700 40px Rubik, Arial'; g.textAlign = 'center'; g.fillText('MS PETITE MUSEL', w / 2, 46); });
       const nameMat = K.std({ map: tex(nameC), transparent: true, roughness: 0.4 });
-      for (const sd of [-1, 1]) part(body, new T.PlaneGeometry(6, 0.75), nameMat, 1.5, 0.75, sd * 2.5, 0, sd > 0 ? 0 : PI, 0);
+      for (const sd of [-1, 1]) parts(body, new T.PlaneGeometry(BL ? 4.6 : 6, BL ? 0.57 : 0.75), nameMat, BL ? 0.4 : 1.5, BL ? 0.80 : 0.75, sd * (BL ? 2.36 : 2.5), 0, sd > 0 ? 0 : PI, 0);
       // collapse the boat's parts into one mesh per material (it is animated, so it stays out of the static merge)
       {
         body.updateMatrixWorld(true);
         const inv = new T.Matrix4().copy(body.matrixWorld).invert();
         const buckets = new Map();
-        body.traverse((o) => { if (o.isMesh && o !== flag && !Array.isArray(o.material)) { const k = o.material.uuid; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(o); } });
+        body.traverse((o) => { if (o.isMesh && o !== flag && !Array.isArray(o.material) && !o.geometry.attributes.aCol) { const k = o.material.uuid; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(o); } });
         for (const list of buckets.values()) {
           const geos = list.map((o) => { const gg = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); gg.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)); for (const k of Object.keys(gg.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) gg.deleteAttribute(k); if (!gg.attributes.uv) gg.setAttribute('uv', new T.BufferAttribute(new Float32Array(gg.attributes.position.count * 2), 2)); return gg; });
           const hasCol = geos.some((gg) => gg.attributes.color);
@@ -980,7 +1005,7 @@ export default {
     };
     // flutes with rising bubbles
     const bubbleList = [];
-    const fluteGlass = K.glass(0xffffff, 0.1, { side: T.FrontSide, envMapIntensity: 1.2 });
+    const fluteGlass = clear(K.glass(0xffffff, 0.1, { side: T.FrontSide, envMapIntensity: 1.2 }));
     fluteGlass.depthWrite = false;
     const cremantMat = K.phys({ color: 0xf0d77c, roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.6, depthWrite: false });
     const foamMat = K.phys({ color: 0xffffff, roughness: 0.4, transparent: true, opacity: 0.7, depthWrite: false });
@@ -1014,7 +1039,8 @@ export default {
       bottle(33, -21, 'cremant', 'cremant', { ry: 0.4, open: true });
       // its crémant cork with the wire cage, lying on its side
       const mush = K.lathe([[0.01, 0], [1.0, 0], [1.05, 0.3], [0.95, 2.3], [1.45, 2.4], [1.55, 3.0], [1.35, 3.6], [0.8, 3.85], [0.01, 3.9]], 24);
-      const c = K.mesh(mush, corkMat, 38, 1.5, -10, { rz: PI / 2 - 0.15, ry: 0.6 });
+      const c = BL ? BL.place('mush', 38, 1.5, -10) : K.mesh(mush, corkMat, 38, 1.5, -10, { rz: PI / 2 - 0.15, ry: 0.6 });
+      if (BL) c.rotation.set(0, 0.6, PI / 2 - 0.15);
       c.position.y = 1.45;
       K.mesh(new T.TorusGeometry(1.25, 0.08, 6, 20), steel, 41, 0.3, -6, { rx: PI / 2 });
       AO(38, -10, 3, 2.2, 0.3);
@@ -1056,16 +1082,18 @@ export default {
       }
       // waiter's corkscrew with the cork still on its worm
       {
-        const cx = -67, cz = -55, grp = new T.Group();
-        part(grp, new K.RoundedBoxGeometry(11, 0.9, 1.5, 2, 0.4), K.phys({ color: 0x4a2a1a, roughness: 0.35, clearcoat: 0.8 }), 0, 0.45, 0);
-        part(grp, new T.BoxGeometry(11.4, 0.5, 0.9), steel, 0, 0.5, 0);
-        part(grp, new T.BoxGeometry(3.4, 0.35, 0.9), steel, 5.2, 0.55, 1.0, 0, -0.5, 0);
-        const helix = []; for (let k = 0; k <= 60; k++) { const t = k / 60; helix.push(new T.Vector3(t * 5.5, 0.32 * Math.cos(t * TAU * 5), 0.32 * Math.sin(t * TAU * 5))); }
-        part(grp, new T.TubeGeometry(new T.CatmullRomCurve3(helix), 120, 0.11, 6, false), steel, 0.5, 0.9, -1.1, 0, -0.95, 0.2);
-        const ck = part(grp, new T.CylinderGeometry(1.2, 1.2, 4.4, 20), corkMat, 3.6, 1.25, -3.8, 0, -0.95, PI / 2 - 0.2);
-        ck.rotation.order = 'YXZ';
-        grp.position.set(cx, 0, cz); grp.rotation.y = 0.5;
-        K.add(grp);
+        const cx = -67, cz = -55, grp = new T.Group(); one('corkscrew', cx, 0, cz, 0.5);
+        if (!BL) {
+          part(grp, new K.RoundedBoxGeometry(11, 0.9, 1.5, 2, 0.4), K.phys({ color: 0x4a2a1a, roughness: 0.35, clearcoat: 0.8 }), 0, 0.45, 0);
+          part(grp, new T.BoxGeometry(11.4, 0.5, 0.9), steel, 0, 0.5, 0);
+          part(grp, new T.BoxGeometry(3.4, 0.35, 0.9), steel, 5.2, 0.55, 1.0, 0, -0.5, 0);
+          const helix = []; for (let k = 0; k <= 60; k++) { const t = k / 60; helix.push(new T.Vector3(t * 5.5, 0.32 * Math.cos(t * TAU * 5), 0.32 * Math.sin(t * TAU * 5))); }
+          part(grp, new T.TubeGeometry(new T.CatmullRomCurve3(helix), 120, 0.11, 6, false), steel, 0.5, 0.9, -1.1, 0, -0.95, 0.2);
+          const ck = part(grp, new T.CylinderGeometry(1.2, 1.2, 4.4, 20), corkMat, 3.6, 1.25, -3.8, 0, -0.95, PI / 2 - 0.2);
+          ck.rotation.order = 'YXZ';
+          grp.position.set(cx, 0, cz); grp.rotation.y = 0.5;
+          K.add(grp);
+        }
         K.capsule(cx - 5, cz + 2.7, cx + 5, cz - 2.7, 0.9, 1.6, { mat: 'metal' });
         AO(cx, cz, 7, 2.6, 0.3, -0.5);
       }
@@ -1120,10 +1148,13 @@ export default {
         K.spill(fx - 11, fz + 0.6, 3.2, K.std({ color: 0x4a1418, roughness: 0.9, transparent: true, opacity: 0.55, depthWrite: false }), { y: LOOP_MAT.t + 0.03, thick: 0.02, stretch: 1.6, n: 24 });
         const sp = track.place(sAt(-98, -27), 6.5);
         const spill = K.spill(sp.x, sp.z, 6.5, wineMat, { lump: 0.38, stretch: 1.25, angle: 0.1, y: 0.1, thick: 0.22 });
-        K.surface('slick', { poly: spill.poly });
+        K.surface('slick', { poly: spill.poly, ...(BL && { liquid: 'wine' }) });
+        const pools = [{ poly: spill.poly, x: sp.x, z: sp.z, y: 0.05, h: 0.16 }], flow = (x, z, rad, o) => { const d = K.spill(x, z, rad, wineMat, o); d.mesh.visible = !BL; pools.push({ poly: d.poly, x, z, y: 0.045, h: Math.min(0.14, rad * 0.2) }); };
+        spill.mesh.visible = !BL;
         // a trail from the glass rim to the pool
-        for (let k = 1; k < 3; k++) K.spill(fx - len + 1 - k * 1.6 + r.range(-0.4, 0.4), fz + r.range(-1.2, 1.2), r.range(0.9, 1.6), wineMat, { y: 0.08, thick: 0.15, n: 18 });
-        for (let k = 0; k < 8; k++) K.spill(sp.x + r.range(-10, 6), sp.z + r.range(-9, 9), r.range(0.25, 0.55), wineMat, { y: 0.06, thick: 0.1, n: 12 });
+        for (let k = 1; k < 3; k++) flow(fx - len + 1 - k * 1.6 + r.range(-0.4, 0.4), fz + r.range(-1.2, 1.2), r.range(0.9, 1.6), { y: 0.08, thick: 0.15, n: 18 });
+        for (let k = 0; k < 8; k++) flow(sp.x + r.range(-10, 6), sp.z + r.range(-9, 9), r.range(0.25, 0.55), { y: 0.06, thick: 0.1, n: 12 });
+        if (BL) pour(K, pools, 'wine');
       }
       // a crémant flute in the U, standing guard
       flute(-57, -61, 18.2);
@@ -1138,84 +1169,87 @@ export default {
       K.mesh(new T.CylinderGeometry(R, R - 0.3, 1.6, 72), [boardSide, boardTop, boardSide], cx, 0.8, cz);
       K.circle(cx, cz, R, 6);
       AO(cx, cz, R + 2, R + 2, 0.5);
-      const Y = 1.6;
+      const Y = 1.6; one('cheeses', cx, Y, cz); one('honeypot', cx + 12.5, Y, cz - 6, 0.1);
+      const mesh = BL ? () => null : K.mesh, insts = BL ? () => null : K.instances; // for old shapes that have a model
       // brie wheel with a wedge cut out, the wedge beside it
       const brieRind = TX.mottledTextures({ size: 128, a: 0xfbf8ef, b: 0xe6dcc3, seed: 3, period: 12, bump: 5, speck: 0.2 });
       const rind = K.std({ map: brieRind.map, normalMap: brieRind.normalMap, roughness: 0.9 });
       const paste = K.phys({ color: 0xf3e2a8, roughness: 0.35, clearcoat: 0.3 });
       const bx = cx - 6, bz = cz - 5, gap = 0.75;
-      K.mesh(new T.CylinderGeometry(6.4, 6.4, 3.2, 44, 1, false, gap / 2, TAU - gap), rind, bx, Y + 1.6, bz);
+      mesh(new T.CylinderGeometry(6.4, 6.4, 3.2, 44, 1, false, gap / 2, TAU - gap), rind, bx, Y + 1.6, bz);
       const pasteD = K.phys({ color: 0xf3e2a8, roughness: 0.35, clearcoat: 0.3, side: T.DoubleSide });
-      for (const th of [gap / 2, -gap / 2]) K.mesh(new T.PlaneGeometry(6.4, 3.2), pasteD, bx + Math.sin(th) * 3.2, Y + 1.6, bz + Math.cos(th) * 3.2, { ry: th - PI / 2 });
+      for (const th of [gap / 2, -gap / 2]) mesh(new T.PlaneGeometry(6.4, 3.2), pasteD, bx + Math.sin(th) * 3.2, Y + 1.6, bz + Math.cos(th) * 3.2, { ry: th - PI / 2 });
       const wsh = new T.Shape(); wsh.moveTo(0, 0); wsh.lineTo(6.2, -2.0); wsh.lineTo(6.2, 2.0); wsh.closePath();
       const wg = new T.ExtrudeGeometry(wsh, { depth: 3.1, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.15, bevelSegments: 1 }); wg.rotateX(-PI / 2);
-      K.mesh(wg, [rind, paste], bx + 2, Y, bz + 9.5, { ry: 2.2 });
+      mesh(wg, [rind, paste], bx + 2, Y, bz + 9.5, { ry: 2.2 });
       // aged hard cheese wedge with holes
       const holeC = canvas(256, 256, (g, w, h) => { g.fillStyle = '#efc95a'; g.fillRect(0, 0, w, h); const rr = K.rng(14); for (let i = 0; i < 26; i++) { const x = rr() * w, y = rr() * h, rad = 4 + rr() * 12; g.fillStyle = '#c99a2c'; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill(); g.fillStyle = '#d9ad3f'; g.beginPath(); g.arc(x - rad * 0.2, y - rad * 0.2, rad * 0.7, 0, TAU); g.fill(); } });
       const hard = K.phys({ map: TX.toTexture(holeC), roughness: 0.5, clearcoat: 0.2 });
       const hsh = new T.Shape(); hsh.moveTo(0, -0.4); hsh.lineTo(11, -3.4); hsh.lineTo(11, 3.4); hsh.lineTo(0, 0.4); hsh.closePath();
       const hg = new T.ExtrudeGeometry(hsh, { depth: 5, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 1 }); hg.rotateX(-PI / 2);
       const huv = hg.attributes.uv; for (let i = 0; i < huv.count; i++) huv.setXY(i, huv.getX(i) / 12, huv.getY(i) / 12);
-      K.mesh(hg, [hard, hard], cx + 1, Y, cz + 4, { ry: -0.5 });
-      K.mesh(new T.BoxGeometry(0.5, 5.1, 7), K.std({ color: 0x9a6a2a, roughness: 0.7 }), cx + 1 + Math.cos(-0.5) * 11.2, Y + 2.55, cz + 4 - Math.sin(-0.5) * 11.2, { ry: -0.5 });
+      mesh(hg, [hard, hard], cx + 1, Y, cz + 4, { ry: -0.5 });
+      mesh(new T.BoxGeometry(0.5, 5.1, 7), K.std({ color: 0x9a6a2a, roughness: 0.7 }), cx + 1 + Math.cos(-0.5) * 11.2, Y + 2.55, cz + 4 - Math.sin(-0.5) * 11.2, { ry: -0.5 });
       // blue cheese
       const blueC = canvas(128, 128, (g, w, h) => { g.fillStyle = '#efe9d6'; g.fillRect(0, 0, w, h); const rr = K.rng(15); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${40 + rr() * 30},${70 + rr() * 30},${90 + rr() * 30},0.8)`; g.beginPath(); g.ellipse(rr() * w, rr() * h, 2 + rr() * 6, 1 + rr() * 3, rr() * 3, 0, TAU); g.fill(); } });
       const blue = K.phys({ map: TX.toTexture(blueC), roughness: 0.6 });
       const bg2 = new T.ExtrudeGeometry(wsh, { depth: 3.6, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.15, bevelSegments: 1 }); bg2.rotateX(-PI / 2);
       const buv = bg2.attributes.uv; for (let i = 0; i < buv.count; i++) buv.setXY(i, buv.getX(i) / 7, buv.getY(i) / 7);
-      K.mesh(bg2, [blue, blue], cx - 12, Y, cz + 5, { ry: 0.6, scale: 1.2 });
+      mesh(bg2, [blue, blue], cx - 12, Y, cz + 5, { ry: 0.6, scale: 1.2 });
       // crackers fanned out
       const crC = canvas(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, '#e8c47c'); gr.addColorStop(1, '#c8984a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#9a6a2a'; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { g.beginPath(); g.arc(24 + i * 20, 24 + j * 20, 2.5, 0, TAU); g.fill(); } });
       const crackers = [];
       for (let k = 0; k < 7; k++) crackers.push({ x: cx + 4 + k * 1.1, y: Y + 0.3 + k * 0.32, z: cz - 11 + k * 0.6, rx: 0.25, rz: 0.1, ry: k * 0.1 });
-      K.instances(new T.CylinderGeometry(2.3, 2.3, 0.35, 24), K.std({ map: tex(crC), roughness: 0.8 }), crackers);
+      insts(new T.CylinderGeometry(2.3, 2.3, 0.35, 24), K.std({ map: tex(crC), roughness: 0.8 }), crackers);
       // a bunch of white grapes
       const grapeMat = K.phys({ color: 0xc9cf6a, roughness: 0.35, clearcoat: 0.4, sheen: 0.6, sheenColor: new T.Color(0xf4f8d0), transmission: 0 });
       const gl = [];
       for (let k = 0; k < 26; k++) { const t = k / 26, rad = 3.2 * (1 - t) + 0.6; const a = k * 2.4; gl.push({ x: cx + 10 + t * 9 + Math.cos(a) * rad * 0.6, y: Y + 1 + Math.sin(a) * 0.4 + (1 - t) * 0.6, z: cz + 9 + Math.sin(a) * rad, s: r.range(0.9, 1.05) }); }
-      K.instances(new T.SphereGeometry(1, 14, 10), grapeMat, gl);
-      K.mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(cx + 8, Y + 1.6, cz + 9), new T.Vector3(cx + 14, Y + 2.0, cz + 9.4), new T.Vector3(cx + 19.5, Y + 1.6, cz + 10)]), 16, 0.18, 6), K.std({ color: 0x7a6a3a, roughness: 0.8 }), 0, 0, 0);
+      insts(new T.SphereGeometry(1, 14, 10), grapeMat, gl);
+      mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(cx + 8, Y + 1.6, cz + 9), new T.Vector3(cx + 14, Y + 2.0, cz + 9.4), new T.Vector3(cx + 19.5, Y + 1.6, cz + 10)]), 16, 0.18, 6), K.std({ color: 0x7a6a3a, roughness: 0.8 }), 0, 0, 0);
       // walnuts
       const nutT = TX.mottledTextures({ size: 128, a: 0xb88a52, b: 0x7a5228, seed: 19, period: 6, bump: 10 });
       const nuts = []; for (let k = 0; k < 6; k++) nuts.push({ x: cx - 4 + r.range(-2.5, 2.5), y: Y + 1.3, z: cz + 13 + r.range(-2, 2), s: r.range(1.1, 1.3), ry: r() * 6 });
-      K.instances(new T.IcosahedronGeometry(1, 2), K.std({ map: nutT.map, normalMap: nutT.normalMap, normalScale: V2(1.5), roughness: 0.75 }), nuts);
+      insts(new T.IcosahedronGeometry(1, 2), K.std({ map: nutT.map, normalMap: nutT.normalMap, normalScale: V2(1.5), roughness: 0.75 }), nuts);
       // honey pot with dipper on the east rim, honey running to the path
       const px = cx + 12.5, pz = cz - 6;
-      K.mesh(K.lathe([[0.01, 0], [3.2, 0], [4.2, 0.6], [5.0, 3], [5.0, 6], [3.8, 7.6], [3.5, 8.2], [3.9, 8.7], [3.4, 8.9], [3.1, 8.3], [3.1, 1.0], [0.01, 0.9]], 36), K.ceramic(0xe2b04a, { roughness: 0.3 }), px, Y, pz);
-      K.mesh(new T.CircleGeometry(3.1, 28), honeyMat, px, Y + 7.9, pz, { rx: -PI / 2 });
+      mesh(K.lathe([[0.01, 0], [3.2, 0], [4.2, 0.6], [5.0, 3], [5.0, 6], [3.8, 7.6], [3.5, 8.2], [3.9, 8.7], [3.4, 8.9], [3.1, 8.3], [3.1, 1.0], [0.01, 0.9]], 36), K.ceramic(0xe2b04a, { roughness: 0.3 }), px, Y, pz);
+      mesh(new T.CircleGeometry(3.1, 28), honeyMat, px, Y + 7.9, pz, { rx: -PI / 2 });
       const dip = new T.Group();
       part(dip, new T.CylinderGeometry(0.32, 0.32, 12, 8), K.std({ color: 0xb48a58, roughness: 0.7 }), 0, 6, 0);
       for (let k = 0; k < 4; k++) part(dip, new T.CylinderGeometry(1.0 - k * 0.1, 1.0 - k * 0.1, 0.45, 14), K.std({ color: 0xa47a48, roughness: 0.65 }), 0, 0.6 + k * 0.7, 0);
-      dip.position.set(px + 0.5, Y + 4.5, pz - 0.5); dip.rotation.set(0.1, 0, -0.5); K.add(dip);
+      dip.position.set(px + 0.5, Y + 4.5, pz - 0.5); dip.rotation.set(0.1, 0, -0.5); if (!BL) K.add(dip);
       K.circle(px, pz, 5.0, 10, { mat: 'ceramic' });
       // runs down the pot, over the board edge and onto the path
-      K.spill(px + 4.8, pz - 0.5, 1.4, honeyMat, { y: Y + 0.08, thick: 0.15, n: 18, stretch: 1.6, angle: 0.1 });
+      const drip = K.spill(px + 4.8, pz - 0.5, 1.4, honeyMat, { y: Y + 0.08, thick: 0.15, n: 18, stretch: 1.6, angle: 0.1 });
       const hs = sAt(139, -16), q = track.place(hs, -6.3);
       const hon = K.spill(q.x, q.z, 4.1, honeyMat, { lump: 0.3, stretch: 1.9, angle: q.angle, y: 0.1, thick: 0.24 });
-      K.surface('sticky', { poly: hon.poly });
-      for (let k = 1; k < 5; k++) { const f = k / 5; K.spill(px + 5.5 + (q.x - px - 5.5) * f + r.range(-0.6, 0.6), pz + (q.z - pz) * f + r.range(-0.6, 0.6), r.range(0.6, 1.1), honeyMat, { y: 0.08, thick: 0.15, n: 16 }); }
+      K.surface('sticky', { poly: hon.poly, ...(BL && { liquid: 'honey' }) });
+      const pools = [{ poly: hon.poly, x: q.x, z: q.z, y: 0.05, h: 0.34 }, { poly: drip.poly, x: px + 4.8, z: pz - 0.5, y: Y + 0.04, h: 0.22 }]; hon.mesh.visible = drip.mesh.visible = !BL;
+      for (let k = 1; k < 5; k++) { const f = k / 5, dx = px + 5.5 + (q.x - px - 5.5) * f + r.range(-0.6, 0.6), dz = pz + (q.z - pz) * f + r.range(-0.6, 0.6), d = K.spill(dx, dz, r.range(0.6, 1.1), honeyMat, { y: 0.08, thick: 0.15, n: 16 }); d.mesh.visible = !BL; pools.push({ poly: d.poly, x: dx, z: dz, y: 0.045 + (Math.hypot(dx - cx, dz - cz) < R ? Y : 0), h: 0.2 }); }
+      if (BL) pour(K, pools, 'honey');
       // cheese knife
       const kn = new T.Group();
       part(kn, new T.BoxGeometry(6.5, 0.2, 1.6), steel, 3.25, 0, 0);
       part(kn, new K.RoundedBoxGeometry(5, 0.8, 1.1, 2, 0.35), K.phys({ color: 0x2c1c14, roughness: 0.4, clearcoat: 0.6 }), -2.5, 0.2, 0);
-      kn.position.set(cx - 2, Y + 0.25, cz - 13); kn.rotation.y = 0.3; K.add(kn);
+      kn.position.set(cx - 2, Y + 0.25, cz - 13); kn.rotation.y = 0.3; if (!BL) K.add(kn);
       warnRoad('cheese board', cx, cz, R + 1);
     }
 
     // ---------- small plate of black grapes inside the north-east corner
     {
-      const cx = 96, cz = -38;
-      K.mesh(K.lathe([[0.01, 0], [4.5, 0], [4.8, 0.3], [5.4, 0.4], [8.2, 1.1], [8.4, 1.35], [8.1, 1.4], [5.2, 0.85], [0.01, 0.8]], 48), ivory, cx, 0, cz);
+      const cx = 96, cz = -38; one('grapeplate', cx, 0, cz);
+      if (!BL) K.mesh(K.lathe([[0.01, 0], [4.5, 0], [4.8, 0.3], [5.4, 0.4], [8.2, 1.1], [8.4, 1.35], [8.1, 1.4], [5.2, 0.85], [0.01, 0.8]], 48), ivory, cx, 0, cz);
       K.circle(cx, cz, 8.3, 1.8, { mat: 'ceramic' });
       AO(cx, cz, 9, 9, 0.4);
       const gl = [];
       for (let k = 0; k < 22; k++) { const t = k / 22, rad = 2.8 * (1 - t) + 0.5, a = k * 2.4; gl.push({ x: cx - 3 + t * 8 + Math.cos(a) * rad * 0.5, y: 1.9 + Math.sin(a) * 0.4 + (1 - t) * 0.5, z: cz + Math.sin(a) * rad, s: r.range(0.88, 1.0) }); }
-      K.instances(new T.SphereGeometry(1, 14, 10), K.phys({ color: 0x3a1a3e, roughness: 0.45, sheen: 0.8, sheenColor: new T.Color(0x9a8ab8), clearcoat: 0.3 }), gl);
+      if (!BL) K.instances(new T.SphereGeometry(1, 14, 10), K.phys({ color: 0x3a1a3e, roughness: 0.45, sheen: 0.8, sheenColor: new T.Color(0x9a8ab8), clearcoat: 0.3 }), gl);
     }
 
     // ---------- bread board in the west pocket: a country loaf, slices, a knife, crumbs
     {
-      const cx = -126, cz = -6;
+      const cx = -126, cz = -6; one('loaf', cx - 1, 1.5, cz - 6.8, 0.3); one('slices', cx - 2, 1.5, cz + 9.3); one('breadknife', cx + 9.3, 2.05, cz + 10.5, PI / 2 + 0.05, 0.64);
       const oakB = TX.woodTextures({ size: 256, seed: 7, planks: 3, base: 0xb68650, dark: 0x6e4826, light: 0xd8ad78, ringFreq: 18, gap: 0.005, roughBase: 0.6 });
       for (const t of Object.values(oakB)) t.repeat.set(1, 1.4);
       const bb = K.mesh(new K.RoundedBoxGeometry(23, 1.5, 34, 2, 0.5), K.std({ map: oakB.map, normalMap: oakB.normalMap, roughness: 0.65 }), cx, 0.75, cz, { ry: 0.08 });
@@ -1231,20 +1265,24 @@ export default {
         for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(250,245,235,${0.15 + rr() * 0.3})`; g.fillRect(rr() * w, rr() * h, 2, 2); }
       });
       const crust = K.phys({ map: TX.toTexture(crustC), roughness: 0.7, clearcoat: 0.15 });
-      const loaf = K.mesh(new T.SphereGeometry(1, 40, 24, 0, TAU, 0, PI * 0.62), crust, cx - 1, 1.5, cz - 7);
-      loaf.scale.set(10.5, 7.2, 10.5);
+      if (!BL) {
+        const loaf = K.mesh(new T.SphereGeometry(1, 40, 24, 0, TAU, 0, PI * 0.62), crust, cx - 1, 1.5, cz - 7);
+        loaf.scale.set(10.5, 7.2, 10.5);
+      }
       K.circle(cx - 1, cz - 7, 10, 9, { mat: 'soft' });
       const crumbC = canvas(128, 128, (g, w, h) => { g.fillStyle = '#f1e2c2'; g.fillRect(0, 0, w, h); const rr = K.rng(27); for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(160,120,70,${0.2 + rr() * 0.3})`; g.beginPath(); g.ellipse(rr() * w, rr() * h, 1 + rr() * 3, 1 + rr() * 2, rr() * 3, 0, TAU); g.fill(); } g.strokeStyle = '#8a5222'; g.lineWidth = 10; g.beginPath(); g.arc(64, 64, 59, 0, TAU); g.stroke(); });
       const crumbMat = K.std({ map: tex(crumbC), roughness: 0.9 });
-      for (let k = 0; k < 3; k++) {
-        const s = K.mesh(new T.CylinderGeometry(1, 1, 1, 30), [crust, crumbMat, crumbMat], cx + 2 + k * 1.5, 1.5 + 0.6 + k * 0.9, cz + 7 + k * 2.2, { rx: 0.08, rz: -0.12, ry: 0.2 });
-        s.scale.set(8.5, 1.0, 6.2);
+      if (!BL) {
+        for (let k = 0; k < 3; k++) {
+          const s = K.mesh(new T.CylinderGeometry(1, 1, 1, 30), [crust, crumbMat, crumbMat], cx + 2 + k * 1.5, 1.5 + 0.6 + k * 0.9, cz + 7 + k * 2.2, { rx: 0.08, rz: -0.12, ry: 0.2 });
+          s.scale.set(8.5, 1.0, 6.2);
+        }
       }
       // serrated bread knife
       const kn = new T.Group();
       part(kn, new T.BoxGeometry(17, 0.22, 2.3), steel, 8.5, 0, 0);
       part(kn, new K.RoundedBoxGeometry(9, 1.1, 1.6, 2, 0.5), K.phys({ color: 0x3a2418, roughness: 0.4, clearcoat: 0.6 }), -4.5, 0.25, 0);
-      kn.position.set(cx + 8, 1.75, cz + 9); kn.rotation.y = 1.75; K.add(kn);
+      kn.position.set(cx + 8, 1.75, cz + 9); kn.rotation.y = 1.75; if (!BL) K.add(kn);
       const crumbs = [];
       for (let k = 0; k < 70; k++) { const x = cx + r.gauss() * 9, z = cz + 6 + r.gauss() * 10; crumbs.push({ x, y: gY(x, z) + (Math.abs(x - cx) < 11 && Math.abs(z - cz) < 16 ? 1.65 : 0.15), z, s: r.range(0.15, 0.45), rx: r() * 6, ry: r() * 6, color: r.pick([0xe8d2a6, 0xc8873e, 0xf1e2c2, 0xa86a2a]) }); }
       K.instances(new T.DodecahedronGeometry(1, 0), K.std({ color: 0xffffff, roughness: 0.9 }), crumbs, { colors: true, cast: false });
@@ -1273,12 +1311,12 @@ export default {
       part(pg, new T.ConeGeometry(0.14, 0.55, 6), K.std({ color: 0x2a2a2a, roughness: 0.5 }), -8.25, 0, 0, 0, 0, PI / 2);
       part(pg, new T.CylinderGeometry(0.44, 0.44, 0.9, 10), gold, 6.9, 0, 0, 0, 0, PI / 2);
       part(pg, new T.CylinderGeometry(0.42, 0.42, 0.9, 10), K.std({ color: 0xe88a8a, roughness: 0.8 }), 7.7, 0, 0, 0, 0, PI / 2);
-      pg.position.set(-52, 0.45, 24); pg.rotation.y = 0.5; K.add(pg);
+      pg.position.set(-52, 0.45, 24); pg.rotation.y = 0.5; if (BL) one('pencil', -52, 0.43, 24, 0.5 + PI); else K.add(pg);
       K.capsule(-52 - 7 * Math.cos(0.5), 24 + 7 * Math.sin(0.5), -52 + 7 * Math.cos(0.5), 24 - 7 * Math.sin(0.5), 0.5, 0.9);
       AO(-70, 28.5, 12, 8.5, 0.15, -0.06);
       // linen napkin
       const napC = canvas(256, 256, (g, w, h) => { g.fillStyle = '#f2ede2'; g.fillRect(0, 0, w, h); for (let i = 0; i < w; i += 3) { g.fillStyle = 'rgba(0,0,0,0.04)'; g.fillRect(i, 0, 1, h); g.fillRect(0, i, w, 1); } g.fillStyle = '#2f5fae'; g.fillRect(0, 22, w, 8); g.fillRect(0, h - 30, w, 8); g.fillRect(22, 0, 8, h); g.fillRect(w - 30, 0, 8, h); });
-      K.mesh(new K.RoundedBoxGeometry(15, 0.9, 15, 2, 0.4), K.std({ map: tex(napC), roughness: 0.95 }), -110, 0.45, 18, { ry: 0.3 });
+      if (BL) one('napkin', -110, 0, 18, 0.3); else K.mesh(new K.RoundedBoxGeometry(15, 0.9, 15, 2, 0.4), K.std({ map: tex(napC), roughness: 0.95 }), -110, 0.45, 18, { ry: 0.3 });
       AO(-110, 18, 9, 9, 0.3, 0.3);
       K.box(-110, 18, 7.5, 7.5, -0.3, 0.9, { mat: 'soft' });
     }
@@ -1339,15 +1377,19 @@ export default {
       });
       const leafMats = [['#6f9a36', '#a8c66a'], ['#c9a63a', '#e8d080'], ['#b0502a', '#e09060']].map(([b, v]) => K.std({ map: tex(leafC(b, v)), alphaTest: 0.5, side: T.DoubleSide, roughness: 0.6 }));
       for (const [x, z, s, m, ry] of [[85, 4, 15, 0, 0.6], [100, 14, 12, 2, 2.1], [-58, -80, 14, 1, -0.4], [-125, -38, 12, 0, 1.2], [24, -30, 12, 2, 2.6], [-44, -70, 11, 0, 0.3]]) {
-        const lf = K.mesh(new T.PlaneGeometry(s, s), leafMats[m], x, 0.08 + r() * 0.04, z, { rx: -PI / 2, cast: false });
+        const y = 0.08 + r() * 0.04;
+        if (BL) { put(`leaf${1 + (Math.round(s) % 2)}`, { x, y: 0, z, ry, s: s / 15.5, color: [0xb4dc62, 0xffd45c, 0xe0703a][m] }); warnRoad('leaf', x, z, s / 2); continue; }
+        const lf = K.mesh(new T.PlaneGeometry(s, s), leafMats[m], x, y, z, { rx: -PI / 2, cast: false });
         lf.rotation.z = ry;
         warnRoad('leaf', x, z, s / 2);
       }
       // a bunch of black grapes resting on a leaf, a few berries rolled away
       {
         const gx = -25, gz = -10, ga = 0.12, ca = Math.cos(ga), sa = Math.sin(ga), rr = K.rng(88);
+        if (BL) { one('bunch', gx, 0.1, gz, -ga); put('leaf1', { x: gx + 1, y: 0, z: gz + 2.5, ry: 2.2, s: 1.15, color: 0xb4dc62 }); for (const [ox, oz] of [[15.5, 4.5], [17.2, -2.5], [9.5, 7.0]]) put('graper', { x: gx + ox, y: 1.0, z: gz + oz, ry: ox, s: 0.94 }); } else {
         const lf = K.mesh(new T.PlaneGeometry(18, 18), leafMats[0], gx + 4, 0.09, gz + 0.5, { rx: -PI / 2, cast: false });
         lf.rotation.z = 1.9;
+        }
         const berries = [];
         for (let u = 0.6; u < 13; u += 1.5) {
           const R = 3.8 * Math.pow(1 - u / 13, 0.7) + 0.7, n = Math.max(1, Math.round((PI * R) / 1.7));
@@ -1357,10 +1399,10 @@ export default {
           }
         }
         for (const [ox, oz] of [[15.5, 4.5], [17.2, -2.5], [9.5, 5.8]]) berries.push({ x: gx + ox, y: 1.0, z: gz + oz, s: 0.98 });
-        K.instances(new T.SphereGeometry(1, 14, 10), K.phys({ color: 0x3a1a3e, roughness: 0.42, sheen: 0.8, sheenColor: new T.Color(0x9a8ab8), clearcoat: 0.35 }), berries);
+        if (!BL) K.instances(new T.SphereGeometry(1, 14, 10), K.phys({ color: 0x3a1a3e, roughness: 0.42, sheen: 0.8, sheenColor: new T.Color(0x9a8ab8), clearcoat: 0.35 }), berries);
         // the woody stalk, sticking up out of the wide end
         const stalk = new T.CatmullRomCurve3([new T.Vector3(gx + 1.5, 3.4, gz), new T.Vector3(gx - 0.6, 4.6, gz + 0.3), new T.Vector3(gx - 2.4, 5.0, gz + 1.0), new T.Vector3(gx - 3.6, 4.4, gz + 1.8)]);
-        K.mesh(new T.TubeGeometry(stalk, 12, 0.28, 6), K.std({ color: 0x6a5232, roughness: 0.8 }), 0, 0, 0);
+        if (!BL) K.mesh(new T.TubeGeometry(stalk, 12, 0.28, 6), K.std({ color: 0x6a5232, roughness: 0.8 }), 0, 0, 0);
         K.circle(gx + ca * 5, gz + sa * 5, 5.2, 5, { mat: 'soft' });
         AO(gx + ca * 5.5, gz + sa * 5.5, 8, 5.2, 0.4, ga);
         warnRoad('grape bunch', gx + ca * 5, gz + sa * 5, 7);
@@ -1387,8 +1429,8 @@ export default {
       K.mesh(new T.CylinderGeometry(5, 5, 0.5, 40), [corkMat, coasterMat, corkMat], -72, cy0 + 0.25, -9);
       AO(-72, -9, 5.6, 5.6, 0.3, 0, cy0);
       const mush = K.lathe([[0.01, 0], [1.0, 0], [1.05, 0.3], [0.95, 2.3], [1.45, 2.4], [1.55, 3.0], [1.35, 3.6], [0.8, 3.85], [0.01, 3.9]], 24);
-      K.mesh(mush, corkMat, -72, cy0 + 0.5, -9);
-      K.mesh(new T.CylinderGeometry(0.95, 0.95, 0.12, 20), gold, -72, cy0 + 4.42, -9);
+      one('mush', -72, cy0 + 0.5, -9, 0.7);
+      if (!BL) { K.mesh(mush, corkMat, -72, cy0 + 0.5, -9); K.mesh(new T.CylinderGeometry(0.95, 0.95, 0.12, 20), gold, -72, cy0 + 4.42, -9); }
       K.mesh(new T.TorusGeometry(1.25, 0.08, 6, 20), steel, -66.5, cy0 + 0.1, -13, { rx: PI / 2 });
       K.circle(-72, -9, 5, 1.2, { mat: 'paper' });
       warnRoad('coaster', -72, -9, 5.5);
@@ -1398,9 +1440,10 @@ export default {
     {
       const dx = -12, dz = -25;
       const prof = [[0.01, 0], [8.0, 0], [8.6, 0.35], [8.75, 1.5], [8.4, 3.6], [7.1, 5.6], [4.8, 8.0], [2.8, 11], [1.8, 15], [1.6, 21], [1.7, 23.2], [2.25, 24.7], [2.3, 25.1], [2.1, 25.1], [1.55, 23.3], [1.45, 21], [1.65, 15], [2.62, 11], [4.6, 8.0], [6.9, 5.5], [8.15, 3.5], [8.5, 1.5], [8.4, 0.7], [0.01, 0.6]];
-      const decGlass = K.glass(0xeef4f0, 0.12, { side: T.FrontSide, envMapIntensity: 0.7, clearcoat: 0.8 });
+      const decGlass = clear(K.glass(0xeef4f0, 0.12, { side: T.FrontSide, envMapIntensity: BL ? 1.2 : 0.7, clearcoat: 0.8 }), 0.75, 1.5, 0.34);
       const dg = K.mesh(K.lathe(prof, 56), decGlass, dx, 0, dz, { cast: false }); dg.renderOrder = 3;
       K.mesh(K.lathe([[0.01, 0.62], [8.38, 0.62], [8.45, 1.5], [8.1, 3.5], [6.85, 5.5], [4.55, 8.0], [4.0, 8.6], [0.01, 8.6]], 48), K.phys({ color: 0x3c0410, roughness: 0.12, clearcoat: 0.7, clearcoatRoughness: 0.08 }), dx, 0, dz, { cast: false });
+      if (BL) for (const [y, rad, th] of [[25.0, 2.2, 0.16], [8.62, 4.0, 0.07]]) K.mesh(new T.TorusGeometry(rad, th, 6, 36), K.std({ color: y > 9 ? 0xffffff : 0xb03048, roughness: 0.2, transparent: true, opacity: 0.8 }), dx, y, dz, { rx: PI / 2, cast: false }).renderOrder = 4; // the lip and the edge of the wine
       K.circle(dx, dz, 8.75, 25, { mat: 'glass' });
       AO(dx, dz, 10.2, 10.2, 0.45);
       K.contact(dx + 7.5, dz + 5.5, 9.5, 6, 0.16, 0.6).material.color.set(0x9a0a20);
@@ -1413,7 +1456,8 @@ export default {
       AO(dx + 11.8, dz + 2.5, 3.4, 2.2, 0.3, -0.7);
       K.circle(dx + 11, dz + 3, 2, 3.8, { mat: 'glass' });
       // a few drops of red beside it
-      for (const [ox, oz, rad] of [[-9.8, 4, 0.7], [-11.4, 6.3, 0.4], [-7, 8.9, 0.5]]) K.spill(dx + ox, dz + oz, rad, wineMat, { y: 0.06, thick: 0.08, n: 14 });
+      for (const [ox, oz, rad] of [[-9.8, 4, 0.7], [-11.4, 6.3, 0.4], [-7, 8.9, 0.5]]) { const d = K.spill(dx + ox, dz + oz, rad, wineMat, { y: 0.06, thick: 0.08, n: 14 }); if (BL) { d.mesh.visible = false; (placed.drops ||= []).push({ poly: d.poly, x: dx + ox, z: dz + oz, y: 0.04, h: 0.1 }); } }
+      if (BL) pour(K, placed.drops, 'wine')
 
       // a paper aroma wheel ("roue des arômes"), printed in families of colour
       const mix = (hex, t) => { const c = new T.Color(hex).lerp(new T.Color(0xffffff), t); return `rgb(${(c.r * 255) | 0},${(c.g * 255) | 0},${(c.b * 255) | 0})`; };
@@ -1493,20 +1537,22 @@ export default {
       };
       const plateProf = [[0.01, 0], [6.5, 0], [6.8, 0.3], [7.4, 0.42], [10.2, 1.25], [10.45, 1.5], [10.15, 1.55], [7.2, 0.95], [0.01, 0.9]];
       const px = 79, pz = -19;
-      K.mesh(K.lathe(plateProf, 56), ivory, px, 0, pz);
-      const pie = pieOf(0.42, TAU - 0.84); pie.position.set(px, 0.9, pz); pie.rotation.y = 0.35; K.add(pie);
+      if (BL) { one('pie', px, 0, pz, 0.35); one('pieslice', 62, 0, -29); } else {
+        K.mesh(K.lathe(plateProf, 56), ivory, px, 0, pz);
+        const pie = pieOf(0.42, TAU - 0.84); pie.position.set(px, 0.9, pz); pie.rotation.y = 0.35; K.add(pie);
+      }
       K.circle(px, pz, 10.45, 6, { mat: 'soft' });
       AO(px, pz, 11.6, 11.6, 0.42);
       warnRoad('pie', px, pz, 11.5);
       // the served slice on a small plate with a pastry fork
       const sx = 62, sz = -29;
-      K.mesh(K.lathe(plateProf.map(([r0, h0]) => [r0 * 0.62, h0 * 0.8]), 48), ivory, sx, 0, sz);
-      const sl = pieOf(-0.4, 0.8), sa = PI / 2 + 0.25; sl.position.set(sx - Math.sin(sa) * 4.4, 0.75, sz - Math.cos(sa) * 4.4); sl.rotation.y = sa; K.add(sl);
+      if (!BL) K.mesh(K.lathe(plateProf.map(([r0, h0]) => [r0 * 0.62, h0 * 0.8]), 48), ivory, sx, 0, sz);
+      const sl = pieOf(-0.4, 0.8), sa = PI / 2 + 0.25; sl.position.set(sx - Math.sin(sa) * 4.4, 0.75, sz - Math.cos(sa) * 4.4); sl.rotation.y = sa; if (!BL) K.add(sl);
       const fork = new T.Group();
       part(fork, new T.BoxGeometry(5.2, 0.16, 0.55), steel, -2.4, 0, 0);
       part(fork, new T.BoxGeometry(1.4, 0.16, 1.1), steel, 0.6, 0, 0);
       for (const o of [-0.4, 0, 0.4]) part(fork, new T.BoxGeometry(1.8, 0.14, 0.18), steel, 2.2, 0, o);
-      fork.position.set(sx + 0.5, 0.98, sz + 4.6); fork.rotation.set(0, -0.08, 0.03); K.add(fork);
+      fork.position.set(sx + 0.5, 0.98, sz + 4.6); fork.rotation.set(0, -0.08, 0.03); if (!BL) K.add(fork);
       K.circle(sx, sz, 6.5, 4.5, { mat: 'ceramic' });
       AO(sx, sz, 7.4, 7.4, 0.4);
       warnRoad('slice plate', sx, sz, 7);
@@ -1527,8 +1573,10 @@ export default {
       const mush = K.lathe([[0.01, 0], [1.0, 0], [1.05, 0.3], [0.95, 2.3], [1.45, 2.4], [1.55, 3.0], [1.35, 3.6], [0.8, 3.85], [0.01, 3.9]], 24);
       const lyingCork = (x, z, ry) => {
         const g = new T.Group();
-        const c = new T.Mesh(corkGeo, corkMat); g.add(c);
-        const st = new T.Mesh(new T.CircleGeometry(1.16, 22), stain); st.rotation.y = PI / 2; st.position.x = 2.21; g.add(st);
+        if (BL) g.add(BL.mesh('cork')); else {
+          const c = new T.Mesh(corkGeo, corkMat); g.add(c);
+          const st = new T.Mesh(new T.CircleGeometry(1.16, 22), stain); st.rotation.y = PI / 2; st.position.x = 2.21; g.add(st);
+        }
         g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         g.position.set(x, 1.2, z); g.rotation.y = ry;
         K.group.add(g); keep.push(g);
@@ -1536,11 +1584,14 @@ export default {
       };
       const mushCork = (x, z) => {
         const g = new T.Group();
-        const c = new T.Mesh(mush, corkMat); g.add(c);
-        const cage = new T.Mesh(new T.TorusGeometry(1.08, 0.07, 5, 18), steel); cage.rotation.x = PI / 2; cage.position.y = 1.7; g.add(cage);
-        for (let k = 0; k < 4; k++) { const w = new T.Mesh(new T.BoxGeometry(0.1, 2.3, 0.1), steel); const a = (k / 4) * TAU; w.position.set(Math.cos(a) * 1.25, 2.8, Math.sin(a) * 1.25); w.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); g.add(w); }
-        const plq = new T.Mesh(new T.CylinderGeometry(0.95, 0.95, 0.12, 20), gold); plq.position.y = 3.92; g.add(plq);
+        if (!BL) {
+          const c = new T.Mesh(mush, corkMat); g.add(c);
+          const cage = new T.Mesh(new T.TorusGeometry(1.08, 0.07, 5, 18), steel); cage.rotation.x = PI / 2; cage.position.y = 1.7; g.add(cage);
+          for (let k = 0; k < 4; k++) { const w = new T.Mesh(new T.BoxGeometry(0.1, 2.3, 0.1), steel); const a = (k / 4) * TAU; w.position.set(Math.cos(a) * 1.25, 2.8, Math.sin(a) * 1.25); w.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); g.add(w); }
+          const plq = new T.Mesh(new T.CylinderGeometry(0.95, 0.95, 0.12, 20), gold); plq.position.y = 3.92; g.add(plq);
+        }
         g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        if (BL) g.add(BL.mesh('mush'));
         g.position.set(x, 0, z);
         K.group.add(g); keep.push(g);
         K.physics.addDynamic({ x, z, r: 1.6, m: 0.55, h: 3.9, mesh: g, slide: true, friction: 18, baseY: 0 });
@@ -1548,7 +1599,7 @@ export default {
       const grapeMatW = K.phys({ color: 0xc8cf66, roughness: 0.38, clearcoat: 0.4, sheen: 0.6, sheenColor: new T.Color(0xf4f8d0) });
       const grapeMatR = K.phys({ color: 0x3a1a3e, roughness: 0.45, sheen: 0.8, sheenColor: new T.Color(0x9a8ab8), clearcoat: 0.3 });
       const grape = (x, z, red) => {
-        const m = new T.Mesh(new T.SphereGeometry(1.05, 20, 14), red ? grapeMatR : grapeMatW);
+        const m = BL ? BL.mesh(red ? 'graper' : 'grapew') : new T.Mesh(new T.SphereGeometry(1.05, 20, 14), red ? grapeMatR : grapeMatW);
         m.castShadow = true; m.receiveShadow = true; m.position.set(x, 1.05, z);
         K.group.add(m); keep.push(m);
         K.physics.addDynamic({ x, z, r: 1.05, m: 0.35, h: 2.1, mesh: m, friction: 7, baseY: 1.05, mat: 'soft' });
@@ -1577,17 +1628,26 @@ export default {
 
     // ============================================================================ flush vineyard instances, scatter
     {
-      const leafT = TX.mottledTextures({ size: 128, a: 0xd8e8a8, b: 0x88a858, seed: 37, period: 8, bump: 6, speck: 0.3 });
-      const leafMat = K.std({ map: leafT.map, normalMap: leafT.normalMap, normalScale: V2(1.2), roughness: 0.75, flatShading: true, vertexColors: true });
-      bakeCells([[new T.IcosahedronGeometry(0.62, 0), VL.leaves]], leafMat);
-      const wg = new T.CylinderGeometry(0.035, 0.035, 1, 3, 1, true); wg.rotateZ(PI / 2);
-      const bg = new T.ConeGeometry(0.3, 0.75, 5, 1, true); bg.rotateX(PI);
-      const vineWood = K.std({ vertexColors: true, roughness: 0.7, side: T.DoubleSide });
-      bakeCells([[new T.BoxGeometry(0.28, 3.2, 0.28), VL.posts, 0x6d5a47]], vineWood);
-      bakeCells([[new T.CylinderGeometry(0.11, 0.17, 1.25, 4, 1, true), VL.trunks, 0x5a4433], [wg, VL.wires, 0x9a9ea2], [bg, VL.bunches]], vineWood, { cast: false });
+      if (!BL) {
+        const leafT = TX.mottledTextures({ size: 128, a: 0xd8e8a8, b: 0x88a858, seed: 37, period: 8, bump: 6, speck: 0.3 });
+        const leafMat = K.std({ map: leafT.map, normalMap: leafT.normalMap, normalScale: V2(1.2), roughness: 0.75, flatShading: true, vertexColors: true });
+        bakeCells([[new T.IcosahedronGeometry(0.62, 0), VL.leaves]], leafMat);
+        const wg = new T.CylinderGeometry(0.035, 0.035, 1, 3, 1, true); wg.rotateZ(PI / 2);
+        const bg = new T.ConeGeometry(0.3, 0.75, 5, 1, true); bg.rotateX(PI);
+        const vineWood = K.std({ vertexColors: true, roughness: 0.7, side: T.DoubleSide });
+        bakeCells([[new T.BoxGeometry(0.28, 3.2, 0.28), VL.posts, 0x6d5a47]], vineWood);
+        bakeCells([[new T.CylinderGeometry(0.11, 0.17, 1.25, 4, 1, true), VL.trunks, 0x5a4433], [wg, VL.wires, 0x9a9ea2], [bg, VL.bunches]], vineWood, { cast: false });
+      }
       const lg = new T.PlaneGeometry(0.55, 0.45); lg.rotateX(-PI / 2);
       bakeCells([[lg, VL.litter]], K.std({ vertexColors: true, roughness: 0.8, side: T.DoubleSide }), { cast: false });
-      bakeCells([[stoneGeo, allStones]], stoneMat, { cast: false });
+      if (BL) {
+        const foliage = BL.thin.clone(); foliage.clearcoat = 0; // leaves are seen from both sides, but have no lacquer
+        for (const red of [false, true]) BL.many(red ? ['viner1', 'viner2'] : ['vineg1', 'vineg2'], placed.vine.filter((v) => !!v.red === red), { cell: 85, plain: true, mat: foliage });
+        BL.many(['tree1', 'tree2'], placed.tree, { cell: 0, plain: true, mat: foliage }); BL.many('leaf1', placed.leaf1, { cell: 0, cast: false, mat: foliage }); BL.many('leaf2', placed.leaf2, { cell: 0, cast: false, mat: foliage });
+        for (const n of [1, 2, 3, 4]) BL.many(`house${n}`, placed[`house${n}`], { cell: 0, plain: true });
+        BL.many('barrel', placed.barrel, { cell: 0 }); BL.many('graper', placed.graper, { cell: 0 });
+        BL.many(['peb1', 'peb2', 'peb3'], allStones.map((q) => ({ x: q.x, y: gY(q.x, q.z), z: q.z, ry: q.ry, sx: q.sx, sy: q.sy * 1.35, sz: q.sz, color: q.color })), { cell: 85, cast: false });
+      } else bakeCells([[stoneGeo, allStones]], stoneMat, { cast: false });
       // flute bubbles (animated)
       const bm = K.phys({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.75, clearcoat: 1, depthWrite: false });
       const bub = K.instances(new T.SphereGeometry(1, 6, 4), bm, bubbleList.map((b) => ({ x: b.x, y: b.y0, z: b.z, s: b.s })), { cast: false, receive: false });
@@ -1629,7 +1689,7 @@ export default {
         return out;
       };
       K.group.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || isKept(o)) return;
+        if (!o.isMesh || o.isInstancedMesh || isKept(o) || o.geometry.attributes.aCol || !o.visible) return;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         if (o.renderOrder || mats.some((m) => m.isMeshBasicMaterial || (m.transparent && m !== wineMat && m !== honeyMat))) return;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
