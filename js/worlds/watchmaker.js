@@ -6,6 +6,9 @@
 // on every beat), against the turning fourth wheel, along a skeletonised bridge between open pits and off the
 // edge again, round a pocket-watch case and across an enamel dial to the line at XII.
 
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
+
 const PI = Math.PI, TAU = PI * 2;
 const MV = { x: -28, z: 0, R: 84, H: 3 }; // the movement: centre, radius, plate height
 
@@ -70,6 +73,7 @@ export default {
     slick: { color: 0xd8a032, size: 0.6, life: 0.55, up: 3, grav: 22, alpha: 0.95, grow: 1, rate: 1.6 },
     rough: { color: 0x9fb4ff, size: 0.35, life: 0.25, up: 5, grav: 40, alpha: 1, grow: 1, rate: 2.5 },
   },
+  wetColors: { oil: 0x8a5a1c }, // tracks that wheels carry out of the watch oil
   lighting: {
     sunDir: [-0.16, 1, -0.62], sunColor: 0xffe4c2, sunIntensity: 0.95,
     hemiSky: 0x7a7f96, hemiGround: 0x1c140d, hemiIntensity: 0.2,
@@ -82,7 +86,10 @@ export default {
     const L = track.length, H = MV.H;
     const BU = K.BufferGeometryUtils;
     const V2 = (a, b = a) => new T.Vector2(a, b);
-    const keep = []; // animated objects: not merged
+
+    const BL = K.simpleProps ? null : await loadProps('watchmaker', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };    const keep = []; // animated objects: not merged
     A = { rot: [], screws: [], lastBeat: -1, glints: [] };
     const sAt = (x, z) => track.distTo(x, z).s;
     const dM = (x, z) => Math.hypot(x - MV.x, z - MV.z);
@@ -118,6 +125,13 @@ export default {
       t.mapping = T.EquirectangularReflectionMapping;
       return t;
     })();
+    if (BL) { // the models mirror the same lamp, in a room that is a little less dark
+      const c = TX.makeCanvas(512, 256), g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+      g.drawImage(ENV.image, 0, 0); g.globalCompositeOperation = 'lighter';
+      gr.addColorStop(0, '#2a241c'); gr.addColorStop(0.3, '#4a4034'); gr.addColorStop(0.5, '#6a5c4a'); gr.addColorStop(0.56, '#3a4034'); gr.addColorStop(1, '#1c3022'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+      const room = TX.toTexture(c, { wrap: false }); room.mapping = T.EquirectangularReflectionMapping;
+      for (const m of [BL.mat, BL.matte]) { m.envMap = room; m.envMapIntensity = 1.3; }
+    }
     const MET = (color, rough, extra = {}) => K.std({ color, roughness: rough, metalness: 1, envMap: ENV, envMapIntensity: 1, ...extra });
 
     // ============================================================================================
@@ -523,7 +537,7 @@ export default {
     const jewels = [], chatons = [], screwsB = [];
     const jewel = (x, y, z, s = 1, withScrews = true, ang = 0) => {
       chatons.push({ x, y, z, s });
-      jewels.push({ x, y: y + 0.38 * s, z, s: s * 0.95 });
+      jewels.push({ x, y: y + (BL ? 0.16 : 0.38) * s, z, s: s * 0.95 });
       if (withScrews) for (const sd of [-1, 1]) screwsB.push({ x: x + Math.cos(ang) * sd * 2.4 * s, y, z: z + Math.sin(ang) * sd * 2.4 * s, s: 0.55 * s, ry: ang + sd });
     };
     const screwHeadGeo = K.lathe([[0.001, 0], [1.2, 0], [1.25, 0.1], [1.18, 0.38], [0.9, 0.55], [0.001, 0.6]], 24);
@@ -631,12 +645,12 @@ export default {
       cg.rotateX(-PI / 2);
       const cock = new T.Mesh(cg, gilt);
       const cgrp = new T.Group(); cgrp.add(cock); cgrp.position.set(G.x, H + 5.2, G.z); cgrp.rotation.y = Math.atan2(-Math.cos(0.75 * PI), -Math.sin(0.75 * PI));
-      K.add(cgrp);
+      if (BL) note('cock', G.x, H, G.z, { ry: -0.75 * PI }); else K.add(cgrp);
       const footA = 0.75 * PI;
       const fx = G.x + Math.cos(footA) * 27, fz = G.z + Math.sin(footA) * 27;
-      K.mesh(new K.RoundedBoxGeometry(9, 5.2, 9, 2, 1.2), gilt, fx, H + 2.6, fz, { ry: -footA });
+      if (!BL) K.mesh(new K.RoundedBoxGeometry(9, 5.2, 9, 2, 1.2), gilt, fx, H + 2.6, fz, { ry: -footA });
       K.circle(fx, fz, 4.6, H + 5.4);
-      jewel(G.x, H + 6.4, G.z, 0.9, false);
+      if (!BL) jewel(G.x, H + 6.4, G.z, 0.9, false);
       AO(fx, fz, 7, 7, 0.45, 0, H + 0.06);
       warnRoad('balance cock foot', fx, fz, 1);
     }
@@ -723,12 +737,12 @@ export default {
       m4.compose(new T.Vector3(-8.1, 0.5, 7.0), new T.Quaternion().setFromEuler(new T.Euler(0, 0.7, 0)), new T.Vector3(1, 1, 1)); pal.setMatrixAt(0, m4);
       m4.compose(new T.Vector3(8.1, 0.5, 7.0), new T.Quaternion().setFromEuler(new T.Euler(0, -0.7, 0)), new T.Vector3(1, 1, 1)); pal.setMatrixAt(1, m4);
       const ax = GEAR.escape.x + Math.cos(2.1) * 22, az = GEAR.escape.z + Math.sin(2.1) * 22;
-      const agrp = new T.Group(); agrp.position.set(ax, H + 1.6, az); agrp.add(anchor, pal);
+      const agrp = new T.Group(); agrp.position.set(ax, H + 1.6, az); if (BL) agrp.add(BL.mesh('fork')); else agrp.add(anchor, pal);
       const aroot = new T.Group(); aroot.add(agrp);
       K.add(aroot); keep.push(aroot);
       A.anchor = { grp: agrp, base: PI / 2 - Math.atan2(GEAR.escape.z - az, GEAR.escape.x - ax) };
       K.mesh(new T.CylinderGeometry(1.3, 1.3, 1.6, 16), steel, ax, H + 0.8, az);
-      jewel(ax, H + 2.4, az, 0.55, false);
+      jewel(ax, H + (BL ? 2.64 : 2.4), az, 0.55, false);
       warnRoad('anchor', ax, az, 2);
     }
     // ---------------- bridges: the train bridge over the third wheel, a pillar bridge by the barrel ----------------
@@ -765,7 +779,7 @@ export default {
     // ---------------- the crown and winding stem at XII (north) ----------------
     {
       const cx = MV.x, cz = MV.z - MV.R;
-      const stem = K.mesh(new T.CylinderGeometry(1.1, 1.1, 22, 16), steel, cx, 4.4, cz - 3, { rx: PI / 2 });
+      if (BL) note('crown', cx, 7.45, cz - 15); else K.mesh(new T.CylinderGeometry(1.1, 1.1, 22, 16), steel, cx, 4.4, cz - 3, { rx: PI / 2 });
       const crownG = new T.Group();
       const prof = []; for (let i = 0; i <= 10; i++) { const a = i / 10 * PI; prof.push([5.5 + Math.sin(a) * 1.4, -3.5 + i * 0.7]); }
       const body = new T.Mesh(K.lathe([[0.001, -3.6], [5.6, -3.6], ...prof, [5.4, 3.6], [0.001, 3.8]], 48), gilt); crownG.add(body);
@@ -776,13 +790,13 @@ export default {
       for (let i = 0; i < 36; i++) { const a = i * TAU / 36; m4.makeRotationY(-a).setPosition(Math.cos(a) * 6.8, 0, Math.sin(a) * 6.8); ribs.setMatrixAt(i, m4); }
       crownG.add(ribs);
       crownG.position.set(cx, 7.4, cz - 15); crownG.rotation.x = PI / 2;
-      K.add(crownG);
-      K.mesh(new T.CylinderGeometry(3.4, 3.6, 3.5, 24), gilt, cx, 4.4, cz - 9.5, { rx: PI / 2 });
+      if (!BL) K.add(crownG);
+      if (!BL) K.mesh(new T.CylinderGeometry(3.4, 3.6, 3.5, 24), gilt, cx, 4.4, cz - 9.5, { rx: PI / 2 });
       AO(cx, cz - 13, 9, 7, 0.55);
       K.circle(cx, cz - 14, 8, 15);
       // keyless works on the plate: crown wheel and winding pinion
-      K.mesh(new T.CylinderGeometry(4.2, 4.2, 0.9, 30), MET(0xe3e6ea, 0.14, { normalMap: ringNormal }), cx + 9, H + 0.45, cz + 12);
-      jewel(cx + 9, H + 0.9, cz + 12, 0.6, false);
+      if (BL) note('crownwheel', cx + 9, H, cz + 12); else K.mesh(new T.CylinderGeometry(4.2, 4.2, 0.9, 30), MET(0xe3e6ea, 0.14, { normalMap: ringNormal }), cx + 9, H + 0.45, cz + 12);
+      if (!BL) jewel(cx + 9, H + 0.9, cz + 12, 0.6, false);
     }
 
     // ============================================================================================
@@ -973,7 +987,7 @@ export default {
       for (let i = 0; i < 10; i++) { m4.makeTranslation(len * 0.3 + i * 1.1, 1.2, 0); gr.setMatrixAt(i, m4); }
       g.add(gr);
       g.position.set(x, 0, z); g.rotation.y = -ang;
-      K.add(g);
+      if (BL) note('tweezers', x, 0, z, { ry: -ang, s: len / 40 }); else K.add(g);
       const ex = x + Math.cos(ang) * len, ez = z + Math.sin(ang) * len;
       K.capsule(x, z, ex, ez, 1.4, 1.6);
       AO((x + ex) / 2, (z + ez) / 2, len / 2 + 1, 2.4, 0.4, ang);
@@ -984,10 +998,10 @@ export default {
     // screwdriver stand (north-west) with five drivers, coloured caps
     {
       const cx = -145, cz = -82;
-      K.mesh(K.lathe([[0.001, 0], [12, 0], [12.4, 0.6], [11.6, 2.6], [10.6, 3], [0.001, 3]], 48), K.phys({ color: 0x23262c, roughness: 0.3, metalness: 0.5, clearcoat: 0.6, envMap: ENV }), cx, 0, cz);
+      if (BL) note('driverstand', cx, 0, cz); else K.mesh(K.lathe([[0.001, 0], [12, 0], [12.4, 0.6], [11.6, 2.6], [10.6, 3], [0.001, 3]], 48), K.phys({ color: 0x23262c, roughness: 0.3, metalness: 0.5, clearcoat: 0.6, envMap: ENV }), cx, 0, cz);
       const caps = [0xd63a2c, 0x2f6fe0, 0xf0bb1c, 0x27a352, 0x7a4fc8, 0xe0e0e0].map((c) => K.plastic(c, 0.3));
       const knurl = MET(0xcfd3d8, 0.32);
-      for (let i = 0; i < 6; i++) {
+      if (!BL) for (let i = 0; i < 6; i++) {
         const a = i * TAU / 6 + 0.3, x = cx + Math.cos(a) * 7.2, z = cz + Math.sin(a) * 7.2, h = 26 + (i % 3) * 3;
         // knurled steel handle, cap, blade
         K.mesh(new T.CylinderGeometry(1.5, 1.5, h - 6, 18), knurl, x, 3 + (h - 6) / 2 + 3, z);
@@ -1003,48 +1017,57 @@ export default {
       const bl = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 9, 10), steel); bl.rotation.z = PI / 2; bl.position.x = 15.5; sd.add(bl);
       const tip = new T.Mesh(new T.BoxGeometry(1.4, 0.2, 0.9), steel); tip.position.x = 20.5; sd.add(tip);
       sd.position.set(-60, 1.5, 93); sd.rotation.y = 0.08;
-      K.add(sd);
+      if (BL) note('driver', -60, 1.62, 93, { ry: 0.08 }); else K.add(sd);
       K.capsule(-72, 94, -40, 91.5, 1.6, 3);
       AO(-56, 93, 18, 2.4, 0.4, -0.08);
     }
     // oil pot (glass dome on a brass base) north of the west corner, its oil spilt across the road
     {
       const x = -128, z = -58;
-      K.mesh(K.lathe([[0.001, 0], [7.4, 0], [7.8, 0.6], [7.4, 2.2], [6.2, 2.6], [0.001, 2.6]], 40), gilt, x, 0, z);
-      for (let i = 0; i < 3; i++) { const a = i * TAU / 3, px = x + Math.cos(a) * 3.6, pz = z + Math.sin(a) * 3.6; K.mesh(K.lathe([[0.001, 0], [2.1, 0], [2.2, 1.2], [1.8, 1.25], [0.001, 0.6]], 24), steel, px, 2.6, pz); K.mesh(new T.CircleGeometry(1.75, 20), K.liquid(0xd59a2a, { roughness: 0.05 }), px, 3.45, pz, { rx: -PI / 2 }); }
-      K.mesh(new T.SphereGeometry(7, 32, 16, 0, TAU, 0, PI / 2), K.glass(0xffffff, 0.16), x + 9, 0, z + 6, { cast: false, rz: 1.75 });
+      if (BL) note('oilpot', x, 0, z); else K.mesh(K.lathe([[0.001, 0], [7.4, 0], [7.8, 0.6], [7.4, 2.2], [6.2, 2.6], [0.001, 2.6]], 40), gilt, x, 0, z);
+      if (!BL) for (let i = 0; i < 3; i++) { const a = i * TAU / 3, px = x + Math.cos(a) * 3.6, pz = z + Math.sin(a) * 3.6; K.mesh(K.lathe([[0.001, 0], [2.1, 0], [2.2, 1.2], [1.8, 1.25], [0.001, 0.6]], 24), steel, px, 2.6, pz); K.mesh(new T.CircleGeometry(1.75, 20), K.liquid(0xd59a2a, { roughness: 0.05 }), px, 3.45, pz, { rx: -PI / 2 }); }
+      if (BL) { // the dome lies on its side, clear of the stand
+        const g = new T.Group(); g.add(new T.Mesh(new T.SphereGeometry(7, 40, 18, 0, TAU, 0, PI / 2), K.glass(0xffffff, 0.16)), BL.mesh('dome')); g.children[0].castShadow = false;
+        g.position.set(x + 14, 7.3, z - 9); g.rotation.set(0, 0.5, -1.62); K.group.add(g); keep.push(g); AO(x + 14, z - 9, 7, 7, 0.35);
+      } else K.mesh(new T.SphereGeometry(7, 32, 16, 0, TAU, 0, PI / 2), K.glass(0xffffff, 0.16), x + 9, 0, z + 6, { cast: false, rz: 1.75 });
       K.circle(x, z, 7.8, 4, { mat: 'glass' });
       AO(x, z, 9, 9, 0.5);
       // the oiler lying beside it
       const ol = new T.Group();
       const hnd = new T.Mesh(new T.CylinderGeometry(0.9, 0.9, 14, 12), K.phys({ color: 0x8a2b1c, roughness: 0.35, clearcoat: 0.5 })); hnd.rotation.z = PI / 2; ol.add(hnd);
       const nd = new T.Mesh(new T.CylinderGeometry(0.25, 0.1, 7, 8), steel); nd.rotation.z = PI / 2; nd.position.x = 10.5; ol.add(nd);
-      ol.position.set(x - 2, 0.9, z + 12); ol.rotation.y = 0.5; K.add(ol);
+      ol.position.set(x - 2, 0.9, z + 12); ol.rotation.y = 0.5; if (BL) note('oiler', x - 2, 0, z + 12, { ry: 0.5 }); else K.add(ol);
       // spill: a trail of oil from the pot to a slick across the west corner
       const oil = K.phys({ color: 0x6a4210, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.72, envMap: ENV, envMapIntensity: 2.2 });
       const sp = sAt(-150, -24);
       const q = track.place(sp, -1);
       const spill = K.spill(q.x, q.z, 8.5, oil, { lump: 0.38, stretch: 1.5, angle: q.angle + 0.5, y: 0.13, thick: 0.12 });
-      K.surface('slick', { poly: spill.poly });
-      for (let i = 1; i < 5; i++) K.spill(x + (q.x - x) * i / 5 + r.range(-1.5, 1.5), z + (q.z - z) * i / 5 + r.range(-1.5, 1.5), r.range(1, 2.2), oil, { y: 0.1, thick: 0.1, n: 18 });
+      K.surface('slick', { poly: spill.poly, ...(BL && { liquid: 'oil' }) });
+      const drops = [{ poly: spill.poly, x: q.x, z: q.z, y: 0.08, h: 0.32 }];
+      for (let i = 1; i < 5; i++) {
+        const dx = x + (q.x - x) * i / 5 + r.range(-1.5, 1.5), dz = z + (q.z - z) * i / 5 + r.range(-1.5, 1.5), dr = r.range(1, 2.2), d = K.spill(dx, dz, dr, oil, { y: 0.1, thick: 0.1, n: 18 });
+        if (BL) { d.mesh.removeFromParent(); if (Math.hypot(dx - x, dz - z) > 8 + dr * 1.3 && Math.hypot(dx - q.x, dz - q.z) > 13 + dr * 1.3) drops.push({ poly: d.poly, x: dx, z: dz, y: 0.08, h: 0.2 }); }
+      }
+      if (BL) { spill.mesh.removeFromParent(); pour(K, drops, 'oil', { envMap: ENV, envMapIntensity: 1.6 }); }
     }
     // oil drops on the plate after the centre wheel (watch oil on rhodium)
     {
       const oil = K.phys({ color: 0x5a3a10, roughness: 0.08, clearcoat: 0.6, clearcoatRoughness: 0.08, transparent: true, opacity: 0.62, envMap: ENV, envMapIntensity: 1.2 });
       const q = track.place(JUMP.p1 + 9, 2.2);
       const sp = K.spill(q.x, q.z, 4.8, oil, { lump: 0.3, stretch: 1.4, angle: q.angle, y: H + 0.12, thick: 0.08 });
-      K.surface('slick', { poly: sp.poly });
+      K.surface('slick', { poly: sp.poly, ...(BL && { liquid: 'oil' }) });
       const q2 = track.place(dBal[0] - 6, -2.5);
       const sp2 = K.spill(q2.x, q2.z, 4.2, oil, { lump: 0.3, stretch: 1.3, angle: q2.angle, y: H + 0.12, thick: 0.08 });
-      K.surface('slick', { poly: sp2.poly });
+      K.surface('slick', { poly: sp2.poly, ...(BL && { liquid: 'oil' }) });
+      if (BL) { sp.mesh.removeFromParent(); sp2.mesh.removeFromParent(); pour(K, [{ poly: sp.poly, x: q.x, z: q.z, y: H + 0.07, h: 0.28 }, { poly: sp2.poly, x: q2.x, z: q2.z, y: H + 0.07, h: 0.28 }], 'oil', { envMap: ENV, envMapIntensity: 1.6 }); }
     }
     // loupe (black eyeglass cone) on the east bench
     {
       const x = 104, z = -30;
       const lp = K.lathe([[6.2, 0], [6.6, 0.4], [6.4, 1.2], [5.2, 9], [4.6, 11.2], [4.2, 11.2], [4.6, 9], [5.7, 1.2], [5.6, 0.4], [0.001, 0.4]], 48);
-      K.mesh(lp, black, x, 0, z);
-      K.mesh(new T.CircleGeometry(5.6, 40), K.glass(0xcfe6ff, 0.35), x, 0.7, z, { rx: -PI / 2, cast: false });
-      K.mesh(new T.TorusGeometry(4.4, 0.35, 8, 40), gilt, x, 11.2, z, { rx: PI / 2 });
+      if (BL) note('loupe', x, 0, z); else K.mesh(lp, black, x, 0, z);
+      if (!BL) K.mesh(new T.CircleGeometry(5.6, 40), K.glass(0xcfe6ff, 0.35), x, 0.7, z, { rx: -PI / 2, cast: false });
+      if (!BL) K.mesh(new T.TorusGeometry(4.4, 0.35, 8, 40), gilt, x, 11.2, z, { rx: PI / 2 });
       K.circle(x, z, 6.6, 11, { mat: 'plastic' });
       AO(x, z, 7.5, 7.5, 0.55);
       warnRoad('loupe', x, z, 7);
@@ -1053,11 +1076,11 @@ export default {
     // hairpin, so the hairpin can't be cut across the bench
     {
       const x = 110, z = -60, R = 10, h = 2.7;
-      K.mesh(K.lathe([[0.001, 0], [R, 0], [R, h - 0.5], [R - 0.5, h], [0.001, h]], 64), steel, x, 0, z);
+      if (BL) note('anvil', x, 0, z, { ry: 0.2 }); else K.mesh(K.lathe([[0.001, 0], [R, 0], [R, h - 0.5], [R - 0.5, h], [0.001, h]], 64), steel, x, 0, z);
       const holes = [{ x, y: h + 0.01, z, s: 1.3 }];
       for (let i = 0; i < 12; i++) { const a = i * TAU / 12, rr = 6.6; holes.push({ x: x + Math.cos(a) * rr, y: h + 0.01, z: z + Math.sin(a) * rr, s: 0.45 + i * 0.07 }); }
-      K.instances(new T.CircleGeometry(1, 20).rotateX(-PI / 2), K.std({ color: 0x0b0b0c, roughness: 0.9 }), holes, { cast: false });
-      K.mesh(new T.TorusGeometry(R - 0.25, 0.12, 6, 64), steelDark, x, h - 0.25, z, { rx: PI / 2, cast: false });
+      if (!BL) K.instances(new T.CircleGeometry(1, 20).rotateX(-PI / 2), K.std({ color: 0x0b0b0c, roughness: 0.9 }), holes, { cast: false });
+      if (!BL) K.mesh(new T.TorusGeometry(R - 0.25, 0.12, 6, 64), steelDark, x, h - 0.25, z, { rx: PI / 2, cast: false });
       K.circle(x, z, R, h);
       AO(x, z, R + 1.2, R + 1.2, 0.55);
       warnRoad('bench block', x, z, R + 2);
@@ -1066,8 +1089,8 @@ export default {
     {
       const x = 76, z = -24, w = 30, d = 17;
       const trayMat = K.phys({ color: 0x2b3a56, roughness: 0.35, clearcoat: 0.6 });
-      K.mesh(new K.RoundedBoxGeometry(w, 1.0, d, 2, 0.4), trayMat, x, 0.5, z);
-      const wall = (wx, wz, ww, wd) => K.mesh(new K.RoundedBoxGeometry(ww, 2.4, wd, 2, 0.2), trayMat, x + wx, 1.2, z + wz);
+      if (BL) note('tray', x, 0, z); else K.mesh(new K.RoundedBoxGeometry(w, 1.0, d, 2, 0.4), trayMat, x, 0.5, z);
+      const wall = (wx, wz, ww, wd) => !BL && K.mesh(new K.RoundedBoxGeometry(ww, 2.4, wd, 2, 0.2), trayMat, x + wx, 1.2, z + wz);
       wall(0, -d / 2 + 0.4, w, 0.8); wall(0, d / 2 - 0.4, w, 0.8); wall(-w / 2 + 0.4, 0, 0.8, d); wall(w / 2 - 0.4, 0, 0.8, d);
       wall(-w / 6, 0, 0.6, d); wall(w / 6, 0, 0.6, d); wall(0, 0, w, 0.6);
       const tiny = [];
@@ -1075,8 +1098,8 @@ export default {
         const cx = x + (i % 3 - 1) * w / 3, cz = z + (i < 3 ? -1 : 1) * d / 4;
         for (let k = 0; k < 9; k++) tiny.push({ x: cx + r.range(-3.6, 3.6), y: 1.2, z: cz + r.range(-2.6, 2.6), s: r.range(0.35, 0.5), ry: r() * 6, rx: r.range(-0.5, 0.5), color: i % 2 ? 0x2a4fb8 : 0xd8d2c0 });
       }
-      K.instances(screwHeadGeo, MET(0xffffff, 0.25), tiny, { colors: true, cast: false });
-      for (let k = 0; k < 8; k++) jewels.push({ x: x + w / 3 + r.range(-3, 3), y: 1.25, z: z - d / 4 + r.range(-2, 2), s: 0.5 });
+      if (!BL) K.instances(screwHeadGeo, MET(0xffffff, 0.25), tiny, { colors: true, cast: false });
+      for (let k = 0; k < 8; k++) { const o = { x: x + w / 3 + r.range(-3, 3), y: 1.25, z: z - d / 4 + r.range(-2, 2), s: 0.5 }; if (!BL) jewels.push(o); }
       K.box(x, z, w / 2, d / 2, 0, 2.4, { mat: 'wood' });
       AO(x, z, w / 2 + 2, d / 2 + 2, 0.5);
       warnRoad('tray', x, z, d / 2);
@@ -1085,21 +1108,25 @@ export default {
     {
       const x = 86, z = 24, R = 12.4;
       const prof = [[0.001, 0], [R - 1.2, 0], [R - 0.2, 0.6], [R, 1.8], [R - 0.3, 3.4], [R - 1.0, 4.0], [R - 1.6, 4.0], [R - 1.6, 1.2], [0.001, 1.2]];
-      K.mesh(K.lathe(prof, 64), gilt, x, 0, z);
-      K.mesh(new T.CircleGeometry(R - 1.6, 48), MET(0xd4ab55, 0.35, { normalMap: ringNormal, normalScale: V2(0.6) }), x, 1.25, z, { rx: -PI / 2 });
+      if (BL) { note('watchcase', x, 0, z); } else {
+        K.mesh(K.lathe(prof, 64), gilt, x, 0, z);
+        K.mesh(new T.CircleGeometry(R - 1.6, 48), MET(0xd4ab55, 0.35, { normalMap: ringNormal, normalScale: V2(0.6) }), x, 1.25, z, { rx: -PI / 2 });
+      }
       // pendant and bow at the top
       // pendant and bow point away from the road (south-west, into the open side of the bend)
       const bA = 2.2, bc = Math.cos(bA), bs = Math.sin(bA);
-      K.mesh(new T.CylinderGeometry(1.4, 1.6, 3.4, 16), gilt, x + bc * (R + 1.2), 2, z + bs * (R + 1.2), { rx: PI / 2, ry: -bA + PI / 2 }).rotation.order = 'YXZ';
-      const bow = K.mesh(new T.TorusGeometry(3.6, 0.55, 10, 32), gilt, x + bc * (R + 5.4), 1.0, z + bs * (R + 5.4), { rx: PI / 2 });
+      if (!BL) {
+        K.mesh(new T.CylinderGeometry(1.4, 1.6, 3.4, 16), gilt, x + bc * (R + 1.2), 2, z + bs * (R + 1.2), { rx: PI / 2, ry: -bA + PI / 2 }).rotation.order = 'YXZ';
+        const bow = K.mesh(new T.TorusGeometry(3.6, 0.55, 10, 32), gilt, x + bc * (R + 5.4), 1.0, z + bs * (R + 5.4), { rx: PI / 2 });
+      }
       // lid lying beside it, inside up, engraved
       const lc = TX.makeCanvas(256, 256), lg = lc.getContext('2d');
       lg.fillStyle = '#d8b260'; lg.fillRect(0, 0, 256, 256);
       lg.strokeStyle = 'rgba(80,50,10,0.6)'; lg.lineWidth = 2;
       for (let i = 0; i < 9; i++) { lg.beginPath(); lg.arc(128, 128, 30 + i * 11, 0, TAU); lg.stroke(); }
       lg.fillStyle = 'rgba(70,45,10,0.8)'; lg.font = 'italic 26px Georgia, serif'; lg.textAlign = 'center'; lg.fillText('for A. B.', 128, 120); lg.font = '18px Georgia, serif'; lg.fillText('with love · 1891', 128, 150);
-      const lid = K.mesh(K.lathe([[0.001, 0.9], [R - 0.6, 0.9], [R - 0.2, 0.3], [R, 0], [R - 0.4, 0.05], [0.001, 0.05]], 64), gilt, x - 4, 0, z + 34);
-      K.mesh(new T.CircleGeometry(R - 0.7, 48), MET(0xffffff, 0.3, { map: TX.toTexture(lc, { wrap: false }) }), x - 4, 0.95, z + 34, { rx: -PI / 2, cast: false });
+      if (BL) note('caselid', x - 4, 0, z + 34, { ry: 0.9 }); else K.mesh(K.lathe([[0.001, 0.9], [R - 0.6, 0.9], [R - 0.2, 0.3], [R, 0], [R - 0.4, 0.05], [0.001, 0.05]], 64), gilt, x - 4, 0, z + 34);
+      K.mesh(new T.CircleGeometry(R - (BL ? 0.75 : 0.7), 48), MET(0xffffff, 0.3, { map: TX.toTexture(lc, { wrap: false }) }), x - 4, BL ? 0.97 : 0.95, z + 34, { rx: -PI / 2, cast: false });
       K.circle(x, z, R, 4.2); K.circle(x + bc * (R + 5.4), z + bs * (R + 5.4), 4, 2.2);
       K.circle(x - 4, z + 34, R, 1.2);
       AO(x, z, R + 1.5, R + 1.5, 0.55); AO(x - 4, z + 34, R + 1, R + 1, 0.4);
@@ -1114,8 +1141,8 @@ export default {
         const ring = new T.Path(); ring.absarc(0, 0, 0.8, 0, TAU, true); s.holes.push(ring);
         const g = new T.ExtrudeGeometry(s, { depth: 0.25, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 1 });
         g.rotateX(-PI / 2);
-        const m = K.mesh(g, blued, x, 0.05, z, { ry: -ang });
-        K.mesh(new T.CylinderGeometry(1.8, 1.8, 0.35, 24), blued, x, 0.2, z);
+        if (BL) note(len > 25 ? 'hand0' : 'hand1', x, 0.05, z, { ry: -ang }); else K.mesh(g, blued, x, 0.05, z, { ry: -ang });
+        if (!BL) K.mesh(new T.CylinderGeometry(1.8, 1.8, 0.35, 24), blued, x, 0.2, z);
         AO(x + Math.cos(ang) * len / 2, z + Math.sin(ang) * len / 2, len / 2, 2.2, 0.35, ang);
       };
       hand(157, -66, PI / 2 + 0.1, 30, 2.4);
@@ -1124,8 +1151,8 @@ export default {
     // the movement holder: a ring with three jaws (south-east bench)
     {
       const x = 70, z = 88;
-      K.mesh(new T.TorusGeometry(10.5, 1.6, 12, 48), K.phys({ color: 0x3a3f48, roughness: 0.3, metalness: 0.7, envMap: ENV }), x, 1.6, z, { rx: PI / 2 });
-      for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + 0.4; K.mesh(new K.RoundedBoxGeometry(5, 3.4, 2.4, 2, 0.4), steel, x + Math.cos(a) * 10.5, 1.7, z + Math.sin(a) * 10.5, { ry: -a }); }
+      if (BL) note('holder', x, 0, z); else K.mesh(new T.TorusGeometry(10.5, 1.6, 12, 48), K.phys({ color: 0x3a3f48, roughness: 0.3, metalness: 0.7, envMap: ENV }), x, 1.6, z, { rx: PI / 2 });
+      if (!BL) for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + 0.4; K.mesh(new K.RoundedBoxGeometry(5, 3.4, 2.4, 2, 0.4), steel, x + Math.cos(a) * 10.5, 1.7, z + Math.sin(a) * 10.5, { ry: -a }); }
       K.circle(x, z, 12.5, 3.4);
       AO(x, z, 13, 13, 0.45);
       warnRoad('holder', x, z, 12);
@@ -1137,18 +1164,18 @@ export default {
       const fer = new T.Mesh(new T.CylinderGeometry(1.5, 1.5, 3, 16), gilt); fer.rotation.z = PI / 2; fer.position.x = 13; g.add(fer);
       const bri = new T.Mesh(new T.CylinderGeometry(1.6, 2.2, 7, 16), K.std({ color: 0xe8dcc0, roughness: 0.95 })); bri.rotation.z = PI / 2; bri.position.x = 18; g.add(bri);
       g.position.set(18, 1.5, 88); g.rotation.y = 0.18;
-      K.add(g);
+      if (BL) note('brush', 18, 1.52, 88, { ry: 0.18 }); else K.add(g);
       K.capsule(6, 90.2, 40, 84, 2, 3, { mat: 'wood' });
       AO(22, 87.5, 17, 2.6, 0.4, -0.18);
     }
     // a blob of cleaning putty and a rubber dust blower at the north-east
     {
-      K.mesh(new T.SphereGeometry(3.2, 20, 14), K.phys({ color: 0x5bc8b6, roughness: 0.5, clearcoat: 0.3 }), 72, 1.4, -92, { scale: 1 }).scale.set(1.2, 0.5, 1);
+      if (BL) note('putty', 72, 0, -92); else K.mesh(new T.SphereGeometry(3.2, 20, 14), K.phys({ color: 0x5bc8b6, roughness: 0.5, clearcoat: 0.3 }), 72, 1.4, -92, { scale: 1 }).scale.set(1.2, 0.5, 1);
       AO(72, -92, 4, 3.4, 0.4);
       const bl = new T.Group();
       const bulb = new T.Mesh(new T.SphereGeometry(6, 28, 18), K.phys({ color: 0xc8302a, roughness: 0.45, clearcoat: 0.3 })); bulb.scale.set(1.25, 1, 1); bl.add(bulb);
       const noz = new T.Mesh(new T.CylinderGeometry(0.8, 2.2, 8, 16), black); noz.rotation.z = PI / 2; noz.position.x = 10; bl.add(noz);
-      bl.position.set(40, 6, -94); bl.rotation.y = 0.3; K.add(bl);
+      bl.position.set(40, 6, -94); bl.rotation.y = 0.3; if (BL) note('blower', 40, 5.95, -94, { ry: 0.3 }); else K.add(bl);
       K.circle(40, -94, 7.5, 12, { mat: 'rubber' });
       AO(41, -94, 9, 7, 0.5);
     }
@@ -1156,16 +1183,18 @@ export default {
     {
       const bx = -60, bz = -103;
       const lampMat = K.phys({ color: 0xe8e6e0, roughness: 0.35, clearcoat: 0.6, metalness: 0.1 });
-      K.mesh(new K.RoundedBoxGeometry(12, 6, 8, 2, 1), lampMat, bx, 3, bz);
-      const arm1 = K.mesh(new T.CylinderGeometry(1.1, 1.1, 46, 12), steel, bx, 26, bz - 4, { rx: -0.25 });
-      const arm2 = K.mesh(new T.CylinderGeometry(1.1, 1.1, 44, 12), steel, bx + 14, 50, bz - 12, { rz: -1.0 });
-      const head = new T.Group();
-      head.add(new T.Mesh(new T.TorusGeometry(19, 3.2, 14, 64), lampMat));
-      const tube = new T.Mesh(new T.TorusGeometry(19, 1.4, 10, 64), K.std({ color: 0xfff6e0, emissive: 0xfff2d8, emissiveIntensity: 2.2 }));
-      tube.position.y = -1.6; head.add(tube);
-      head.add(new T.Mesh(new T.CircleGeometry(17, 48), K.glass(0xe0f0ff, 0.12)).rotateX(-PI / 2));
-      head.position.set(bx + 34, 66, bz - 26); head.rotation.x = 0.35; head.rotation.z = 0.15;
-      K.add(head, { cast: false });
+      if (BL) { note('maglamp', bx, 0, bz); } else {
+        K.mesh(new K.RoundedBoxGeometry(12, 6, 8, 2, 1), lampMat, bx, 3, bz);
+        const arm1 = K.mesh(new T.CylinderGeometry(1.1, 1.1, 46, 12), steel, bx, 26, bz - 4, { rx: -0.25 });
+        const arm2 = K.mesh(new T.CylinderGeometry(1.1, 1.1, 44, 12), steel, bx + 14, 50, bz - 12, { rz: -1.0 });
+        const head = new T.Group();
+        head.add(new T.Mesh(new T.TorusGeometry(19, 3.2, 14, 64), lampMat));
+        const tube = new T.Mesh(new T.TorusGeometry(19, 1.4, 10, 64), K.std({ color: 0xfff6e0, emissive: 0xfff2d8, emissiveIntensity: 2.2 }));
+        tube.position.y = -1.6; head.add(tube);
+        head.add(new T.Mesh(new T.CircleGeometry(17, 48), K.glass(0xe0f0ff, 0.12)).rotateX(-PI / 2));
+        head.position.set(bx + 34, 66, bz - 26); head.rotation.x = 0.35; head.rotation.z = 0.15;
+        K.add(head, { cast: false });
+      }
       // its light: a warm pool on the movement
       const spot = new T.SpotLight(0xffe8c8, 3.8, 0, 0.62, 0.8, 0);
       spot.position.set(-30, 150, -95); spot.target.position.set(-22, 0, 4);
@@ -1178,6 +1207,7 @@ export default {
       const sg = new T.Group();
       const head = new T.Mesh(screwHeadGeo, blued); head.rotation.z = PI / 2; head.position.x = -1.2; head.scale.setScalar(1.1); sg.add(head);
       const shank = new T.Mesh(new T.CylinderGeometry(0.6, 0.6, 3.2, 12), steel); shank.rotation.z = PI / 2; shank.position.x = 0.8; sg.add(shank);
+      if (BL) { sg.clear(); const m = BL.mesh('loose'); m.scale.setScalar(0.85); sg.add(m); }
       const spots = [[START_S + 70, 2.5], [START_S + 82, -3], [sAt(-152, 30), 1.5], [sAt(-152, 40), -2.8], [sAt(107, 50), 2], [dB[0] + 14, -3.2], [dB[0] + 22, 3.4]];
       for (const [s, lat] of spots) {
         const q = track.place(s, lat);
@@ -1202,7 +1232,7 @@ export default {
         if (r() < 0.5) shav.push({ x, y: 0.12, z, ry: r() * 6, s: r.range(0.5, 1.2), color: r.pick([0xd8b25a, 0xc9c9c9, 0xb08a3a]) });
         else scat.push({ x, y: 0.05, z, ry: r() * 6, s: r.range(0.28, 0.45), color: r.pick([0x2a4fb8, 0xd0d4da, 0xd0d4da, 0xc9a24a]) });
       }
-      K.instances(screwHeadGeo, MET(0xffffff, 0.3), scat, { colors: true, cast: false });
+      if (BL) for (const q of scat) note('screwany', q.x, 0.02, q.z, { ry: q.ry, s: q.s, color: q.color }); else K.instances(screwHeadGeo, MET(0xffffff, 0.3), scat, { colors: true, cast: false });
       const shg = new T.TorusGeometry(1, 0.08, 4, 10, PI * 1.4); shg.rotateX(PI / 2);
       K.instances(shg, MET(0xffffff, 0.3), shav, { colors: true, cast: false });
       for (let i = 0; i < 26; i++) {
@@ -1216,10 +1246,19 @@ export default {
     // INSTANCED JEWELS, CHATONS, SCREWS, CONTACT SHADOWS + MERGE
     // ============================================================================================
     {
-      keep.push(K.instances(chatonGeo, gilt, chatons, { cast: false }));
-      keep.push(K.instances(jewelGeo, ruby, jewels, { cast: false }));
-      keep.push(K.instances(screwHeadGeo, blued, screwsB, { cast: true }));
-      keep.push(K.instances(slotGeo, K.std({ color: 0x0a0c14, roughness: 0.6 }), screwsB.map((q) => ({ x: q.x, y: q.y + 0.55 * q.s, z: q.z, ry: q.ry, s: q.s })), { cast: false }));
+      if (BL) {
+        for (const q of chatons) note('chaton', q.x, q.y, q.z, { s: q.s });
+        for (const q of jewels) note('jewel', q.x, q.y, q.z, { s: q.s });
+        for (const q of screwsB) note('screwtop', q.x, q.y, q.z, { s: q.s, ry: q.ry });
+        const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], { cell: 0, ...o }); };
+        set(['cock', 'crown', 'crownwheel', 'tweezers', 'driverstand', 'driver', 'oilpot', 'oiler', 'loupe', 'anvil', 'tray', 'watchcase', 'caselid', 'hand0', 'hand1', 'holder', 'brush', 'putty', 'blower', 'maglamp']);
+        set(['chaton', 'jewel', 'screwtop', 'screwany'], { cast: false });
+      } else {
+        keep.push(K.instances(chatonGeo, gilt, chatons, { cast: false }));
+        keep.push(K.instances(jewelGeo, ruby, jewels, { cast: false }));
+        keep.push(K.instances(screwHeadGeo, blued, screwsB, { cast: true }));
+        keep.push(K.instances(slotGeo, K.std({ color: 0x0a0c14, roughness: 0.6 }), screwsB.map((q) => ({ x: q.x, y: q.y + 0.55 * q.s, z: q.z, ry: q.ry, s: q.s })), { cast: false }));
+      }
       const g = new T.PlaneGeometry(1, 1); g.rotateX(-PI / 2);
       const mat = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, alphaMap: TX.blobShadowTexture(), depthWrite: false });
       mat.onBeforeCompile = (sh) => {
@@ -1235,7 +1274,7 @@ export default {
       const buckets = new Map();
       K.group.traverse((o) => {
         if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
-        if (o.material.transparent || o.renderOrder) return;
+        if (o.material.transparent || o.renderOrder || o.geometry.attributes.aCol) return; // models stay as they are: the loose screws can be pushed
         const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '');
         if (!buckets.has(key)) buckets.set(key, []);
         buckets.get(key).push(o);

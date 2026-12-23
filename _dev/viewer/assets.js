@@ -203,4 +203,8 @@ export const ASSETS = [
     ['trunk', 'Trunk', 60, [40, 46], 8, 1.4, 0.5], ['jack', 'Jack-in-the-box and dust sheet', 54, [-48, 50], 6, 1.4, 0.5], ['cat', 'Cat and books', 42, [-104, 48], 6, 1.4, 0.45], ['bear', 'Teddy bear and sweets', 42, [-10, 60], 2, 1.5, 0.75], ['dummy', "Dressmaker's dummy", 74, [60, -34], 18, 1.3, 0.35],
     ['hat', "Witch's hat and fairy lights", 34, [50, 95], 1, 1.5, 0.75]].map((a) => whole('dollhouse', 'Haunted Dollhouse', ...a)),
   whole('dollhouse', 'Haunted Dollhouse', 'table', 'Whole table', 330),
+  ...[['cock', 'Balance wheel and cock', 44, [-62, 42], 5, 1.5, 0.8], ['fork', 'Pallet fork and jewels', 34, [-40, 62], 5, 1.5, 0.8], ['drivers', 'Screwdriver stand', 62, [-145, -82], 13, 1.5, 0.45], ['oil', 'Oil pot, dome and oiler', 46, [-121, -58], 2, 1.5, 0.7], ['slick', 'Watch oil on the road', 44, [-150, -22], 0, 1.5, 0.85],
+    ['loupe', 'Eyeglass and tweezers', 40, [102, -36], 4, 1.5, 0.6], ['anvil', 'Staking block', 34, [110, -60], 2, 1.5, 0.7], ['tray', 'Parts tray', 36, [76, -24], 1, 1.5, 0.85], ['case', 'Pocket watch case', 56, [84, 34], 1, 1.5, 0.85], ['hands', 'Watch hands', 40, [156, -50], 0, 1.5, 0.95],
+    ['crown', 'Winding crown', 44, [-28, -96], 6, 1.5, 0.5], ['holder', 'Movement holder', 34, [70, 88], 1, 1.5, 0.75], ['brush', 'Brush and screwdriver', 44, [24, 86], 1, 1.5, 0.8], ['blower', 'Dust blower and putty', 50, [52, -93], 4, 1.5, 0.5], ['lamp', 'Magnifier lamp', 120, [-46, -108], 38, 1.5, 0.25]].map((a) => whole('watchmaker', "Watchmaker's Bench", ...a)),
+  whole('watchmaker', "Watchmaker's Bench", 'table', 'Whole table', 330),
 ];
