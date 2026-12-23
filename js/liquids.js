@@ -31,6 +31,11 @@ const LOOKS = {
   suds: { rim: 0xffdcf2, deep: 0xe58acb, clear: 0.50, solid: 0.88, wave: 0.12, size: 4.4, depth: 3.0, rough: 0.05, soak: 0x8a6a80, dark: 0.22, shade: 0.12, wide: 1.6 }, // pink bubble bath
   lather: { rim: 0xffffff, deep: 0xdcecf4, clear: 0.34, solid: 0.62, wave: 0.10, size: 3.6, depth: 2.4, rough: 0.12, soak: 0x7a8890, dark: 0.18, shade: 0.12, wide: 1.6 }, // soapy smear
   cola: { rim: 0x8a4a1c, deep: 0x210a03, clear: 0.55, solid: 0.95, wave: 0.03, size: 5, depth: 3.0, rough: 0.03, soak: 0x0a1a10, dark: 0.55, shade: 0.08, wide: 2.2 },
+  soy: { rim: 0x5a2208, deep: 0x140502, clear: 0.66, solid: 0.97, wave: 0.03, size: 5, depth: 2.6, rough: 0.03, soak: 0x2a1408, dark: 0.45, shade: 0.08, wide: 1.8 },
+  wasabi: { rim: 0xa9cf52, deep: 0x7fae30, clear: 1, solid: 1, wave: 0.16, size: 3.0, depth: 1.8, rough: 0.55, soak: 0x2a3414, dark: 0.40, shade: 0.28 }, // green paste
+  cocktail: { rim: 0x8ae8ff, deep: 0x0a7ac8, clear: 0.35, solid: 0.86, wave: 0.03, size: 5, depth: 3.0, rough: 0.02, soak: 0x0a1a2a, dark: 0.45, shade: 0.08, wide: 1.8 }, // blue
+  fakeblood: { rim: 0x9a0c18, deep: 0x2a0206, clear: 0.74, solid: 0.98, wave: 0.03, size: 5, depth: 2.4, rough: 0.04, soak: 0x2a0608, dark: 0.45, shade: 0.10, wide: 1.8 }, // stage blood
+  vinegar: { rim: 0xe6dcae, deep: 0xb8a968, clear: 0.24, solid: 0.58, wave: 0.03, size: 5, depth: 3.0, rough: 0.02, soak: 0x4a4430, dark: 0.36, shade: 0.06, wide: 1.8 },
   honey: { rim: 0xe39418, deep: 0x984300, clear: 0.42, solid: 0.90, wave: 0.12, size: 5.5, depth: 4.2, rough: 0.05, soak: 0x5a3206, dark: 0.45, shade: 0.12 },
 };
 
@@ -130,7 +135,7 @@ export function pour(K, pools, kind, extra = {}) { // extra: material settings; 
 // What wheels do to a puddle, on a grid of heights: grooves that slowly close in jam, honey and cocoa, ripples in milk.
 // Looks only. A puddle nobody has touched for a while costs nothing.
 const CELL = 0.2;
-const FLOW = { jam: { close: 2.6 }, butter: { close: 0.9 }, oil: { close: 0.8 }, wine: { wave: 6, calm: 1.6 }, coffee: { wave: 6, calm: 1.5 }, acid: { wave: 6, calm: 1.5 }, potion: { close: 0.9 }, wax: { close: 0.5 }, syrup: { close: 2.2 }, glue: { close: 2.4 }, ink: { wave: 6, calm: 1.5 }, suds: { close: 0.9 }, lather: { close: 0.8 }, cola: { wave: 5.5, calm: 1.6 }, paint: { close: 1.9 }, honey: { close: 1.7 }, mud: { close: 5 }, cocoa: { close: 1.1 }, slime: { close: 3.2 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
+const FLOW = { soy: { wave: 6, calm: 1.5 }, wasabi: { close: 1.2 }, cocktail: { wave: 6, calm: 1.5 }, fakeblood: { wave: 5, calm: 1.7 }, vinegar: { wave: 6, calm: 1.5 }, jam: { close: 2.6 }, butter: { close: 0.9 }, oil: { close: 0.8 }, wine: { wave: 6, calm: 1.6 }, coffee: { wave: 6, calm: 1.5 }, acid: { wave: 6, calm: 1.5 }, potion: { close: 0.9 }, wax: { close: 0.5 }, syrup: { close: 2.2 }, glue: { close: 2.4 }, ink: { wave: 6, calm: 1.5 }, suds: { close: 0.9 }, lather: { close: 0.8 }, cola: { wave: 5.5, calm: 1.6 }, paint: { close: 1.9 }, honey: { close: 1.7 }, mud: { close: 5 }, cocoa: { close: 1.1 }, slime: { close: 3.2 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
 export class Stir {
   constructor(pool, kind) {
     const xs = pool.poly.map((p) => p[0]), zs = pool.poly.map((p) => p[1]), x0 = Math.min(...xs) - 0.6, z0 = Math.min(...zs) - 0.6;

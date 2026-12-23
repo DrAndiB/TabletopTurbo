@@ -3,6 +3,8 @@
 // caustics, a hose-fed current, a water wheel, a sluice lock with alternating gates, soap suds,
 // shallow sandbars, a plughole whirlpool, a floating jump ramp and rubber ducks to shove around.
 
+import { loadProps } from '../props.js';
+
 const TRACK = [
   [-80, 62], [-20, 63], [40, 61], [80, 53], [104, 32], [112, 6], [109, -20], [113, -42, 17], [100, -59, 17], [70, -64],
   [30, -64], [-8, -63], [-26, -61], [-39, -54, 17], [-43, -42, 17], [-38, -30, 17], [-24, -24], [0, -24], [26, -25],
@@ -87,7 +89,10 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const PI = Math.PI, L = track.length;
     const V2 = (a, b = a) => new T.Vector2(a, b);
-    const Q = (K.quality && K.quality.grass) || 0.7;
+
+    const BL = K.simpleProps ? null : await loadProps('watertable', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };    const Q = (K.quality && K.quality.grass) || 0.7;
     A = { uTime: { value: 0 }, anim: [], ducks: [], emit: [] };
     const keep = [];
     const sAt = (x, z) => track.distTo(x, z).s;
@@ -661,10 +666,10 @@ export default {
       lg.strokeText('BUBBLES!', 256, 86); lg.fillText('BUBBLES!', 256, 86);
       for (let i = 0; i < 9; i++) { lg.strokeStyle = 'rgba(255,255,255,0.8)'; lg.lineWidth = 3; lg.beginPath(); lg.arc(30 + i * 56, 20 + (i % 3) * 8, 6 + (i % 2) * 5, 0, 7); lg.stroke(); }
       const body = new T.Mesh(K.lathe(prof, 32), K.phys({ color: 0xff79c6, roughness: 0.25, clearcoat: 0.6, transparent: true, opacity: 0.8 }));
-      bottle.add(body);
+      bottle.add(BL ? BL.mesh('soapbottle') : body);
       const label = new T.Mesh(new T.CylinderGeometry(2.36, 2.36, 4.2, 32, 1, true), K.std({ map: TX.toTexture(lc, { wrap: true }), roughness: 0.5 }));
       label.position.y = 3.8; bottle.add(label);
-      const cap = new T.Mesh(new T.CylinderGeometry(1.2, 1.2, 1.6, 20), PL(0x7a2dd0, 0.35)); cap.position.set(2.4, 0.2, 2.6); bottle.add(cap);
+      const cap = new T.Mesh(new T.CylinderGeometry(1.2, 1.2, 1.6, 20), PL(0x7a2dd0, 0.35)); cap.position.set(2.4, 0.2, 2.6); if (BL) note('soapcap', bp.x + 5.2, hAt(bp.x + 5.2, bp.z + 4.2) + 0.03, bp.z + 4.2, { ry: 0.6 }); else bottle.add(cap);
       bottle.rotation.order = 'YXZ';
       bottle.rotation.y = -sp.angle + PI / 2 + 0.5; bottle.rotation.x = PI / 2; bottle.rotation.z = 0.0;
       bottle.position.set(bp.x, hAt(bp.x, bp.z) + 2.1, bp.z);
@@ -679,7 +684,7 @@ export default {
       const wg = new T.Group(); wg.add(wand);
       const wp = track.place(S.suds + 9, track.at(S.suds).w / 2 + 3.5);
       wg.position.set(wp.x, hAt(wp.x, wp.z) + 0.3, wp.z); wg.rotation.y = -wp.angle + 2.6;
-      K.add(wg);
+      if (BL) note('wand', wp.x, hAt(wp.x, wp.z) + 0.12, wp.z, { ry: -wp.angle + 2.6 }); else K.add(wg);
     }
     // ---- the plughole whirlpool ----
     {
@@ -831,14 +836,16 @@ export default {
       for (const side of [-1, 1]) {
         const q = track.place(S.start, side * (p.w / 2 + 2.6));
         const y0 = hAt(q.x, q.z);
-        K.mesh(new T.CylinderGeometry(0.28, 0.28, 12, 10), PL(0xf0f0f0, 0.3), q.x, y0 + 6, q.z);
-        K.mesh(new T.CylinderGeometry(1.6, 1.9, 1.4, 20), redMat, q.x, y0 + 0.6, q.z);
-        const fl = new T.Mesh(new T.PlaneGeometry(5, 3.4, 6, 1), flagMat);
-        const pos = fl.geometry.attributes.position;
-        for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin((pos.getX(i) + 2.5) * 1.3) * 0.35 * (pos.getX(i) + 2.5) / 5);
-        fl.geometry.computeVertexNormals();
-        fl.position.set(q.x + 2.5 * Math.cos(-0.5), y0 + 10.3, q.z); fl.rotation.y = 0.5;
-        K.add(fl);
+        if (BL) { note('flagpole', q.x, y0, q.z); } else {
+          K.mesh(new T.CylinderGeometry(0.28, 0.28, 12, 10), PL(0xf0f0f0, 0.3), q.x, y0 + 6, q.z);
+          K.mesh(new T.CylinderGeometry(1.6, 1.9, 1.4, 20), redMat, q.x, y0 + 0.6, q.z);
+          const fl = new T.Mesh(new T.PlaneGeometry(5, 3.4, 6, 1), flagMat);
+          const pos = fl.geometry.attributes.position;
+          for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin((pos.getX(i) + 2.5) * 1.3) * 0.35 * (pos.getX(i) + 2.5) / 5);
+          fl.geometry.computeVertexNormals();
+          fl.position.set(q.x + 2.5 * Math.cos(-0.5), y0 + 10.3, q.z); fl.rotation.y = 0.5;
+          K.add(fl);
+        }
         AO(q.x, q.z, 2.4, 2.4, 0.4, 0, y0 + 0.05);
       }
     }
@@ -867,9 +874,11 @@ export default {
     // little red warning flags planted on the sandbars
     for (const sb of SANDBARS) {
       const q = track.place(sb.s, sb.lat + Math.sign(sb.lat) * 1.8);
-      K.mesh(new T.CylinderGeometry(0.12, 0.12, 5, 6), K.std({ color: 0xe9d6ae, roughness: 0.8 }), q.x, 2.0, q.z);
-      const fl = new T.Mesh(new T.PlaneGeometry(2.2, 1.4), K.std({ color: 0xe8402e, side: T.DoubleSide, roughness: 0.7 }));
-      fl.position.set(q.x + 1.1, 3.8, q.z); K.add(fl);
+      if (BL) { note('warnflag', q.x, 0, q.z); } else {
+        K.mesh(new T.CylinderGeometry(0.12, 0.12, 5, 6), K.std({ color: 0xe9d6ae, roughness: 0.8 }), q.x, 2.0, q.z);
+        const fl = new T.Mesh(new T.PlaneGeometry(2.2, 1.4), K.std({ color: 0xe8402e, side: T.DoubleSide, roughness: 0.7 }));
+        fl.position.set(q.x + 1.1, 3.8, q.z); K.add(fl);
+      }
       K.circle(q.x, q.z, 0.4, 6, { mat: 'wood' });
     }
     // a moulded groove along the rim top
@@ -921,6 +930,7 @@ export default {
     // ============================================================================
     const groundY = (x, z) => Math.max(0, hAt(x, z));
     const bucket = (x, z, col, { y = null, tilt = 0, ry = 0, sc = 1, sandFill = true } = {}) => {
+      if (BL) { note(tilt ? 'bucketlie' : 'bucket', x, y ?? groundY(x, z) - 0.2, z, { ry, s: sc, color: col }); AO(x, z, 7 * sc, 7 * sc, 0.42, 0, (y ?? groundY(x, z)) + 0.06); return; }
       const g = new T.Group();
       const prof = [[0, 0.3], [4.2, 0.3], [4.5, 0], [4.9, 0.2], [6.0, 10.8], [6.6, 11.2], [6.6, 11.9], [6.1, 11.9], [5.5, 11.0], [4.3, 1.0], [0, 0.9]];
       const body = new T.Mesh(K.lathe(prof, 40), K.phys({ color: col, roughness: 0.32, clearcoat: 0.5, side: T.DoubleSide }));
@@ -1003,7 +1013,7 @@ export default {
       const door = new T.Mesh(new K.RoundedBoxGeometry(1.4, 2.4, 0.4, 2, 0.15), PL(0x3b6fb8, 0.5)); door.position.set(0, 1.9, 2.75); g.add(door);
       for (const yy of [5.5, 9.2, 12.4]) { const wdw = new T.Mesh(new T.CircleGeometry(0.45, 14), K.std({ color: 0x1d2a38, roughness: 0.2 })); wdw.position.set(0, yy, 2.62 - (yy - 1) * 0.034); g.add(wdw); }
       g.position.set(x, y0 - 0.2, z);
-      K.add(g);
+      if (BL) note('lighthouse', x, y0 - 0.1, z); else K.add(g);
       AO(x, z, 5, 5, 0.5, 0, y0 + 0.05);
       // rocks round the island + a little jetty
       const rocks = [];
@@ -1013,7 +1023,7 @@ export default {
         const s = r.range(0.9, 2.3);
         rocks.push({ x: rx, y: hAt(rx, rz) + s * 0.25, z: rz, s, ry: r() * 6, color: r.pick([0x9b968e, 0xb5aea2, 0x857f77, 0xc8c0b2]) });
       }
-      K.instances(rockGeo, aqua(K.std({ color: 0xffffff, roughness: 0.75 })), rocks, { colors: true });
+      if (BL) rocks.forEach((q, i) => note('rock' + i % 2, q.x, q.y, q.z, { s: q.s, ry: q.ry, color: q.color })); else K.instances(rockGeo, aqua(K.std({ color: 0xffffff, roughness: 0.75 })), rocks, { colors: true });
       // a tiny palm tree (toy) and a beach umbrella
       const palm = new T.Group();
       const trunk = new T.Mesh(new T.CylinderGeometry(0.35, 0.55, 8, 10, 6), K.std({ color: 0x9a7348, roughness: 0.8 }));
@@ -1023,7 +1033,7 @@ export default {
       const frond = (() => { const s = new T.Shape(); s.moveTo(0, -0.1); s.quadraticCurveTo(2.5, 1.4, 5.2, -0.6); s.quadraticCurveTo(2.5, 0.5, 0, 0.1); return new T.ShapeGeometry(s, 6); })();
       for (let i = 0; i < 7; i++) { const f = new T.Mesh(frond, K.std({ color: 0x3f9a3a, roughness: 0.6, side: T.DoubleSide })); f.position.set(1.9, 8, 0); f.rotation.set(-PI / 2 + 0.5, i / 7 * PI * 2, 0, 'YXZ'); palm.add(f); }
       palm.position.set(x + 6, hAt(x + 6, z + 3) - 0.2, z + 3);
-      K.add(palm);
+      if (BL) note('palm', x + 6, hAt(x + 6, z + 3) - 0.2, z + 3); else K.add(palm);
       AO(x + 6, z + 3, 2.5, 2.5, 0.4, 0, hAt(x + 6, z + 3) + 0.05);
     }
 
@@ -1044,24 +1054,26 @@ export default {
         K.mesh(new T.TorusGeometry(rad * 1.02, 0.18, 6, 28), sandC, x, y0 + h * 0.62, z, { rx: PI / 2 });
         return t;
       };
-      tower(cx - 6, cz - 4, 2.8, 7.2); tower(cx + 6, cz - 4, 2.8, 7.2); tower(cx - 6, cz + 4, 2.8, 6.4); tower(cx + 6, cz + 4, 2.8, 6.4);
-      tower(cx, cz - 1, 3.8, 10.5);
-      for (const [x1, z1, x2, z2] of [[-6, -4, 6, -4], [-6, 4, 6, 4], [-6, -4, -6, 4], [6, -4, 6, 4]]) {
-        const mx = cx + (x1 + x2) / 2, mz = cz + (z1 + z2) / 2, len = Math.hypot(x2 - x1, z2 - z1);
-        const ang = Math.atan2(z2 - z1, x2 - x1);
-        K.mesh(new K.RoundedBoxGeometry(len, 4.2, 1.6, 2, 0.4), sandC, mx, y0 + 2.1, mz, { ry: -ang });
-        for (let i = 0; i < 4; i++) { const t = (i + 0.5) / 4 - 0.5; K.mesh(new T.BoxGeometry(0.9, 0.9, 1.2), sandC, mx + Math.cos(ang) * t * len * 0.8, y0 + 4.6, mz + Math.sin(ang) * t * len * 0.8, { ry: -ang }); }
+      if (BL) { note('castle', cx, y0, cz); } else {
+        tower(cx - 6, cz - 4, 2.8, 7.2); tower(cx + 6, cz - 4, 2.8, 7.2); tower(cx - 6, cz + 4, 2.8, 6.4); tower(cx + 6, cz + 4, 2.8, 6.4);
+        tower(cx, cz - 1, 3.8, 10.5);
+        for (const [x1, z1, x2, z2] of [[-6, -4, 6, -4], [-6, 4, 6, 4], [-6, -4, -6, 4], [6, -4, 6, 4]]) {
+          const mx = cx + (x1 + x2) / 2, mz = cz + (z1 + z2) / 2, len = Math.hypot(x2 - x1, z2 - z1);
+          const ang = Math.atan2(z2 - z1, x2 - x1);
+          K.mesh(new K.RoundedBoxGeometry(len, 4.2, 1.6, 2, 0.4), sandC, mx, y0 + 2.1, mz, { ry: -ang });
+          for (let i = 0; i < 4; i++) { const t = (i + 0.5) / 4 - 0.5; K.mesh(new T.BoxGeometry(0.9, 0.9, 1.2), sandC, mx + Math.cos(ang) * t * len * 0.8, y0 + 4.6, mz + Math.sin(ang) * t * len * 0.8, { ry: -ang }); }
+        }
+        // gate arch
+        K.mesh(new T.CylinderGeometry(1.2, 1.2, 1.8, 20, 1, false, 0, PI), K.std({ color: 0x5a4126, roughness: 1 }), cx, y0 + 1.3, cz + 4.85, { rz: 0, rx: PI / 2 });
+        // flag on a lolly stick
+        K.mesh(new T.CylinderGeometry(0.15, 0.15, 7, 6), K.std({ color: 0xe8d7b0, roughness: 0.8 }), cx, y0 + 13.5, cz - 1);
+        const fl = new T.Mesh(new T.PlaneGeometry(3.4, 2.2), K.std({ color: 0xe8402e, side: T.DoubleSide, roughness: 0.7 }));
+        fl.position.set(cx + 1.7, y0 + 15.8, cz - 1); fl.rotation.y = 0.3; K.add(fl);
       }
-      // gate arch
-      K.mesh(new T.CylinderGeometry(1.2, 1.2, 1.8, 20, 1, false, 0, PI), K.std({ color: 0x5a4126, roughness: 1 }), cx, y0 + 1.3, cz + 4.85, { rz: 0, rx: PI / 2 });
-      // flag on a lolly stick
-      K.mesh(new T.CylinderGeometry(0.15, 0.15, 7, 6), K.std({ color: 0xe8d7b0, roughness: 0.8 }), cx, y0 + 13.5, cz - 1);
-      const fl = new T.Mesh(new T.PlaneGeometry(3.4, 2.2), K.std({ color: 0xe8402e, side: T.DoubleSide, roughness: 0.7 }));
-      fl.position.set(cx + 1.7, y0 + 15.8, cz - 1); fl.rotation.y = 0.3; K.add(fl);
       // shells pressed into the walls
       const sh = [];
       for (let i = 0; i < 10; i++) sh.push({ x: cx + r.range(-6, 6), y: y0 + r.range(1, 3.6), z: cz + 4.85, rx: PI / 2, s: r.range(0.35, 0.55), color: r.pick([0xf6e6da, 0xf1c9b5, 0xffffff]) });
-      K.instances(new T.SphereGeometry(1, 10, 6, 0, PI * 2, 0, PI / 2), K.std({ color: 0xffffff, roughness: 0.5 }), sh, { colors: true });
+      if (!BL) K.instances(new T.SphereGeometry(1, 10, 6, 0, PI * 2, 0, PI / 2), K.std({ color: 0xffffff, roughness: 0.5 }), sh, { colors: true });
       AO(cx, cz, 11, 8, 0.45, 0, y0 + 0.35);
       K.box(cx, cz, 9, 6.4, 0, 8, { mat: 'plastic' });
       warnRoad('castle', cx, cz, 9);
@@ -1088,14 +1100,16 @@ export default {
         pd.position.set(Math.cos(a) * (R - 1.1), Math.sin(a) * (R - 1.1), 0); pd.rotation.z = a - PI / 2; wheel.add(pd);
       }
       const hub = new T.Mesh(new T.CylinderGeometry(1.2, 1.2, 5, 20), blueMat); hub.rotation.x = PI / 2; wheel.add(hub);
-      const wheelM = mergeGroup(wheel); wheelM.position.y = WHEEL.axleY; yaw.add(wheelM);
+      const wheelM = BL ? BL.mesh('wheel') : mergeGroup(wheel); wheelM.position.y = WHEEL.axleY; yaw.add(wheelM);
       // axle + A-frame on the north bank
-      const ax = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 9.5, 12), K.metal(0xcfd4da, 0.3)); ax.rotation.x = PI / 2; ax.position.set(0, WHEEL.axleY, 3.4); yaw.add(ax);
-      for (const dx of [-3.2, 3.2]) {
-        const leg = new T.Mesh(new K.RoundedBoxGeometry(0.9, 9.0, 0.9, 2, 0.25), blueMat);
-        leg.position.set(dx * 0.5, 2.5, 7.2); leg.rotation.z = dx > 0 ? -0.33 : 0.33; yaw.add(leg);
+      if (BL) { note('wheelframe', c.x, 0, c.z, { ry: -p.angle }); } else {
+        const ax = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 9.5, 12), K.metal(0xcfd4da, 0.3)); ax.rotation.x = PI / 2; ax.position.set(0, WHEEL.axleY, 3.4); yaw.add(ax);
+        for (const dx of [-3.2, 3.2]) {
+          const leg = new T.Mesh(new K.RoundedBoxGeometry(0.9, 9.0, 0.9, 2, 0.25), blueMat);
+          leg.position.set(dx * 0.5, 2.5, 7.2); leg.rotation.z = dx > 0 ? -0.33 : 0.33; yaw.add(leg);
+        }
+        const cap = new T.Mesh(new T.CylinderGeometry(1.0, 1.0, 1.4, 16), yellowMat); cap.rotation.x = PI / 2; cap.position.set(0, WHEEL.axleY, 7.6); yaw.add(cap);
       }
-      const cap = new T.Mesh(new T.CylinderGeometry(1.0, 1.0, 1.4, 16), yellowMat); cap.rotation.x = PI / 2; cap.position.set(0, WHEEL.axleY, 7.6); yaw.add(cap);
       K.add(yaw); keep.push(yaw);
       A.wheel = wheelM;
       // paddle colliders: even and odd paddles take turns dipping into the channel edge
@@ -1129,14 +1143,14 @@ export default {
       }
       const beam = new T.Mesh(new K.RoundedBoxGeometry(1.8, 1.4, 2 * hw + 6, 2, 0.4), yellowMat); beam.position.set(0, 11.2, 0); yaw.add(beam);
       const crank = new T.Mesh(new T.TorusGeometry(1.4, 0.22, 8, 20), redMat); crank.position.set(1.4, 12.6, 0); crank.rotation.y = PI / 2; yaw.add(crank);
-      yaw0.add(mergeGroup(yaw));
+      if (BL) note('sluice', p.x, 0, p.z, { ry: -p.angle }); else yaw0.add(mergeGroup(yaw));
       }
       // the two gate leaves (red), sliding in grooves
       const leafW = hw + 0.8;
       const leaves = [];
       const lmat = aqua(K.phys({ color: 0xe0402c, roughness: 0.38, clearcoat: 0.4 }));
       for (const side of [0, 1]) {
-        const lf = new T.Mesh(new K.RoundedBoxGeometry(0.9, 6.0, leafW, 2, 0.25), lmat);
+        const lf = BL ? BL.mesh('leaf') : new T.Mesh(new K.RoundedBoxGeometry(0.9, 6.0, leafW, 2, 0.25), lmat);
         const zc = side === 0 ? -(hw + 0.6) / 2 + 0.25 : (hw + 0.6) / 2 - 0.25;
         lf.position.set(0, 0.5, zc);
         yaw.add(lf); leaves.push(lf);
@@ -1205,8 +1219,8 @@ export default {
       // spray nozzle
       const end = pts[pts.length - 1], dir = new T.Vector3().subVectors(end, pts[pts.length - 2]).normalize();
       const nz = new T.Group();
-      const n1_ = new T.Mesh(new T.CylinderGeometry(1.05, 1.2, 3.2, 16), PL(0xff8a1e, 0.35)); n1_.rotation.x = PI / 2; n1_.position.z = 1.6; nz.add(n1_);
-      const n2_ = new T.Mesh(new T.CylinderGeometry(0.7, 1.0, 1.8, 16), PL(0xffc62a, 0.35)); n2_.rotation.x = PI / 2; n2_.position.z = 3.8; nz.add(n2_);
+      const n1_ = new T.Mesh(new T.CylinderGeometry(1.05, 1.2, 3.2, 16), PL(0xff8a1e, 0.35)); n1_.rotation.x = PI / 2; n1_.position.z = 1.6; nz.add(BL ? BL.mesh('nozzle') : n1_);
+      const n2_ = new T.Mesh(new T.CylinderGeometry(0.7, 1.0, 1.8, 16), PL(0xffc62a, 0.35)); n2_.rotation.x = PI / 2; n2_.position.z = 3.8; if (!BL) nz.add(n2_);
       nz.position.copy(end); nz.lookAt(end.clone().add(dir));
       K.add(nz);
       AO(end.x, end.z - 2, 2.5, 4, 0.4, 0, groundY(end.x, end.z) + 0.05);
@@ -1236,7 +1250,7 @@ export default {
       const spout = new T.Mesh(new T.CylinderGeometry(0.7, 1.4, 12, 14), gm); spout.position.set(8.5, 7.5, 0); spout.rotation.z = -0.95; g.add(spout);
       const rose = new T.Mesh(new T.CylinderGeometry(1.9, 1.0, 1.6, 18), PL(0xffc62a, 0.35)); rose.position.set(13.3, 11.0, 0); rose.rotation.z = -0.95; g.add(rose);
       g.position.set(-150.5, RIM_Y + 0.3, -32); g.rotation.z = -0.48;
-      K.add(g);
+      if (BL) note('can', -150.5, RIM_Y + 0.3, -32); else K.add(g);
       AO(-150.5, -32, 7, 7, 0.4, 0, RIM_Y + 0.05);
       // stream from the rose
       g.updateMatrixWorld(true);
@@ -1271,16 +1285,18 @@ export default {
       g.add(top);
       // pontoons under the raised end
       const pm = aqua(K.phys({ color: 0x2f8ae0, roughness: 0.35, clearcoat: 0.4 }));
-      for (const sz of [-3.2, 3.2]) {
-        const pn = new T.Mesh(new T.CapsuleGeometry(1.25, 3.0, 6, 14), pm); pn.rotation.x = PI / 2; pn.position.set(3.4, 0.6, sz); g.add(pn);
-        const st = new T.Mesh(new T.CylinderGeometry(0.35, 0.35, hgt, 8), K.metal(0xd8dade, 0.3)); st.position.set(4.6, hgt / 2, sz); g.add(st);
+      if (BL) { note('raft', p.x, 0, p.z, { ry: -p.angle }); } else {
+        for (const sz of [-3.2, 3.2]) {
+          const pn = new T.Mesh(new T.CapsuleGeometry(1.25, 3.0, 6, 14), pm); pn.rotation.x = PI / 2; pn.position.set(3.4, 0.6, sz); g.add(pn);
+          const st = new T.Mesh(new T.CylinderGeometry(0.35, 0.35, hgt, 8), K.metal(0xd8dade, 0.3)); st.position.set(4.6, hgt / 2, sz); g.add(st);
+        }
       }
       g.position.set(p.x, 0, p.z); g.rotation.y = -p.angle;
       K.add(g);
       // little warning buoys at its corners
       for (const sd of [-1, 1]) {
         const q = track.place(s - len / 2 - 0.8, 0.3 + sd * (wid / 2 + 0.3));
-        K.mesh(new T.ConeGeometry(0.75, 1.6, 16), PL(0xff8a1e, 0.35), q.x, 0.7, q.z);
+        if (BL) note('cone', q.x, 0.35, q.z); else K.mesh(new T.ConeGeometry(0.75, 1.6, 16), PL(0xff8a1e, 0.35), q.x, 0.7, q.z);
       }
     }
 
@@ -1292,6 +1308,7 @@ export default {
       const beakMat = PL(0xff7a12, 0.35);
       const eyeMat = PL(0x111111, 0.2);
       const duck = (sc) => {
+        if (BL) { const m = BL.mesh('duck'); m.scale.setScalar(sc); return m; }
         const g = new T.Group();
         const b = new T.Mesh(new T.SphereGeometry(1, 24, 16), duckMat); b.scale.set(2.1, 1.35, 1.6); b.position.y = 0.35; g.add(b);
         const tail = new T.Mesh(new T.ConeGeometry(0.8, 1.5, 12), duckMat); tail.position.set(-2.0, 1.25, 0); tail.rotation.z = 0.9; g.add(tail);
@@ -1305,6 +1322,7 @@ export default {
         return mg;
       };
       const fish = (col) => {
+        if (BL) return BL.mesh(col === 0xff7a2a ? 'fish0' : col === 0x3fb6ff ? 'fish1' : 'fish2');
         const g = new T.Group();
         const m = K.phys({ color: col, roughness: 0.3, clearcoat: 0.6 });
         const b = new T.Mesh(new T.SphereGeometry(1, 20, 14), m); b.scale.set(2.2, 1.1, 0.8); b.position.y = 0.4; g.add(b);
@@ -1314,6 +1332,7 @@ export default {
         return mergeGroup(g);
       };
       const yacht = () => {
+        if (BL) return BL.mesh('yacht');
         const g = new T.Group();
         const hs = new T.Shape(); hs.moveTo(3.2, 0); hs.quadraticCurveTo(1.0, 1.4, -2.6, 1.1); hs.lineTo(-2.6, -1.1); hs.quadraticCurveTo(1.0, -1.4, 3.2, 0);
         const hg = new T.ExtrudeGeometry(hs, { depth: 1.0, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.25, bevelSegments: 2 }); hg.rotateX(-PI / 2);
@@ -1356,7 +1375,7 @@ export default {
       // beach ball: rolls instead of sliding
       {
         const x = -112, z = -26;
-        const ball = new T.Mesh(new T.SphereGeometry(3.4, 32, 20), ballMat);
+        const ball = BL ? BL.mesh('beachball') : new T.Mesh(new T.SphereGeometry(3.4, 32, 20), ballMat);
         K.add(ball); ball.position.set(x, 2.4, z);
         const d = K.physics.addDynamic({ x, z, r: 3.4, m: 0.6, h: 6, mesh: ball, friction: 3, baseY: 2.4, mat: 'rubber' });
         d.respawn = 5;
@@ -1372,7 +1391,7 @@ export default {
       // blue bucket full of sand on the east bank, spade stuck in the sand beside it
       bucket(132, 18, 0x2f8ae0, { ry: 0.4 });
       K.circle(132, 18, 6.6, 12, { mat: 'plastic' });
-      const sp1 = spade(0xffc62a); sp1.position.set(130, groundY(130, -2) + 3.8, -2); sp1.rotation.set(0.35, 0.8, 0.2, 'YXZ'); K.add(sp1);
+      const sp1 = spade(0xffc62a); sp1.position.set(130, groundY(130, -2) + 3.8, -2); sp1.rotation.set(0.35, 0.8, 0.2, 'YXZ'); if (BL) note('spadeup', 130, groundY(130, -2) + 3.8, -2, { color: 0xffc62a }); else K.add(sp1);
       AO(130, -2, 3, 3, 0.4, 0, groundY(130, -2) + 0.05);
       K.circle(130, -2, 2.6, 10, { mat: 'plastic' });
       // red bucket on its side in the middle infield, sand spilling out
@@ -1381,7 +1400,7 @@ export default {
       K.spill(30, 6, 5, terrMat2, { lump: 0.5, y: groundY(30, 6) + 0.25, thick: 0.6 }).mesh.castShadow = true;
       // yellow bucket on the north rim and a red spade lying on the south bank
       bucket(-40, -92.5, 0xffc62a, { y: RIM_Y, ry: 0.3, sc: 0.85 });
-      const sp2 = spade(0xe0402c); sp2.rotation.set(-PI / 2 + 0.06, PI / 2 - 0.08, 0, 'YXZ'); sp2.position.set(-78, groundY(-78, 80) + 0.8, 80); K.add(sp2);
+      const sp2 = spade(0xe0402c); sp2.rotation.set(-PI / 2 + 0.06, PI / 2 - 0.08, 0, 'YXZ'); sp2.position.set(-78, groundY(-78, 80) + 0.8, 80); if (BL) note('spade', -78, Math.max(groundY(-78, 80), groundY(-68, 80), groundY(-94, 81)) + 0.1, 80, { ry: PI - 0.08, color: 0xe0402c }); else K.add(sp2);
       AO(-86, 80, 9, 3.5, 0.35, 0.08, groundY(-78, 80) + 0.05);
       // green rake in the north infield
       {
@@ -1390,7 +1409,8 @@ export default {
         const head = new T.Mesh(new K.RoundedBoxGeometry(1.2, 0.8, 8, 2, 0.3), gm); g.add(head);
         for (let i = 0; i < 7; i++) { const t = new T.Mesh(new T.ConeGeometry(0.28, 1.8, 6), gm); t.position.set(0.8, -0.2, -3.3 + i * 1.1); t.rotation.z = -PI / 2; g.add(t); }
         g.position.set(70, groundY(70, -40) + 0.7, -40); g.rotation.y = 0.35;
-        K.add(g); AO(62, -40, 11, 3, 0.35, -0.35, groundY(70, -40) + 0.05);
+        if (BL) note('rake', 70, Math.max(groundY(70, -40), groundY(62, -37)) + 0.1, -40, { ry: 0.35 }); else K.add(g);
+        AO(62, -40, 11, 3, 0.35, -0.35, groundY(70, -40) + 0.05);
       }
       // sieve in the middle infield
       {
@@ -1406,7 +1426,8 @@ export default {
         mesh.rotation.x = -PI / 2; mesh.position.y = 0.4; g.add(mesh);
         const hx = 10, hz = -6;
         g.position.set(hx, groundY(hx, hz) + 0.6, hz); g.rotation.set(0.12, 0.3, -0.18);
-        K.add(g); AO(hx, hz, 9, 9, 0.35, 0, groundY(hx, hz) + 0.05);
+        if (BL) note('sieve', hx, groundY(hx, hz) + 1, hz, { ry: 0.3 }); else K.add(g);
+        AO(hx, hz, 9, 9, 0.35, 0, groundY(hx, hz) + 0.05);
         K.circle(hx, hz, 8.6, 4, { mat: 'plastic' });
         warnRoad('sieve', hx, hz, 9);
       }
@@ -1420,7 +1441,7 @@ export default {
         else if (kind === 'fish') { s.moveTo(4, 0); s.quadraticCurveTo(1, 3, -2.5, 0.3); s.lineTo(-4.5, 2.2); s.lineTo(-4.2, -2.2); s.lineTo(-2.5, -0.3); s.quadraticCurveTo(1, -3, 4, 0); }
         else { s.moveTo(-1.2, -3.0); s.lineTo(-1.6, -3.7); s.lineTo(1.6, -3.7); s.lineTo(1.2, -3.0); for (let i = 0; i <= 26; i++) { const a = PI * (0.08 + 0.84 * (1 - i / 26)); const rad = 6.4 - (i % 2) * 0.45; s.lineTo(Math.cos(a) * rad, Math.sin(a) * rad - 3.2); } s.closePath(); }
         const g = new T.ExtrudeGeometry(s, { depth: 1.0, bevelEnabled: true, bevelThickness: 0.5, bevelSize: 0.5, bevelSegments: 3 }); g.rotateX(-PI / 2);
-        K.mesh(g, sandM, x, groundY(x, z) - 0.1, z, { ry: r() * 6 });
+        if (BL) note('mould' + kind, x, groundY(x, z) - 0.1, z, { ry: r() * 6 }); else K.mesh(g, sandM, x, groundY(x, z) - 0.1, z, { ry: r() * 6 });
         AO(x, z, 5, 5, 0.25, 0, groundY(x, z) + 0.05);
       }
     }
@@ -1443,15 +1464,17 @@ export default {
       for (const sx of [-1, 1]) { const arm = new T.Mesh(new K.RoundedBoxGeometry(0.35, 0.5, 10, 2, 0.12), fm); arm.position.set(sx * 6.0, 0.6, -4.8); arm.rotation.y = sx * 0.05; g.add(arm); }
       g.rotation.set(-PI / 2 + 0.08, 0, 0.3, 'YXZ');
       const hd = new T.Group(); hd.add(g); hd.position.set(-8, RIM_Y + 0.35, 93); hd.rotation.y = 0.35;
-      K.add(hd);
+      if (BL) note('shades', -8, RIM_Y + 0.03, 96, { ry: 0.22, s: 0.8 }); else K.add(hd);
       AO(-8, 93, 7, 4.5, 0.35, 0.35, RIM_Y + 0.02);
       // frisbee on the east rim
       const fprof = [[0, 1.2], [8.5, 1.1], [10.2, 0.8], [10.8, 0.2], [10.6, -0.7], [10.2, -0.8], [9.8, 0.1], [8.6, 0.5], [0, 0.6]];
-      K.mesh(K.lathe(fprof, 48), K.phys({ color: 0xff8a1e, roughness: 0.3, clearcoat: 0.6, side: T.DoubleSide }), 151, RIM_Y + 0.85, 42, { rx: 0.04 });
-      K.mesh(new T.RingGeometry(5, 6.2, 40), K.std({ color: 0xffd8a8, roughness: 0.5 }), 151, RIM_Y + 2.0, 42, { rx: -PI / 2, cast: false });
+      if (BL) { note('frisbee', 151, RIM_Y, 42); } else {
+        K.mesh(K.lathe(fprof, 48), K.phys({ color: 0xff8a1e, roughness: 0.3, clearcoat: 0.6, side: T.DoubleSide }), 151, RIM_Y + 0.85, 42, { rx: 0.04 });
+        K.mesh(new T.RingGeometry(5, 6.2, 40), K.std({ color: 0xffd8a8, roughness: 0.5 }), 151, RIM_Y + 2.0, 42, { rx: -PI / 2, cast: false });
+      }
       AO(151, 42, 10, 10, 0.35, 0, RIM_Y + 0.02);
       // a spade lying across the north-west rim corner
-      const sp = spade(0x2f8ae0); sp.rotation.set(-PI / 2 + 0.05, 2.2, 0, 'YXZ'); sp.position.set(-120, RIM_Y + 0.75, -93); K.add(sp);
+      const sp = spade(0x2f8ae0); sp.rotation.set(-PI / 2 + 0.05, 2.2, 0, 'YXZ'); sp.position.set(-120, RIM_Y + 0.75, -93); if (BL) note('spade', -120, RIM_Y + 0.15, -93, { ry: 2.2 + PI / 2, color: 0x2f8ae0 }); else K.add(sp);
     }
 
     // ============================================================================
@@ -1469,7 +1492,7 @@ export default {
         AO(x, z, 4.6 * s, 4.6 * s, 0.35, 0, hAt(x, z) + 0.05);
         if (r() < 0.5) pies.push({ x: x + r.range(4, 6) * r.sign(), y: hAt(x, z) - 0.15, z: z + r.range(3, 5) * r.sign(), s: s * 0.7, ry: r() * 6 });
       }
-      K.instances(pieGeo, sandM, pies.filter((p) => K.offRoad(p.x, p.z, 4)));
+      if (BL) for (const p of pies) { if (K.offRoad(p.x, p.z, 4)) note('sandpie', p.x, p.y, p.z, { s: p.s, ry: p.ry }); } else K.instances(pieGeo, sandM, pies.filter((p) => K.offRoad(p.x, p.z, 4)));
       for (const p of pies) if (K.offRoad(p.x, p.z, 4)) K.circle(p.x, p.z, 3.7 * p.s, 5);
 
       // toy dump truck parked in the north infield, its tipper full of sand
@@ -1488,7 +1511,7 @@ export default {
           const hub = new T.Mesh(new T.CylinderGeometry(0.9, 0.9, 1.5, 14), yel); hub.rotation.x = PI / 2; hub.position.set(wx, 1.9, wz); g.add(hub);
         }
         g.position.set(x, groundY(x, z) - 0.3, z); g.rotation.y = ry;
-        K.add(g);
+        if (BL) note('truck', x, groundY(x, z) - 0.15, z, { ry }); else K.add(g);
         AO(x, z, 9, 5, 0.45, -ry, groundY(x, z) + 0.05);
         K.box(x, z, 7.5, 3.8, -ry, 8, { mat: 'plastic' });
         warnRoad('truck', x, z, 8);
@@ -1499,16 +1522,16 @@ export default {
       A.pinwheels = [];
       for (const [x, z, cols] of [[-104, -74, [0xe8402e, 0xffc62a, 0x2f8ae0, 0x35b86a]], [136, -66, [0xff5f8a, 0xffffff, 0xb455e0, 0xffffff]]]) {
         const y0 = groundY(x, z);
-        K.mesh(new T.CylinderGeometry(0.32, 0.32, 17, 8), PL(0xf6f6f2, 0.4), x, y0 + 8.0, z);
+        if (BL) note('pinpole', x, y0 - 0.2, z); else K.mesh(new T.CylinderGeometry(0.32, 0.32, 17, 8), PL(0xf6f6f2, 0.4), x, y0 + 8.0, z);
         const hub = new T.Group(); hub.position.set(x, y0 + 16.6, z + 0.5); hub.rotation.x = -0.75;
         const spin = new T.Group(); hub.add(spin);
         const bl = new T.Shape(); bl.moveTo(0, 0); bl.lineTo(4.6, 0.2); bl.quadraticCurveTo(3.8, 2.6, 0.4, 0.6); bl.closePath();
         const bg = new T.ShapeGeometry(bl, 6);
         for (let i = 0; i < 4; i++) {
           const b = new T.Mesh(bg, K.std({ color: cols[i], side: T.DoubleSide, roughness: 0.5 }));
-          b.rotation.z = i * PI / 2; b.rotation.y = 0.35; spin.add(b);
+          b.rotation.z = i * PI / 2; b.rotation.y = 0.35; if (!BL) spin.add(b);
         }
-        const pin = new T.Mesh(new T.SphereGeometry(0.5, 10, 8), PL(0xffc62a, 0.3)); spin.add(pin);
+        const pin = new T.Mesh(new T.SphereGeometry(0.5, 10, 8), PL(0xffc62a, 0.3)); spin.add(BL ? BL.mesh('windmill' + A.pinwheels.length) : pin);
         K.add(hub); keep.push(hub);
         A.pinwheels.push(spin);
         AO(x, z, 1.2, 1.2, 0.4, 0, y0 + 0.05);
@@ -1526,7 +1549,7 @@ export default {
           const claw = new T.Mesh(new T.SphereGeometry(0.7, 12, 8), cm); claw.scale.set(1.2, 0.7, 0.8); claw.position.set(2.6, 1.1, sd * 1.4); g.add(claw);
           const eye = new T.Mesh(new T.SphereGeometry(0.26, 8, 6), PL(0x111111, 0.2)); eye.position.set(1.6, 2.0, sd * 0.5); g.add(eye);
         }
-        g.position.set(x, groundY(x, z) - 0.1, z); g.rotation.y = 2.4; K.add(g);
+        g.position.set(x, groundY(x, z) - 0.1, z); g.rotation.y = 2.4; if (BL) note('crab', x, groundY(x, z) - 0.05, z, { ry: 2.4 }); else K.add(g);
         AO(x, z, 3.5, 3, 0.4, 0, groundY(x, z) + 0.05);
       }
       // cocktail-stick paper flags stuck in the banks at the corners
@@ -1541,8 +1564,9 @@ export default {
         }
       }
       const fg = (() => { const s = new T.Shape(); s.moveTo(-1.1, 0.8); s.lineTo(1.4, 0); s.lineTo(-1.1, -0.8); s.closePath(); return new T.ShapeGeometry(s); })();
-      K.instances(new T.CylinderGeometry(0.1, 0.1, 5, 5), K.std({ color: 0xe9d6ae, roughness: 0.8 }), sticks);
-      K.instances(fg, K.std({ color: 0xffffff, side: T.DoubleSide, roughness: 0.75 }), flags, { colors: true });
+      if (BL) flags.forEach((q, i) => note('pick' + i % 2, q.x - 1.1, q.y - 4, q.z, { ry: q.ry, color: q.color }));
+      if (!BL) K.instances(new T.CylinderGeometry(0.1, 0.1, 5, 5), K.std({ color: 0xe9d6ae, roughness: 0.8 }), sticks);
+      if (!BL) K.instances(fg, K.std({ color: 0xffffff, side: T.DoubleSide, roughness: 0.75 }), flags, { colors: true });
       // pebbles and shells that rolled into the water
       const wet = [];
       const rr = K.rng(808);
@@ -1571,7 +1595,7 @@ export default {
         if (rr() < 0.8) pebbles.push({ x, y: h + 0.1, z, s: rr.range(0.3, 0.95), ry: rr() * 6, rx: rr() * 0.4, color: rr.pick([0xb9b2a6, 0x9c948a, 0xd8d2c6, 0x8a8178, 0xc6b49a, 0xe8e2d8]) });
         else shells.push({ x, y: h + 0.1, z, s: rr.range(0.6, 1.25), ry: rr() * 6, rx: -0.1, color: rr.pick([0xf7efe6, 0xf3d2c4, 0xffe9d6, 0xe9d6f0]) });
       }
-      K.instances(rockGeo, K.std({ color: 0xffffff, roughness: 0.65 }), pebbles, { colors: true, cast: false });
+      if (BL) for (const q of pebbles) note('pebble', q.x, q.y - 0.04, q.z, { s: q.s, ry: q.ry, color: q.color }); else K.instances(rockGeo, K.std({ color: 0xffffff, roughness: 0.65 }), pebbles, { colors: true, cast: false });
       // scallop shell: ribbed fan
       const shellGeo = (() => {
         const s = new T.Shape(); s.moveTo(0, 0);
@@ -1584,14 +1608,14 @@ export default {
         g.computeVertexNormals();
         return g;
       })();
-      K.instances(shellGeo, K.phys({ color: 0xffffff, roughness: 0.4, clearcoat: 0.6 }), shells, { colors: true, cast: false });
+      if (BL) for (const q of shells) note('scallop', q.x, q.y - 0.08, q.z, { s: q.s, ry: q.ry, color: q.color }); else K.instances(shellGeo, K.phys({ color: 0xffffff, roughness: 0.4, clearcoat: 0.6 }), shells, { colors: true, cast: false });
       // plastic toy starfish
       for (const [x, z] of [[120, 40], [-60, 78], [50, -44], [-6, 6], [140, -40], [-80, 54]]) {
         if (hAt(x, z) < 0.4 || !K.offRoad(x, z, 4)) continue;
         stars.push({ x, y: hAt(x, z) + 0.15, z, ry: rr() * 6, s: rr.range(0.9, 1.2), color: rr.pick([0xff7a3a, 0xff5f8a, 0xb455e0]) });
       }
       const starGeo = (() => { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2, rad = i % 2 ? 0.9 : 2.6; if (!i) s.moveTo(Math.cos(a) * rad, Math.sin(a) * rad); else s.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); } const g = new T.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.3, bevelSegments: 3 }); g.rotateX(-PI / 2); return g; })();
-      if (stars.length) K.instances(starGeo, K.phys({ color: 0xffffff, roughness: 0.35, clearcoat: 0.5 }), stars, { colors: true });
+      if (BL) for (const q of stars) note('seastar', q.x - (q.x === 120 ? 3.4 : 0), q.y - 0.12, q.z - (q.x === 120 ? 3 : 0), { s: q.s, ry: q.ry, color: q.color }); else if (stars.length) K.instances(starGeo, K.phys({ color: 0xffffff, roughness: 0.35, clearcoat: 0.5 }), stars, { colors: true });
       // leaves and blossom petals floating on the water (off the racing line mostly)
       const leafG = (() => { const s = new T.Shape(); s.moveTo(-1, 0); s.quadraticCurveTo(0, 0.7, 1.1, 0); s.quadraticCurveTo(0, -0.7, -1, 0); const g = new T.ShapeGeometry(s, 5); g.rotateX(-PI / 2); return g; })();
       for (let i = 0; i < 70; i++) {
@@ -1600,6 +1624,12 @@ export default {
         leaves.push({ x, y: 0.04, z, ry: rr() * 6, s: rr.range(0.8, 1.6), color: rr.pick([0x7aa83a, 0x9cbc4a, 0xf2a7c0, 0xffffff, 0xd9c24a]) });
       }
       K.instances(leafG, K.std({ color: 0xffffff, roughness: 0.6, side: T.DoubleSide }), leaves, { colors: true, cast: false });
+    }
+
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], { cell: 0, ...o }); };
+      set(['bucket', 'bucketlie', 'spade', 'spadeup', 'rake', 'sieve', 'crab', 'castle', 'sandpie', 'mouldstar', 'mouldfish', 'mouldshell', 'lighthouse', 'palm', 'rock0', 'rock1', 'wheelframe', 'sluice', 'can', 'raft', 'cone', 'flagpole', 'warnflag', 'pick0', 'pick1', 'shades', 'frisbee', 'truck', 'pinpole', 'soapcap', 'wand']);
+      set(['pebble', 'scallop', 'seastar'], { cast: false });
     }
 
     // ---------------- contact shadows: one instanced draw ----------------
@@ -1623,7 +1653,7 @@ export default {
       const buckets = new Map();
       K.group.traverse((o) => {
         if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
-        if (o.material.transparent || o.renderOrder) return;
+        if (o.material.transparent || o.renderOrder || o.geometry.attributes.aCol) return; // models stay as they are
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
         if (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 70) return;
