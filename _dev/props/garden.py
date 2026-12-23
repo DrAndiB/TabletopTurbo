@@ -30,6 +30,32 @@ def join(parts):      # one part out of several with the same material
     q = Part(np.concatenate([p.V for p in parts]), np.concatenate(F), np.concatenate([p.N for p in parts]), parts[0].mat); q.C, q.lit = C, max(p.lit for p in parts); return q
 
 
+def split(p, fn, at=0.):      # cuts the triangles along the line fn(x, y, z) = at, so that a colour can end there with a crisp edge; not at jumps of fn, where an area is only switched off
+    v = fn(*p.V.T) - at; v = np.where(np.abs(v) < 1e-3, 0, v); S = v[p.F]; mixed = (S.min(1) < 0) & (S.max(1) > 0) & (np.ptp(S, 1) < 6); V, F, N, C, new = list(p.V), [], [], [], {}
+    for t in np.flatnonzero(mixed):
+        poly = []
+        for j in range(3):
+            k = (j + 1) % 3; a, b = p.F[t, j], p.F[t, k]; poly.append((a, v[a], p.N[t, j], None if p.C is None else p.C[t, j]))
+            if v[a] * v[b] < 0:
+                q = v[a] / (v[a] - v[b]); key = (min(a, b), max(a, b))
+                if key not in new: new[key] = len(V); V.append(p.V[a] + q * (p.V[b] - p.V[a]))
+                n = p.N[t, j] + q * (p.N[t, k] - p.N[t, j]); poly.append((new[key], 0., n / np.linalg.norm(n), None if p.C is None else p.C[t, j] + q * (p.C[t, k] - p.C[t, j])))
+        for side in (1, -1):
+            r = [c for c in poly if c[1] * side >= 0]
+            for i in range(1, len(r) - 1): T = (r[0], r[i], r[i + 1]); F.append([c[0] for c in T]); N.append([c[2] for c in T]); C.append([c[3] for c in T])
+    q = Part(np.array(V), np.concatenate([p.F[~mixed], np.array(F, int).reshape(-1, 3)]), np.concatenate([p.N[~mixed], np.array(N, float).reshape(-1, 3, 3)]), p.mat); q.lit = p.lit
+    if p.C is not None: q.C = np.concatenate([p.C[~mixed], np.array(C, float).reshape(-1, 3, 3)])
+    return q
+
+
+def paint(p, base, layers):      # areas with crisp edges: (fn, colour) where fn > 0, or (fn, colour, w) for a line of half width w along fn = 0
+    for l in layers:
+        for at in ((0.,) if len(l) < 3 else (-l[2], l[2])): p = split(p, l[0], at)
+    x, y, z = p.V[p.F].mean(1).T; c = np.tile(np.array(base, float), (len(x), 1))
+    for l in layers: c[(l[0](x, y, z) > 0) if len(l) < 3 else (np.abs(l[0](x, y, z)) < l[2])] = l[1]
+    p.C = np.repeat(c[:, None], 3, 1); return p
+
+
 def cut_base(p, y):      # leaves out what lies in the ground
     k = p.V[p.F][:, :, 1].max(1) > y; q = Part(p.V, p.F[k], p.N[k], p.mat); q.C = None if p.C is None else p.C[k]; return q
 

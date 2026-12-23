@@ -7,6 +7,8 @@
 // down along lane 13's far gutter and races the long south straight over a second bridge. Spare pins stand at the
 // apexes and topple when hit.
 import * as THREE from '../../vendor/three.bundle.js';
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
 
 // ---- track: built from straights and arcs (see the report), sampled to 49 control points
 const TRACK = [
@@ -124,6 +126,7 @@ export default {
     const BU = K.BufferGeometryUtils;
     const lowQ = K.quality && K.quality.tilt === false;
     const V2 = (a, b = a) => new T.Vector2(a, b);
+    const BL = K.simpleProps ? null : await loadProps('bowling', K.group); // objects made in Blender
     A = { push: [], lastU: null, rumbleT: 0 };
 
     // ============================================================ helpers
@@ -247,6 +250,7 @@ export default {
     });
     const envTex = tex(envC, [1, 1], false);
     envTex.mapping = T.EquirectangularReflectionMapping;
+    if (BL) for (const m of [BL.mat, BL.matte, BL.thin]) { m.envMap = envTex; m.envMapIntensity = 0.9; }
 
     // ============================================================ lane maple (13 boards across a 35-unit tile)
     const BOARD = (2 * LHW) / 39;
@@ -256,9 +260,14 @@ export default {
       const gr = nAt(grain, x / 4 + b * 37, y / 2);
       const fine = nAt(noise, x / 2 + b * 11, y);
       let k = 0.93 + bh * 0.09 + (gr - 0.5) * 0.12 + (fine - 0.5) * 0.03;
+      if (BL) { // streaks along the boards, some boards redder, short dark flecks
+        const st = nAt(grain, x * 1.7 + b * 53, y / 3 + b * 91), fleck = nAt(grain, x * 5 + b * 17, y * 1.5 + b * 29);
+        k = 0.90 + bh * 0.13 + (gr - 0.5) * 0.16 + (st - 0.5) * 0.13 - (fleck > 0.70 ? (fleck - 0.70) * 0.9 : 0);
+      }
+      const warm = BL ? ((bh * 7.3) % 1 - 0.5) * 0.10 : 0;
       const seam = f < 0.025 || f > 0.99 ? 0.8 : f < 0.05 || f > 0.97 ? 0.95 : 1;
       k *= seam;
-      o[0] = clamp(255 * k * 1.02, 0, 255); o[1] = clamp(208 * k, 0, 255); o[2] = clamp(142 * k * (0.96 + bh * 0.08), 0, 255);
+      o[0] = clamp(255 * k * 1.02, 0, 255); o[1] = clamp(208 * k * (1 - warm * 0.35), 0, 255); o[2] = clamp(142 * k * (0.96 + bh * 0.08 - warm), 0, 255);
     });
     const laneTex = tex(laneC);
     const laneNC = TX.paint(256, 64, (x, y, u, v, o) => {
@@ -452,15 +461,19 @@ export default {
       o[0] = clamp(240 * k, 0, 255); o[1] = clamp(206 * k, 0, 255); o[2] = clamp(150 * k, 0, 255);
     });
     const plankMat = K.phys({ map: tex(plankC, [1, 1], false), roughness: 0.35, clearcoat: 0.9, clearcoatRoughness: 0.12, envMap: envTex, envMapIntensity: 0.5 });
+    const screws = [];
     for (const b of BRIDGES) {
       const n = 5, pw = (2 * b.hw) / n;
       for (let i = 0; i < n; i++) {
         const z = b.z - b.hw + pw * (i + 0.5);
         put(rbox(68 + r.range(-0.8, 0.8), 0.26, pw - 0.18, 0.08, 1), 0xffffff, { x: r.range(-0.4, 0.4), y: 0.13, z, ry: r.range(-0.004, 0.004) }, plankMat, true);
       }
+      if (BL) for (let i = 0; i < n; i++) for (const x of [-32.4, -5, 5, 32.4]) for (const e of [-1, 1]) screws.push({ x, y: 0.262, z: b.z - b.hw + pw * (i + 0.5) + e * pw * 0.28, ry: i + x });
       // cleats underneath, resting on the capping
       put(box(10, 3.5, 2 * b.hw - 1), 0x5a4128, { x: 0, y: -1.6, z: b.z }, lipMat, false);
     }
+
+    if (screws.length) K.instances(cyl(0.34, 0.34, 0.03, 9), K.metal(0x8d8474, 0.35), screws, { cast: false });
 
     // ============================================================ physics: gutters are holes (except under the bridges)
     for (const [g0, g1, side] of GUTTERS) {
@@ -516,7 +529,15 @@ export default {
       g.setAttribute('color', new T.BufferAttribute(col, 3));
       return g;
     };
-    const pinGeo = makePinGeo(lowQ ? 14 : 20, false);
+    // rounder pin with its print and marks in one texture (u once round, v = height)
+    const drawnPin = () => {
+      const rAt = (y) => { let i = 1; while (i < PROF.length - 1 && y > PROF[i][1]) i++; const [a, b, c, d] = [PROF[Math.max(0, i - 2)], PROF[i - 1], PROF[i], PROF[Math.min(PROF.length - 1, i + 1)]], h = c[1] - b[1], t = (y - b[1]) / h, m0 = (c[0] - a[0]) / Math.max(0.01, c[1] - a[1]) * h, m1 = (d[0] - b[0]) / Math.max(0.01, d[1] - b[1]) * h; return (2 * t ** 3 - 3 * t * t + 1) * b[0] + (t ** 3 - 2 * t * t + t) * m0 + (3 * t * t - 2 * t ** 3) * c[0] + (t ** 3 - t * t) * m1; };
+      const ys = [0.25, 0.9, 1.9, 3.6, 5.7, 7.8, 9.8, 11.6, 13.4, 15.2, 17, 18.8, 20.6, 22.2, 23.6, 25, 26.6, 28.4, 30.2, 31.9, 33.4, 34.8, 36, 37, 37.7];
+      const g = new T.LatheGeometry([new T.Vector2(0.01, 0), new T.Vector2(2.35, 0.02), ...ys.map((y) => new T.Vector2(y < 1.5 ? [2.6, 3.25][+(y > 0.5)] : rAt(y), y)), new T.Vector2(0.01, PIN_H)], lowQ ? 18 : 28);
+      const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setY(i, p.getY(i) / PIN_H);
+      return g;
+    };
+    const pinGeo = BL ? drawnPin() : makePinGeo(lowQ ? 14 : 20, false);
     const pinMirGeo = makePinGeo(12, true);
     const scuffC = TX.paint(128, 256, (x, y, u, v, o) => {
       const n = nAt(noise, x * 2, y), m = nAt(grain, x * 4, y * 2);
@@ -524,7 +545,31 @@ export default {
       const k = 255 - belly * Math.max(0, n - 0.45) * 160 - (m > 0.82 ? 30 : 0);
       o[0] = k; o[1] = k; o[2] = k;
     });
-    const pinMat = K.phys({ vertexColors: true, map: tex(scuffC), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMap: envTex, envMapIntensity: 0.9 });
+    const pinC = BL && canvas(1024, 1024, (g, w, h) => {
+      const Y = (y) => h * (1 - y / PIN_H), q = K.rng(12), band = (y0, y1, c) => { g.fillStyle = c; g.fillRect(0, Y(y1), w, Y(y0) - Y(y1)); };
+      g.fillStyle = '#f5f2ea'; g.fillRect(0, 0, w, h);
+      // yellowed lacquer, a little cloudy
+      for (let i = 0; i < 90; i++) { const x = q() * w, y = q() * h, d = 40 + q() * 130, gr = g.createRadialGradient(x, y, 0, x, y, d); gr.addColorStop(0, `rgba(206,186,140,${0.03 + q() * 0.05})`); gr.addColorStop(1, 'rgba(206,186,140,0)'); g.fillStyle = gr; g.fillRect(x - d, y - d, 2 * d, 2 * d); }
+      // two red neck rings, worn at the edges
+      for (const [a, b] of STRIPES) { band(a, b, '#c1141d'); band(a, a + 0.07, 'rgba(90,6,10,0.6)'); band(b - 0.07, b, 'rgba(90,6,10,0.6)'); }
+      g.fillStyle = 'rgba(245,242,234,0.7)'; for (let i = 0; i < 70; i++) { const [a, b] = STRIPES[i % 2], y = q() < 0.5 ? a : b; g.beginPath(); g.ellipse(q() * w, Y(y), 2 + q() * 9, 1 + q() * 2.5, 0, 0, TAU); g.fill(); }
+      // the maker's print on two sides: a crown over the name
+      for (const u of [0.25, 0.75]) {
+        const cx = u * w, cy = Y(16.4), k = w / 1024; g.fillStyle = '#b5131b'; g.beginPath();
+        for (const [i, [x, y]] of [[-60, 34], [-74, -26], [-38, 6], [-24, -44], [0, 0], [24, -44], [38, 6], [74, -26], [60, 34]].entries()) g[i ? 'lineTo' : 'moveTo'](cx + x * k, cy + y * k); g.closePath(); g.fill();
+        for (const x of [-74, -24, 24, 74]) { g.beginPath(); g.arc(cx + x * k, cy + (Math.abs(x) > 50 ? -32 : -51) * k, 8 * k, 0, TAU); g.fill(); }
+        g.fillRect(cx - 60 * k, cy + 41 * k, 120 * k, 9 * k);
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${46 * k}px Rubik, sans-serif`; g.fillText('STARLANE', cx, cy + 84 * k); g.font = `600 ${20 * k}px Rubik, sans-serif`; g.fillStyle = '#26324e'; g.fillText('MAPLE CORE  ·  REGULATION', cx, cy + 118 * k);
+      }
+      // where the balls hit: smears in their colours and black rubber, mostly round the belly
+      const smear = (x, y, l, a, wd, c) => { g.strokeStyle = c; g.lineWidth = wd; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + 4, y + Math.sin(a) * l * 0.5 - 5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); };
+      for (let i = 0; i < 64; i++) smear(q() * w, Y(11.4 + (q() + q() - 1) * 5.5), 10 + q() * 70, -0.5 + q(), 1 + q() * q() * 9, [`rgba(38,34,36,${0.10 + q() * 0.26})`, `rgba(60,40,110,${0.08 + q() * 0.16})`, `rgba(38,34,36,${0.08 + q() * 0.2})`, `rgba(20,90,120,${0.06 + q() * 0.12})`][i % 4]);
+      for (let i = 0; i < 90; i++) smear(q() * w, q() * h, 5 + q() * 26, q() * 3, 0.8 + q(), `rgba(60,50,44,${0.10 + q() * 0.22})`);
+      for (let i = 0; i < 26; i++) { const x = q() * w, y = Y(4 + q() * 16); g.fillStyle = 'rgba(120,92,58,0.55)'; g.beginPath(); g.ellipse(x, y, 1.5 + q() * 4, 1 + q() * 3, q() * 3, 0, TAU); g.fill(); }
+      // foot: a grey nylon ring and the dirt above it
+      const gr = g.createLinearGradient(0, Y(3), 0, Y(0.9)); gr.addColorStop(0, 'rgba(70,58,46,0)'); gr.addColorStop(1, 'rgba(70,58,46,0.42)'); g.fillStyle = gr; g.fillRect(0, Y(3), w, Y(0.9) - Y(3)); band(0, 0.9, '#a7a39b'); band(0.86, 1.0, '#4e4842');
+    });
+    const pinMat = BL ? K.phys({ map: tex(pinC), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.07, envMap: envTex, envMapIntensity: 0.9 }) : K.phys({ vertexColors: true, map: tex(scuffC), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMap: envTex, envMapIntensity: 0.9 });
     const mirMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
     const FLIP = new T.Matrix4().makeScale(1, -1, 1);
     // a mesh of pins plus its reflection under the lacquer
@@ -589,9 +634,10 @@ export default {
       lie(XA - LHW - GUT / 2, -95, -PI / 2, false, 2.6, -0.12);
       lie(LANES[3] - LHW - GUT / 2, 10, -PI / 2 + 0.05, false, 2.6, -0.12);
       const im = K.instances(pinGeo, pinMat, lying, { cast: true });
-      const mm = new T.InstancedMesh(pinMirGeo, mirMat, lying.length);
+      const onLane = BL ? 2 : lying.length; // the black gutters don't mirror the pins in them
+      const mm = new T.InstancedMesh(pinMirGeo, mirMat, onLane);
       const M = new T.Matrix4();
-      for (let i = 0; i < lying.length; i++) { im.getMatrixAt(i, M); mm.setMatrixAt(i, FLIP.clone().multiply(M)); }
+      for (let i = 0; i < onLane; i++) { im.getMatrixAt(i, M); mm.setMatrixAt(i, FLIP.clone().multiply(M)); }
       mm.instanceMatrix.needsUpdate = true; mm.computeBoundingSphere(); mm.renderOrder = -3; K.group.add(mm);
     }
 
@@ -616,6 +662,8 @@ export default {
       }
     }
 
+    // a drilled ball from Blender in one colour, holes up; mesh that can be moved and turned
+    const drilled = (color, x, y, z, rx = 0, ry = 0) => { const m = BL.many('ball', [{ x: 0, y: 0, z: 0, color }], { cell: 0 })[0]; m.position.set(x, y, z); m.rotation.set(rx, ry, 0); return m; };
     // ============================================================ the house ball
     {
       const bc = canvas(1024, 512, (g, w, h) => {
@@ -641,7 +689,7 @@ export default {
       });
       const ballTex = tex(bc, [1, 1], false);
       const ballMat = K.phys({ map: ballTex, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.03, envMap: envTex, envMapIntensity: 1.1 });
-      const ball = K.mesh(sph(BALL_R, 36, 24), ballMat, XB, BALL_R, BALL.z0);
+      const ball = BL ? drilled(0x9c1fb4, XB, BALL_R, BALL.z0) : K.mesh(sph(BALL_R, 36, 24), ballMat, XB, BALL_R, BALL.z0);
       const mball = new T.Mesh(sph(BALL_R, 24, 16), new T.MeshBasicMaterial({ map: ballTex, color: 0x6a5a70 }));
       mball.renderOrder = -3; K.group.add(mball);
       const shadow = K.contact(XB, BALL.z0, BALL_R * 0.9, BALL_R * 0.9, 0.55);
@@ -740,12 +788,15 @@ export default {
     {
       const oilMat = K.phys({ color: 0xc58a2a, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.0, transparent: true, opacity: 0.55, envMap: envTex, envMapIntensity: 1.4 });
       const spots2 = [[sAt(59.6, -5), -W / 2 + 1.4, 3.6], [sAt(-60, 104.8), -W / 2 + 1.6, 3.4]];
+      const pools = [], hide = (sp) => { if (BL) { sp.mesh.removeFromParent(); sp.mesh.geometry.dispose(); } return sp; };
       for (const [s, off, rad] of spots2) {
         const q = track.place(s, off);
-        const sp = K.spill(q.x, q.z, rad, oilMat, { lump: 0.35, stretch: 1.6, angle: q.angle, y: 0.1, thick: 0.08 });
-        K.surface('slick', { poly: sp.poly });
-        for (let i = 0; i < 3; i++) { const p2 = track.place(s + r.range(-9, 9), off + r.range(-4, -1)); if (dRoad(p2.x, p2.z) > -W) K.spill(p2.x, p2.z, r.range(0.5, 1.1), oilMat, { y: 0.08, thick: 0.05, n: 16 }); }
+        const sp = hide(K.spill(q.x, q.z, rad, oilMat, { lump: 0.35, stretch: 1.6, angle: q.angle, y: 0.1, thick: 0.08 }));
+        pools.push({ poly: sp.poly, x: q.x, z: q.z, y: 0.06, h: 0.15, near: true });
+        K.surface('slick', BL ? { poly: sp.poly, liquid: 'oil' } : { poly: sp.poly });
+        for (let i = 0; i < 3; i++) { const p2 = track.place(s + r.range(-9, 9), off + r.range(-4, -1)); if (dRoad(p2.x, p2.z) > -W) { const d = hide(K.spill(p2.x, p2.z, r.range(0.5, 1.1), oilMat, { y: 0.08, thick: 0.05, n: 16 })); if (Math.hypot(p2.x - q.x, p2.z - q.z) > rad * 1.75) pools.push({ poly: d.poly, x: p2.x, z: p2.z, y: 0.06, h: 0.12, near: true }); } }
       }
+      if (BL) pour(K, pools, 'oil', { envMap: envTex, envMapIntensity: 1.6 });
     }
 
     // ============================================================ the rental shoe (landmark in lane 12's infield), its lace, scorecard and pencil
@@ -808,6 +859,7 @@ export default {
       const szC = canvas(128, 128, (g, w, h) => { g.fillStyle = '#f2ead6'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a1018'; g.font = '700 70px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('9½', w / 2, h / 2 + 4); });
       const szM = new T.Mesh(new T.CircleGeometry(1.9, 24), K.std({ map: tex(szC, [1, 1], false), roughness: 0.6 }));
       szM.position.set(-16.05, 5.6, 0); szM.rotation.y = -PI / 2; grp.add(szM);
+      if (BL) { for (const o of [...grp.children]) if (o !== szM) grp.remove(o); szM.scale.setScalar(0.8); szM.position.set(-14.72, 6.0, 0); BL.place('shoe', sx, 0, sz, { ry: -ang }); }
       grp.position.set(sx, 0, sz); grp.rotation.y = -ang;
       K.add(grp);
       K.box(sx, sz, 15.2, 5.4, ang, 10, { mat: 'soft' });
@@ -820,9 +872,13 @@ export default {
         const lx = -1 + t * 26 + Math.sin(t * 9) * 2.5, lz = 6 + t * 10 + Math.sin(t * 6 + 1) * 5;
         lp.push(new T.Vector3(sx + lx * c0 - lz * s0, i === 0 ? 8.4 : i === 1 ? 3 : 0.3, sz + lx * s0 + lz * c0));
       }
-      const lg = new T.TubeGeometry(new T.CatmullRomCurve3(lp), 120, 0.28, 6, false);
+      if (BL) { // out of the top eyelet, down the side, then in curls over the maple, clear of the road
+        const P = [[-2.3, 9.4, 1.8], [-2.9, 9.2, 3.4], [-2.4, 5.4, 4.7], [-1.6, 1.6, 6.0], [0.4, 0.3, 7.6], [4.6, 0.26, 8.2], [8.2, 0.26, 10.6], [7.4, 0.26, 14.0], [3.8, 0.26, 14.2], [3.0, 0.26, 10.8], [6.4, 0.55, 8.9], [11.2, 0.26, 9.6], [15.6, 0.26, 12.4], [19.4, 0.26, 10.8], [21.6, 0.26, 7.2]];
+        lp.length = 0; for (const [x, y, z] of P) lp.push(new T.Vector3(sx + x * c0 - z * s0, y, sz + x * s0 + z * c0));
+      }
+      const lg = new T.TubeGeometry(new T.CatmullRomCurve3(lp), 120, BL ? 0.24 : 0.28, 6, false);
       K.mesh(lg, lace, 0, 0, 0);
-      K.mesh(cyl(0.34, 0.34, 1.6, 8), K.plastic(0x1a1a1a, 0.3), lp[14].x, 0.36, lp[14].z, { rz: PI / 2, ry: -ang });
+      K.mesh(cyl(0.34, 0.34, 1.6, 8), K.plastic(0x1a1a1a, 0.3), lp[14].x, 0.36, lp[14].z, { rz: PI / 2, ry: BL ? 1.02 - ang : -ang });
       // scorecard and the little pencil
       const scC = canvas(512, 340, (g, w, h) => {
         g.fillStyle = '#f6f2e6'; g.fillRect(0, 0, w, h);
@@ -843,14 +899,16 @@ export default {
           }
         }
       });
-      const card = K.mesh(new T.PlaneGeometry(14, 9.3), K.std({ map: tex(scC, [1, 1], false), roughness: 0.85, side: T.DoubleSide }), -96, 0.06, 52, { cast: false });
+      const cardG = new T.PlaneGeometry(14, 9.3, BL ? 12 : 1, BL ? 4 : 1);
+      if (BL) { const p = cardG.attributes.position; for (let i = 0; i < p.count; i++) { const k = Math.max(0, (p.getX(i) + p.getY(i) * 0.5) / 7 - 0.25); p.setZ(i, 1.1 * k * k + 0.05); } cardG.computeVertexNormals(); } // one corner curls up
+      const card = K.mesh(cardG, K.std({ map: tex(scC, [1, 1], false), roughness: 0.85, side: T.DoubleSide }), -96, 0.06, 52, { cast: !!BL });
       card.rotation.order = 'YXZ'; card.rotation.y = 0.35; card.rotation.x = -PI / 2;
       const pencil = new T.Group();
       const body = new T.Mesh(cyl(0.38, 0.38, 7.4, 6), K.std({ color: 0xf2c21e, roughness: 0.5 })); body.rotation.z = PI / 2; pencil.add(body);
       const cone = new T.Mesh(new T.ConeGeometry(0.38, 1.5, 6), K.std({ color: 0xe0b98a, roughness: 0.8 })); cone.rotation.z = -PI / 2; cone.position.x = 4.45; pencil.add(cone);
       const lead = new T.Mesh(new T.ConeGeometry(0.12, 0.5, 6), K.std({ color: 0x2a2a2a, roughness: 0.6 })); lead.rotation.z = -PI / 2; lead.position.x = 5.2; pencil.add(lead);
       pencil.position.set(-88, 0.38, 60); pencil.rotation.y = -0.9;
-      K.add(pencil);
+      if (BL) BL.place('pencil', -91, 0.38, 58.5, { ry: -0.9 }); else K.add(pencil);
       AO(-96, 52, 8, 5.5, 0.2, -0.35);
       // a spare house ball resting beside the shoe
       const sbC = canvas(512, 256, (g, w, h) => {
@@ -860,7 +918,7 @@ export default {
         for (const [x, y, rr] of [[0.7, 0.3, 9], [0.73, 0.38, 9], [0.66, 0.44, 11]]) { g.fillStyle = '#020608'; g.beginPath(); g.ellipse(x * w, y * h, rr, rr * 1.3, 0, 0, TAU); g.fill(); }
         g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = '700 26px Rubik, sans-serif'; g.fillText('12', w * 0.3, h * 0.6);
       });
-      K.mesh(sph(BALL_R, 32, 20), K.phys({ map: tex(sbC, [1, 1], false), roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, envMap: envTex, envMapIntensity: 1 }), -48, BALL_R, 72, { ry: 1.2, rx: 0.4 });
+      if (BL) drilled(0x2bb3c8, -48, BALL_R, 72, 0.55, 1.2); else K.mesh(sph(BALL_R, 32, 20), K.phys({ map: tex(sbC, [1, 1], false), roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, envMap: envTex, envMapIntensity: 1 }), -48, BALL_R, 72, { ry: 1.2, rx: 0.4 });
       K.circle(-48, 72, BALL_R, 22, { mat: 'ball' });
       AO(-48, 72, 9, 9, 0.6);
       const sbm = new T.Mesh(sph(BALL_R, 20, 12), new T.MeshBasicMaterial({ map: tex(sbC, [1, 1], false), color: 0x506068 }));
@@ -870,12 +928,13 @@ export default {
     // ============================================================ rosin bag and chalk dust (lane 13's infield)
     {
       const rx = 40, rz = 74;
-      const dustC = canvas(256, 256, (g, w, h) => {
-        g.clearRect(0, 0, w, h);
-        for (let i = 0; i < 900; i++) {
+      const dustC = canvas(BL ? 512 : 256, BL ? 512 : 256, (g, w, h) => {
+        g.clearRect(0, 0, w, h); if (BL) { g.scale(2, 2); w = h = 256; }
+        if (BL) for (let i = 0; i < 9; i++) { const a = Math.random() * TAU, d = Math.random() * 46, x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.7, q = 22 + Math.random() * 34, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(255,253,246,0.20)'); gr.addColorStop(1, 'rgba(255,253,246,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, 2 * q, 2 * q); }
+        for (let i = 0; i < (BL ? 2600 : 900); i++) {
           const a = Math.random() * TAU, d = Math.pow(Math.random(), 1.3) * 100;
           g.fillStyle = `rgba(255,255,255,${0.05 + Math.random() * 0.12})`;
-          g.beginPath(); g.arc(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d * 0.7, 0.8 + Math.random() * 2.2, 0, TAU); g.fill();
+          g.beginPath(); g.arc(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d * 0.7, BL ? 0.2 + Math.random() ** 3 * 0.8 : 0.8 + Math.random() * 2.2, 0, TAU); g.fill();
         }
         for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(255,255,255,0.1)'; g.beginPath(); g.ellipse(w / 2 + (Math.random() - 0.5) * 90, h / 2 + (Math.random() - 0.5) * 60, 14, 6, Math.random() * 3, 0, TAU); g.fill(); }
         // a shoe print through the dust
@@ -886,7 +945,7 @@ export default {
       const dm = K.mesh(new T.PlaneGeometry(30, 30), K.std({ map: tex(dustC, [1, 1], false), transparent: true, depthWrite: false, roughness: 1 }), rx + 3, 0.09, rz + 2, { rx: -PI / 2, cast: false });
       dm.renderOrder = 1;
       const bagC = canvas(256, 128, (g, w, h) => { g.fillStyle = '#f3f1ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2c4f9a'; g.lineWidth = 6; g.strokeRect(10, 10, w - 20, h - 20); g.fillStyle = '#2c4f9a'; g.font = '700 50px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ROSIN', w / 2, h / 2 + 2); });
-      K.mesh(rbox(6.6, 2.6, 4.8, 1.1, 3), K.std({ map: tex(bagC, [1, 1], false), roughness: 0.95 }), rx, 1.25, rz, { ry: 0.5 });
+      if (BL) BL.place('rosin', rx, 0, rz, { ry: 0.5 }); else K.mesh(rbox(6.6, 2.6, 4.8, 1.1, 3), K.std({ map: tex(bagC, [1, 1], false), roughness: 0.95 }), rx, 1.25, rz, { ry: 0.5 });
       AO(rx, rz, 5, 4, 0.4, -0.5);
       K.box(rx, rz, 3.4, 2.5, -0.5, 2.6, { mat: 'sugar' });
     }
@@ -903,6 +962,7 @@ export default {
       const cols = [[0xc0242a, 0x2a0608], [0x1c8a3a, 0x041a0a], [0xe6b81e, 0x3a2a04], [0x2a62d0, 0x060c22]];
       cols.forEach(([c1], i) => {
         const z = z0 + 20 + i * 11.2;
+        if (BL) { if (i < 2) drilled([0xe0262c, 0x2f6fe8][i], 0, 12.8 + BALL_R * 0.86, z0 + 31 + i * 22.2, 0.5 + i, i * 2.1); return; } // side by side, not inside each other
         put(sph(BALL_R * 0.98, 24, 16), c1, { x: 0, y: 12.6 + BALL_R * 0.72, z }, K.phys({ vertexColors: true, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.03, envMap: envTex, envMapIntensity: 1 }), true);
       });
       K.box(0, z0 + 32, 15, 32, 0, 30, { mat: 'plastic' });
@@ -910,7 +970,9 @@ export default {
 
     // ============================================================ scuffs and the odd dropped thing
     {
-      const scC = canvas(128, 64, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 14; i++) { g.strokeStyle = `rgba(20,14,10,${0.15 + Math.random() * 0.3})`; g.lineWidth = 1 + Math.random() * 4; g.beginPath(); const y = 10 + Math.random() * 44; g.moveTo(10 + Math.random() * 20, y); g.quadraticCurveTo(64, y + (Math.random() - 0.5) * 20, 100 + Math.random() * 20, y + (Math.random() - 0.5) * 10); g.stroke(); } });
+      const scC = BL ? canvas(256, 128, (g, w, h) => { // rubber marks: fine lines that swing the same way and fade out at both ends
+        for (let i = 0; i < 46; i++) { const y = 26 + (Math.random() + Math.random()) * 38, x0 = 8 + Math.random() * 50, x1 = w - 8 - Math.random() * 60, a = 0.05 + Math.random() * 0.20, gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, 'rgba(24,17,12,0)'); gr.addColorStop(0.3 + Math.random() * 0.3, `rgba(24,17,12,${a})`); gr.addColorStop(1, 'rgba(24,17,12,0)'); g.strokeStyle = gr; g.lineWidth = 0.6 + Math.random() ** 2 * 3.4; g.beginPath(); g.moveTo(x0, y); g.quadraticCurveTo((x0 + x1) / 2, y - 12, x1, y + 4 + Math.random() * 3); g.stroke(); }
+      }) : canvas(128, 64, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 14; i++) { g.strokeStyle = `rgba(20,14,10,${0.15 + Math.random() * 0.3})`; g.lineWidth = 1 + Math.random() * 4; g.beginPath(); const y = 10 + Math.random() * 44; g.moveTo(10 + Math.random() * 20, y); g.quadraticCurveTo(64, y + (Math.random() - 0.5) * 20, 100 + Math.random() * 20, y + (Math.random() - 0.5) * 10); g.stroke(); } });
       const scMat = K.std({ map: tex(scC, [1, 1], false), transparent: true, depthWrite: false, roughness: 0.8 });
       const list = [];
       for (let i = 0; i < (lowQ ? 14 : 30); i++) {
@@ -947,7 +1009,7 @@ export default {
           cp.setX(i, x * wob + Math.sin(v * 2.2) * 0.8); cp.setZ(i, z * wob);
         }
         cg.computeVertexNormals();
-        K.mesh(cg, tMat, tx, 0, tz, { ry: -0.35 });
+        if (BL) BL.place('towel', tx - 1.6, 0, tz - 1.5, { ry: -0.35, scale: 0.84, mat: BL.thin }); else K.mesh(cg, tMat, tx, 0, tz, { ry: -0.35 });
         AO(tx, tz, 11, 8, 0.4, -0.35);
         K.box(tx, tz, 8.5, 6, -0.35, 3, { mat: 'soft' });
       }
@@ -964,7 +1026,7 @@ export default {
         const strap = new T.Mesh(rbox(5.5, 2.3, 11, 0.6, 2), redT); strap.position.set(-6.2, 1.15, 0); glove.add(strap);
         const plate = new T.Mesh(rbox(5, 0.5, 6, 0.2, 1), metalP); plate.position.set(0.5, 2.0, -0.5); glove.add(plate);
         glove.position.set(gx, 0, gz); glove.rotation.y = -ga;
-        K.add(glove);
+        if (BL) BL.place('glove', gx, 0, gz, { ry: -ga }); else K.add(glove);
         AO(gx, gz, 11, 7, 0.45, ga);
         K.box(gx, gz, 9, 5.5, ga, 2.6, { mat: 'soft' });
       }
@@ -978,8 +1040,8 @@ export default {
           g.fillStyle = 'rgba(255,255,255,0.8)'; g.font = '700 26px Rubik, sans-serif'; g.fillText('10', w * 0.62, h * 0.55);
         });
         const oMat = K.phys({ map: tex(oC, [1, 1], false), roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, envMap: envTex, envMapIntensity: 1 });
-        K.mesh(sph(BALL_R, 32, 20), oMat, bx, BALL_R + 1.2, bz, { ry: -0.6, rx: 0.5 });
-        put(new T.TorusGeometry(5.2, 1.3, 10, 28).rotateX(PI / 2), 0x1a1a1e, { x: bx, y: 1.2, z: bz }, K.std({ color: 0xffffff, roughness: 0.75 }), true);
+        if (BL) { drilled(0xff7a1c, bx, BALL_R + 1.2, bz, 0.5, -0.6); BL.place('cup', bx, 0, bz); } else K.mesh(sph(BALL_R, 32, 20), oMat, bx, BALL_R + 1.2, bz, { ry: -0.6, rx: 0.5 });
+        if (!BL) put(new T.TorusGeometry(5.2, 1.3, 10, 28).rotateX(PI / 2), 0x1a1a1e, { x: bx, y: 1.2, z: bz }, K.std({ color: 0xffffff, roughness: 0.75 }), true);
         const om = new T.Mesh(sph(BALL_R, 20, 12), new T.MeshBasicMaterial({ map: oMat.map, color: 0x6a5a50 }));
         om.position.set(bx, -BALL_R - 1.2, bz); om.renderOrder = -3; K.group.add(om);
         AO(bx, bz, 9, 9, 0.55);

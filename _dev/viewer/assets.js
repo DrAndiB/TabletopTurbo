@@ -95,4 +95,9 @@ export const ASSETS = [
     ['boat', 'Jetty and rowing boat', 24, [93, -2], 0, 1.35, 0.65], ['station', 'Lift station', 34, [17, 36], 6, 1.2, 0.5], ['lift', 'Chairlift', 44, [28, -12], 16, 1.5, 0.5], ['stream', 'Stream', 38, [62, 26], 0, 1.45, 0.85],
     ['gorge', 'Gorge', 60, [40, 82], -8, 1.45, 0.8], ['view', 'Viewpoint', 20, [-15, 82], 1, 1.45, 0.65], ['tins', 'Paint tins and brush', 40, [-22, 124], -14, 1.45, 0.75]].map((a) => whole('pass', 'Switchback Pass', ...a)),
   whole('pass', 'Switchback Pass', 'pass', 'Whole table', 370),
+  // Ten-Pin Drift
+  ...[['pins', 'Pins', 64, [-82, -86], 14, 1.45, 0.45], ['shoe', 'Rental shoe', 34, [-72, 76], 3, 1.45, 0.65], ['houseball', 'House ball', 34, [-43, -44], 10, 1.45, 0.65], ['glove', 'Wrist glove', 26, [104, 8], 1, 1.45, 0.8],
+    ['towel', 'Towel', 28, [40, -15], 1, 1.45, 0.75], ['rosin', 'Rosin bag', 18, [41, 74], 1, 1.45, 0.75], ['card', 'Score card and pencil', 24, [-93, 55], 0, 1.45, 0.85], ['oil', 'Lane oil', 24, { s: 122, off: -7 }, 0, 1.45, 0.85],
+    ['bridge', 'Plank bridge', 60, [0, 45], 0, 1.45, 0.8], ['lying', 'Fallen pins', 60, [-82, -20], 6, 1.45, 0.7], ['return', 'Ball return', 60, [0, 160], 12, 1.45, 0.65], ['maple', 'Lane', 40, [-82, 28], 0, 1.45, 0.9]].map((a) => whole('bowling', 'Ten-Pin Drift', ...a)),
+  whole('bowling', 'Ten-Pin Drift', 'bowling', 'Whole table', 340),
 ];
