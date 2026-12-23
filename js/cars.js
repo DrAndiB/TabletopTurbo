@@ -513,7 +513,7 @@ function blobShadow(type, M) {
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), M.shadow.clone());
   const [l, w] = BLOB[type] || [6.2, 3.9];
   shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.set(l, w, 1);
+  shadow.scale.set(l * 1.15, w * 1.25, 1); // the outer third fades out
   shadow.renderOrder = 1;
   return shadow;
 }

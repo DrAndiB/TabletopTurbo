@@ -253,7 +253,7 @@ models with `put` (many copies) and `one`. Houses are stretched per axis (`sx`, 
 plain coverage in the vertex alpha and draws its grainy edge in the shader; closed snow is a separate opaque mesh, which is cheaper.
 
 Toy Box Mayhem: letter blocks, books, playmat, marbles and curtains stay in the world file, with better pictures and normal maps when the models are
-there (`BL`). `softBlob` is its texture for contact shadows and glows; `TX.blobShadowTexture` keeps its falloff in alpha, which an alphaMap ignores.
+there (`BL`). `softBlob` is its texture for contact shadows and glows, a little softer than the shared `TX.blobShadowTexture`.
 
 Spilt liquids are not models: `js/liquids.js` (`pour`) builds them from the outlines `K.spill` returns, which stay the physics
 surface, and merges all puddles of one liquid into one mesh. `water` mirrors painted clouds, `mud` closes slowly behind the wheels (Garden), `cocoa` a little faster (Gingerbread Village),

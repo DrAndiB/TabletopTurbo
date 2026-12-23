@@ -311,18 +311,11 @@ export function brushedMetalTextures({ size = 256, seed = 13, horizontal = true 
   return { roughnessMap: toTexture(rough, { srgb: false }), normalMap: toTexture(normalFromHeight(h, size, size, 0.6), { srgb: false }) };
 }
 
-// Soft radial blob used for contact shadows (white centre, transparent edge; used as alphaMap).
+// Soft round spot for contact shadows and glows: white centre, black edge. For alphaMap, which reads the green channel, not alpha.
 let blobTex = null;
 export function blobShadowTexture() {
   if (blobTex) return blobTex;
-  const s = 128;
-  const c = makeCanvas(s);
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.45, 'rgba(255,255,255,0.75)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+  const c = paint(128, 128, (x, y, u, v, o) => { const d = Math.min(1, Math.max(0, (Math.hypot(u - 0.5, v - 0.5) * 2 - 0.35) / 0.62)); o[0] = o[1] = o[2] = 255 * (1 - d * d * (3 - 2 * d)); });
   blobTex = toTexture(c, { srgb: false, wrap: false });
   return blobTex;
 }

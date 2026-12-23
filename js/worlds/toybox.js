@@ -1578,7 +1578,7 @@ export default {
 };
 
 // ---------------------------------------------------------------------- module helpers
-// Soft round spot for contact shadows and glows. (blobShadowTexture keeps its falloff in alpha, which an alphaMap does not read.)
+// Soft round spot for contact shadows and glows, softer than blobShadowTexture.
 function softBlob(TX) {
   const n = 128;
   return TX.toTexture(TX.paint(n, n, (x, y, u, v, o) => { const d = Math.min(1, Math.hypot(u - 0.5, v - 0.5) * 2), k = (1 - d * d) ** 2; o[0] = o[1] = o[2] = 255 * k; }), { srgb: false, wrap: false });
