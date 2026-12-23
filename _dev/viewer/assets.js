@@ -18,7 +18,7 @@ function table(id, set) {
     const def = await world(id), track = new Track(def.track.points, { width: def.track.width ?? 14 });
     const physics = new PhysicsWorld(track, { bounds: def.bounds, fallOffEdges: true, floorY: def.floorY ?? -70, offroad: null, gravity: 1 });
     const kit = makeKit({ scene: new THREE.Scene(), track, physics, quality: QUALITY.medium, seed: def.seed ?? 7 });
-    kit.simpleProps = set === 'old'; await def.build(kit, {}); def.animate?.(SHOWN_AT[id] ?? 0, 0, { state: 'show', cars: [], onScreen: () => false, sound: {}, R: { camera: new THREE.PerspectiveCamera(), sun: {}, hemi: {} } });
+    kit.simpleProps = set === 'old'; await def.build(kit, {}); def.animate?.(SHOWN_AT[id] ?? 0, 0, { state: 'show', cars: [], onScreen: () => false, sound: {}, camX: 0, camZ: 0, R: { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), sun: {}, hemi: {} } });
     kit.group.updateMatrixWorld(true); return { kit, track };
   })());
   return tables.get(key);
