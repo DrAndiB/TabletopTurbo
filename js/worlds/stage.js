@@ -7,6 +7,9 @@
 // (the walls sweep through the road, the gaps open and close, and the floor carries you round). Stage blood and
 // spilt glitter lie off the line. Raced on rally cars with headlights; the leader drives in the follow spot.
 
+import { loadProps } from '../props.js';
+import { pour, joined } from '../liquids.js';
+
 const PI = Math.PI, TAU = PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -152,6 +155,7 @@ export default {
     rough: { color: 0xb09a7c, size: 0.7, life: 0.45, up: 1.6, grav: 5, alpha: 0.28, grow: 2.2, rate: 0.6 },
     slick: { color: 0xff3a6a, size: 0.55, life: 0.45, up: 3, grav: 24, alpha: 0.95, grow: 1, rate: 1.8 },
   },
+  wetColors: { fakeblood: 0x5a0410 }, // tracks carried out of the stage blood
   lighting: {
     sunDir: [0.3, 1, 0.78], sunColor: 0xffe2c0, sunIntensity: 1.15,
     hemiSky: 0x56608e, hemiGround: 0x1c120a, hemiIntensity: 0.3,
@@ -164,6 +168,11 @@ export default {
     const BU = K.BufferGeometryUtils;
     const L = track.length;
     const lowQ = !!(K.quality && K.quality.tilt === false);
+
+    const BL = K.simpleProps ? null : await loadProps('stage', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };
+    let quiet = false; // while set, the simple parts are left out
     const V2 = (a, b = a) => new T.Vector2(a, b);
     const sAt = (x, z) => track.distTo(x, z).s;
     const dRoad = (x, z) => { const n = track.distTo(x, z); return n.dist - track.w[n.i] / 2; };
@@ -196,11 +205,13 @@ export default {
     const CELL = 170;
     const bins = new Map();
     const binPush = (mat, cast, x, z, g, map = bins, cellKey = null) => {
+      if (quiet) return;
       if (mat.isMeshBasicMaterial) cast = false;
       const key = mat.uuid + (cast ? 'c' : 'n') + (cellKey ?? (Math.floor((x + 400) / CELL) + ':' + Math.floor((z + 400) / CELL)));
       if (!map.has(key)) map.set(key, { mat, cast, parts: [] });
       map.get(key).parts.push(g);
     };
+    const lamp = (go) => { const was = quiet; quiet = false; go(); quiet = was; }; // a glowing part that stays
     const put = (geo, c, o = {}, mat = M.paint, cast = true) => binPush(mat, cast, o.x ?? 0, o.z ?? 0, prep(geo, c, mtx(o)));
     // a local frame for a whole prop: f(geo, c, o, mat, cast); f.pt(lx, lz) -> world [x, z]; f.box/f.circ colliders
     const frame = (cx, cy, cz, ry = 0) => {
@@ -306,13 +317,19 @@ export default {
       K.mesh(new T.PlaneGeometry(90, 170), K.std({ map: TX.toTexture(mc, { wrap: false }), roughness: 0.8 }), 214, DESK + 0.06, 0, { rx: -PI / 2, cast: false });
       put(box(3.2, 0.25, 64), 0xc8ccd4, { x: 180, y: DESK + 0.2, z: 6, ry: 0.04 }, M.metal);
       for (let k = 0; k < 13; k++) put(box(1.1, 0.04, 0.12), 0x1a1a1a, { x: 179, y: DESK + 0.34, z: -24 + k * 5, ry: 0.04 }, M.matte, false);
+      note('cknife', 193, DESK + 0.74, -42, { ry: PI - 0.5, color: 0xd8302a });
+      quiet = !!BL;
       put(cyl(0.7, 0.7, 14, 10).rotateX(PI / 2), 0xd8302a, { x: 192, y: DESK + 0.7, z: -40, ry: 0.5 }, M.paint);
       put(box(1.0, 0.14, 3.2), 0xd8dce4, { x: 195.5, y: DESK + 0.7, z: -46.2, ry: 0.5 }, M.metal);
+      quiet = false;
       for (let k = 0; k < 5; k++) put(box(9, 0.3, 6), [0xf4f0e4, 0xe8d8c0, 0xf0e8f0, 0xe8e4d8, 0xf6f2ea][k], { x: 190 + k * 1.5, y: DESK + 0.2 + k * 0.3, z: 50 + k * 0.8, ry: 0.2 + k * 0.18 }, M.matte);
+      note('mug', -176, DESK, -40);
+      quiet = !!BL;
       put(K.lathe([[0.01, 0], [4.2, 0], [4.6, 0.6], [4.8, 9.6], [4.4, 9.8], [4.3, 1.0], [0.01, 0.9]], 32), 0xe8e0d0, { x: -176, y: DESK, z: -40 }, M.paint);
       put(new T.TorusGeometry(2.2, 0.55, 8, 16), 0xe8e0d0, { x: -171, y: DESK + 5.4, z: -40, rx: 0 }, M.paint);
       put(cyl(4.25, 4.25, 0.1, 28), 0x7a4a24, { x: -176, y: DESK + 8.4, z: -40 }, M.gloss, false);
       {
+      quiet = false;
         const sk = canvas(512, 256, (g) => {
           g.fillStyle = '#f6f0e0'; g.fillRect(0, 0, 512, 256); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(254, 0, 4, 256);
           g.strokeStyle = '#3a3030'; g.lineWidth = 2;
@@ -327,7 +344,7 @@ export default {
         m.position.set(-190, DESK + 0.34, 24); m.rotation.y = 0.15;
         put(box(41, 0.5, 21), 0x2a2a3a, { x: -190, y: DESK + 0.05, z: 24, ry: 0.15 }, M.matte, false);
       }
-      for (let k = 0; k < 3; k++) put(cyl(0.45, 0.45, 17, 6).rotateZ(PI / 2), [0x2a4ab0, 0xf2c020, 0x1a1a1a][k], { x: -184 + k * 1.2, y: DESK + 0.45, z: 52 + k * 1.6, ry: 0.3 + k * 0.4 }, M.paint);
+      for (let k = 0; k < 3; k++) if (BL) note('pencil', -184 + k * 1.2, DESK + 0.42, 50 + k * 3.4, { ry: 0.3 + k * 0.12, color: [0x2a4ab0, 0xf2c020, 0x1a1a1a][k] }); else put(cyl(0.45, 0.45, 17, 6).rotateZ(PI / 2), [0x2a4ab0, 0xf2c020, 0x1a1a1a][k], { x: -184 + k * 1.2, y: DESK + 0.45, z: 52 + k * 1.6, ry: 0.3 + k * 0.4 }, M.paint);
       // the model's baseboard (black MDF)
       put(box(ST.x1 - ST.x0 + 8, BASE - DESK, ST.z1 - ST.z0 + 30), 0x161416, { x: (ST.x0 + ST.x1) / 2, y: (BASE + DESK) / 2, z: (ST.z0 + ST.z1) / 2 + 11 }, M.matte, false);
     }
@@ -618,6 +635,8 @@ export default {
       // pillars: plinth, fluted pilaster, capital; the header with mouldings and a cartouche
       for (const sd of [-1, 1]) {
         const xc = sd * (ARCH.xi + ARCH.xo) / 2, wd = ARCH.xo - ARCH.xi;
+        note('pillar', xc, 0, Z); note(sd > 0 ? 'mask1' : 'mask0', xc, 25, Z + 0.9);
+        quiet = !!BL;
         put(box(wd + 4, 6, 9), goldD, { x: xc, y: 3, z: Z - 3 }, M.gold);
         put(box(wd + 2, 1, 8), gold, { x: xc, y: 6.5, z: Z - 3 }, M.gold);
         put(box(wd, ARCH.open - 10, 6), 0x7a1420, { x: xc, y: 7 + (ARCH.open - 10) / 2, z: Z - 3 }, M.velvet);
@@ -666,6 +685,8 @@ export default {
         put(new T.TorusGeometry(10.6, 0.35, 6, 20, PI), gold, { x, y: ARCH.open - 1.3, z: Z + 4.2, rz: PI, sy: 0.45 }, M.gold);
       }
       put(box(2 * ARCH.xi, 4, 3), 0x8a0c18, { x: 0, y: ARCH.open - 1.5, z: Z + 1.5 }, M.velvet);
+        quiet = false;
+      note('archtop', 0, ARCH.open, Z); note('drape0', 0, 0, Z); note('drape1', 0, 0, Z); note('valance', 0, ARCH.open, Z);
       // the curtains and the pillars stop the cars (and keep them out of the inner stage)
       K.box(0, Z - 4, ARCH.xo + 4, 5, 0, 30);
       K.box(0, -96, ARCH.xi, 4, 0, 30, { mat: 'soft' });
@@ -684,24 +705,24 @@ export default {
         for (let z = ST.z0 + 18; z < ST.z1 - 20; z += 3.4) {
           if (r() < 0.42) continue;
           lines.push(z);
-          put(cyl(0.18, 0.18, 2.4, 6), 0xc8b088, { x: x - sd * 1.8, y: 6.6, z }, M.wood);
+          if (BL) note('pin', x - sd * 1.8, 6.8, z); else put(cyl(0.18, 0.18, 2.4, 6), 0xc8b088, { x: x - sd * 1.8, y: 6.6, z }, M.wood);
           put(rod([x - sd * 1.9, 6.8, z], [x - sd * (2.2 + r() * 1.2), 60, z + r.range(-1, 1)], 0.09, 4), 0xc8b890, {}, M.matte, false);
         }
         // sandbags tied off on some of the lines, and coiled rope on the rail
         for (const z of lines) {
           if (r() < 0.6) continue;
           const y = r.range(10, 26);
-          put(K.lathe([[0.01, -1.5], [1.0, -1.3], [1.25, -0.4], [1.1, 0.8], [0.45, 1.5], [0.25, 1.9], [0.01, 2.0]], 10), 0xb89a70, { x: x - sd * 2.6, y, z }, M.matte);
+          if (BL) note('sbag', x - sd * 2.6, y, z, { ry: z }); else put(K.lathe([[0.01, -1.5], [1.0, -1.3], [1.25, -0.4], [1.1, 0.8], [0.45, 1.5], [0.25, 1.9], [0.01, 2.0]], 10), 0xb89a70, { x: x - sd * 2.6, y, z }, M.matte);
         }
-        for (let k = 0; k < 6; k++) { const z = r.range(ST.z0 + 20, ST.z1 - 25); put(new T.TorusGeometry(1.1, 0.35, 6, 14), 0xd0b890, { x: x - sd * 2.4, y: 4.5, z, ry: PI / 2 }, M.matte); }
+        for (let k = 0; k < 6; k++) { const z = r.range(ST.z0 + 20, ST.z1 - 25); if (BL) note('coil', x - sd * 3.0, 5.2, z); else put(new T.TorusGeometry(1.1, 0.35, 6, 14), 0xd0b890, { x: x - sd * 2.4, y: 4.5, z, ry: PI / 2 }, M.matte); }
       }
       // the scenery dock in the east wing: flats leaning against the wall (it also walls the flying-flat passage)
       {
         const cols = [0x6a8aa8, 0x8aa070, 0xc8a878, 0xa86a5a, 0x7a6a9a, 0xd0c0a0];
         for (let k = 0; k < 7; k++) {
           const z0 = -32 + k * 8.2, len = r.range(10, 14);
-          put(box(0.5, len, 7.6), cols[k % 6], { x: 156.6 - k * 0.15, y: len / 2 - 0.4, z: z0, rz: -0.12 - r() * 0.05 }, M.matte);
-          put(box(0.4, len, 0.4), 0x8a6a44, { x: 157.2, y: len / 2 - 0.4, z: z0 - 3.6, rz: -0.13 }, M.wood);
+          if (BL) note(k % 3 === 1 ? 'lflat1' : 'lflat0', 155.8 - k * 0.15, -0.1, z0, { lean: r(), sy: len / 12, color: k % 3 === 1 ? 0xcfc0a0 : cols[k % 6] }); else put(box(0.5, len, 7.6), cols[k % 6], { x: 156.6 - k * 0.15, y: len / 2 - 0.4, z: z0, rz: -0.12 - r() * 0.05 }, M.matte);
+          if (!BL) put(box(0.4, len, 0.4), 0x8a6a44, { x: 157.2, y: len / 2 - 0.4, z: z0 - 3.6, rz: -0.13 }, M.wood);
         }
         K.box(155.5, -4, 3.6, 30, 0, 12);
         AO(155, -4, 5, 32, 0.45);
@@ -725,14 +746,17 @@ export default {
       // lighting booms: a pipe with three lanterns, aimed at the stage
       const boom = (x, z, aim) => {
         const f = frame(x, 0, z, aim);
+        note('boom', x, 0, z, { ry: aim });
+        quiet = !!BL;
         f(cyl(1.6, 1.8, 0.6, 16), 0x202024, { y: 0.3 }, M.metal);
         f(cyl(0.22, 0.22, 20, 8), 0x2a2a2e, { y: 10 }, M.metal);
         for (let k = 0; k < 3; k++) {
           const y = 8 + k * 5;
           f(cyl(0.9, 1.1, 2.8, 12).rotateZ(PI / 2), 0x18181c, { x: 1.4, y, rz: -0.25 }, M.metal);
-          f(cyl(0.85, 0.85, 0.12, 12).rotateZ(PI / 2), [1.8, 1.5, 1.1], { x: 2.85, y: y - 0.36, rz: -0.25 }, M.glow);
+          lamp(() => f(cyl(0.85, 0.85, 0.12, 12).rotateZ(PI / 2), [1.8, 1.5, 1.1], { x: 2.85, y: y - 0.36, rz: -0.25 }, M.glow));
           f(box(0.2, 1.8, 2.4), 0x2a2a2e, { x: 1.4, y }, M.metal);
         }
+        quiet = false;
         f.circ(0, 0, 1.8, 20);
         AO(x, z, 2.2, 2.2, 0.5);
       };
@@ -740,9 +764,12 @@ export default {
       // road cases, a ladder and the ghost light in the wings
       const roadCase = (x, z, ry, w = 6, h = 4, d = 4) => {
         const f = frame(x, 0, z, ry);
+        note('roadcase', x, 0, z, { ry, sx: w / 6, sy: h / 4, sz: d / 4 });
+        quiet = !!BL;
         f(rbox(w, h, d, 0.3), 0x1a1a1e, { y: h / 2 }, M.matte);
         for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) f(box(0.6, h + 0.05, 0.6), 0xb8bcc4, { x: sx * (w / 2 - 0.25), y: h / 2, z: sz * (d / 2 - 0.25) }, M.metal);
         f(box(w * 0.5, 0.3, 0.3), 0xb8bcc4, { y: h * 0.7, z: d / 2 + 0.1 }, M.metal);
+        quiet = false;
         f.box(0, 0, w / 2, d / 2, h);
         AO(x, z, w * 0.6, d * 0.6, 0.45, -ry);
       };
@@ -750,8 +777,11 @@ export default {
       roadCase(-146, 26, 0.1, 5, 3, 4);
       {
         const f = frame(152, 0, -84, 0.4);
+        note('ladder', 152, 0, -84, { ry: 0.4 });
+        quiet = !!BL;
         for (const sd of [-1, 1]) f(box(0.4, 0.4, 22), 0xb8a070, { x: sd * 1.4, y: 0.4, z: 0 }, M.wood);
         for (let k = 0; k < 9; k++) f(box(2.8, 0.25, 0.3), 0xb8a070, { y: 0.4, z: -10 + k * 2.5 }, M.wood);
+        quiet = false;
         AO(152, -84, 2.5, 11, 0.4, -0.4);
       }
     }
@@ -807,6 +837,11 @@ export default {
       // brass rim
       rput(new T.TorusGeometry(REV.R - 0.15, 0.18, 6, 128), 0xc8a050, { y: 0.02, rx: PI / 2 }, M.gold, false);
       // the fountain at the pivot
+      if (BL) {
+        for (const n of ['fountain', 'cottage', 'stairs']) rev.add(BL.mesh(n));
+        for (const z of [-29, 29]) { const m = BL.mesh('streetlamp'); m.position.z = z; rev.add(m); }
+      }
+      quiet = !!BL;
       rput(K.lathe([[0.01, 0], [6.8, 0], [7.0, 1.9], [6.5, 2.1], [6.1, 1.1], [0.01, 1.1]], 40), 0xb8ad98, {}, M.paint);
       rput(cyl(6.1, 6.1, 0.12, 40), 0x3a6a8a, { y: 1.55 }, M.gloss, false);
       rput(cyl(0.9, 1.2, 3.6, 16), 0xb0a590, { y: 3.2 }, M.paint);
@@ -889,6 +924,7 @@ export default {
         rput(box(1.8, 0.25, 1.8), 0x1e3a2a, { y: 9.4, z }, M.metal);
         rput(box(2.4, 0.2, 0.2), 0x1e3a2a, { y: 8.6, z }, M.metal);
       }
+      quiet = false;
       flushBins(revBins, rev);
       {
         const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute([0, 10.4, 29, 0, 10.4, -29, 0, 10.2, 0], 3));
@@ -998,14 +1034,18 @@ export default {
         const sA = hz.trapA - 12, sB = hz.trapB + 12, nP = 8, pts = [];
         for (let k = 0; k < nP; k++) { const q = track.place(lerp(sA, sB, k / (nP - 1)), sd * 8.9); pts.push(q); }
         for (const q of pts) {
+          note('stanchion', q.x, 0, q.z);
+          quiet = !!BL;
           put(cyl(0.9, 1.0, 0.3, 14), 0xc8a050, { x: q.x, y: 0.15, z: q.z }, M.gold);
           put(cyl(0.22, 0.22, 3.4, 8), 0xd8b060, { x: q.x, y: 1.9, z: q.z }, M.gold);
           put(sph(0.42, 10, 8), 0xe0c070, { x: q.x, y: 3.7, z: q.z }, M.gold);
+          quiet = false;
           AO(q.x, q.z, 1.2, 1.2, 0.45);
         }
         for (let k = 0; k < nP - 1; k++) {
           const a = pts[k], b = pts[k + 1], seg = 6;
-          for (let j = 0; j < seg; j++) {
+          if (BL) put(new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({ length: 9 }, (_, j) => { const t = 0.06 + 0.88 * j / 8; return new T.Vector3(lerp(a.x, b.x, t), 3.3 - Math.sin(PI * j / 8) * 1.3, lerp(a.z, b.z, t)); })), 16, 0.28, 8), 0xa80c1c, {}, M.velvet);
+          else for (let j = 0; j < seg; j++) {
             const t0 = j / seg, t1 = (j + 1) / seg, y0 = 3.3 - Math.sin(PI * t0) * 1.2, y1 = 3.3 - Math.sin(PI * t1) * 1.2;
             put(rod([lerp(a.x, b.x, t0), y0, lerp(a.z, b.z, t0)], [lerp(a.x, b.x, t1), y1, lerp(a.z, b.z, t1)], 0.26, 6), 0xa80c1c, {}, M.velvet);
           }
@@ -1017,8 +1057,11 @@ export default {
         const sc = canvas(256, 128, (g) => { g.fillStyle = '#1a0a0c'; g.fillRect(0, 0, 256, 128); g.strokeStyle = '#d8ac52'; g.lineWidth = 6; g.strokeRect(6, 6, 244, 116); g.fillStyle = '#f2d890'; g.textAlign = 'center'; g.font = '700 40px Georgia, serif'; g.fillText('TRAP ROOM', 128, 58); g.font = 'italic 24px Georgia, serif'; g.fillText('mind your step', 128, 96); });
         const q = track.place(hz.trapA - 16, -12.5); // on the audience side: north of the road it stood inside the house curtain
         const f = frame(q.x, 0, q.z, 0);
+        note('trapsign', q.x, 0, q.z);
+        quiet = !!BL;
         f(cyl(0.2, 0.2, 7, 8), 0xc8a050, { y: 3.5 }, M.gold);
         f(box(6.4, 3.2, 0.3), 0x1a0a0c, { y: 7.6 }, M.matte);
+        quiet = false;
         const sm = meshOf(new T.PlaneGeometry(6.2, 3.1), K.std({ map: tex(sc, [1, 1], false), roughness: 0.6 }));
         sm.position.set(q.x, 7.6, q.z + 0.17);
         AO(q.x, q.z, 1, 1, 0.4);
@@ -1081,10 +1124,13 @@ export default {
         }
         // the cue light on the wing wall: red = standby, green = go
         const cx = 128.6, cz = p.z + (k ? -1.2 : 1.2);
+        note('cuelight', cx, 0, cz);
+        quiet = !!BL;
         put(box(1.4, 2.6, 0.9), 0x1a1a1e, { x: cx, y: 5.6, z: cz }, M.metal);
         put(cyl(0.12, 0.12, 5, 6), 0x2a2a2e, { x: cx, y: 2.3, z: cz }, M.metal);
-        const red = new T.Mesh(sph(0.5, 10, 8), new T.MeshBasicMaterial({ color: 0x300000, toneMapped: false })); red.position.set(cx, 7.1, cz); K.group.add(red);
-        const grn = new T.Mesh(sph(0.5, 10, 8), new T.MeshBasicMaterial({ color: 0x003000, toneMapped: false })); grn.position.set(cx, 7.1, cz + (k ? -1.1 : 1.1)); K.group.add(grn);
+        quiet = false;
+        const red = new T.Mesh(sph(0.5, 10, 8), new T.MeshBasicMaterial({ color: 0x300000, toneMapped: false })); red.position.set(cx, 7.1, cz - (BL ? 0.52 : 0)); K.group.add(red);
+        const grn = new T.Mesh(sph(0.5, 10, 8), new T.MeshBasicMaterial({ color: 0x003000, toneMapped: false })); grn.position.set(cx, 7.1, cz + (BL ? 0.52 : k ? -1.1 : 1.1)); K.group.add(grn);
         F.red = red.material; F.grn = grn.material;
         A.flats.push(F);
       }
@@ -1098,13 +1144,15 @@ export default {
       const piv = new T.Group(); piv.position.set(pB.x, BAG.piv, pB.z); K.group.add(piv);
       const rope = new T.Mesh(cyl(0.16, 0.16, BAG.len - 1.4, 5), K.std({ color: 0xd8c8a0, roughness: 0.9 })); rope.position.y = -(BAG.len - 1.4) / 2; rope.castShadow = true; piv.add(rope);
       const sack = new T.Mesh(K.lathe([[0.01, -1.9], [1.1, -1.7], [1.55, -0.8], [1.5, 0.6], [1.0, 1.3], [0.45, 1.7], [0.6, 1.95], [0.01, 2.0]], 16), K.std({ color: 0xc8aa78, roughness: 0.95, map: ptex.map }));
-      sack.position.y = -BAG.len; sack.castShadow = true; piv.add(sack);
-      const knot = new T.Mesh(new T.TorusGeometry(0.4, 0.14, 5, 10), K.std({ color: 0xb89a70, roughness: 0.9 })); knot.position.y = -BAG.len + 1.85; knot.rotation.x = PI / 2; piv.add(knot);
+      sack.position.y = -BAG.len; sack.castShadow = true; if (!BL) piv.add(sack); else { const s = BL.mesh('bigbag'); s.position.y = -BAG.len; piv.add(s); }
+      const knot = new T.Mesh(new T.TorusGeometry(0.4, 0.14, 5, 10), K.std({ color: 0xb89a70, roughness: 0.9 })); knot.position.y = -BAG.len + 1.85; knot.rotation.x = PI / 2; if (!BL) piv.add(knot);
       A.bagG = piv;
       const sh = new T.Mesh(flat(1, 1), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, alphaMap: TX.blobShadowTexture(), depthWrite: false, opacity: 0.5 }));
       sh.scale.set(4.4, 1, 3.6); sh.position.set(pB.x, 0.07, pB.z); sh.renderOrder = 1; K.group.add(sh); A.bagSh = sh;
       // the prop table on the inside of the bend (and the stage manager's lamp on it)
       const f = frame(-108, 0, -48, 0.3);
+      note('proptable', -108, 0, -48, { ry: 0.3 });
+      quiet = !!BL;
       f(box(12, 0.5, 6), 0x4a3424, { y: 4 }, M.wood);
       for (const [x, z] of [[-5.6, -2.6], [5.6, -2.6], [-5.6, 2.6], [5.6, 2.6]]) f(box(0.5, 4, 0.5), 0x3a2818, { x, y: 2, z }, M.wood);
       f(box(11, 0.1, 5), 0xf2eee0, { y: 4.3 }, M.matte, false);
@@ -1113,6 +1161,7 @@ export default {
       f(box(0.7, 0.5, 0.4), 0x1a1a1a, { x: -0.4, y: 5.4, z: 1.75 }, M.matte); f(box(0.7, 0.5, 0.4), 0x1a1a1a, { x: 0.45, y: 5.4, z: 1.75 }, M.matte);
       f(new T.CylinderGeometry(1.4, 1.4, 1.0, 5, 1, true), 0xe8c050, { x: 3, y: 4.9, z: -1 }, M.gold); // a crown
       f(box(0.3, 0.2, 7), 0xc8ccd4, { x: 2.5, y: 4.45, z: 1.6, ry: 1.2 }, M.metal); // a sword
+      quiet = false;
       f.box(0, 0, 6.2, 3.2, 5);
       AO(-108, -48, 7.5, 4.5, 0.5, -0.3);
     }
@@ -1122,12 +1171,16 @@ export default {
       const bloodMat = K.phys({ color: 0x6a0410, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03 });
       const bp = track.place(sAt(40, 16), -7.0);
       const bl = K.spill(bp.x, bp.z, 3.4, bloodMat, { lump: 0.42, stretch: 1.8, angle: bp.angle, y: 0.08, thick: 0.12 });
-      K.surface('slick', { poly: bl.poly });
+      K.surface('slick', { poly: bl.poly, ...(BL && { liquid: 'fakeblood' }) });
+      if (BL) { bl.mesh.removeFromParent(); pour(K, [{ poly: joined([bl.poly], bp.x, bp.z, 90, 0), x: bp.x, z: bp.z, y: 0.07, h: 0.28, near: true }], 'fakeblood', { envMapIntensity: 1.2 }); }
       for (let i = 0; i < 5; i++) { const q = track.place(sAt(40, 16) - 6 - i * 2.6, -6.5 + r.range(-1, 1)); K.spill(q.x, q.z, r.range(0.4, 0.9), bloodMat, { y: 0.07, thick: 0.08, n: 14 }); }
       // the victim: a cardboard king lying in the wings with a prop dagger
       actor(bp.x + 3, bp.z + 8, 0.4, 3, 1, { lie: true });
+      note('dagger', bp.x + 1, 0.02, bp.z + 5, { ry: 0.8 });
+      quiet = !!BL;
       put(box(3.2, 0.2, 0.5), 0xc8ccd4, { x: bp.x + 1, y: 0.25, z: bp.z + 5, ry: 0.8 }, M.metal);
       put(box(0.4, 0.3, 1.4), 0xd8ac52, { x: bp.x - 0.4, y: 0.3, z: bp.z + 6.3, ry: 0.8 }, M.gold);
+      quiet = false;
       // glitter from a tipped confetti cannon near the proscenium (and sparkles in it)
       const gp = track.place(sAt(98, -74), 7.0);
       const glitMat = K.phys({ color: 0xff6ab8, roughness: 0.18, metalness: 0.5, clearcoat: 1, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [200, 800] });
@@ -1137,8 +1190,11 @@ export default {
       for (let i = 0; i < 160; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 5.2; spk.push({ x: gp.x + Math.cos(a) * d * 1.5, y: 0.1, z: gp.z + Math.sin(a) * d * 0.9, ry: r() * TAU, s: r.range(0.12, 0.26), color: r.pick([0xffd040, 0xff4ab0, 0x7ae0ff, 0xffffff, 0xb070ff]) }); }
       K.instances(box(1, 0.08, 1), K.std({ metalness: 1, roughness: 0.18 }), spk, { colors: true, cast: false });
       const f = frame(gp.x + 4, 0, gp.z - 6.5, 0.5);
+      note('cannon', gp.x + 4, 0, gp.z - 6.5, { ry: 0.5 });
+      quiet = !!BL;
       f(cyl(1.0, 1.4, 6, 14).rotateZ(PI / 2 - 0.15), 0xd8ac52, { y: 1.3 }, M.gold);
       f(cyl(1.5, 1.5, 0.5, 14).rotateZ(PI / 2 - 0.15), 0xb01828, { x: -3.0, y: 1.0 }, M.paint);
+      quiet = false;
       f.circ(0, 0, 2.6, 2.6);
       AO(gp.x + 4, gp.z - 6.5, 3.8, 2.2, 0.4, -0.5);
     }
@@ -1180,6 +1236,8 @@ export default {
       // the king's throne on a rostrum, upstage
       {
         const f = frame(58, 0, -46, 0);
+        note('throne', 58, 0, -46);
+        quiet = !!BL;
         f(box(16, 2.2, 10), 0x3a2a24, { y: 1.1 }, M.wood);
         f(box(16.2, 0.2, 10.2), 0x8a0c18, { y: 2.25 }, M.velvet);
         f(box(1.6, 1.0, 10), 0x3a2a24, { x: -8.8, y: 0.5 }, M.wood);
@@ -1190,6 +1248,7 @@ export default {
         f(sph(0.8, 10, 8), 0xe8c060, { x: -2.4, y: 11, z: -2.2 }, M.gold); f(sph(0.8, 10, 8), 0xe8c060, { x: 2.4, y: 11, z: -2.2 }, M.gold);
         f(cyl(1.6, 1.6, 1.2, 5, 1, true), 0xe8c050, { y: 11.4, z: -2.2 }, M.gold);
         for (const sd of [-1, 1]) f(box(0.8, 3, 4), 0xd8ac52, { x: sd * 2.6, y: 4.6 }, M.gold);
+        quiet = false;
         f.box(0, 0, 8.8, 5, 12);
         AO(58, -46, 10, 6.5, 0.5);
         actor(46, -44, 0.3, 0, 1);
@@ -1200,6 +1259,8 @@ export default {
         const f = frame(-62, 0, -46, 0.25);
         const ps = new T.Shape(); ps.moveTo(-6, -2.6); ps.lineTo(5, -2.6); ps.quadraticCurveTo(8.5, -2.4, 8.5, 0); ps.quadraticCurveTo(8.2, 2.6, 4, 2.6); ps.lineTo(-6, 2.6); ps.closePath();
         const pg = new T.ExtrudeGeometry(ps, { depth: 2.2, bevelEnabled: false }); pg.rotateX(-PI / 2);
+        note('gpiano', -62, 0, -46, { ry: 0.25 });
+        quiet = !!BL;
         f(pg, 0x0c0c0e, { y: 3.6 }, M.gloss);
         f(box(1.4, 0.3, 5), 0xf4f0e8, { x: -6.6, y: 4.5 }, M.paint);
         for (let k = 0; k < 9; k++) f(box(0.25, 0.32, 0.32), 0x0a0a0a, { x: -6.6, y: 4.62, z: -2.2 + k * 0.55 }, M.matte);
@@ -1207,6 +1268,7 @@ export default {
         const lid = new T.ExtrudeGeometry(ps, { depth: 0.2, bevelEnabled: false }); lid.rotateX(-PI / 2);
         f(lid, 0x0c0c0e, { y: 5.9, z: -0.2, rx: -0.55, order: 'XYZ' }, M.gloss);
         f(box(3.6, 0.4, 1.6), 0x0c0c0e, { x: -8.6, y: 2.4 }, M.gloss);
+        quiet = false;
         f.box(0.5, 0, 7.4, 3.0, 8);
         AO(-62, -46, 9, 4.5, 0.5, -0.25);
         actor(-74, -40, 0.6, 8, 1);
@@ -1214,10 +1276,13 @@ export default {
       // the ghost light: a bare bulb in a cage on a stand, centre stage at the back
       {
         const x = 8, z = -48;
+        note('ghostl', x, 0, z);
+        quiet = !!BL;
         put(cyl(1.1, 1.3, 0.5, 16), 0x6a6a70, { x, y: 0.25, z }, M.metal);
         put(cyl(0.18, 0.18, 9, 8), 0x2a2a2e, { x, y: 4.8, z }, M.metal);
+        quiet = false;
         put(sph(0.8, 12, 10), [2.4, 2.1, 1.5], { x, y: 10.2, z }, M.glow);
-        for (let k = 0; k < 6; k++) put(new T.TorusGeometry(1.15, 0.05, 4, 16), 0x3a3a40, { x, y: 10.2, z, ry: (k / 6) * PI, rx: PI / 2, order: 'YXZ' }, M.metal);
+        if (!BL) for (let k = 0; k < 6; k++) put(new T.TorusGeometry(1.15, 0.05, 4, 16), 0x3a3a40, { x, y: 10.2, z, ry: (k / 6) * PI, rx: PI / 2, order: 'YXZ' }, M.metal);
         BULB(x, 10.2, z, 0xffd8a0, 0.01, 7);
         K.circle(x, z, 2.2, 10, { mat: 'metal' });
         AO(x, z, 2.6, 2.6, 0.5);
@@ -1226,16 +1291,21 @@ export default {
       // a chaise longue, a costume rail and the opening-night easel in the downstage infield
       {
         const f = frame(62, 0, 37, -0.2);
+        note('chaise', 62, 0, 37, { ry: -0.2 });
+        quiet = !!BL;
         f(rbox(12, 2.2, 4.4, 0.6), 0x8a0c18, { y: 2.2 }, M.velvet);
         f(rbox(3, 5.2, 4.4, 0.8), 0x8a0c18, { x: -5.4, y: 3.4 }, M.velvet);
         f(rbox(8, 2.6, 1, 0.4), 0x8a0c18, { x: -1.2, y: 4.2, z: -2 }, M.velvet);
         for (const [x, z] of [[-5.4, -1.8], [5.4, -1.8], [-5.4, 1.8], [5.4, 1.8]]) f(cyl(0.3, 0.2, 1.4, 6), 0xd8ac52, { x, y: 0.7, z }, M.gold);
+        quiet = false;
         f.box(0, 0, 6.6, 2.4, 6);
         AO(62, 37, 7.5, 3.2, 0.5, 0.2);
         actor(74, 34, -0.4, 4, 1);
       }
       {
         const f = frame(104, 0, 33, 0.1);
+        note('crail', 104, 0, 33, { ry: 0.1 });
+        quiet = !!BL;
         for (const sd of [-1, 1]) { f(cyl(0.2, 0.2, 9, 8), 0xb8bcc4, { x: sd * 7, y: 4.5 }, M.metal); f(box(1.6, 0.3, 3.4), 0x2a2a2e, { x: sd * 7, y: 0.2 }, M.metal); }
         f(cyl(0.2, 0.2, 14.4, 8).rotateZ(PI / 2), 0xb8bcc4, { y: 9 }, M.metal);
         const cc = [0x8a0c18, 0x2a4a8a, 0xd8ac52, 0x2a6a3a, 0xf0e8f0, 0x5a2a6a, 0x1a1a1e];
@@ -1244,6 +1314,7 @@ export default {
           f(new T.ConeGeometry(1.6, 6.4, 8, 1, true), cc[k], { x, y: 5.4, rz: 0.04 * (k - 3) }, M.velvet);
           f(new T.TorusGeometry(0.4, 0.06, 4, 10, PI), 0xb8bcc4, { x, y: 8.9, rz: 0 }, M.metal);
         }
+        quiet = false;
         f.box(0, 0, 7.6, 2, 9);
         AO(104, 33, 8.2, 2.6, 0.45, -0.1);
       }
@@ -1258,10 +1329,13 @@ export default {
         });
         const p = track.place(START_S + 4, -12.5);
         const f = frame(p.x, 0, p.z, 0);
+        note('easel', p.x, 0, p.z);
+        quiet = !!BL;
         f(box(0.5, 9.5, 0.5), 0x6a4a30, { x: -2.4, y: 4.6, z: 0.6, rz: 0.08 }, M.wood);
         f(box(0.5, 9.5, 0.5), 0x6a4a30, { x: 2.4, y: 4.6, z: 0.6, rz: -0.08 }, M.wood);
         f(box(0.5, 9.5, 0.5), 0x6a4a30, { y: 4.4, z: -1.6, rx: -0.3 }, M.wood);
         f(box(6.4, 0.4, 0.8), 0x6a4a30, { y: 3.2, z: 0.9 }, M.wood);
+        quiet = false;
         const pm = meshOf(new T.PlaneGeometry(5.6, 8.4), K.std({ map: tex(pc, [1, 1], false), roughness: 0.55 }), { cast: true });
         pm.position.set(p.x, 7.6, p.z + 0.8); pm.rotation.x = -0.12;
         f.circ(0, 0, 1.6, 9);
@@ -1282,19 +1356,25 @@ export default {
         AO(-26, 43.5, 17, 2.2, 0.5, 0.05);
         const pencil = (x, z, ry, col, len = 17) => {
           const f = frame(x, 0.42, z, ry);
+          note('pencil', x, 0.42, z, { ry, color: col });
+          quiet = !!BL;
           f(cyl(0.42, 0.42, len - 2.4, 6).rotateZ(PI / 2), col, { x: 0.6 }, M.paint);
           f(new T.ConeGeometry(0.42, 2.0, 6).rotateZ(-PI / 2), 0xe8c9a0, { x: len / 2 + 0.4 }, M.wood);
           f(new T.ConeGeometry(0.14, 0.6, 6).rotateZ(-PI / 2), 0x2a2a2a, { x: len / 2 + 1.25 }, M.matte);
           f(cyl(0.45, 0.45, 1.0, 10).rotateZ(PI / 2), 0xc8ccd0, { x: -len / 2 + 1.0 }, M.metal);
           f(cyl(0.44, 0.44, 0.9, 10).rotateZ(PI / 2), 0xe89090, { x: -len / 2 + 0.1 }, M.paint);
+          quiet = false;
           AO(x, z, len / 2, 0.9, 0.45, -ry);
           const [ax, az] = f.pt(-len / 2, 0), [bx, bz] = f.pt(len / 2, 0);
           K.capsule(ax, az, bx, bz, 0.5, 1.0);
         };
         pencil(98, -12, 0.5, 0xf2c020); pencil(-130, 66, -0.3, 0x2a8a4a); pencil(30, 42, 3.0, 0x2a4ab0);
         // the scalpel and a cut-off strip of card in the upstage corner
+        note('scalpel', 120, 0, -86, { ry: 0.2 });
+        quiet = !!BL;
         put(box(7, 0.5, 0.8), 0x2a2a30, { x: 120, y: 0.25, z: -86, ry: 0.2 }, M.metal);
         put(box(2.6, 0.12, 0.7), 0xd8dce4, { x: 115.2, y: 0.25, z: -85, ry: 0.2 }, M.metal);
+        quiet = false;
         put(box(14, 0.15, 2.2), 0xf0ece0, { x: -128, y: 0.08, z: -90, ry: 0.6 }, M.matte, false);
         // fabric swatches pinned to cards
         const swC = canvas(512, 128, (g) => {
@@ -1329,6 +1409,7 @@ export default {
         const [ax, az] = fpts[i], [bx, bz] = fpts[i + 1], l = Math.hypot(bx - ax, bz - az), ang = Math.atan2(bz - az, bx - ax);
         put(box(l + 0.05, 0.7, 0.35), 0x18181c, { x: (ax + bx) / 2 - Math.sin(ang) * 0.35, y: 0.35, z: (az + bz) / 2 + Math.cos(ang) * 0.35, ry: -ang }, M.metal, false);
         fb.push({ x: (ax + bx) / 2, y: 0.32, z: (az + bz) / 2, s: 0.32 });
+        note('footshell', (ax + bx) / 2 - Math.sin(ang) * 0.12, 0, (az + bz) / 2 + Math.cos(ang) * 0.12, { ry: -ang });
       }
       const fbm = K.instances(sph(1, 8, 6), new T.MeshBasicMaterial({ color: new T.Color(0xffc070).multiplyScalar(2.2), toneMapped: false }), fb, { cast: false, receive: false });
       fbm.renderOrder = 1;
@@ -1354,21 +1435,27 @@ export default {
         stands.push({ x: x + r.range(-0.4, 0.4), y: BASE, z: z - 2.6, ry: PI + r.range(-0.2, 0.2) });
       }
       const chairG = BU.mergeGeometries([box(2, 0.3, 2).translate(0, 2.0, 0), box(2, 2.4, 0.25).translate(0, 3.3, 0.95), ...[[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]].map(([x, z]) => box(0.2, 2, 0.2).translate(x, 1, z))], false);
-      K.instances(chairG, K.std({ color: 0x2a2226, roughness: 0.7 }), chairs, { cast: true });
+      if (BL) for (const l of [chairs, stands]) for (let i = l.length - 1; i >= 0; i--) if ([[-108, 84, 6.5], [-100, 86, 6.5], [104, 84, 5]].some(([x, z, d]) => Math.hypot(l[i].x - x, l[i].z - z) < d)) l.splice(i, 1); // room for the timpani and the harp
+      if (BL) for (const c of chairs) note('pchair', c.x, c.y, c.z, { ry: c.ry - PI }); // facing the stands
+      else K.instances(chairG, K.std({ color: 0x2a2226, roughness: 0.7 }), chairs, { cast: true });
       const standG = BU.mergeGeometries([cyl(0.08, 0.08, 4.4, 5).translate(0, 2.2, 0), box(2.2, 1.6, 0.1).translate(0, 4.6, 0).rotateX(0.35), cyl(0.6, 0.6, 0.1, 8).translate(0, 0.05, 0)].map((g) => (g.index ? g.toNonIndexed() : g)), false);
-      K.instances(standG, K.metal(0x1a1a1e, 0.5), stands, { cast: true });
+      if (BL) for (const s of stands) note('mstand', s.x, s.y, s.z, { ry: s.ry - PI });
+      else K.instances(standG, K.metal(0x1a1a1e, 0.5), stands, { cast: true });
       for (const s of stands) { BULB(s.x, BASE + 5.5, s.z - 0.3, 0xffd890, 0.12, 2.2); POOL(s.x, s.z + 1, 2.6, 2.6, 0xffc070, 0.45, 0, BASE + 0.1); }
       const t2 = [[-108, 84], [-100, 86]];
-      for (const [x, z] of t2) { put(K.lathe([[0.01, 0], [1.2, 0.2], [2.4, 1.6], [2.6, 3.0], [0.01, 3.0]], 18), 0xc87a3a, { x, y: BASE + 1.4, z }, M.gold); put(cyl(2.7, 2.7, 0.1, 18), 0xf0e8d8, { x, y: BASE + 4.45, z }, M.paint); }
+      for (const [x, z] of t2) if (BL) note('timp', x, BASE, z); else { put(K.lathe([[0.01, 0], [1.2, 0.2], [2.4, 1.6], [2.6, 3.0], [0.01, 3.0]], 18), 0xc87a3a, { x, y: BASE + 1.4, z }, M.gold); put(cyl(2.7, 2.7, 0.1, 18), 0xf0e8d8, { x, y: BASE + 4.45, z }, M.paint); }
       {
         const f = frame(104, BASE, 84, -0.3);
+        note('harp', 104, BASE, 84, { ry: -0.3 });
+        quiet = !!BL;
         f(box(3, 1.2, 2.4), 0xb07a3a, { y: 0.6 }, M.wood);
         f(rod([-1.0, 1.2, 0], [-1.2, 12, 0], 0.35), 0xd8ac52, {}, M.gold);
         f(rod([-1.2, 12, 0], [2.6, 10.4, 0], 0.4), 0xd8ac52, {}, M.gold);
         f(rod([1.0, 1.2, 0], [2.6, 10.4, 0], 0.5), 0xb07a3a, {}, M.wood);
         for (let k = 0; k < 9; k++) f(rod([-1.05 + k * 0.05, 2 + k * 0.2, 0], [-1.1 + k * 0.42, 11.6 - k * 0.15, 0], 0.03, 3), 0xf0e8d0, {}, M.matte, false);
       }
-      put(box(5, 1.6, 4), 0x3a2a24, { x: 0, y: BASE + 0.8, z: 87.5 }, M.wood);
+        quiet = false;
+      if (BL) note('podium', 0, BASE, 87.5); else put(box(5, 1.6, 4), 0x3a2a24, { x: 0, y: BASE + 0.8, z: 87.5 }, M.wood);
       actor(0, 87.5, PI, 9, 1, { y: BASE + 1.6, noStand: true });
       for (const [x, k] of [[-70, 8], [-52, 8], [44, 8], [62, 8], [86, 8]]) actor(x, 80.5 + r.range(-1, 3), PI + r.range(-0.2, 0.2), k, 0.9, { y: BASE, noStand: true });
       put(box(PIT.x1 - PIT.x0 - 2, 0.1, ST.z1 - FRONT - 2), 0x2a1416, { x: 0, y: BASE + 0.05, z: (FRONT + ST.z1) / 2 }, M.matte, false);
@@ -1376,29 +1463,35 @@ export default {
       const seats = [];
       for (let row = 0; row < 3; row++) for (let k = 0; k < 44; k++) { const x = -106 + k * 4.9; if (Math.abs(x) < 4) continue; seats.push({ x, y: -4.6, z: 97 + row * 4.4 }); }
       const seatG = BU.mergeGeometries([rbox(3.8, 1.0, 2.6, 0.3).translate(0, 1.4, 0), rbox(3.8, 3.4, 0.6, 0.25).translate(0, 2.6, 1.3), box(0.4, 2.4, 2.8).translate(-2, 1.2, 0.2), box(0.4, 2.4, 2.8).translate(2, 1.2, 0.2)].map((g) => (g.index ? g.toNonIndexed() : g)), false);
-      K.instances(seatG, K.phys({ color: 0x8a0c18, roughness: 0.8, sheen: 1, sheenColor: new T.Color(0xff6070) }), seats, { cast: true });
+      if (BL) for (const s of seats) note('seat', s.x, s.y, s.z); else K.instances(seatG, K.phys({ color: 0x8a0c18, roughness: 0.8, sheen: 1, sheenColor: new T.Color(0xff6070) }), seats, { cast: true });
     }
 
     // ============================================================ the prompt box, a costume trunk, a cut-out moon, hat boxes, the stage manager's desk
     {
       // the prompter's hood at the tip of the apron (the prompter peeks out at the stage)
       const x = 0, z = FRONT + APR.rz - 2.6;
+      note('prompt', x, 0, z);
+      quiet = !!BL;
       put(new T.SphereGeometry(3.4, 24, 10, 0, PI, 0, PI / 2), 0x1a1214, { x, y: 0, z }, M.matte);
       put(new T.TorusGeometry(3.4, 0.35, 8, 24, PI).rotateX(PI / 2), 0xd8ac52, { x, y: 0.15, z }, M.gold);
       put(new T.TorusGeometry(3.35, 0.3, 8, 24, PI), 0xd8ac52, { x, y: 0, z }, M.gold);
       put(sph(0.5, 10, 8), 0xd8ac52, { x, y: 3.5, z: z + 0.6 }, M.gold);
+      quiet = false;
       BULB(x - 1.6, 1.2, z - 1.6, 0xffd890, 0.01, 2.4);
       K.circle(x, z, 3.2, 4);
       AO(x, z - 0.4, 3.6, 2.2, 0.45);
     }
     {
       const f = frame(-76, 0, 39, 0.25);
+      note('ctrunk', -76, 0, 39, { ry: 0.25 });
+      quiet = !!BL;
       f(rbox(10, 4.2, 5.6, 0.4), 0x5a3020, { y: 2.1 }, M.wood);
       for (const xx of [-4.2, 4.2]) f(box(0.5, 4.4, 5.8), 0x2a2a2e, { x: xx, y: 2.1 }, M.metal);
       f(rbox(10, 0.8, 5.6, 0.3), 0x5a3020, { y: 4.6, z: -3.4, rx: -1.25, order: 'XYZ' }, M.wood);
       f(box(9.4, 0.2, 5), 0xd8ac52, { y: 4.15 }, M.gold);
       for (const [xx, zz, c] of [[-2, 2.6, 0x8a0c18], [1.5, 3.0, 0x2a4a8a], [3.2, 2.2, 0xd8ac52]]) f(rbox(3.2, 0.6, 4.4, 0.25), c, { x: xx, y: 2.0, z: zz, rx: 0.5 }, M.velvet);
       f(rbox(2.4, 0.3, 5.0, 0.12), 0xf0e8f0, { x: -0.5, y: 4.4, z: 1, rz: 0.3 }, M.velvet);
+      quiet = false;
       f.box(0, 0, 5.2, 3.0, 5);
       AO(-76, 39, 6.5, 4, 0.5, -0.25);
     }
@@ -1421,20 +1514,24 @@ export default {
     {
       const hb = [[40, 40, 3.0, 2.2, 0xe86a9a], [40.4, 40.2, 2.4, 1.8, 0x5ac0c8], [39.8, 39.9, 1.9, 1.6, 0xf2d040]];
       let y = 0;
-      for (const [x, z, rr, h, c] of hb) { put(cyl(rr, rr, h, 24), c, { x, y: y + h / 2, z }, M.paint); put(cyl(rr + 0.12, rr + 0.12, 0.4, 24), 0xf4f0e4, { x, y: y + h - 0.2, z }, M.paint); y += h; }
-      put(new T.TorusGeometry(1.0, 0.18, 6, 16), 0xb01828, { x: 39.8, y: y + 0.15, z: 39.9, rx: PI / 2 }, M.velvet);
+      for (const [x, z, rr, h, c] of hb) { quiet = !!BL; note('hatbox', x, y, z, { ry: y, sx: rr / 3, sy: h / 2.24, sz: rr / 3, color: c }); put(cyl(rr, rr, h, 24), c, { x, y: y + h / 2, z }, M.paint); put(cyl(rr + 0.12, rr + 0.12, 0.4, 24), 0xf4f0e4, { x, y: y + h - 0.2, z }, M.paint); y += h; }
+      quiet = false;
+      if (BL) note('ribbon', 39.8, y, 39.9, { s: 0.62 }); else put(new T.TorusGeometry(1.0, 0.18, 6, 16), 0xb01828, { x: 39.8, y: y + 0.15, z: 39.9, rx: PI / 2 }, M.velvet);
       K.circle(40, 40, 3.1, 6);
       AO(40, 40, 3.6, 3.6, 0.5);
     }
     {
       const f = frame(-144, 0, 64, 0.4);
+      note('smdesk', -144, 0, 64, { ry: 0.4 });
+      quiet = !!BL;
       f(box(8, 0.5, 4.6), 0x2a2a2e, { y: 4.4 }, M.metal);
       for (const [xx, zz] of [[-3.6, -2], [3.6, -2], [-3.6, 2], [3.6, 2]]) f(box(0.4, 4.4, 0.4), 0x1a1a1e, { x: xx, y: 2.2, z: zz }, M.metal);
       f(box(4.2, 0.25, 3), 0xf4f0e4, { x: -0.8, y: 4.75, z: 0.2, ry: 0.1 }, M.matte);
       f(cyl(0.12, 0.12, 2.4, 6), 0x2a2a2e, { x: 3, y: 5.8, z: -1.2, rz: 0.3 }, M.metal);
-      f(box(1.2, 0.5, 0.9), [0.5, 0.7, 2.0], { x: 2.6, y: 6.9, z: -1.2, rz: 0.6 }, M.glow);
+      lamp(() => f(box(1.2, 0.5, 0.9), [0.5, 0.7, 2.0], { x: 2.6, y: 6.9, z: -1.2, rz: 0.6 }, M.glow));
       f(new T.TorusGeometry(0.7, 0.14, 6, 14, PI), 0x1a1a1e, { x: 1.6, y: 5.2, z: 1.2 }, M.metal);
       f(box(1.4, 0.4, 0.9), [1.6, 0.2, 0.15], { x: -3.2, y: 4.9, z: -1.6 }, M.glow);
+      quiet = false;
       f.box(0, 0, 4.2, 2.5, 6);
       AO(-144, 64, 5, 3, 0.5, -0.4);
       POOL(-142, 63, 8, 6, 0x5a80ff, 0.3);
@@ -1476,14 +1573,18 @@ export default {
         scat.push({ x, y: 0.06, z, ry: r() * TAU, rx: r.range(-0.2, 0.2), sx: kind < 0.35 ? 0.7 : 0.35, sy: 0.05, sz: kind < 0.35 ? 0.5 : 0.25, color: col });
       }
       const keep = lowQ ? scat.filter((_, i) => i % 2 === 0) : scat;
-      K.instances(new T.IcosahedronGeometry(1, 0), K.std({ roughness: 0.6 }), keep, { colors: true, cast: false });
+      if (BL) for (const p of keep) if (p.sx === 0.7) note('petal', p.x, 0.03, p.z, { ry: p.ry, s: 0.75, color: p.color });
+      K.instances(new T.IcosahedronGeometry(1, 0), K.std({ roughness: 0.6 }), BL ? keep.filter((p) => p.sx !== 0.7) : keep, { colors: true, cast: false });
       // a bouquet on the apron for the leading lady
       const f = frame(-20, 0, 76, 0.6);
+      note('bouquet', -20, 0, 76, { ry: 0.6 });
+      quiet = !!BL;
       for (let k = 0; k < 7; k++) f(cyl(0.05, 0.05, 2.2, 4).rotateZ(PI / 2 + r.range(-0.15, 0.15)), 0x3a7a34, { x: -0.6, y: 0.2, z: (k - 3) * 0.08 }, M.matte, false);
       for (let k = 0; k < 7; k++) f(sph(0.3, 8, 6), r.pick([0xd0102a, 0xf03a5a, 0xf6f0f0]), { x: 0.8 + r.range(-0.2, 0.2), y: 0.32, z: (k - 3) * 0.24 }, M.paint);
       f(new T.ConeGeometry(0.7, 1.6, 8, 1, true).rotateZ(PI / 2), 0xf4ecd8, { x: 0.1, y: 0.4 }, M.matte);
     }
 
+      quiet = false;
     // ============================================================ the lighting: pools from the rig, beams in the haze, the follow spot
     {
       // warm pools down the course, coloured washes over the set
@@ -1516,6 +1617,11 @@ export default {
     if (actorParts.length) meshOf(BU.mergeGeometries(actorParts, false), actorMat, { cast: true });
     if (revActorParts.length) { const m = meshOf(BU.mergeGeometries(revActorParts, false), actorMat, { cast: true, parent: rev }); m.position.set(0, 0, 0); }
     flushBins(bins);
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], o); };
+      set(['pillar', 'mask0', 'mask1', 'drape0', 'drape1', 'valance', 'coil', 'sbag', 'lflat0', 'lflat1', 'boom', 'roadcase', 'ladder', 'cuelight', 'stanchion', 'trapsign', 'cannon', 'proptable', 'throne', 'gpiano', 'ghostl', 'chaise', 'crail', 'easel', 'pencil', 'timp', 'harp', 'podium', 'prompt', 'ctrunk', 'hatbox', 'smdesk', 'bouquet']);
+      set(['archtop', 'pin', 'dagger', 'scalpel', 'footshell', 'pchair', 'mstand', 'seat', 'ribbon', 'petal', 'mug', 'cknife'], { cast: false });
+    }
     {
       const im = K.instances(flat(1, 1), contactMat, contacts, { cast: false, receive: false }); im.renderOrder = 1;
       const pm = K.instances(flat(1, 1), addMat(poolTex), pools, { cast: false, receive: false, colors: true }); pm.renderOrder = 2;

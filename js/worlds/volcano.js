@@ -7,6 +7,8 @@
 // start straight) for a few seconds, and lava bombs come down on glowing target marks and blast cars aside. Between
 // eruptions papier-mache boulders roll down the south face across the terrace into the foam ponds below, and the
 // permanent west river is crossed on two little craft-stick bridges. Spilled vinegar and foam puddles do the rest.
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
 import * as THREE from '../../vendor/three.bundle.js';
 
 const TRACK = [
@@ -131,6 +133,7 @@ export default {
     slick: { color: 0xf4f0e0, size: 0.7, life: 0.4, up: 2.5, grav: 22, alpha: 0.8, grow: 1.1, rate: 1.6 },
     slow: { color: 0xfffaf0, size: 0.9, life: 0.5, up: 2.5, grav: 12, alpha: 0.7, grow: 1.6, rate: 1.4 },
   },
+  wetColors: { vinegar: 0x6a6040 }, // tracks carried out of the vinegar
   lighting: {
     sunDir: [0.55, 1, 0.32], sunColor: 0xfff0dc, sunIntensity: 2.8,
     hemiSky: 0xd8e2ff, hemiGround: 0x4a3c30, hemiIntensity: 0.5,
@@ -147,6 +150,11 @@ export default {
     // ============================================================ helpers
     const _q = new T.Quaternion(), _e = new T.Euler(), _v = new T.Vector3(), _s = new T.Vector3(), _c = new T.Color();
     const mtx = (o) => new T.Matrix4().compose(_v.set(o.x || 0, o.y || 0, o.z || 0), _q.setFromEuler(_e.set(o.rx || 0, o.ry || 0, o.rz || 0, o.order || 'YXZ')), _s.set(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1));
+
+    const BL = K.simpleProps ? null : await loadProps('volcano', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };
+    let quiet = false; // while set, the simple parts are left out
     const prep = (geo, c, M) => {
       const g = geo.index ? geo.toNonIndexed() : geo.clone();
       for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
@@ -166,6 +174,7 @@ export default {
     // static parts merged per material and per 140-unit cell (far cells are culled)
     const bins = new Map();
     const put = (geo, c, o, mat, cast = true) => {
+      if (quiet) return;
       const g = prep(geo, c, mtx(o || {}));
       const x = o?.x ?? 0, z = o?.z ?? 0;
       const key = mat.uuid + (cast ? 'c' : 'n') + Math.floor((x + 420) / 140) + ':' + Math.floor((z + 420) / 140);
@@ -692,7 +701,8 @@ export default {
       wallVis(-1, SA, SD);
       wallVis(1, SA, SB + 3);
       wallVis(1, SC - 3, SD);
-      K.instances(rockGeo, rockMat, rocks, { colors: true });
+      if (BL) rocks.forEach((o, i) => note('lump' + i % 3, o.x, o.y, o.z, { ry: o.ry, sx: o.sx, sy: o.sy, sz: o.sz, color: o.color }));
+      else K.instances(rockGeo, rockMat, rocks, { colors: true });
     }
 
     // ---- foam: red-orange bubbly baking-soda-and-vinegar lava
@@ -805,7 +815,9 @@ export default {
         const c = Math.cos(ang), s = Math.sin(ang), n = Math.round(len / 1.05);
         for (let i = 0; i < n; i++) {
           const a = (i - (n - 1) / 2) * 1.05;
-          put(stick, 0xffffff, { x: x + c * a, y: y + 0.12, z: z + s * a, ry: -ang + r.range(-0.03, 0.03) }, stickMat, true);
+          const ry = -ang + r.range(-0.03, 0.03);
+          if (BL) note('craft' + (i * 7 + (i >> 2)) % 3, x + c * a, y + 0.12, z + s * a, { ry: ry + (i % 2 ? PI : 0), color: [0xffffff, 0xf0e4d0, 0xfff4e2, 0xe8d8bc][i * 3 % 4] });
+          else put(stick, 0xffffff, { x: x + c * a, y: y + 0.12, z: z + s * a, ry }, stickMat, true);
         }
         for (const sd of [-1, 1]) put(rbox(len + 1.5, 0.9, 1.0, 0.1, 1), 0xd9bd86, { x: x - s * sd * 4.6, y: y - 0.35, z: z + c * sd * 4.6, ry: -ang }, stickMat, true);
       };
@@ -829,8 +841,11 @@ export default {
         for (const sd of [-1, 1]) {
           const q = track.place(cr.s - CH.hw - 1.5, sd * (W / 2 + 1.0));
           list.push({ x: q.x, y: cr.y, z: q.z });
+          note('beacon', q.x, cr.y, q.z, { ry: -q.angle || 0 });
+          quiet = !!BL;
           put(cyl(0.35, 0.35, 3.0, 6), 0xe7cf9c, { x: q.x, y: cr.y + 1.5, z: q.z }, postMat, true);
           put(cyl(0.75, 0.95, 0.6, 12), 0x26262a, { x: q.x, y: cr.y + 3.1, z: q.z }, postMat, true);
+          quiet = false;
         }
       }
       const bulbMat = new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
@@ -882,7 +897,8 @@ export default {
       bg.computeVertexNormals();
       const bm = K.phys({ color: 0x7d7064, roughness: 0.85, normalMap: rockMat.normalMap, normalScale: V2(1.2) });
       for (const rk of A.rocks) {
-        const m = K.mesh(bg, bm, rk.ca * ROCK.r0, -40, rk.sa * ROCK.r0);
+        const m = BL ? BL.mesh('boulder') : K.mesh(bg, bm, rk.ca * ROCK.r0, -40, rk.sa * ROCK.r0);
+        if (BL) { m.position.set(rk.ca * ROCK.r0, -40, rk.sa * ROCK.r0); K.group.add(m); }
         rk.mesh = m;
         const sh = K.contact(0, 0, ROCK.R * 1.2, ROCK.R * 1.2, 0.5); rk.shadow = sh;
         // the cave the boulder comes out of
@@ -898,7 +914,8 @@ export default {
     // ---- spills: vinegar (slick) and foam puddles (sticky)
     {
       const vinegar = K.phys({ color: 0xe8e2c0, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0, transparent: true, opacity: 0.32, envMapIntensity: 1.8, depthWrite: false });
-      for (const sl of slicks) { const sp = K.spill(sl.x, sl.z, sl.rad, vinegar, { lump: 0.3, stretch: sl.stretch, angle: sl.ang, y: 0.12, thick: 0.1 }); K.surface('slick', { poly: sp.poly }); }
+      for (const sl of slicks) { const sp = K.spill(sl.x, sl.z, sl.rad, vinegar, { lump: 0.3, stretch: sl.stretch, angle: sl.ang, y: 0.12, thick: 0.1 }); K.surface('slick', { poly: sp.poly, ...(BL && { liquid: 'vinegar' }) });
+        if (BL) { sp.mesh.removeFromParent(); pour(K, [{ poly: sp.poly, x: sl.x, z: sl.z, y: 0.08, h: 0.28, near: true }], 'vinegar', { envMapIntensity: 1.3 }); } }
       for (const pu of puddles) { const sp = K.spill(pu.x, pu.z, pu.rad, foamMat, { lump: 0.4, stretch: 1.3, angle: pu.ang, y: 0.3, thick: 0.3 }); K.surface('sticky', { poly: sp.poly }); }
     }
 
@@ -910,7 +927,7 @@ export default {
     const lathe = (prof, seg = 32) => K.lathe(prof, seg);
     const hand = '"Lilita One", Impact, sans-serif';
     const title = (g, txt, x, y, size, fill = '#e0401c') => { g.font = `${size}px ${hand}`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = size * 0.16; g.strokeStyle = '#1d1a18'; g.strokeText(txt, x, y); g.fillStyle = fill; g.fillText(txt, x, y); };
-    const note = (g, txt, x, y, size = 30, col = '#22324a', align = 'left') => { g.font = `${size}px "Rubik", sans-serif`; g.textAlign = align; g.fillStyle = col; g.fillText(txt, x, y); };
+    const jot = (g, txt, x, y, size = 30, col = '#22324a', align = 'left') => { g.font = `${size}px "Rubik", sans-serif`; g.textAlign = align; g.fillStyle = col; g.fillText(txt, x, y); };
     // ---- the tri-fold poster board at the north edge
     {
       const H = 91, CW = 61, SW = 30.5, Z0 = BOUNDS.minZ + 12, ANG = 0.32;
@@ -918,7 +935,7 @@ export default {
       const card = (g, x, y, w, h, col, rot = 0) => { g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(rot); g.fillStyle = col; g.fillRect(-w / 2, -h / 2, w, h); g.restore(); };
       const centre = board(1024, 1536, (g, w, h) => {
         title(g, 'HOW VOLCANOES', w / 2, 150, 120); title(g, 'WORK!', w / 2, 280, 140, '#f08a1e');
-        note(g, 'a science fair project by Maya R., Grade 5', w / 2, 340, 34, '#5a5048', 'center');
+        jot(g, 'a science fair project by Maya R., Grade 5', w / 2, 340, 34, '#5a5048', 'center');
         // cross-section of a volcano
         g.save(); g.translate(w / 2, 900);
         const layer = (k, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(-420 + k * 20, 260); g.lineTo(-60 + k * 6, -300 + k * 40); g.lineTo(60 - k * 6, -300 + k * 40); g.lineTo(420 - k * 20, 260); g.closePath(); g.fill(); };
@@ -927,16 +944,16 @@ export default {
         g.fillRect(-26, -300, 52, 640);
         g.fillStyle = '#ffb030'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc((i - 4) * 18, -330 - (i % 3) * 30, 26, 0, TAU); g.fill(); }
         g.strokeStyle = '#1d1a18'; g.lineWidth = 5; g.beginPath(); g.moveTo(-420, 260); g.lineTo(420, 260); g.stroke();
-        const lab = (txt, x, y, tx, ty) => { g.strokeStyle = '#22324a'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(tx, ty); g.stroke(); note(g, txt, x + (x < 0 ? -10 : 10), y + 10, 34, '#22324a', x < 0 ? 'right' : 'left'); };
+        const lab = (txt, x, y, tx, ty) => { g.strokeStyle = '#22324a'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(tx, ty); g.stroke(); jot(g, txt, x + (x < 0 ? -10 : 10), y + 10, 34, '#22324a', x < 0 ? 'right' : 'left'); };
         lab('CRATER', 220, -380, 40, -310); lab('VENT', 230, -60, 30, -60); lab('MAGMA CHAMBER', -150, 470, -90, 360); lab('LAVA LAYERS', -250, -180, -170, -120);
         g.restore();
-        note(g, 'baking soda + vinegar = CO2 gas + LOTS of foam!', w / 2, 1470, 36, '#c8321a', 'center');
+        jot(g, 'baking soda + vinegar = CO2 gas + LOTS of foam!', w / 2, 1470, 36, '#c8321a', 'center');
       });
       const left = board(512, 1536, (g, w, h) => {
         title(g, 'MATERIALS', w / 2, 120, 70, '#2f6fe0');
-        ['1 cup baking soda', '2 cups vinegar', 'red food colouring', 'a squirt of dish soap', 'papier-mache (LOTS)', '1 old soda bottle', 'safety goggles!'].forEach((t, i) => note(g, '- ' + t, 40, 210 + i * 56, 30));
+        ['1 cup baking soda', '2 cups vinegar', 'red food colouring', 'a squirt of dish soap', 'papier-mache (LOTS)', '1 old soda bottle', 'safety goggles!'].forEach((t, i) => jot(g, '- ' + t, 40, 210 + i * 56, 30));
         title(g, 'QUESTION', w / 2, 690, 64, '#2fae5a');
-        ['What makes the', 'foam shoot out', 'of the top?'].forEach((t, i) => note(g, t, w / 2, 760 + i * 46, 32, '#22324a', 'center'));
+        ['What makes the', 'foam shoot out', 'of the top?'].forEach((t, i) => jot(g, t, w / 2, 760 + i * 46, 32, '#22324a', 'center'));
         card(g, 70, 960, 180, 150, '#e7ddc8', -0.08); card(g, 270, 1000, 180, 150, '#e7ddc8', 0.07); card(g, 140, 1200, 220, 170, '#e7ddc8', -0.04);
         g.fillStyle = '#8a6a50'; g.beginPath(); g.moveTo(100, 1090); g.lineTo(160, 990); g.lineTo(220, 1090); g.fill();
         g.fillStyle = '#e8401a'; g.beginPath(); g.arc(160, 990, 18, 0, TAU); g.fill();
@@ -944,11 +961,11 @@ export default {
       });
       const right = board(512, 1536, (g, w, h) => {
         title(g, 'RESULTS', w / 2, 120, 76, '#e0401c');
-        note(g, 'foam height (cm)', w / 2, 180, 30, '#5a5048', 'center');
+        jot(g, 'foam height (cm)', w / 2, 180, 30, '#5a5048', 'center');
         g.strokeStyle = '#22324a'; g.lineWidth = 5; g.beginPath(); g.moveTo(70, 220); g.lineTo(70, 640); g.lineTo(470, 640); g.stroke();
-        [180, 260, 330, 400].forEach((v, i) => { g.fillStyle = ['#f08a1e', '#e8401a', '#c8321a', '#8a1a12'][i]; g.fillRect(100 + i * 92, 640 - v, 64, v); note(g, 'test ' + (i + 1), 132 + i * 92, 680, 24, '#22324a', 'center'); });
+        [180, 260, 330, 400].forEach((v, i) => { g.fillStyle = ['#f08a1e', '#e8401a', '#c8321a', '#8a1a12'][i]; g.fillRect(100 + i * 92, 640 - v, 64, v); jot(g, 'test ' + (i + 1), 132 + i * 92, 680, 24, '#22324a', 'center'); });
         title(g, 'CONCLUSION', w / 2, 820, 60, '#2fae5a');
-        ['More vinegar =', 'a BIGGER eruption.', 'Do not stand', 'too close!!'].forEach((t, i) => note(g, t, w / 2, 900 + i * 48, 32, '#22324a', 'center'));
+        ['More vinegar =', 'a BIGGER eruption.', 'Do not stand', 'too close!!'].forEach((t, i) => jot(g, t, w / 2, 900 + i * 48, 32, '#22324a', 'center'));
         title(g, 'SAFETY FIRST', w / 2, 1180, 52, '#2f6fe0');
         g.strokeStyle = '#2f6fe0'; g.lineWidth = 10; g.beginPath(); g.ellipse(180, 1320, 70, 46, 0, 0, TAU); g.stroke(); g.beginPath(); g.ellipse(330, 1320, 70, 46, 0, 0, TAU); g.stroke();
       });
@@ -967,7 +984,7 @@ export default {
       K.box(0, Z0, CW / 2, 0.6, 0, H, { solid: true });
       AO(0, Z0 + 2, CW / 2 + 4, 3, 0.45);
       // the project number tent card in front of it
-      const tc = tex(canvas(256, 128, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#2f6fe0'; g.fillRect(0, 0, w, 24); note(g, 'PROJECT', w / 2, 62, 30, '#22324a', 'center'); title(g, '#27', w / 2, 116, 50, '#e0401c'); }), [1, 1], false);
+      const tc = tex(canvas(256, 128, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#2f6fe0'; g.fillRect(0, 0, w, 24); jot(g, 'PROJECT', w / 2, 62, 30, '#22324a', 'center'); title(g, '#27', w / 2, 116, 50, '#e0401c'); }), [1, 1], false);
       const tcm = K.std({ map: tc, roughness: 0.8 });
       for (const sd of [-1, 1]) K.mesh(new T.PlaneGeometry(10, 5), tcm, 46, 2.3, Z0 + 10 + sd * 1.2, { rx: -0.5, ry: sd < 0 ? PI : 0 }).rotation.order = 'YXZ';
       AO(46, Z0 + 10, 6, 3, 0.35);
@@ -976,14 +993,17 @@ export default {
     {
       const x = 108, z = -92, ang = 0.15;
       const towel = K.std({ map: tex(TX.paint(256, 64, (px, py, u, v, o) => { const q = 0.92 + 0.08 * Math.sin(u * TAU * 24) + (Math.abs(((u * 6) % 1) - 0.5) < 0.012 ? -0.12 : 0); o[0] = 246 * q; o[1] = 244 * q; o[2] = 236 * q; }), [1, 1]), roughness: 0.95 });
+      if (BL) note('towelroll', x, 0, z, { ry: -ang });
       const roll = K.mesh(cyl(6, 6, 28, 36), [towel, K.std({ color: 0xf2f0e8, roughness: 0.95 }), K.std({ color: 0xf2f0e8, roughness: 0.95 })], x, 6, z, { rz: PI / 2, ry: ang });
       roll.rotation.order = 'YXZ'; roll.rotation.set(0, -ang, PI / 2);
-      for (const sd of [-1, 1]) K.mesh(new T.RingGeometry(1.9, 2.3, 20), K.std({ color: 0xb08a5a, roughness: 0.8, side: T.DoubleSide }), x + Math.cos(ang) * sd * 14.02, 6, z + Math.sin(ang) * sd * 14.02, { ry: -ang + PI / 2 });
+      if (BL) roll.removeFromParent();
+      if (!BL) for (const sd of [-1, 1]) K.mesh(new T.RingGeometry(1.9, 2.3, 20), K.std({ color: 0xb08a5a, roughness: 0.8, side: T.DoubleSide }), x + Math.cos(ang) * sd * 14.02, 6, z + Math.sin(ang) * sd * 14.02, { ry: -ang + PI / 2 });
       K.capsule(x - Math.cos(ang) * 13, z - Math.sin(ang) * 13, x + Math.cos(ang) * 13, z + Math.sin(ang) * 13, 6, 12, { solid: true });
       AO(x, z, 15, 5, 0.45, ang);
       // a torn-off sheet with a pink foam stain
       const sheet = tex(canvas(128, 128, (g, w, h) => { g.fillStyle = '#f6f4ee'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(230,90,70,0.55)'; g.beginPath(); g.ellipse(70, 60, 34, 26, 0.4, 0, TAU); g.fill(); g.fillStyle = 'rgba(200,40,30,0.5)'; g.beginPath(); g.ellipse(64, 66, 16, 12, 0.2, 0, TAU); g.fill(); }), [1, 1], false);
-      K.mesh(new T.PlaneGeometry(22, 24), K.std({ map: sheet, roughness: 0.95 }), x - 30, 0.06, z + 2, { rx: -PI / 2, rz: 0.5, cast: false });
+      if (BL) note('towelsheet', x - 30, 0.02, z - 3, { ry: 0.5, s: 0.85 });
+      else K.mesh(new T.PlaneGeometry(22, 24), K.std({ map: sheet, roughness: 0.95 }), x - 30, 0.06, z + 2, { rx: -PI / 2, rz: 0.5, cast: false });
     }
     // ---- the first-prize rosette (it already won), lying in the infield by the start
     {
@@ -998,7 +1018,7 @@ export default {
         parts.push(prep(tg, null, mtx({ x: sd * 1.6, y: 0.08, z: 1, ry: sd * 0.28 })));
       }
       for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; parts.push(prep(rbox(2.6, 0.35, 2.0, 0.15, 1), null, mtx({ x: Math.cos(a) * 5.2, y: 0.4 + (i % 2) * 0.12, z: Math.sin(a) * 5.2, ry: -a, rz: 0.25, order: 'YZX' }))); }
-      grp.add(new T.Mesh(BU.mergeGeometries(parts, false), ribbon));
+      if (BL) note('rosette', x, 0, z, { ry: ang }); else grp.add(new T.Mesh(BU.mergeGeometries(parts, false), ribbon));
       const disc = new T.Mesh(cyl(4.0, 4.0, 0.5, 40), [K.std({ color: 0xd8a02a, roughness: 0.4, metalness: 0.4 }), K.std({ map: gold, roughness: 0.4, metalness: 0.3 }), K.std({ color: 0xd8a02a })]);
       disc.position.y = 0.75; grp.add(disc);
       grp.position.set(x, 0, z); grp.rotation.y = ang;
@@ -1037,8 +1057,11 @@ export default {
       // food colouring: little dropper bottles and red drops on the cloth
       const dropMat = K.phys({ color: 0xc8120e, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02 });
       [[-96, -30, 0xd8140e], [-93, -31.5, 0xf0c010], [-95, -27, 0x1f8a2a]].forEach(([x, z, c]) => {
-        put(lathe([[1.4, 0], [1.4, 3.8], [1.0, 4.6], [0.5, 5], [0.01, 5]], 16), c, { x, z }, plasticV, true);
-        put(new T.ConeGeometry(0.55, 2.4, 12), 0xf4f4f0, { x, y: 6.1, z }, plasticV, true);
+        if (BL) note('dropper', x, 0, z, { s: 1.36, ry: 0.3 + z * 0.1, color: c });
+        else {
+          put(lathe([[1.4, 0], [1.4, 3.8], [1.0, 4.6], [0.5, 5], [0.01, 5]], 16), c, { x, z }, plasticV, true);
+          put(new T.ConeGeometry(0.55, 2.4, 12), 0xf4f4f0, { x, y: 6.1, z }, plasticV, true);
+        }
         AO(x, z, 2, 2, 0.4);
       });
       for (let i = 0; i < 14; i++) { const x = -97 + r.range(-6, 9), z = -30 + r.range(-5, 8); K.spill(x, z, r.range(0.4, 1.1), dropMat, { y: 0.08, thick: 0.1, n: 14 }); }
@@ -1053,13 +1076,16 @@ export default {
       const lbl = tex(canvas(512, 256, (g, w, h) => { g.fillStyle = '#f7f1dc'; g.fillRect(0, 0, w, h); g.fillStyle = '#2a8a3a'; g.fillRect(0, 0, w, 40); g.fillRect(0, h - 40, w, 40); g.font = `92px ${hand}`; g.textAlign = 'center'; g.fillStyle = '#2a8a3a'; g.fillText('ZING!', w / 2, 140); g.font = '700 32px Rubik, sans-serif'; g.fillStyle = '#3a3a30'; g.fillText('WHITE VINEGAR  5%', w / 2, 192); }), [1, 1], false);
       const lab = new T.Mesh(cyl(4.46, 4.46, 9, 36, true), K.std({ map: lbl, roughness: 0.6 })); lab.position.y = 9.5; grp.add(lab);
       const liq = new T.Mesh(new T.BoxGeometry(5.2, 1.6, 17), K.liquid(0xefeadb, { transparent: true, opacity: 0.6 })); liq.position.set(0, 9, 0); liq.rotation.x = PI / 2; grp.add(liq);
+      if (BL) grp.add(BL.mesh('vneck'));
       grp.rotation.order = 'YZX'; grp.rotation.set(0, -ang, -PI / 2);
       grp.position.set(q.x, 4.4, q.z);
       K.add(grp);
       const cq = track.place(186, 17), vin = K.phys({ color: 0xe8e2c0, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0, transparent: true, opacity: 0.32, envMapIntensity: 1.8, depthWrite: false });
-      const cap = K.mesh(cyl(1.9, 1.9, 1.6, 20), K.plastic(0x2a8a3a, 0.4), cq.x, 0.8, cq.z);
-      const mq = track.place(197, 11.2); K.spill(mq.x, mq.z, 3.2, vin, { lump: 0.3, stretch: 1.4, angle: mq.angle, y: 0.1, thick: 0.08 });
-      cap.rotation.x = PI / 2 * 0.95;
+      const cap = BL ? BL.mesh('vcap') : K.mesh(cyl(1.9, 1.9, 1.6, 20), K.plastic(0x2a8a3a, 0.4), cq.x, 0.8, cq.z);
+      if (BL) { cap.position.set(cq.x, 0.82, cq.z); K.group.add(cap); }
+      const mq = track.place(197, 11.2), ms = K.spill(mq.x, mq.z, 3.2, vin, { lump: 0.3, stretch: 1.4, angle: mq.angle, y: 0.1, thick: 0.08 });
+      if (BL) { ms.mesh.removeFromParent(); pour(K, [{ poly: ms.poly, x: mq.x, z: mq.z, y: 0.07, h: 0.24 }], 'vinegar', { envMapIntensity: 1.3 }); }
+      cap.rotation.x = BL ? -PI / 2 : PI / 2 * 0.95;
       K.capsule(q.x + c * 1, q.z + s * 1, q.x + c * 22, q.z + s * 22, 4.4, 8.8, { solid: true, mat: 'plastic' });
       AO(q.x + c * 12, q.z + s * 12, 15, 5.5, 0.4, ang);
     }
@@ -1070,15 +1096,18 @@ export default {
       const front = face(256, 384, (g, w, h) => { g.fillStyle = '#f5c428'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8401a'; g.fillRect(0, 0, w, 70); g.font = `64px ${hand}`; g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.fillText('FIZZ-O', w / 2, 56); g.fillStyle = '#2a2a6a'; g.font = '700 34px Rubik, sans-serif'; g.fillText('BAKING', w / 2, 150); g.fillText('SODA', w / 2, 190); g.beginPath(); g.fillStyle = '#ffffff'; g.arc(w / 2, 270, 52, 0, TAU); g.fill(); g.fillStyle = '#e8401a'; g.font = '700 26px Rubik, sans-serif'; g.fillText('PURE', w / 2, 278); g.fillStyle = '#2a2a6a'; g.font = '20px Rubik, sans-serif'; g.fillText('NET WT 500 g', w / 2, 360); });
       const side = K.std({ color: 0xf2bc20, roughness: 0.75 }), inner = K.std({ color: 0xd8c8a0, roughness: 0.9 });
       const bx = K.mesh(new T.BoxGeometry(12, 17, 6.5), side, x, 8.5, z, { ry: ang });
+      if (BL) { note('sodabox', x, 0, z, { ry: ang }); note('sodaheap', x - 9, 0, z + 6, { ry: 0.4 }); bx.removeFromParent(); }
       K.mesh(new T.PlaneGeometry(11.9, 16.9), front, x + Math.sin(ang) * 3.27, 8.5, z + Math.cos(ang) * 3.27, { ry: ang, cast: false });
       const flap = K.mesh(new T.BoxGeometry(12, 0.15, 6.4), side, x - Math.sin(ang) * 4.69, 19.85, z - Math.cos(ang) * 4.69, { ry: ang, rx: 1.1 }); // open at the back, clear of the front label
       flap.rotation.order = 'YXZ';
-      K.mesh(new T.BoxGeometry(11.4, 0.3, 6.0), K.std({ color: 0xfbfaf6, roughness: 1 }), x, 16.6, z, { ry: ang, cast: false });
+      if (BL) flap.removeFromParent();
+      else K.mesh(new T.BoxGeometry(11.4, 0.3, 6.0), K.std({ color: 0xfbfaf6, roughness: 1 }), x, 16.6, z, { ry: ang, cast: false });
       K.box(x, z, 6, 3.3, -ang, 17, { solid: true });
       AO(x, z, 8, 5, 0.45, -ang);
       // a spilled heap of white powder
       const pw = K.std({ color: 0xfbfaf6, roughness: 1 });
-      K.spill(x - 9, z + 6, 3.4, pw, { lump: 0.45, y: 0.3, thick: 0.3 });
+      const heap = K.spill(x - 9, z + 6, 3.4, pw, { lump: 0.45, y: 0.3, thick: 0.3 });
+      if (BL) heap.mesh.removeFromParent();
       for (let i = 0; i < 26; i++) put(sph(r.range(0.2, 0.5), 6, 4), 0xffffff, { x: x - 9 + r.gauss() * 3, y: 0.15, z: z + 6 + r.gauss() * 3, sy: 0.5 }, matteV, false);
       void bx; void flap;
     }
@@ -1094,8 +1123,10 @@ export default {
         ls.push(prep(new T.CircleGeometry(3.3, 28), null, mtx({ x: sd * 4.2, y: 2.8, z: 0.1, sx: 1.15, sy: 0.78 })));
       }
       fr.push(prep(rbox(2.2, 1.0, 1.0, 0.3, 2), null, mtx({ y: 3.2 })));
-      grp.add(new T.Mesh(BU.mergeGeometries(fr, false), frame), new T.Mesh(BU.mergeGeometries(ls, false), lens));
-      const strap = new T.Mesh(new T.TorusGeometry(8.6, 0.6, 6, 40, PI * 1.1), K.std({ color: 0x1a1a22, roughness: 0.8 })); strap.rotation.x = -PI / 2; strap.position.set(0, 0.5, -5); strap.rotation.z = -0.05; grp.add(strap);
+      if (BL) note('goggles', x, 0, z, { ry: ang });
+      else grp.add(new T.Mesh(BU.mergeGeometries(fr, false), frame));
+      grp.add(new T.Mesh(BU.mergeGeometries(ls, false), lens));
+      const strap = new T.Mesh(new T.TorusGeometry(8.6, 0.6, 6, 40, PI * 1.1), K.std({ color: 0x1a1a22, roughness: 0.8 })); strap.rotation.x = -PI / 2; strap.position.set(0, 0.5, -5); strap.rotation.z = -0.05; if (!BL) grp.add(strap);
       grp.rotation.x = -1.25; grp.position.set(x, 1.2, z); grp.rotation.order = 'YXZ'; grp.rotation.y = ang;
       K.add(grp);
       K.box(x, z, 9, 3.5, -ang, 3, { solid: true, mat: 'plastic' });
@@ -1103,9 +1134,9 @@ export default {
       // magnifying glass
       const mx = 30, mz = 46, ma = 0.9;
       const mg = new T.Group();
-      const rim = new T.Mesh(new T.TorusGeometry(4.6, 0.45, 10, 40), K.plastic(0x1a1a1e, 0.3)); rim.rotation.x = PI / 2; mg.add(rim);
+      const rim = new T.Mesh(new T.TorusGeometry(4.6, 0.45, 10, 40), K.plastic(0x1a1a1e, 0.3)); rim.rotation.x = PI / 2; mg.add(BL ? BL.mesh('magnifier') : rim);
       const gl = new T.Mesh(new T.CircleGeometry(4.5, 40), K.glass(0xffffff, 0.16, { side: T.DoubleSide })); gl.rotation.x = -PI / 2; mg.add(gl);
-      const hd = new T.Mesh(cyl(0.7, 0.85, 11, 14), K.plastic(0x1a1a1e, 0.35)); hd.rotation.z = PI / 2; hd.position.x = 10.4; mg.add(hd);
+      const hd = new T.Mesh(cyl(0.7, 0.85, 11, 14), K.plastic(0x1a1a1e, 0.35)); hd.rotation.z = PI / 2; hd.position.x = 10.4; if (!BL) mg.add(hd);
       mg.position.set(mx, 0.55, mz); mg.rotation.y = -ma; K.add(mg);
       K.circle(mx, mz, 4.6, 1.2, { mat: 'glass' });
       AO(mx + Math.cos(ma) * 5, mz + Math.sin(ma) * 5, 11, 5, 0.25, ma);
@@ -1116,23 +1147,29 @@ export default {
       const potGeo = (() => { const g = new T.SphereGeometry(1, 24, 16); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = _v.set(p.getX(i), p.getY(i), p.getZ(i)); const k = 1 + (n1(v.x * 6 + 20, v.y * 6 + v.z * 4, 1) - 0.5) * 0.25; p.setXYZ(i, v.x * k, v.y * k, v.z * k); } g.computeVertexNormals(); const col = []; for (let i = 0; i < p.count; i++) { const e = n2(p.getX(i) * 40, p.getZ(i) * 40 + p.getY(i) * 30, 1) > 0.7 ? 0.6 : 1; col.push(0.72 * e, 0.55 * e, 0.34 * e); } g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); return g; })();
       const potMat = K.std({ vertexColors: true, roughness: 0.85, normalMap: rockMat.normalMap, normalScale: V2(0.4) });
       for (const [dx, ry] of [[-5, 0.3], [5, -0.4]]) {
-        const m = K.mesh(potGeo, potMat, x + dx, 2.7, z, { ry }); m.scale.set(4.8, 2.9, 3.0);
+        if (!BL) { const m = K.mesh(potGeo, potMat, x + dx, 2.7, z, { ry }); m.scale.set(4.8, 2.9, 3.0); }
         K.circle(x + dx, z, 3.6, 5.6, { solid: true, mat: 'soft' });
         AO(x + dx, z, 4.8, 3.4, 0.4, ry);
+        quiet = !!BL;
         put(box(0.25, 3.6, 1.6), 0xd8763a, { x: x + dx - 1.4, y: 5.4, z: z + 0.2 }, metalV, true);
         put(cyl(0.22, 0.22, 4.2, 8), 0xc8ccd0, { x: x + dx + 1.4, y: 5.3, z: z - 0.2 }, metalV, true);
       }
+        quiet = false;
+      if (BL) note('potclock', x, 0, z);
       // the clock
       const lcd = tex(canvas(256, 128, (g, w, h) => { g.fillStyle = '#9fb09a'; g.fillRect(0, 0, w, h); g.fillStyle = '#1e2a1e'; g.font = '700 84px "Courier New", monospace'; g.textAlign = 'center'; g.fillText('12:00', w / 2, 96); }), [1, 1], false);
       const cm = K.mesh(rbox(6.4, 1.8, 4.4, 0.5, 2), [K.plastic(0x3a3e46, 0.4)], x, 0.9, z + 9);
+      if (BL) cm.removeFromParent();
       K.mesh(new T.PlaneGeometry(4.6, 2.4), K.std({ map: lcd, roughness: 0.3, emissive: 0x223322, emissiveIntensity: 0.2 }), x, 1.82, z + 9, { rx: -PI / 2, cast: false });
       K.box(x, z + 9, 3.2, 2.2, 0, 1.8, { mat: 'plastic' });
       void cm;
       // wires with crocodile clips (tubes)
       const wire = (pts, col) => { const cv = new T.CatmullRomCurve3(pts.map(([a, b, c]) => new T.Vector3(a, b, c))); put(new T.TubeGeometry(cv, 30, 0.22, 6, false), col, null, plasticV, true); };
+      quiet = !!BL;
       wire([[x - 6.4, 7, z + 0.2], [x - 9, 6, z + 4], [x - 6, 1, z + 8], [x - 2.6, 1.2, z + 9]], 0xd8241a);
       wire([[x - 3.6, 7.2, z - 0.2], [x - 0.5, 9, z - 1], [x + 3.6, 7.2, z + 0.2]], 0x1a1a1a);
       wire([[x + 6.4, 7, z - 0.2], [x + 9, 5, z + 4], [x + 5, 1, z + 8.4], [x + 2.6, 1.2, z + 9]], 0x1a1a1a);
+      quiet = false;
       AO(x, z + 9, 4.5, 3.2, 0.4);
     }
     // ---- a plastic T. rex running for its life (south infield)
@@ -1156,7 +1193,7 @@ export default {
         add(rbox(3.6, 0.9, 2.0, 0.4, 2), G2, { x: sd * 2.2, y: 0.45, z: sd * 2.6 });
         add(cyl(0.35, 0.3, 2.6, 8), G1, { x: 6.4, y: 9.8, z: sd * 1.6, rz: -1.1 });
       }
-      grp.add(new T.Mesh(BU.mergeGeometries(dino, false), green));
+      grp.add(BL ? BL.mesh('trex') : new T.Mesh(BU.mergeGeometries(dino, false), green));
       grp.position.set(x, 0, z); grp.rotation.y = -ang; grp.scale.setScalar(sc);
       K.add(grp);
       K.circle(x, z, 4.2, 12, { solid: true, mat: 'plastic' });
@@ -1174,17 +1211,23 @@ export default {
         g.strokeStyle = '#1f4fc8'; g.lineWidth = 4; for (let i = 1; i < 6; i++) { const k = i === 5 ? 1 : 4, y = 170 + i * 72; g.beginPath(); g.moveTo(304 + k * 34, y - 12); g.lineTo(312 + k * 34, y - 2); g.lineTo(326 + k * 34, y - 24); g.stroke(); }
         g.fillStyle = '#c8321a'; g.font = `64px ${hand}`; g.fillText('WOW!!', 270, 640); g.strokeStyle = '#c8321a'; g.lineWidth = 5; g.beginPath(); g.ellipse(240, 600, 160, 70, -0.1, 0, TAU); g.stroke();
       }), [1, 1], false);
-      put(rbox(23, 0.45, 32, 0.4, 2), 0x9a6a3e, { x, y: 0.23, z, ry: -ang }, matteV, true);
+      if (BL) note('clipboard', x, 0, z, { ry: -ang });
+      if (!BL) put(rbox(23, 0.45, 32, 0.4, 2), 0x9a6a3e, { x, y: 0.23, z, ry: -ang }, matteV, true);
       K.mesh(new T.PlaneGeometry(21, 28.8), K.std({ map: sheet, roughness: 0.9 }), x - Math.sin(ang) * 1.2, 0.5, z + Math.cos(ang) * 1.2, { rx: -PI / 2, rz: -ang, cast: false });
+      quiet = !!BL;
       put(rbox(9, 1.4, 3.2, 0.4, 2), 0xb8bcc4, { x: x + Math.sin(ang) * 14.2, y: 0.9, z: z - Math.cos(ang) * 14.2, ry: -ang }, metalV, true);
       put(cyl(0.38, 0.38, 16, 6), 0xf2c21e, { x: x + 6, y: 0.9, z: z + 2, rx: PI / 2, rz: 0.4 }, matteV, true);
+      quiet = false;
       AO(x, z, 13, 17, 0.3, ang);
     }
     // ---- the school glue bottle, a water jar with brushes and a paint palette inside the east S-bend
     {
       const x = 135.5, z = 27;
+      note('gluebottle', x, 0, z, { ry: 0.5 });
+      quiet = !!BL;
       put(lathe([[2.9, 0], [3.0, 0.4], [3.0, 9.5], [2.4, 10.6], [1.2, 11.4], [0.01, 11.5]], 28), 0xfaf8f0, { x, z }, plasticV, true);
       put(new T.ConeGeometry(0.9, 2.6, 14), 0xe8701c, { x, y: 12.6, z }, plasticV, true);
+      quiet = false;
       const gl = tex(canvas(256, 128, (g, w, h) => { g.fillStyle = '#faf8f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8701c'; g.fillRect(0, 30, w, 68); g.font = `52px ${hand}`; g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.fillText('STICKY', w / 2, 84); }), [1, 1], false);
       K.mesh(cyl(3.04, 3.04, 4.2, 28, true), K.std({ map: gl, roughness: 0.5 }), x, 5, z, { ry: 2.2 });
       K.circle(x, z, 3.1, 12, { solid: true, mat: 'plastic' });
@@ -1195,29 +1238,35 @@ export default {
       K.mesh(cyl(3.4, 3.4, 6, 28), K.liquid(0xb05a8a, { transparent: true, opacity: 0.55 }), jx, 3.4, jz);
       for (const [a, c] of [[0.35, 0xd8241a], [-0.3, 0x2f6fe0]]) {
         const b = new T.Group();
-        const hdl = new T.Mesh(cyl(0.32, 0.25, 15, 8), K.plastic(c, 0.35)); hdl.position.y = 7.5; b.add(hdl);
-        const fer = new T.Mesh(cyl(0.36, 0.36, 1.6, 8), K.metal(0xc8ccd0, 0.3)); fer.position.y = -0.6; b.add(fer);
+        const hdl = new T.Mesh(cyl(0.32, 0.25, 15, 8), K.plastic(c, 0.35)); hdl.position.y = 7.5; b.add(BL ? BL.mesh(a > 0 ? 'jarbrush0' : 'jarbrush1') : hdl);
+        const fer = new T.Mesh(cyl(0.36, 0.36, 1.6, 8), K.metal(0xc8ccd0, 0.3)); fer.position.y = -0.6; if (!BL) b.add(fer);
         b.position.set(jx + a * 2, 1.5, jz); b.rotation.z = a; K.add(b);
       }
       K.circle(jx, jz, 3.9, 10, { solid: true, mat: 'glass' });
       AO(jx, jz, 4.6, 4.6, 0.4);
       // paint palette with blobs of colour
       const px = 112, pz = 24;
+      note('palette', px, 0, pz, { ry: 0.3 });
+      quiet = !!BL;
       put(rbox(14, 0.4, 9, 0.4, 2), 0xf4f2ec, { x: px, y: 0.2, z: pz, ry: 0.3 }, plasticV, true);
       [[0xc8321a, -4, -2], [0xe8701c, -1, -2.6], [0xf2c21e, 2, -2], [0x5d7f34, 4.4, 0], [0x4a3a30, -3.6, 1.6], [0xfafafa, 0.4, 1.8]].forEach(([c, dx, dz]) => {
         const ca = Math.cos(0.3), sa = Math.sin(0.3);
         put(sph(1.2, 10, 6), c, { x: px + dx * ca + dz * sa, y: 0.4, z: pz - dx * sa + dz * ca, sy: 0.35 }, plasticV, false);
       });
+      quiet = false;
       AO(px, pz, 8, 5.5, 0.3, -0.3);
     }
     // ---- a little papier-mache village in danger at the foot of the north-east climb
     {
       const houses = [[64, -16, 0.3, 0xe8d8b0, 0xa83a26], [68, -5, -0.2, 0xd8e4f0, 0x3a4a6a], [61, 4, 0.9, 0xf0c8a0, 0x8a3a20], [72, 9, 0.1, 0xe8e0c8, 0xa04020]];
       for (const [x, z, a, wall, roof] of houses) {
+        if (BL) note('phouse' + houses.findIndex((h) => h[0] === x), x, 0, z, { ry: a });
+        quiet = !!BL;
         put(box(5, 4, 4), wall, { x, y: 2, z, ry: a }, matteV, true);
         const rg = new T.CylinderGeometry(0.01, 3.8, 2.6, 4, 1); rg.rotateY(PI / 4); rg.scale(1.0, 1, 0.8);
         put(rg, roof, { x, y: 5.3, z, ry: a }, matteV, true);
         put(box(1, 1.6, 0.1), 0x3a2a20, { x: x + Math.sin(a) * 2.05, y: 0.8, z: z + Math.cos(a) * 2.05, ry: a }, matteV, false);
+        quiet = false;
         K.box(x, z, 2.6, 2.2, -a, 5);
         AO(x, z, 3.4, 2.8, 0.35, -a);
       }
@@ -1235,8 +1284,13 @@ export default {
         const g = new T.Color(0x3f6a26).multiplyScalar(r.range(0.75, 1.15)).getHex();
         for (let k = 0; k < 3; k++) crowns.push({ x: x + r.range(-0.8, 0.8), y: y + h + k * 1.3 - 0.3, z: z + r.range(-0.8, 0.8), s: (2.3 - k * 0.5) * r.range(0.85, 1.15), color: g });
       }
+      if (BL) {
+        for (const t of trunks) note('trunk', t.x, t.y, t.z, { sy: t.sy, ry: t.x });
+        crowns.forEach((c, i) => note('sponge' + i % 2, c.x, c.y, c.z, { s: c.s * 1.06, ry: i * 1.9, color: c.color }));
+      } else {
       K.instances(cyl(0.3, 0.4, 1, 6), K.std({ color: 0x5a3e28, roughness: 0.9 }), trunks);
       K.instances(new T.IcosahedronGeometry(1, 1), K.std({ roughness: 0.95, normalMap: rockMat.normalMap, normalScale: V2(1.5) }), crowns, { colors: true });
+      }
     }
     // ---- debris below the cone: papier-mache chunks, foam blobs, newspaper scraps; gravel along the table roads
     {
@@ -1248,7 +1302,8 @@ export default {
         const sc = r.range(0.4, 1.4);
         chunks.push({ x, y: sc * 0.4, z, rx: r() * 6, ry: r() * 6, rz: r() * 6, sx: sc * r.range(0.8, 1.6), sy: sc * 0.7, sz: sc, color: new T.Color(0x6e5848).multiplyScalar(r.range(0.7, 1.2)).getHex() });
       }
-      K.instances(rockGeo, rockMat, chunks, { colors: true });
+      if (BL) chunks.forEach((o, i) => note('lump' + i % 3, o.x, o.y, o.z, { ry: o.ry, sx: o.sx, sy: o.sy, sz: o.sz, color: o.color }));
+      else K.instances(rockGeo, rockMat, chunks, { colors: true });
       for (let i = 0; i < 400 && blobs.length < 120; i++) {
         const x = r.range(BOUNDS.minX + 8, BOUNDS.maxX - 8), z = r.range(BOUNDS.minZ + 14, BOUNDS.maxZ - 8);
         const near = Math.hypot(x - C.x, z - C.z);
@@ -1279,10 +1334,20 @@ export default {
         }
       }
       const gravMat = K.std({ roughness: 0.9 });
-      const gm = K.instances(new T.IcosahedronGeometry(1, 0), gravMat, grav, { colors: true, cast: false });
+      if (BL) grav.forEach((o, i) => note('grit' + i % 3, o.x, o.y, o.z, { ry: o.ry, sx: o.sx * 1.1, sy: o.sy * 1.35, sz: o.sz * 1.1, color: o.color }));
+      const gm = BL ? null : K.instances(new T.IcosahedronGeometry(1, 0), gravMat, grav, { colors: true, cast: false });
       void gm;
     }
 
+    if (BL) {
+      const set = (names, o) => { for (const n of names.split(' ')) if (placed[n]) BL.many(n, placed[n], o); };
+      set('lump0 lump1 lump2', { cast: true, plain: true, cell: 110 });
+      set('grit0 grit1 grit2', { cast: false, plain: true, cell: 110 });
+      set('sponge0 sponge1 trunk', { cast: true, plain: true, cell: 130 });
+      set('craft0 craft1 craft2 beacon', { cast: true, plain: true });
+      set('towelroll rosette sodabox sodaheap goggles potclock clipboard gluebottle palette phouse0 phouse1 phouse2 phouse3 dropper', { cast: true });
+      set('towelsheet', { cast: false });
+    }
     // contact shadows (one instanced mesh)
     if (contacts.length) {
       const g = new T.PlaneGeometry(1, 1).rotateX(-PI / 2);
