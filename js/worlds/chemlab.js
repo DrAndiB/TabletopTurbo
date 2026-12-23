@@ -5,6 +5,9 @@
 // stirrer whose turning top plate carries you round and flings you off, a lab-notebook jump over spilt acid,
 // green PVA slime and spilled copper sulfate crystals.
 
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
+
 const TRACK = [
   [-110, 64], [-70, 70], [-30, 73], [10, 79], [52, 80], [92, 72], [120, 52], [136, 24], [126, -2], [138, -28],
   [124, -54], [96, -72], [60, -74], [30, -68], [14, -46], [8, -20], [0, 2], [-18, 7], [-34, -6], [-38, -34, 11.5],
@@ -69,6 +72,7 @@ export default {
     sticky: { color: 0x47d14a, size: 0.7, life: 0.4, up: 1.2, grav: 10, alpha: 0.9, grow: 1 },
     rough: { color: 0x2f8fe6, size: 0.45, life: 0.45, up: 4, grav: 30, alpha: 1, grow: 1, rate: 2 },
   },
+  wetColors: { acid: 0x9aa86a, slime: 0x46bd1e }, // tracks that wheels carry out of the acid and the slime
   lighting: {
     sunDir: [-0.32, 1, -0.26], sunColor: 0xe6eeff, sunIntensity: 1.75,
     hemiSky: 0x9fb2d6, hemiGround: 0x15161c, hemiIntensity: 0.42,
@@ -80,10 +84,25 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const L = track.length;
     const V2 = (a, b = a) => new T.Vector2(a, b);
-    const BU = K.BufferGeometryUtils;
+
+    const BL = K.simpleProps ? null : await loadProps('chemlab', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };    const BU = K.BufferGeometryUtils;
     A = { burners: [], keep: [] };
     const keep = A.keep;
     const at = (s, off = 0) => track.place(s, off);
+    const since = (n) => { if (BL) for (const m of K.group.children.slice(n)) m.removeFromParent(); }, count = () => K.group.children.length; // takes away the simple parts built after n
+    const only = (g, ...stay) => { if (BL) for (const c of [...g.children]) if (!stay.includes(c)) g.remove(c); };
+    const pale = (c, k) => new T.Color(c).multiplyScalar(k).getHex();
+    // outline of two puddles that run into each other, seen from x, z (inside the first one)
+    const joined = (a, b, x, z, n = 150) => Array.from({ length: n }, (_, i) => {
+      const dx = Math.cos(i / n * TAU), dz = Math.sin(i / n * TAU); let far = 0;
+      for (const p of [a, b]) p.forEach(([x1, z1], j) => { const [x2, z2] = p[(j + 1) % p.length], ex = x2 - x1, ez = z2 - z1, D = dx * ez - dz * ex; if (Math.abs(D) < 1e-9) return; const t = ((x1 - x) * ez - (z1 - z) * ex) / D, u = ((x1 - x) * dz - (z1 - z) * dx) / D; if (u >= 0 && u <= 1 && t > far) far = t; });
+      return [x + dx * far, z + dz * far];
+    });
+    const crystals = (list, y, k) => list.forEach((c, i) => note(`crystal${i % 4}`, c.x, y ?? c.y, c.z, { ry: c.ry, sx: (c.sx ?? c.s) * k, sy: (c.sy ?? c.s) * k, sz: (c.sz ?? c.s) * k, color: pale(c.color, 1.35) }));
+    // bottle with a rounded shoulder, R wide and H high up to the mouth
+    const shoulder = (R, H) => [[0, 0], [R - 0.4, 0], [R - 0.12, 0.1], [R, 0.42], [R, H * 0.65], [R * 0.985, H * 0.695], [R * 0.93, H * 0.742], [R * 0.82, H * 0.785], [R * 0.66, H * 0.822], [R * 0.52, H * 0.852], [R * 0.44, H * 0.885], [R * 0.41, H * 0.92], [R * 0.40, H]];
     const warnRoad = (what, x, z, m = 0.4) => { if (!K.offRoad(x, z, m)) console.warn(`chemlab: ${what} on road at ${x.toFixed(1)},${z.toFixed(1)}`); };
     const rr = K.rng(1234);
 
@@ -463,7 +482,8 @@ export default {
         liquidLathe(pts, liquid(col), x, y, z);
         glow(x + 1.6, 0.06, z + 1.6, Rs * 2.8, Rs * 2.4, col, 0.2);
       }
-      if (ring) { K.mesh(new T.TorusGeometry(Rs * 0.55, 0.55, 8, 24), K.std({ color: 0xb08a5a, roughness: 0.85 }), x, 0.5, z, { rx: PI / 2 }); }
+      if (ring && BL) note('cork', x, 0, z, { s: Rs / 4.6 });
+      else if (ring) { K.mesh(new T.TorusGeometry(Rs * 0.55, 0.55, 8, 24), K.std({ color: 0xb08a5a, roughness: 0.85 }), x, 0.5, z, { rx: PI / 2 }); }
       printBand([[Rs + 0.03, Rs * 0.7], [Rs * 0.97 + 0.03, Rs * 1.25]], 3, x, y, z, 0);
       AO(x, z, Rs, Rs, 0.4);
       K.circle(x, z, Rs, y + Rs * 2 + neck);
@@ -472,13 +492,13 @@ export default {
     // reagent bottle (narrow neck, screw cap) with an atlas label
     const bottle = (x, z, sc, kind, labelI, { amber = true, cap = 0x1b56b8, ry = 0, fill = 0.7, col = SOL.water } = {}) => {
       const R = 2.9 * sc, H = 10 * sc;
-      const prof = [[0, 0], [R - 0.4, 0], [R, 0.4], [R, H * 0.72], [R * 0.6, H * 0.88], [R * 0.4, H * 0.93], [R * 0.4, H]];
+      const prof = BL ? shoulder(R, H) : [[0, 0], [R - 0.4, 0], [R, 0.4], [R, H * 0.72], [R * 0.6, H * 0.88], [R * 0.4, H * 0.93], [R * 0.4, H]];
       if (amber) K.mesh(lathe(prof, 36), cache('amber', () => K.phys({ color: 0x5a2604, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x2a0e00, emissiveIntensity: 0.4 })), x, 0, z);
       else {
         K.mesh(lathe(prof, 36), glassThick, x, 0, z, { cast: false });
         liquidLathe([[0, 0.3], [R - 0.3, 0.3], [R - 0.3, H * 0.72 * fill], [0, H * 0.72 * fill]], liquid(col, 0.25), x, 0, z);
       }
-      K.mesh(new T.CylinderGeometry(R * 0.46, R * 0.46, H * 0.12, 20), plastic(cap, 0.45), x, H * 1.05, z, { cast: false });
+      if (BL) note('cap', x, 0, z, { s: sc, color: cap, ry: x }); else K.mesh(new T.CylinderGeometry(R * 0.46, R * 0.46, H * 0.12, 20), plastic(cap, 0.45), x, H * 1.05, z, { cast: false });
       const lg = new T.CylinderGeometry(R + 0.04, R + 0.04, H * 0.42, 28, 1, true, -1.25 + ry, 2.5);
       cellUV(lg, labelI);
       K.mesh(lg, labelMat, x, H * 0.36, z, { cast: false });
@@ -528,6 +548,7 @@ export default {
       tg.fillStyle = '#d7151d'; tg.font = '700 22px Rubik, Arial'; tg.fillText('⚠ HOT TOP', 256, 64);
       const topT = TX.toTexture(tc, { wrap: false });
       const top = new T.Mesh(new T.PlaneGeometry(STIR.half * 2 - 0.8, STIR.wide * 2 - 0.8), K.std({ map: topT, roughness: 0.4 })); top.rotation.x = -PI / 2; top.rotation.z = PI; top.position.y = H + 0.01; grp.add(top);
+      if (BL) { only(grp, top); note('stircase', cx, 0, cz, { ry: -ang }); }
       K.add(grp);
       // control knobs and display on the south (off-road) end of the deck
       const knobs = [];
@@ -536,8 +557,8 @@ export default {
       }
       for (const [kx, kz] of knobs) {
         warnRoad('stirrer knob', kx, kz, 0.5);
-        K.mesh(new T.CylinderGeometry(1.5, 1.7, 1.3, 20), plastic(0x1a1c20, 0.4), kx, H + 0.65, kz);
-        K.mesh(new T.BoxGeometry(0.3, 0.2, 1.4), plastic(0xff5a1a, 0.4), kx, H + 1.35, kz + 0.2, { ry: 0.5 });
+        if (BL) note('knob', kx, H, kz, { ry: 0.5 - ang + kx }); else K.mesh(new T.CylinderGeometry(1.5, 1.7, 1.3, 20), plastic(0x1a1c20, 0.4), kx, H + 0.65, kz);
+        if (!BL) K.mesh(new T.BoxGeometry(0.3, 0.2, 1.4), plastic(0xff5a1a, 0.4), kx, H + 1.35, kz + 0.2, { ry: 0.5 });
         K.circle(kx, kz, 1.7, H + 1.3, { mat: 'metal' });
       }
       // LCD
@@ -563,6 +584,7 @@ export default {
       const ptfe = K.phys({ color: 0xf6f6f2, roughness: 0.32, clearcoat: 0.3, sheen: 0.5 });
       const barM = new T.Mesh(new T.CapsuleGeometry(0.8, bar * 2, 6, 16), ptfe); barM.rotation.z = PI / 2; barM.position.y = H + 0.8; barM.castShadow = true; disc.add(barM);
       const pivot = new T.Mesh(new T.TorusGeometry(0.86, 0.14, 8, 20), ptfe); pivot.rotation.y = PI / 2; pivot.position.y = H + 0.8; disc.add(pivot);
+      if (BL) { only(disc, plate); const m = BL.mesh('stirbar'); m.position.y = H + 0.8; disc.add(m); }
       K.group.add(disc); keep.push(disc);
       A.disc = disc;
       AO(cx, cz, STIR.half + 4, STIR.wide + 3, 0.5, ang);
@@ -597,7 +619,7 @@ export default {
       const hole = new T.Mesh(new T.BoxGeometry(0.5, 0.7, 1.8), K.std({ color: 0x0a0a0a })); hole.position.set(0, 3.0, 0); g.add(hole);
       const inlet = new T.Mesh(new T.CylinderGeometry(0.35, 0.42, 3.4, 12), brass); inlet.rotation.z = PI / 2; inlet.position.set(-2.2, 2.2, 0); g.add(inlet);
       const top = new T.Mesh(new T.TorusGeometry(0.62, 0.1, 6, 16), chrome); top.rotation.x = PI / 2; top.position.y = 13.6; g.add(top);
-      K.add(g);
+      if (BL) note('bburner', x, 0, z); else K.add(g);
       AO(x, z, 5, 5, 0.5);
       K.circle(x, z, 4.1, 2.2, { mat: 'metal' }); K.circle(x, z, 0.9, 14, { mat: 'metal' });
       // flames: inner cone (bright blue), outer mantle (violet blue), luminous yellow flare
@@ -627,6 +649,7 @@ export default {
       }
       const lb = TX.makeCanvas(128, 64), lbg = lb.getContext('2d'); lbg.fillStyle = '#f2c21a'; lbg.fillRect(0, 0, 128, 64); lbg.fillStyle = '#111'; lbg.font = '700 34px Rubik, Arial'; lbg.textAlign = 'center'; lbg.fillText('GAS', 64, 46);
       const lbm = new T.Mesh(new T.CylinderGeometry(3.02, 3.02, 2.2, 24, 1, true, -0.7, 1.4), K.std({ map: TX.toTexture(lb, { wrap: false }), roughness: 0.5 })); lbm.position.y = 3; turret.add(lbm);
+      if (BL) { only(turret, lbm); note('turret', tp.x, 0, tp.z); }
       K.add(turret);
       AO(tp.x, tp.z, 4.5, 4.5, 0.5);
       K.circle(tp.x, tp.z, 3, 10, { mat: 'metal' });
@@ -642,7 +665,7 @@ export default {
         if (b.off < 0) {
           const tapX = tp.x - 6.4, tapZ = tp.z;
           const mid = new T.Vector3((inX + tapX) / 2 - 3, 0.7, (inZ + tapZ) / 2);
-          curve = new T.CatmullRomCurve3([new T.Vector3(inX + 1.4, 2.2, inZ), new T.Vector3(inX - 1.5, 0.8, inZ + 1), mid, new T.Vector3(tapX - 0.6, 1.6, tapZ), new T.Vector3(tapX, 6.5, tapZ)]);
+          curve = new T.CatmullRomCurve3([new T.Vector3(inX + 1.4, 2.2, inZ), new T.Vector3(inX - 1.5, 0.8, inZ + 1), mid, ...(BL ? [[-3.4, 1.0], [-2.9, 4.2], [-0.9, 6.3], [1.2, 6.5]] : [[-0.6, 1.6], [0, 6.5]]).map(([a, y]) => new T.Vector3(tapX + a, y, tapZ))]);
         } else {
           // tap on the fume cupboard's front sill
           const tx = q.x - 7, tz = BZN + 0.2;
@@ -650,8 +673,9 @@ export default {
           const body = new T.Mesh(new T.CylinderGeometry(0.55, 0.55, 3, 12), brass); body.rotation.x = PI / 2; tap.add(body);
           const nozzle = new T.Mesh(new T.CylinderGeometry(0.35, 0.45, 1.6, 10), brass); nozzle.rotation.x = PI / 2; nozzle.position.z = 2.2; tap.add(nozzle);
           const handle = new T.Mesh(new T.BoxGeometry(0.9, 2.4, 0.5), plastic(0xf2c21a, 0.4)); handle.position.set(0, 1.3, 0.6); tap.add(handle);
-          K.add(tap);
-          curve = new T.CatmullRomCurve3([new T.Vector3(inX + 1.4, 2.2, inZ), new T.Vector3(inX - 1.5, 0.8, inZ - 1), new T.Vector3(tx + 1, 0.7, (inZ + tz) / 2 - 2), new T.Vector3(tx, 1.4, tz + 4.5), new T.Vector3(tx, 2.4, tz + 3)]);
+          if (BL) note('gastap', tx, 2.4, tz); else K.add(tap);
+          if (BL) curve = new T.CatmullRomCurve3([[inX + 1.4, 2.2, inZ], [inX - 0.7, 2.0, inZ - 0.1], [inX - 2.7, 0.8, inZ - 1.6], [tx - 0.3, 0.7, tz + 6.4], [tx, 1.7, tz + 4.5], [tx, 2.4, tz + 1.7]].map((p) => new T.Vector3(...p)));
+          else curve = new T.CatmullRomCurve3([new T.Vector3(inX + 1.4, 2.2, inZ), new T.Vector3(inX - 1.5, 0.8, inZ - 1), new T.Vector3(tx + 1, 0.7, (inZ + tz) / 2 - 2), new T.Vector3(tx, 1.4, tz + 4.5), new T.Vector3(tx, 2.4, tz + 3)]);
         }
         K.mesh(new T.TubeGeometry(curve, 40, 0.55, 8), rubberOr, 0, 0, 0);
       }
@@ -659,8 +683,8 @@ export default {
       const mts = [];
       for (let i = 0; i < 9; i++) { const q = at(405 + rr() * 50, (rr() < 0.5 ? -1 : 1) * (8.5 + rr() * 8)); if (K.offRoad(q.x, q.z, 0.3)) mts.push({ x: q.x, y: 0.15, z: q.z, ry: rr() * TAU }); }
       const mg = new T.CylinderGeometry(0.1, 0.1, 3.4, 5); mg.rotateZ(PI / 2);
-      K.instances(mg, K.std({ color: 0xd8b07a, roughness: 0.8 }), mts, { cast: true });
-      K.instances(new T.SphereGeometry(0.22, 6, 4), K.std({ color: 0x1a1410, roughness: 0.9 }), mts.map((m) => ({ x: m.x + Math.cos(-m.ry) * 1.7, y: 0.2, z: m.z + Math.sin(-m.ry) * 1.7, s: 0.8 })), { cast: false });
+      if (BL) mts.forEach((m) => note('match', m.x, 0, m.z, { ry: m.ry })); else K.instances(mg, K.std({ color: 0xd8b07a, roughness: 0.8 }), mts, { cast: true });
+      if (!BL) K.instances(new T.SphereGeometry(0.22, 6, 4), K.std({ color: 0x1a1410, roughness: 0.9 }), mts.map((m) => ({ x: m.x + Math.cos(-m.ry) * 1.7, y: 0.2, z: m.z + Math.sin(-m.ry) * 1.7, s: 0.8 })), { cast: false });
     }
 
     // ============================================================================================
@@ -669,7 +693,7 @@ export default {
     {
       const { x, z } = FOAM;
       // plastic demo tray
-      K.mesh(lathe([[0, 0], [9.2, 0], [9.6, 0.9], [9.3, 1.0], [8.9, 0.25], [0, 0.25]], 48), plastic(0x9a9ea6, 0.45), x, 0, z);
+      if (BL) note('tray', x, 0, z); else K.mesh(lathe([[0, 0], [9.2, 0], [9.6, 0.9], [9.3, 1.0], [8.9, 0.25], [0, 0.25]], 48), plastic(0x9a9ea6, 0.45), x, 0, z);
       AO(x, z, 10.5, 10.5, 0.5);
       const E = ERL(6.0, 13, 2.0, 19.5);
       K.mesh(lathe(E.prof, 48), glassThick, x, 0.25, z, { cast: false });
@@ -694,7 +718,8 @@ export default {
       const inFoam = new T.Mesh(lathe(fillProf, 32), foamMat); inFoam.position.set(x, 0.25, z); K.add(inFoam); keep.push(inFoam);
       inFoam.scale.y = 0.05;
       // the spreading foam pile: lumpy dome of unit radius
-      const NA = 72, NR = 12, pos = [], uvs = [], idx = [];
+      const NA = BL ? 132 : 72, NR = BL ? 30 : 12, pos = [], uvs = [], idx = [];
+      const lr = K.rng(5150), lumps = BL ? Array.from({ length: 130 }, () => { const a = lr() * TAU, d = Math.sqrt(lr()) * 1.02; return [Math.cos(a) * d, Math.sin(a) * d, lr.range(0.05, 0.15)]; }) : []; // bubbles standing out of the foam
       for (let j = 0; j <= NR; j++) {
         const rf = j / NR;
         for (let i = 0; i <= NA; i++) {
@@ -702,7 +727,8 @@ export default {
           const edge = 1 + 0.1 * Math.sin(a * 5 + 1.3) + 0.06 * Math.sin(a * 11 + 0.2) + 0.04 * Math.sin(a * 17);
           const rad = (0.25 + 0.75 * rf) * edge;
           const hgt = j === NR ? 0.02 : (0.11 + 0.87 * Math.pow(1 - rf, 2.2) + 0.1 * Math.exp(-(((rf - 0.86) / 0.07) ** 2))) * (1 + 0.12 * Math.sin(a * 5 + rf * 7) + 0.04 * Math.sin(a * 11 - rf * 5));
-          pos.push(Math.cos(a) * rad, hgt, Math.sin(a) * rad); uvs.push(Math.cos(a) * rad * 1.6, Math.sin(a) * rad * 1.6);
+          let bulge = 0; for (const [lx, lz, lr0] of lumps) { const q = ((Math.cos(a) * rad - lx) ** 2 + (Math.sin(a) * rad - lz) ** 2) / (lr0 * lr0); if (q < 1) bulge = Math.max(bulge, lr0 * 2.1 * Math.sqrt(1 - q)); }
+          pos.push(Math.cos(a) * rad, hgt + (j === NR ? 0 : bulge), Math.sin(a) * rad); uvs.push(Math.cos(a) * rad * 1.6, Math.sin(a) * rad * 1.6);
         }
       }
       for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b = a + NA + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
@@ -712,7 +738,13 @@ export default {
       // the erupting column: a fat foam tube out of the neck that curls over
       const ny = 0.25 + E.H;
       const col = new T.CatmullRomCurve3([new T.Vector3(0, ny - 1, 0), new T.Vector3(0.3, ny + 4, 0.2), new T.Vector3(1.2, ny + 8, 0.8), new T.Vector3(3.5, ny + 9.5, 2.5), new T.Vector3(6, ny + 6, 4.5), new T.Vector3(7.5, ny + 1, 6), new T.Vector3(8, 1.2, 7)]);
-      const tg = new T.TubeGeometry(col, 60, 1.9, 12, false);
+      const tg = new T.TubeGeometry(col, BL ? 90 : 60, 1.9, BL ? 18 : 12, false);
+      if (BL) { // lumpy skin
+        const P = tg.attributes.position, N = tg.attributes.normal, m = 19;
+        for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 0.34 * Math.abs(Math.sin(x * 1.5 + 1.2 * Math.sin(y * 1.1)) * Math.sin(y * 1.35 + z)) + 0.16 * Math.sin(z * 2.6 + y * 1.9 + x) - 0.12; P.setXYZ(i, x + N.getX(i) * k, y + N.getY(i) * k, z + N.getZ(i) * k); }
+        tg.computeVertexNormals();
+        for (let i = 0; i < P.count; i += m) { const j = i + m - 1, v = new T.Vector3().fromBufferAttribute(N, i).add(new T.Vector3().fromBufferAttribute(N, j)).normalize(); N.setXYZ(i, v.x, v.y, v.z); N.setXYZ(j, v.x, v.y, v.z); }
+      }
       const tube = new T.Mesh(tg, foamMat); tube.position.set(x, 0, z); tube.castShadow = true; K.group.add(tube); keep.push(tube);
       A.foam = { pile, tube, tubeCount: tg.index.count, inFoam, x, z, ny, bubT: 0 };
       A.foamSurf = K.surface('sticky', { x, z, r: FOAM.R0 });
@@ -720,15 +752,16 @@ export default {
       bottle(-12, -40, 1.0, 'b', 6, { amber: false, cap: 0xd02a2a, fill: 0.8, col: 0xe8f4f6 });
       beaker(-21, -33, 3.3, 6.2, 0.5, SOL.ki, { ry: 0.3 });
       // dish soap bottle
+      const nSoap = count(); note('soap', -4, 0, -46, { ry: 0.35 });
       K.mesh(lathe([[0, 0], [2.0, 0], [2.2, 0.4], [2.2, 7], [1.4, 8.6], [0.6, 9.2], [0.5, 10.4]], 24), K.phys({ color: 0x2fc06a, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.88 }), -4, 0, -46);
       K.mesh(new T.CylinderGeometry(0.7, 0.9, 1.8, 14), plastic(0xffffff, 0.4), -4, 11, -46);
-      AO(-4, -46, 2.8, 2.8, 0.45); K.circle(-4, -46, 2.3, 11, { mat: 'plastic' });
+      since(nSoap); AO(-4, -46, 2.8, 2.8, 0.45); K.circle(-4, -46, 2.3, 11, { mat: 'plastic' });
       // food colouring droppers
       for (const [i, cc] of [[0, 0xff3a8a], [1, 0xffd23a], [2, 0x3a8aff]]) {
-        const bx = -24 + i * 3.4, bz = -48 + i * 0.6;
+        const bx = -24 + i * 3.4, bz = -48 + i * 0.6, nDrop = count(); note('dropper', bx, 0, bz, { ry: i * 0.5 - 0.3, color: cc });
         K.mesh(new T.CylinderGeometry(1.0, 1.0, 3.2, 14), K.phys({ color: cc, roughness: 0.2, clearcoat: 1, transparent: true, opacity: 0.9 }), bx, 1.6, bz);
         K.mesh(new T.ConeGeometry(0.8, 1.8, 12), plastic(0xffffff, 0.35), bx, 4.1, bz);
-        AO(bx, bz, 1.5, 1.5, 0.4);
+        since(nDrop); AO(bx, bz, 1.5, 1.5, 0.4);
       }
       K.capsule(-24, -48, -17.2, -46.8, 1.2, 4, { mat: 'plastic' });
     }
@@ -753,26 +786,29 @@ export default {
       slab.position.y = -0.55; nb.add(slab);
       const pages = new T.Mesh(new T.BoxGeometry(JUMP.len - 0.2, 0.7, JUMP.wid - 0.4), K.std({ color: 0xece6d6, roughness: 0.9 })); pages.position.set(0.3, -0.55, 0); nb.add(pages);
       const cov = new T.Mesh(new T.PlaneGeometry(JUMP.len + 0.4, JUMP.wid + 0.2), K.std({ map: coverT, roughness: 0.55 })); cov.rotation.x = -PI / 2; cov.position.y = -0.04; nb.add(cov);
+      if (BL) { only(nb, cov); nb.add(BL.mesh('notebook')); }
       nb.position.set(p.x, JUMP.h / 2, p.z); nb.rotation.order = 'YZX'; nb.rotation.y = -ang; nb.rotation.z = Math.atan2(JUMP.h, JUMP.len);
       K.add(nb);
       // box of pipette tips holding it up
       const ex = p.x + Math.cos(ang) * (JUMP.len / 2 - 1.0), ez = p.z + Math.sin(ang) * (JUMP.len / 2 - 1.0);
-      K.mesh(new K.RoundedBoxGeometry(2.0, 1.95, JUMP.wid - 1.5, 2, 0.25), plastic(0x2a6fd8, 0.3), ex, 0.98, ez, { ry: -ang });
+      if (BL) note('tipbase', ex, 0, ez, { ry: -ang }); else K.mesh(new K.RoundedBoxGeometry(2.0, 1.95, JUMP.wid - 1.5, 2, 0.25), plastic(0x2a6fd8, 0.3), ex, 0.98, ez, { ry: -ang });
       AO(p.x, p.z, JUMP.len * 0.6, JUMP.wid * 0.55, 0.35, ang);
       // acid spill past the ramp + tipped bottle of HCl, fuming
       const sp = at(JUMP.s + 16, -0.3);
       const acidMat = K.phys({ color: 0xd2e8a4, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0, transparent: true, opacity: 0.72, envMapIntensity: 2.4, depthWrite: false, emissive: 0x2a3a10, emissiveIntensity: 0.25 });
       const spill = K.spill(sp.x, sp.z, 7.2, acidMat, { lump: 0.28, stretch: 1.05, angle: sp.angle, y: 0.16, thick: 0.08 });
-      K.surface('slick', { poly: spill.poly });
+      K.surface('slick', { poly: spill.poly, ...(BL && { liquid: 'acid' }) });
       spill.mesh.renderOrder = 2;
       // trail to the tipped bottle on the infield side
       const bp = at(JUMP.s + 19, -14.5);
-      K.spill((sp.x + bp.x) / 2, (sp.z + bp.z) / 2, 2.6, acidMat, { lump: 0.3, stretch: 2.4, angle: Math.atan2(bp.z - sp.z, bp.x - sp.x), y: 0.14, thick: 0.06 }).mesh.renderOrder = 2;
+      const trail = K.spill((sp.x + bp.x) / 2, (sp.z + bp.z) / 2, 2.6, acidMat, { lump: 0.3, stretch: 2.4, angle: Math.atan2(bp.z - sp.z, bp.x - sp.x), y: 0.14, thick: 0.06 });
+      trail.mesh.renderOrder = 2;
+      if (BL) { spill.mesh.removeFromParent(); trail.mesh.removeFromParent(); pour(K, [{ poly: joined(spill.poly, trail.poly, sp.x, sp.z), x: sp.x, z: sp.z, y: 0.1, h: 0.22, near: true }], 'acid', { envMapIntensity: 1.8 }); }
       // HCl bottle lying on its side, mouth towards the spill
       const dir = Math.atan2(sp.z - bp.z, sp.x - bp.x);
       const bg = new T.Group();
       const R = 3.0, H = 10.5;
-      const prof = [[0, 0], [R - 0.4, 0], [R, 0.4], [R, H * 0.72], [R * 0.6, H * 0.88], [R * 0.4, H * 0.93], [R * 0.4, H]];
+      const prof = BL ? shoulder(R, H) : [[0, 0], [R - 0.4, 0], [R, 0.4], [R, H * 0.72], [R * 0.6, H * 0.88], [R * 0.4, H * 0.93], [R * 0.4, H]];
       const bm = new T.Mesh(lathe(prof, 32), glassThick); bm.rotation.z = -PI / 2; bm.position.set(-H / 2, R, 0); bg.add(bm);
       const lq = new T.Mesh(new T.CylinderGeometry(R - 0.35, R - 0.35, H * 0.68, 20), liquid(0xe8f0c8, 0.15)); lq.rotation.z = -PI / 2; lq.scale.set(1, 1, 0.55); lq.position.set(-H / 2 + H * 0.36, (R - 0.35) * 0.6 + 0.3, 0); bg.add(lq);
       const lgeo = new T.CylinderGeometry(R + 0.04, R + 0.04, H * 0.42, 24, 1, true, -PI / 2 - 1.5, 3.0); cellUV(lgeo, 0);
@@ -780,7 +816,7 @@ export default {
       bg.position.set(bp.x, 0, bp.z); bg.rotation.y = -dir;
       K.add(bg);
       const capx = bp.x + Math.cos(dir) * 9, capz = bp.z + Math.sin(dir) * 9 + 3;
-      K.mesh(new T.CylinderGeometry(1.25, 1.25, 1.3, 18), plastic(0xc82020, 0.45), capx, 0.65, capz, { rz: 0.1 });
+      if (BL) note('caplie', capx, 0, capz, { s: 0.95, color: 0xc82020 }); else K.mesh(new T.CylinderGeometry(1.25, 1.25, 1.3, 18), plastic(0xc82020, 0.45), capx, 0.65, capz, { rz: 0.1 });
       AO(bp.x, bp.z, 6.5, 3.6, 0.45, dir);
       K.capsule(bp.x - Math.cos(dir) * 5, bp.z - Math.sin(dir) * 5, bp.x + Math.cos(dir) * 4, bp.z + Math.sin(dir) * 4, R, 6);
       warnRoad('HCl bottle', bp.x + Math.cos(dir) * 5, bp.z + Math.sin(dir) * 5, 0.5);
@@ -791,10 +827,11 @@ export default {
       const sp = at(372, -3.8);
       const slimeMat = K.phys({ color: 0x2fb83a, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.06, transparent: true, opacity: 0.88, emissive: 0x0f4a0a, emissiveIntensity: 0.3 });
       const s1 = K.spill(sp.x, sp.z, 5.4, slimeMat, { lump: 0.45, stretch: 1.3, angle: sp.angle + 0.4, y: 0.4, thick: 0.4 });
-      K.surface('sticky', { poly: s1.poly });
+      K.surface('sticky', { poly: s1.poly, ...(BL && { liquid: 'slime' }) });
       const bp = at(377, -17);
       const dir = Math.atan2(sp.z - bp.z, sp.x - bp.x);
-      K.spill((sp.x + bp.x) / 2, (sp.z + bp.z) / 2, 3.2, slimeMat, { lump: 0.4, stretch: 2.2, angle: dir, y: 0.35, thick: 0.35 });
+      const s2 = K.spill((sp.x + bp.x) / 2, (sp.z + bp.z) / 2, 3.2, slimeMat, { lump: 0.4, stretch: 2.2, angle: dir, y: 0.35, thick: 0.35 });
+      if (BL) { s1.mesh.removeFromParent(); s2.mesh.removeFromParent(); pour(K, [{ poly: joined(s1.poly, s2.poly, sp.x, sp.z), x: sp.x, z: sp.z, y: 0.09, h: 0.5, near: true }], 'slime', { envMapIntensity: 1.6 }); }
       const bg = new T.Group();
       const R = 3.8, H = 7.8, t = 0.22;
       const prof = [[0, 0], [R - 0.5, 0], [R, 0.4], [R, H - 0.1], [R + 0.32, H + 0.12], [R + 0.2, H + 0.32], [R - t, H + 0.1], [R - t, 0.5], [R - 0.6, t], [0, t]];
@@ -804,7 +841,7 @@ export default {
       AO(bp.x, bp.z, 5.5, 4.5, 0.4, dir);
       K.capsule(bp.x - Math.cos(dir) * 4, bp.z - Math.sin(dir) * 4, bp.x + Math.cos(dir) * 3, bp.z + Math.sin(dir) * 3, R, 7.8);
       bottle(bp.x - 9, bp.z - 6, 0.95, 'b', 15, { amber: false, cap: 0x2a9a3a, fill: 0.55, col: 0x3ad040 });
-      glow(sp.x, 0.5, sp.z, 16, 12, 0x40ff40, 0.1, sp.angle);
+      glow(sp.x, BL ? 1 : 0.5, sp.z, 16, 12, 0x40ff40, 0.1, sp.angle);
     }
     {
       // copper sulfate crystals spilled from a watch glass across the SW corner
@@ -819,20 +856,20 @@ export default {
         cry.push({ x, y: 0.25, z, ry: rr() * TAU, rx: rr.range(-0.5, 0.5), rz: rr.range(-0.5, 0.5), sx: rr.range(0.3, 0.6), sy: rr.range(0.28, 0.5), sz: rr.range(0.25, 0.45), color: [0x1a6fe0, 0x2a8af0, 0x1258c0, 0x3a9cff][Math.floor(rr() * 4)] });
       }
       const cg = new T.DodecahedronGeometry(1, 0); cg.scale(1.4, 0.9, 0.85);
-      K.instances(cg, K.phys({ color: 0xffffff, roughness: 0.08, clearcoat: 1, emissive: 0x0a3a80, emissiveIntensity: 0.35, transparent: false }), cry, { colors: true, cast: false });
+      if (BL) crystals(cry, 0.32, 1.12); else K.instances(cg, K.phys({ color: 0xffffff, roughness: 0.08, clearcoat: 1, emissive: 0x0a3a80, emissiveIntensity: 0.35, transparent: false }), cry, { colors: true, cast: false });
       // the watch glass, tipped, with the rest of the crystals
       const wp = at(838, -19);
       warnRoad('watch glass', wp.x, wp.z, 1);
       const wg = new T.Mesh(new T.SphereGeometry(9, 32, 6, 0, TAU, PI - 0.6, 0.6), mkGlass(0xeef6ff, 0.12, 0.55, { side: T.DoubleSide })); wg.position.set(wp.x, 8.6, wp.z); wg.rotation.x = 0.12; K.add(wg, { cast: false });
       const pile = []; for (let i = 0; i < 70; i++) { const a = rr() * TAU, d = Math.sqrt(rr()) * 3.2; pile.push({ x: wp.x + Math.cos(a) * d, y: 0.5 + (3.2 - d) * 0.2, z: wp.z + Math.sin(a) * d, ry: rr() * TAU, rx: rr(), rz: rr(), s: rr.range(0.4, 0.8), color: [0x1f7ee6, 0x2a96f2, 0x1662c8][i % 3] }); }
-      K.instances(cg, K.phys({ color: 0xffffff, roughness: 0.08, clearcoat: 1, emissive: 0x0a3a80, emissiveIntensity: 0.35 }), pile, { colors: true, cast: true });
+      if (BL) crystals(pile, null, 1.1); else K.instances(cg, K.phys({ color: 0xffffff, roughness: 0.08, clearcoat: 1, emissive: 0x0a3a80, emissiveIntensity: 0.35 }), pile, { colors: true, cast: true });
       AO(wp.x, wp.z, 5, 5, 0.3);
       glow(wp.x, 0.1, wp.z, 14, 14, 0x2a8aff, 0.12);
       // brass spatula lying next to it
       const spg = new T.Group();
       const blade = new T.Mesh(new K.RoundedBoxGeometry(5, 0.15, 1.4, 2, 0.06), metal(0xcfd3d8, 0.2)); blade.position.x = 7; spg.add(blade);
       const shaft = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 10, 8), metal(0xcfd3d8, 0.2)); shaft.rotation.z = PI / 2; spg.add(shaft);
-      spg.position.set(wp.x + 5, 0.3, wp.z - 6); spg.rotation.y = 0.6; K.add(spg);
+      spg.position.set(wp.x + 5, 0.3, wp.z - 6); spg.rotation.y = 0.6; if (BL) note('spatula', wp.x + 5, 0.3, wp.z - 6, { ry: 0.6 }); else K.add(spg);
     }
 
     // ============================================================================================
@@ -848,7 +885,7 @@ export default {
       for (const yy of [5.2, 2.6]) { const pl = new T.Mesh(new T.PlaneGeometry(len - 1, 3.6), plateMat); pl.rotation.x = -PI / 2; pl.position.y = yy; g.add(pl); for (const sd of [-1, 1]) { const rim = new T.Mesh(new T.BoxGeometry(len - 1, 0.5, 0.3), rackMat); rim.position.set(0, yy - 0.2, sd * 1.8); g.add(rim); } }
       const bot = new T.Mesh(new K.RoundedBoxGeometry(len, 0.4, 4.0, 2, 0.15), rackMat); bot.position.y = 0.2; g.add(bot);
       for (const sd of [-1, 1]) { const e = new T.Mesh(new K.RoundedBoxGeometry(0.6, 5.6, 4.0, 2, 0.2), rackMat); e.position.set(sd * (len / 2 - 0.3), 2.8, 0); g.add(e); }
-      K.add(g);
+      if (BL) note(`rack${n}`, x, 0, z, { ry: -ang }); else K.add(g);
       const c = Math.cos(ang), s = Math.sin(ang);
       for (let i = 0; i < n; i++) {
         const lx = (i - (n - 1) / 2) * ((len - 1) / 6);
@@ -913,7 +950,7 @@ export default {
       K.mesh(new T.PlaneGeometry(36, 6.75), K.std({ map: TX.toTexture(sc2, { wrap: false }), roughness: 0.5 }), xc, sashY + 4, zf - 0.45, { cast: false });
       // distillation set-up inside: heating mantle, round-bottom flask, still head, condenser, receiver
       const dx = xc - 18, dz = zf - 22;
-      K.mesh(lathe([[0, 0], [6.4, 0], [6.6, 1], [6.4, 6], [5.2, 7.2], [0, 7.2]], 32), K.phys({ color: 0x4a4e56, roughness: 0.6 }), dx, 0, dz);
+      if (BL) note('mantle', dx, 0, dz); else K.mesh(lathe([[0, 0], [6.4, 0], [6.6, 1], [6.4, 6], [5.2, 7.2], [0, 7.2]], 32), K.phys({ color: 0x4a4e56, roughness: 0.6 }), dx, 0, dz);
       const rbf = rbFlask(dx, dz, 5.4, 0.45, SOL.fecl3, { y: 4.8, ring: false, neck: 4 });
       const headY = 4.8 + rbf.yN + 4;
       const cond0 = new T.Vector3(dx + 1, headY + 3, dz), cond1 = new T.Vector3(dx + 34, headY - 12, dz + 2);
@@ -927,9 +964,11 @@ export default {
       erlenmeyer(dx + 36, dz + 2, 0.9, 0.3, SOL.chromate, { printIt: false, collide: false });
       // stand rods and clamps
       for (const [sx, sz, h] of [[dx - 9, dz - 6, 48], [dx + 22, dz - 6, 40]]) {
+        if (BL) { note('standbase', sx, 0, sz, { ry: sx < dx ? 2.54 : -PI / 2 }); note('rod', sx, 0, sz, { sx: 1, sy: h / 40, sz: 1 }); continue; }
         K.mesh(new T.BoxGeometry(10, 1, 14), ironMat, sx, 0.5, sz + 4);
         K.mesh(new T.CylinderGeometry(0.55, 0.55, h, 12), chrome, sx, h / 2, sz);
       }
+      note('clampl', dx - 9, 17, dz - 6, { ry: -Math.atan2(6, 9) }); note('clamph', dx + 22, headY - 6.55, dz - 6, { ry: -PI / 2 });
       // a few bottles at the back of the hood
       bottle(x1 - 14, zf - 34, 1.1, 'b', 12, { amber: true, cap: 0x1a1a1a });
       bottle(x1 - 24, zf - 36, 1.0, 'b', 5, { amber: false, cap: 0xd02a2a, fill: 0.6, col: 0xeef6fa });
@@ -949,7 +988,7 @@ export default {
       // instanced bottles on the shelves (amber / clear / white HDPE), labels by variant
       const amberM = K.phys({ color: 0x5a2604, roughness: 0.12, clearcoat: 1, emissive: 0x2a0e00, emissiveIntensity: 0.4 });
       const hdpe = K.phys({ color: 0xf2f0ea, roughness: 0.5, sheen: 0.3 });
-      const bGeo = lathe([[0, 0], [2.5, 0], [2.9, 0.4], [2.9, 7.2], [1.8, 8.8], [1.2, 9.3], [1.2, 10]], 20);
+      const bGeo = lathe(BL ? shoulder(2.9, 10) : [[0, 0], [2.5, 0], [2.9, 0.4], [2.9, 7.2], [1.8, 8.8], [1.2, 9.3], [1.2, 10]], 20);
       const lists = [[], [], [], []], caps = [];
       for (const y of [26.6, 50.6]) for (let x = x0 + 4; x < x1 - 2; x += rr.range(6.6, 8.5)) {
         const k = Math.floor(rr() * 4), s = rr.range(0.8, 1.25), z = zs + rr.range(-3, 3);
@@ -959,7 +998,7 @@ export default {
       K.instances(bGeo, amberM, lists[0].concat(lists[1]));
       K.instances(bGeo, hdpe, lists[2]);
       K.instances(bGeo, glassThick, lists[3], { cast: false });
-      K.instances(new T.CylinderGeometry(1.3, 1.3, 1.4, 14), plastic(0xffffff, 0.45), caps, { colors: true });
+      if (BL) caps.forEach((c) => note('cap', c.x, c.y - 10 * c.s, c.z, { s: c.s, ry: c.x, color: c.color })); else K.instances(new T.CylinderGeometry(1.3, 1.3, 1.4, 14), plastic(0xffffff, 0.45), caps, { colors: true });
       for (let v = 0; v < 4; v++) {
         const lg = new T.CylinderGeometry(2.95, 2.95, 4, 18, 1, true, -1.2, 2.4); cellUV(lg, [2, 4, 10, 13][v]); lg.translate(0, 3.8, 0);
         const all = lists[0].concat(lists[1], lists[2], lists[3]).filter((_, i) => i % 4 === v);
@@ -976,15 +1015,16 @@ export default {
     // titration: retort stand, burette with stopcock, conical flask with pink phenolphthalein on a white tile (NE)
     {
       const x = 141, z = -84;
-      K.mesh(new K.RoundedBoxGeometry(14, 1.2, 10, 2, 0.3), ironMat, x, 0.6, z + 2);
-      K.mesh(new T.CylinderGeometry(0.55, 0.55, 70, 12), chrome, x - 4, 35, z + 4);
+      if (BL) { const o = { ry: 0.5 }; note('standbase', x - 4, 0, z + 4, o); note('rod', x - 4, 0, z + 4, { sx: 1, sy: 70 / 40, sz: 1 }); note('clampb', x - 4, 36, z + 4, o); note('clampb', x - 4, 58, z + 4, o); }
+      else K.mesh(new K.RoundedBoxGeometry(14, 1.2, 10, 2, 0.3), ironMat, x, 0.6, z + 2);
+      if (!BL) K.mesh(new T.CylinderGeometry(0.55, 0.55, 70, 12), chrome, x - 4, 35, z + 4);
       K.mesh(new K.RoundedBoxGeometry(8, 0.2, 8, 2, 0.1), K.ceramic(0xfafafa), x + 1.5, 1.3, z + 1);
       erlenmeyer(x + 1.5, z + 1, 0.85, 0.28, SOL.phph, { y: 1.4, collide: false });
       const bur = new T.Mesh(new T.CylinderGeometry(0.75, 0.75, 52, 16, 1, true), glassThick); bur.position.set(x + 1.5, 46, z + 1); K.add(bur, { cast: false });
       K.mesh(new T.CylinderGeometry(0.6, 0.6, 30, 12), liquid(0xf0f4ff, 0.15), x + 1.5, 50, z + 1);
       K.mesh(new T.ConeGeometry(0.6, 3, 12), glassThick, x + 1.5, 18.6, z + 1, { rx: PI, cast: false });
       K.mesh(new T.CylinderGeometry(0.35, 0.35, 3, 10), plastic(0x2a6fd8, 0.3), x + 1.5, 20.6, z + 1, { rz: PI / 2 });
-      K.mesh(new T.BoxGeometry(5, 1.2, 1.4), chrome, x - 1.5, 40, z + 2);
+      if (!BL) K.mesh(new T.BoxGeometry(5, 1.2, 1.4), chrome, x - 1.5, 40, z + 2);
       const sc = printBand([[0.78, 0], [0.78, 1]], 2, 0, 0, 0); sc.scale.set(1, 30, 1); sc.position.set(x + 1.5, 32, z + 1);
       AO(x, z + 2, 8, 6, 0.45);
       glow(x + 1.5, 1.45, z + 1, 12, 12, SOL.phph, 0.25);
@@ -992,22 +1032,24 @@ export default {
     }
     // sink and swan-neck tap (NW outfield)
     {
-      const x = -148, z = -86;
+      const x = -148, z = -86, nSink = count(); note('sink', x, 0, z + 9); note('swan', x, 0, z - 8);
       K.mesh(new K.RoundedBoxGeometry(14, 0.3, 12, 2, 0.12), metal(0x9aa0a8, 0.3), x, 0.02, z, { cast: false });
       K.mesh(new T.CircleGeometry(1.2, 20), K.std({ color: 0x111111 }), x, 0.2, z, { rx: -PI / 2 });
       const curve = new T.CatmullRomCurve3([new T.Vector3(x, 0, z - 8), new T.Vector3(x, 22, z - 8), new T.Vector3(x, 26, z - 3), new T.Vector3(x, 20, z + 1)]);
       K.mesh(new T.TubeGeometry(curve, 30, 0.8, 10), metal(0xd4d8de, 0.12), 0, 0, 0);
       K.mesh(new T.CylinderGeometry(0.7, 0.7, 4, 10), plastic(0x2a6fd8, 0.3), x + 2.4, 12, z - 8, { rz: PI / 2 });
-      K.circle(x, z - 8, 1.2, 20, { mat: 'metal' });
-      AO(x, z, 8, 7, 0.3);
+      since(nSink); K.circle(x, z - 8, 1.2, 20, { mat: 'metal' });
+      AO(x, BL ? z + 9 : z, 8, 7, 0.3); // in front of the bottles, not under them
     }
     // decorative stirrer with a big beaker and a vortex (outfield north of the hairpin)
     {
       const x = -12, z = -82;
       warnRoad('vortex stirrer', x, z, 6);
+      const nStir = count(); note('vstirrer', x, 0, z);
       K.mesh(new K.RoundedBoxGeometry(16, 8, 20, 3, 1.2), K.phys({ color: 0xe6e8ea, roughness: 0.35, clearcoat: 0.6 }), x, 4, z);
       K.mesh(new T.CylinderGeometry(6.6, 6.6, 0.4, 40), K.phys({ color: 0xf2f3f1, roughness: 0.2, clearcoat: 0.9 }), x, 8.1, z - 1);
       for (const [kx, c] of [[-3.5, 0xff5a1a], [3.5, 0x1a1c20]]) K.mesh(new T.CylinderGeometry(1.4, 1.4, 1.2, 16), plastic(c, 0.4), x + kx, 5, z + 10.2, { rx: PI / 2 });
+      since(nStir);
       const R = 5.8, H = 13.5, t = 0.25;
       K.mesh(lathe([[0, 0], [R - 0.5, 0], [R, 0.4], [R, H - 0.1], [R + 0.32, H + 0.12], [R + 0.2, H + 0.32], [R - t, H + 0.1], [R - t, 0.5], [R - 0.6, t], [0, t]], 48), glass, x, 8.3, z - 1, { cast: false });
       printBand([[R + 0.02, H * 0.12], [R + 0.02, H * 0.92]], 0, x, 8.3, z - 1, 0);
@@ -1016,7 +1058,7 @@ export default {
       const vg = lathe([[0, 8.3 + 0.3], [R - t - 0.05, 8.3 + 0.3]].concat(vp.slice().reverse()), 40);
       const vort = new T.Mesh(vg, K.phys({ color: SOL.cuso4, roughness: 0.04, clearcoat: 1, emissive: SOL.cuso4, emissiveIntensity: 0.35 }));
       vort.position.set(x, 0, z - 1); K.add(vort); keep.push(vort); A.vortex = vort;
-      const sb = new T.Mesh(new T.CapsuleGeometry(0.45, 3, 4, 10), K.phys({ color: 0xf6f6f2, roughness: 0.3 })); sb.rotation.z = PI / 2; sb.position.set(x, 8.9, z - 1); K.add(sb); keep.push(sb); A.vbar = sb;
+      const sb = BL ? BL.mesh('stirbar') : new T.Mesh(new T.CapsuleGeometry(0.45, 3, 4, 10), K.phys({ color: 0xf6f6f2, roughness: 0.3 })); if (BL) sb.scale.set(0.39, 0.56, 0.56); else sb.rotation.z = PI / 2; sb.position.set(x, 8.9, z - 1); K.add(sb); keep.push(sb); A.vbar = sb;
       AO(x, z, 10, 12, 0.5);
       K.box(x, z, 8, 10, 0, 9, { mat: 'metal' });
       glow(x, 8.35, z - 1, 16, 16, SOL.cuso4, 0.35);
@@ -1033,6 +1075,7 @@ export default {
       gg.fillStyle = '#4a4d52'; gg.fillRect(0, 0, 256, 256); gg.strokeStyle = 'rgba(160,165,170,0.55)'; gg.lineWidth = 1.2; for (let i = 0; i < 256; i += 5) { gg.beginPath(); gg.moveTo(i, 0); gg.lineTo(i, 256); gg.moveTo(0, i); gg.lineTo(256, i); gg.stroke(); }
       gg.fillStyle = '#efece6'; gg.beginPath(); gg.arc(128, 128, 70, 0, TAU); gg.fill(); gg.fillStyle = 'rgba(120,80,40,0.35)'; gg.beginPath(); gg.arc(128, 128, 40, 0, TAU); gg.fill();
       const gauze = new T.Mesh(new T.BoxGeometry(12, 0.2, 12), K.std({ map: TX.toTexture(gc, { wrap: false }), roughness: 0.8, metalness: 0.3 })); gauze.position.y = 14.5; tri.add(gauze);
+      if (BL) { only(tri, gauze); note('tripod', x, 0, z, { ry: 0.5 }); }
       K.add(tri);
       const B = burner(x, z); B.calm = true; A.burners.push(B); B.fg.scale.setScalar(0.85);
       beaker(x, z, 3.6, 8, 0.55, SOL.water, { y: 14.6, collide: false });
@@ -1042,16 +1085,19 @@ export default {
       // ring stand with filter funnel over a flask
       const fx = 92, fz = -28;
       warnRoad('funnel stand', fx, fz, 6);
+      const nFun = count(); note('standbase', fx - 7, 0, fz); note('rod', fx - 7, 0, fz); note('ringclamp', fx - 7, 19, fz);
       K.mesh(new K.RoundedBoxGeometry(14, 1.2, 9, 2, 0.3), ironMat, fx - 2, 0.6, fz);
       K.mesh(new T.CylinderGeometry(0.55, 0.55, 40, 12), chrome, fx - 7, 20, fz);
       K.mesh(new T.TorusGeometry(3.8, 0.35, 8, 28), ironMat, fx, 19, fz, { rx: PI / 2 });
       K.mesh(new T.CylinderGeometry(0.4, 0.4, 7, 8), ironMat, fx - 3.6, 19, fz, { rz: PI / 2 });
+      since(nFun);
       K.mesh(lathe([[0.45, 0], [0.45, 7], [4.8, 13], [5.05, 13.2], [4.9, 13.35], [4.6, 13.1], [0.3, 7.1], [0.3, 0]], 32), glass, fx, 12, fz, { cast: false });
       // folded filter paper cone (fluted)
       const fp = new T.ConeGeometry(4.3, 5.6, 16, 1, true); fp.rotateX(PI); const fpp = fp.attributes.position; for (let i = 0; i < fpp.count; i++) { const a = Math.atan2(fpp.getZ(i), fpp.getX(i)); const k = 1 + 0.07 * Math.cos(a * 8); fpp.setX(i, fpp.getX(i) * k); fpp.setZ(i, fpp.getZ(i) * k); } fp.computeVertexNormals();
       K.mesh(fp, K.std({ color: 0xf6f4ee, roughness: 0.95, side: T.DoubleSide }), fx, 22.2 - 1.3, fz);
-      K.mesh(new T.CircleGeometry(3.9, 24), liquid(SOL.kmno4, 0.25), fx, 21.0, fz, { rx: -PI / 2 });
-      erlenmeyer(fx, fz, 0.8, 0.25, 0xd8a0d8);
+      K.mesh(new T.CircleGeometry(BL ? 3.05 : 3.9, 24), liquid(SOL.kmno4, 0.25), fx, BL ? 22.4 : 21.0, fz, { rx: -PI / 2 });
+      if (BL) { erlenmeyer(fx, fz, 0.8, 0.25, 0xd8a0d8, { y: 1.04, collide: false }); K.circle(fx, fz, 4.3 * 0.8 + 0.1, 13.4 * 0.8); } // on the foot of the stand, not in it
+      else erlenmeyer(fx, fz, 0.8, 0.25, 0xd8a0d8);
       AO(fx - 2, fz, 8.5, 6, 0.4);
       K.circle(fx - 4, fz, 6, 2);
       // round-bottom flask on a cork ring with a Liebig condenser lying beside it
@@ -1064,7 +1110,7 @@ export default {
       AO(58, -12, 15, 3, 0.35, -0.35);
       K.capsule(58 - Math.cos(-0.35) * 16, -12 - Math.sin(-0.35) * 16, 58 + Math.cos(-0.35) * 16, -12 + Math.sin(-0.35) * 16, 1.8, 3.6);
       // clamps and a boss head lying about
-      K.mesh(new K.RoundedBoxGeometry(3, 1.2, 1.6, 2, 0.3), ironMat, 76, 0.6, -6, { ry: 0.8 });
+      if (BL) note('bosslie', 76, 0, -6, { ry: 0.8 }); else K.mesh(new K.RoundedBoxGeometry(3, 1.2, 1.6, 2, 0.3), ironMat, 76, 0.6, -6, { ry: 0.8 });
       erlenmeyer(102, -48, 1.0, 0.55, SOL.green);
       beaker(80, 2, 4.0, 8.5, 0.6, SOL.dichro);
       beaker(110, -12, 3.0, 6, 0.4, SOL.iodine);
@@ -1113,18 +1159,20 @@ export default {
       const lens = new T.Mesh(new T.CylinderGeometry(6.5, 6.5, 3.4, 32, 1, true, -1.3, 2.6), mkGlass(0xd6ecff, 0.18, 0.55, { side: T.DoubleSide })); lens.rotation.x = 0.2; gog.add(lens);
       const frame = new T.Mesh(new T.TorusGeometry(6.5, 0.4, 6, 40, 2.6), plastic(0x2a6fd8, 0.4)); frame.rotation.x = PI / 2; frame.rotation.z = -1.3 - PI / 2 + PI; frame.position.y = -1.7; gog.add(frame);
       const strap = new T.Mesh(new T.TorusGeometry(6.6, 0.12, 4, 40, PI * 0.9), K.std({ color: 0x3a3a40, roughness: 0.8 })); strap.rotation.x = PI / 2; strap.rotation.z = 1.3 + 0.4; strap.position.y = -1.6; gog.add(strap);
-      gog.position.set(-62, 1.9, 34); gog.rotation.y = 2.6; K.add(gog);
+      if (BL) { only(gog, lens); lens.rotation.x = 0; gog.add(BL.mesh('goggles')); }
+      gog.position.set(-62, BL ? 2.45 : 1.9, 34); gog.rotation.y = 2.6; K.add(gog);
       AO(-62, 34, 7, 5, 0.35);
       // balance: top-loading, with a weighing boat of crystals and a green display
-      const bx = -12, bz = 40;
+      const bx = -12, bz = 40, nBal = count(); note('balance', bx, 0, bz); note('boat', bx, 5.87, bz - 2, { ry: 0.3 });
       K.mesh(new K.RoundedBoxGeometry(18, 5, 24, 3, 1.2), K.phys({ color: 0xeceeef, roughness: 0.35, clearcoat: 0.5 }), bx, 2.5, bz);
       K.mesh(new T.CylinderGeometry(7, 7, 0.5, 40), metal(0xd0d4da, 0.25), bx, 5.6, bz - 2);
+      since(nBal);
       const dc = TX.makeCanvas(256, 64), dg = dc.getContext('2d'); dg.fillStyle = '#0d1a12'; dg.fillRect(0, 0, 256, 64); dg.fillStyle = '#62ff8a'; dg.font = '700 42px "Courier New", monospace'; dg.textAlign = 'center'; dg.fillText('12.48 g', 128, 47);
       const dtx = TX.toTexture(dc, { wrap: false });
-      K.mesh(new T.PlaneGeometry(9, 2.25), K.std({ map: dtx, emissive: 0xffffff, emissiveMap: dtx, emissiveIntensity: 0.9 }), bx, 5.17, bz + 9.6, { rx: -PI / 2 + 0.1, cast: false }); // raised: tilted, its lower half sat inside the housing and cut the digits
-      K.mesh(new K.RoundedBoxGeometry(6, 0.8, 6, 2, 0.3), K.phys({ color: 0xf4f4f4, roughness: 0.3, transparent: true, opacity: 0.85 }), bx, 6.3, bz - 2, { ry: 0.3 });
+      K.mesh(new T.PlaneGeometry(9, 2.25), K.std({ map: dtx, emissive: 0xffffff, emissiveMap: dtx, emissiveIntensity: 0.9 }), bx, BL ? 5.2 : 5.17, bz + 9.6, { rx: -PI / 2 + 0.1, cast: false }); // raised: tilted, its lower half sat inside the housing and cut the digits
+      if (!BL) K.mesh(new K.RoundedBoxGeometry(6, 0.8, 6, 2, 0.3), K.phys({ color: 0xf4f4f4, roughness: 0.3, transparent: true, opacity: 0.85 }), bx, 6.3, bz - 2, { ry: 0.3 });
       const bc = []; for (let i = 0; i < 30; i++) bc.push({ x: bx + rr.range(-1.8, 1.8), y: 6.8, z: bz - 2 + rr.range(-1.8, 1.8), ry: rr() * TAU, s: rr.range(0.35, 0.6), color: [0x1f7ee6, 0x2a96f2][i % 2] });
-      K.instances(new T.OctahedronGeometry(1, 0), K.phys({ color: 0xffffff, roughness: 0.1, clearcoat: 1, emissive: 0x0a3a80, emissiveIntensity: 0.3 }), bc, { colors: true, cast: false });
+      if (BL) crystals(bc, 6.45, 0.9); else K.instances(new T.OctahedronGeometry(1, 0), K.phys({ color: 0xffffff, roughness: 0.1, clearcoat: 1, emissive: 0x0a3a80, emissiveIntensity: 0.3 }), bc, { colors: true, cast: false });
       AO(bx, bz, 11, 14, 0.5); K.box(bx, bz, 9, 12, 0, 6, { mat: 'plastic' });
       glow(bx, 5.1, bz + 9.6, 12, 5, 0x40ff80, 0.18);
       // Petri dishes with bacterial colonies
@@ -1142,11 +1190,12 @@ export default {
       K.circle(39, 52, 9, 3.2);
       // marker label on the lid
       // mortar and pestle
+      const nMor = count(); note('mortar', 72, 0, 46, { ry: -0.3 });
       K.mesh(lathe([[0, 0], [3.4, 0], [4.6, 0.6], [5.4, 2.4], [5.6, 4.6], [5.0, 4.8], [4.6, 3], [3.4, 1.4], [0, 1.2]], 40), K.ceramic(0xf2f0ea, { roughness: 0.6, clearcoat: 0.1 }), 72, 0, 46);
       K.mesh(new T.CircleGeometry(4.2, 24), K.std({ color: 0xbfe0f8, roughness: 0.9 }), 72, 2.2, 46, { rx: -PI / 2 });
       const pes = new T.Mesh(lathe([[0, 0], [1.3, 0.2], [1.5, 1.4], [0.7, 3], [0.6, 9], [0.8, 9.6], [0, 9.8]], 20), K.ceramic(0xf2f0ea, { roughness: 0.6 }));
       pes.position.set(73, 1.5, 46); pes.rotation.z = -0.9; K.add(pes);
-      AO(72, 46, 6.5, 6.5, 0.45); K.circle(72, 46, 5.6, 4.8, { mat: 'ceramic' });
+      since(nMor); AO(72, 46, 6.5, 6.5, 0.45); K.circle(72, 46, 5.6, 4.8, { mat: 'ceramic' });
       // pH colour chart
       const hc = TX.makeCanvas(1024, 192), hg = hc.getContext('2d');
       hg.fillStyle = '#fbfaf6'; hg.fillRect(0, 0, 1024, 192);
@@ -1180,16 +1229,22 @@ export default {
       hand(og, 'stirrer: 1100 rpm – too fast, vortex!', 550, 510, 22); og.strokeStyle = '#1c3a8c'; og.beginPath(); og.moveTo(550, 503); og.lineTo(880, 497); og.stroke();
       hand(og, '→ 750 rpm', 900, 510, 22);
       const ot = TX.toTexture(oc, { wrap: false });
-      K.mesh(new K.RoundedBoxGeometry(30, 0.9, 21, 2, 0.3), K.std({ color: 0xece6d6, roughness: 0.9 }), 52, 0.45, 22, { ry: -0.12 });
-      K.mesh(new T.PlaneGeometry(29.4, 20.4), K.std({ map: ot, roughness: 0.85 }), 52, 0.92, 22, { rx: -PI / 2, cast: false }).rotation.z = -0.12;
+      if (BL) { // the pages rise from the gutter; same line as in _dev/props/chemlab.py
+        note('openbook', 52, 0, 22, { ry: -0.12 });
+        const g = new T.PlaneGeometry(29.2, 20.4, 60, 1); g.rotateX(-PI / 2); const P = g.attributes.position;
+        for (let i = 0; i < P.count; i++) { const a = Math.abs(P.getX(i)); P.setY(i, 0.65 + 0.55 * Math.exp(-(((a - 3.2) / 4.2) ** 2)) * (1 - Math.exp(-a / 0.55))); }
+        g.computeVertexNormals(); K.mesh(g, K.std({ map: ot, roughness: 0.85 }), 52, 0, 22, { ry: -0.12, cast: false });
+      } else K.mesh(new K.RoundedBoxGeometry(30, 0.9, 21, 2, 0.3), K.std({ color: 0xece6d6, roughness: 0.9 }), 52, 0.45, 22, { ry: -0.12 });
+      if (!BL) K.mesh(new T.PlaneGeometry(29.4, 20.4), K.std({ map: ot, roughness: 0.85 }), 52, 0.92, 22, { rx: -PI / 2, cast: false }).rotation.z = -0.12;
       AO(52, 22, 16, 11, 0.35, 0.12);
-      K.mesh(new T.CylinderGeometry(0.4, 0.4, 14, 6), K.std({ color: 0x2a2a2e, roughness: 0.5 }), 68, 0.45, 30, { rz: PI / 2, ry: 0.8 });
+      if (BL) note('pencil', 72, 0, 31, { ry: 0.8 }); else K.mesh(new T.CylinderGeometry(0.4, 0.4, 14, 6), K.std({ color: 0x2a2a2e, roughness: 0.5 }), 68, 0.45, 30, { rz: PI / 2, ry: 0.8 });
       // wash bottle (aqua dest.)
-      const wx = 100, wz = 36;
+      const wx = 100, wz = 36, nWash = count(); note('washbottle', wx, 0, wz, { ry: -0.54 });
       K.mesh(lathe([[0, 0], [3.4, 0], [3.7, 0.5], [3.7, 11], [2.8, 13], [1.4, 13.8]], 32), K.phys({ color: 0xf4f6f6, roughness: 0.4, transparent: true, opacity: 0.82, sheen: 0.3 }), wx, 0, wz);
       K.mesh(new T.CylinderGeometry(1.6, 1.6, 1.6, 16), plastic(0x2a6fd8, 0.4), wx, 14.2, wz);
       const nz = new T.CatmullRomCurve3([new T.Vector3(wx, 14.6, wz), new T.Vector3(wx, 17.5, wz), new T.Vector3(wx + 1.5, 19, wz + 1), new T.Vector3(wx + 5, 17.6, wz + 3)]);
       K.mesh(new T.TubeGeometry(nz, 16, 0.32, 8), plastic(0xf4f6f6, 0.4), 0, 0, 0);
+      since(nWash);
       const wl = new T.CylinderGeometry(3.74, 3.74, 4.2, 28, 1, true, -1.2, 2.4); cellUV(wl, 13); K.mesh(wl, labelMat, wx, 6, wz, { cast: false });
       AO(wx, wz, 4.5, 4.5, 0.45); K.circle(wx, wz, 3.8, 14, { mat: 'plastic' });
       // Pasteur pipettes and a graduated pipette with a bulb
@@ -1197,15 +1252,15 @@ export default {
         const pp = new T.Group();
         const tb = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 7, 10, 1, true), glassThick); tb.rotation.z = PI / 2; pp.add(tb);
         const tip = new T.Mesh(new T.CylinderGeometry(0.16, 0.42, 6, 8, 1, true), glassThick); tip.rotation.z = PI / 2; tip.position.x = 6.5; pp.add(tip);
-        const teat = new T.Mesh(new T.CapsuleGeometry(0.7, 1.6, 4, 10), K.phys({ color: 0xd8401a, roughness: 0.5 })); teat.rotation.z = PI / 2; teat.position.x = -4.6; pp.add(teat);
+        const teat = new T.Mesh(new T.CapsuleGeometry(0.7, 1.6, 4, 10), K.phys({ color: 0xd8401a, roughness: 0.5 })); teat.rotation.z = PI / 2; teat.position.x = -4.6; if (BL) note('teat', x - Math.cos(a) * 4.6, 0.79, z + Math.sin(a) * 4.6, { ry: a }); else pp.add(teat);
         pp.position.set(x, 0.75, z); pp.rotation.y = a; K.add(pp, { cast: false });
       }
       // pipette tip box (open) in the west infield
       const tbx = -100, tbz = 4;
-      K.mesh(new K.RoundedBoxGeometry(12, 4.5, 8.5, 2, 0.4), plastic(0x2a6fd8, 0.35), tbx, 2.25, tbz);
+      if (BL) note('tipbox', tbx, 0, tbz); else K.mesh(new K.RoundedBoxGeometry(12, 4.5, 8.5, 2, 0.4), plastic(0x2a6fd8, 0.35), tbx, 2.25, tbz);
       const tips = []; for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) if (rr() > 0.18) tips.push({ x: tbx - 4.9 + i * 1.4, y: 4.5, z: tbz - 3.5 + j * 1.4, color: 0xf2d23a });
       const tipG = new T.CylinderGeometry(0.55, 0.45, 0.6, 10); tipG.translate(0, 0.3, 0);
-      K.instances(tipG, K.phys({ color: 0xffffff, roughness: 0.3, transparent: true, opacity: 0.85 }), tips, { colors: true, cast: false });
+      if (BL) tips.forEach((q) => note('tiptop', q.x, 4.52, q.z, { color: q.color })); else K.instances(tipG, K.phys({ color: 0xffffff, roughness: 0.3, transparent: true, opacity: 0.85 }), tips, { colors: true, cast: false });
       AO(tbx, tbz, 7.5, 5.5, 0.45); K.box(tbx, tbz, 6, 4.3, 0, 4.5, { mat: 'plastic' });
       // more glassware dotted around the infields
       erlenmeyer(-88, -20, 1.1, 0.5, SOL.kmno4);
@@ -1224,7 +1279,7 @@ export default {
       {
         const gx = 26, gz = -40;
         warnRoad('cylinder', gx, gz, 4);
-        K.mesh(new T.CylinderGeometry(3.2, 3.6, 0.8, 6), plastic(0x2a6fd8, 0.4), gx, 0.4, gz);
+        if (BL) note('cylfoot', gx, 0, gz); else K.mesh(new T.CylinderGeometry(3.2, 3.6, 0.8, 6), plastic(0x2a6fd8, 0.4), gx, 0.4, gz);
         K.mesh(lathe([[1.9, 0.8], [1.9, 24], [2.2, 24.3], [2.0, 24.6], [1.7, 24.2], [1.7, 1.0], [0, 1.0]], 28), glass, gx, 0, gz, { cast: false });
         K.mesh(new T.CylinderGeometry(1.66, 1.66, 15, 20), liquid(SOL.cuso4, 0.35), gx, 8.5, gz);
         const pb = printBand([[1.92, 0], [1.92, 1]], 2, 0, 0, 0); pb.scale.set(1, 21, 1); pb.position.set(gx, 2, gz);
@@ -1250,14 +1305,15 @@ export default {
       const dm = K.phys({ color: 0xbfd0dc, roughness: 0.02, clearcoat: 1, transparent: true, opacity: 0.28, envMapIntensity: 2.2, depthWrite: false });
       K.instances(new T.SphereGeometry(1, 12, 6, 0, TAU, 0, PI / 2), dm, drops, { cast: false }).renderOrder = 2;
       K.instances(new T.SphereGeometry(1, 14, 10), mkGlass(0xffffff, 0.16, 0.6), beads, { colors: true, cast: false });
-      K.instances(tipG2(T), K.phys({ color: 0xffffff, roughness: 0.3, transparent: true, opacity: 0.7, depthWrite: false }), tipsL, { colors: true, cast: false });
+      if (BL) tipsL.forEach((q) => note('tip', q.x, 0.47, q.z, { ry: q.ry, color: q.color })); else K.instances(tipG2(T), K.phys({ color: 0xffffff, roughness: 0.3, transparent: true, opacity: 0.7, depthWrite: false }), tipsL, { colors: true, cast: false });
       K.instances(new T.BoxGeometry(1, 1, 1), K.phys({ color: 0xffffff, roughness: 0.2, clearcoat: 0.6 }), salt, { colors: true, cast: false });
       // pushable rubber bungs near the road (they skid when hit)
       const bungG = new T.CylinderGeometry(1.1, 1.4, 2.2, 16);
       const bungM = K.phys({ color: 0x3a2a26, roughness: 0.7, sheen: 0.3 });
       for (const [s0, off] of [[130, 8.5], [560, 8.8], [620, -8.5], [740, 8.8]]) {
         const q = at(s0, off);
-        const m = K.mesh(bungG, bungM, q.x, 1.1, q.z);
+        const m = BL ? K.add(BL.mesh('bung')) : K.mesh(bungG, bungM, q.x, 1.1, q.z);
+        if (BL) m.position.set(q.x, 1.1, q.z);
         K.physics.addDynamic({ x: q.x, z: q.z, r: 1.4, m: 0.5, h: 2.2, mesh: m, slide: true, friction: 20, baseY: 1.1, mat: 'rubber' });
       }
     }
@@ -1294,6 +1350,11 @@ export default {
       const im = K.instances(g, mat, contacts, { cast: false, receive: false });
       im.renderOrder = 1; keep.push(im);
     }
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], { cell: 0, ...o }); };
+      set(['bburner', 'turret', 'gastap', 'stircase', 'knob', 'vstirrer', 'rack6', 'rack5', 'standbase', 'rod', 'clampb', 'clampl', 'clamph', 'ringclamp', 'bosslie', 'tripod', 'cork', 'soap', 'dropper', 'tray', 'cylfoot', 'washbottle', 'tipbox', 'balance', 'boat', 'mortar', 'sink', 'swan', 'mantle', 'openbook', 'spatula', 'caplie', 'pencil']);
+      set(['match', 'cap', 'tiptop', 'tip', 'teat', 'tipbase', 'crystal0', 'crystal1', 'crystal2', 'crystal3'], { cast: false });
+    }
     // merge remaining static meshes per material (fewer draw calls)
     {
       K.group.updateMatrixWorld(true);
@@ -1303,7 +1364,7 @@ export default {
       const canonMap = new Map();
       const hx = (c) => (c && c.getHexString ? c.getHexString() : '-');
       K.group.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
+        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o) || o.geometry.attributes.aCol) return;
         const m = o.material;
         if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') || TEXK.some((k) => m[k])) return;
         const key = [m.type, hx(m.color), m.roughness, m.metalness, m.clearcoat, m.clearcoatRoughness, m.transparent, m.opacity, hx(m.emissive), m.emissiveIntensity, m.side, m.sheen, hx(m.sheenColor), m.vertexColors, m.depthWrite, m.envMapIntensity, m.alphaTest, m.transmission, m.polygonOffset, m.blending].join('|');
@@ -1311,7 +1372,7 @@ export default {
       });
       const buckets = new Map();
       K.group.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
+        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o) || o.geometry.attributes.aCol) return;
         if (o.renderOrder) return;
         const vc = o.material.userData && o.material.userData.vc;
         const key = (vc ? 'vc:' + vc : o.material.uuid) + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '');

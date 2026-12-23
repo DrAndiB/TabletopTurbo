@@ -194,4 +194,8 @@ export const ASSETS = [
     ['saturn', 'Planet in the corner', 24, [143, -68], 8, 1.9, 0.45], ['plunger', 'Plunger and shooter lane', 34, [-140, 69], 2, 0.9, 0.95], ['posts', 'Posts and lamps', 24, [-42, -10], 2, 1.45, 0.55], ['road', 'Road and lamps', 34, [22, -42], 0, 1.45, 0.95],
     ['arcade', 'Machines in the arcade', 118, [40, -205], -46, 1.2, 0.6]].map((a) => whole('pinball', 'Pinball Wizard', ...a)),
   whole('pinball', 'Pinball Wizard', 'table', 'Whole table', 380),
+ ...[['burner', 'Bunsen burner', 34, [40, -84], 6, 1.4, 0.45], ['foam', 'Elephant toothpaste', 52, [-9, -20], 6, 1.45, 0.55], ['stirrer', 'Magnetic stirrer', 64, [-78, -66], 2, 1.45, 0.75], ['rack', 'Test tube racks', 44, [130, -6], 3, 1.5, 0.55], ['tripod', 'Tripod and gas column', 46, [66, -42], 7, 1.45, 0.4],
+    ['slime', 'Slime', 40, [103, -62], 1, 1.45, 0.65], ['acid', 'Notebook jump and acid', 52, [-140, 6], 1, 1.45, 0.75], ['balance', 'Balance', 40, [-12, 41], 4, 1.45, 0.55], ['notes', 'Lab notebook and mortar', 54, [62, 32], 1, 1.45, 0.65], ['tips', 'Pipette tips', 32, [-100, 2], 3, 1.45, 0.5],
+    ['goggles', 'Safety goggles', 28, [-62, 34], 2, 1.35, 0.55], ['vortex', 'Stirrer and bottles', 46, [-14, -84], 6, 1.45, 0.4], ['sink', 'Sink and tap', 48, [-146, -82], 6, 1.4, 0.45], ['funnel', 'Filter stand', 50, [92, -28], 11, 1.45, 0.35], ['wash', 'Wash bottle', 34, [100, 36], 8, 1.45, 0.4]].map((a) => whole('chemlab', 'Reaction Rally', ...a)),
+ whole('chemlab', 'Reaction Rally', 'table', 'Whole table', 330),
 ];

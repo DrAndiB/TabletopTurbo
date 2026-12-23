@@ -24,6 +24,7 @@ const LOOKS = {
   motoroil: { rim: 0x6e3d10, deep: 0x1e1004, clear: 0.42, solid: 0.93, wave: 0.04, size: 6, depth: 2.4, rough: 0.02, soak: 0x1c0f05, dark: 0.55, shade: 0.10, wide: 2.2 }, // look only, flows like oil
   glue: { rim: 0xf2efe6, deep: 0xe4ddcc, clear: 0.55, solid: 0.98, wave: 0.12, size: 4.4, depth: 2.6, rough: 0.08, soak: 0x3a3428, dark: 0.42, shade: 0.16 }, // white craft glue, still wet
   splash: { rim: 0x9fb8c2, deep: 0x4f6c78, clear: 0.14, solid: 0.40, wave: 0.03, size: 5, depth: 2.4, rough: 0.02, soak: 0x4a4a48, dark: 0.34, shade: 0.06, wide: 2.0, sky: 0.45 }, // look only: clear water on paper and lacquer
+  acid: { rim: 0xdde8a8, deep: 0x9db84e, clear: 0.30, solid: 0.74, wave: 0.03, size: 5, depth: 3.0, rough: 0.02, soak: 0x3e4428, dark: 0.36, shade: 0.06, wide: 1.8 }, // dilute hydrochloric acid, yellowish
   honey: { rim: 0xe39418, deep: 0x984300, clear: 0.42, solid: 0.90, wave: 0.12, size: 5.5, depth: 4.2, rough: 0.05, soak: 0x5a3206, dark: 0.45, shade: 0.12 },
 };
 
@@ -107,7 +108,7 @@ export function pour(K, pools, kind, extra = {}) { // extra: material settings; 
 // What wheels do to a puddle, on a grid of heights: grooves that slowly close in jam, honey and cocoa, ripples in milk.
 // Looks only. A puddle nobody has touched for a while costs nothing.
 const CELL = 0.2;
-const FLOW = { jam: { close: 2.6 }, butter: { close: 0.9 }, oil: { close: 0.8 }, wine: { wave: 6, calm: 1.6 }, coffee: { wave: 6, calm: 1.5 }, syrup: { close: 2.2 }, glue: { close: 2.4 }, paint: { close: 1.9 }, honey: { close: 1.7 }, mud: { close: 5 }, cocoa: { close: 1.1 }, slime: { close: 3.2 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
+const FLOW = { jam: { close: 2.6 }, butter: { close: 0.9 }, oil: { close: 0.8 }, wine: { wave: 6, calm: 1.6 }, coffee: { wave: 6, calm: 1.5 }, acid: { wave: 6, calm: 1.5 }, syrup: { close: 2.2 }, glue: { close: 2.4 }, paint: { close: 1.9 }, honey: { close: 1.7 }, mud: { close: 5 }, cocoa: { close: 1.1 }, slime: { close: 3.2 }, milk: { wave: 5, calm: 1.3 }, water: { wave: 6.5, calm: 1.5 } }; // close: seconds; wave: speed, calm: damping per second
 export class Stir {
   constructor(pool, kind) {
     const xs = pool.poly.map((p) => p[0]), zs = pool.poly.map((p) => p[1]), x0 = Math.min(...xs) - 0.6, z0 = Math.min(...zs) - 0.6;
