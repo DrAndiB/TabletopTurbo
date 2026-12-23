@@ -135,4 +135,9 @@ export const ASSETS = [
   ...[['treasury', 'Treasury', 22, [64, -1], 1, 1.35, 0.85], ['king', 'Sarcophagus and jars', 22, [-104, -43], 8, 1.45, 0.85], ['door', 'Stone door', 30, [60, 62], 6, 1.25, 0.8], ['boat', 'Solar boat', 36, [26, 41], 3, 1.5, 0.95], ['embalmers', 'Embalmers', 24, [-76, 41], 3, 1.5, 0.95],
     ['army', 'Servant figures', 24, [2, -1], 3, 1.5, 0.95], ['scarab', 'Great scarab', 24, [45, -44], 6, 1.5, 0.95], ['cats', 'Cat goddess', 24, [80, -44], 6, 1.5, 0.95], ['camp', 'Camp of the diggers', 20, [-22, -44], 9, 1.45, 0.8], ['passage', 'Passage', 34, { s: 30 }, 1, 1.45, 0.8]].map((a) => whole('tomb', "Pharaoh's Tomb", ...a)),
   whole('tomb', "Pharaoh's Tomb", 'tomb', 'Whole table', 330),
+  ...[['temple', 'Royal temple', 110, [0, -72], 6, 1.45, 0.65], ['kings', 'Seated kings', 40, [0, -44], 5, 1.45, 0.6], ['avenue', 'Avenue of sphinxes', 44, [73, -31], 1, 1.45, 0.65], ['stairway', 'New tomb with stairway and spoil railway', 44, [36, 28], 1, 1.45, 0.75],
+    ['camp', 'Camp of the archaeologists', 70, [102, -78], 1, 1.45, 0.75], ['trench', 'Excavation with mosaic', 24, [88, -96.5], 0, 1.45, 0.8], ['grid', 'Excavation grid', 34, [-82, 31], 0, 1.45, 0.75], ['house', 'Expedition house', 28, [-112, 53], 1, 1.45, 0.7],
+    ['head', 'Colossal head', 18, [76, 30], 2, 1.4, 0.5], ['cliff', 'Cliffs and tomb door', 50, [-90, -108], 6, 1.45, 0.6], ['ravine', 'Ravine and jump', 50, [-159, -30], 0, 1.45, 0.7], ['pond', 'Pond with palms (new)', 44, [8, 61], 0, 1.45, 0.7],
+    ['ruin', 'Ruined temple (new)', 36, [-77, 62], 1, 1.45, 0.7], ['caravan', 'Caravan (new)', 34, [68, 70], 0, 1.45, 0.65]].map((a) => whole('valley', 'Sandstorm Valley', ...a)),
+  whole('valley', 'Sandstorm Valley', 'table', 'Whole table', 360),
 ];
