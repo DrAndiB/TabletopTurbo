@@ -3,6 +3,9 @@
 // a fluffy bath mat, over a towel ramp onto the bathroom scale, past a gurgling floor drain, a clockwork frog,
 // a rubber-duck flotilla, foam islands, a fizzing bath bomb and a slick of spilt bubble bath.
 
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
+
 const TRACK = [
   [-70, 72], [45, 71], [92, 60], [120, 36], [130, 4], [128, -25], [116, -55], [88, -74], [40, -80], [-35, -79],
   [-75, -71], [-98, -52], [-98, -28], [-80, -16], [-45, -17], [-5, -26], [35, -34], [64, -28], [74, -6], [60, 15],
@@ -88,6 +91,7 @@ export default {
     slow: { color: 0xc9b6ee, size: 0.6, life: 0.5, up: 3, grav: 12, alpha: 0.7, grow: 1.3 },
     slick: { color: 0xffd6f0, size: 0.9, life: 0.7, up: 2.5, grav: -1, alpha: 0.75, grow: 1.6, rate: 2 },
   },
+  wetColors: { suds: 0xeeb6da, lather: 0xf4fafd }, // tracks that hovercraft carry out of the bubble bath and the soap smear
   lighting: {
     sunDir: [-0.85, 1.05, -0.3], sunColor: 0xf3f7ff, sunIntensity: 2.3,
     hemiSky: 0xe3eeff, hemiGround: 0xb9b2a8, hemiIntensity: 0.6,
@@ -100,7 +104,10 @@ export default {
     const PI = Math.PI, L = track.length;
     const V2 = (a, b = a) => new T.Vector2(a, b);
     const Q = (K.quality && K.quality.grass) || 0.7;
-    A = { uTime: { value: 0 }, floats: [], emit: [], cars: [], scaleTxt: '' };
+
+    const BL = K.simpleProps ? null : await loadProps('bathroom', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };    A = { uTime: { value: 0 }, floats: [], emit: [], cars: [], scaleTxt: '' };
     const keep = []; // objects excluded from the static merge (animated / dynamic)
     const warnRoad = (what, x, z, m = 0.5) => { if (!K.offRoad(x, z, m)) console.warn(`bathroom: ${what} on road at ${x.toFixed(1)},${z.toFixed(1)}`); };
 
@@ -360,7 +367,7 @@ export default {
         foam.push({ x, y: h - 1, z, s: r.range(2.5, 6.5), sy: r.range(0.35, 0.8) });
       }
       for (const f of foam) { f.sx = f.sz = f.s; f.sy = f.s * f.sy; delete f.s; }
-      K.instances(new T.SphereGeometry(1, 14, 10), foamMat, foam, { cast: false });
+      if (BL) foam.forEach((f, i) => note(`foamfar${i % 2}`, f.x, f.y, f.z, { sx: f.sx, sy: f.sy * 1.2, sz: f.sz, ry: i })); else K.instances(new T.SphereGeometry(1, 14, 10), foamMat, foam, { cast: false });
       // taps on the wall at the east end: a chrome mixer, spout running
       {
         const g = new T.Group();
@@ -375,9 +382,9 @@ export default {
           part(g, new T.CylinderGeometry(0.9, 0.9, 0.3, 16), sx < 0 ? 0xd83a2e : 0x2f6fe0, mGloss, sx, 0.62, 3.4);
         }
         g.position.set(tx, h + 9, tz);
-        K.add(g);
+        if (BL) note('mixer', tx, h + 9, tz - 2.6); else K.add(g);
         // running water from the spout
-        const st = K.mesh(new T.CylinderGeometry(0.8, 1.0, 9, 12, 1, true), K.phys({ color: 0xdff6ff, roughness: 0.02, transparent: true, opacity: 0.55, clearcoat: 1 }), tx, h + 3.5, tz + 9.8, { cast: false });
+        const st = K.mesh(new T.CylinderGeometry(0.8, 1.0, 9, 12, 1, true), K.phys({ color: 0xdff6ff, roughness: 0.02, transparent: true, opacity: 0.55, clearcoat: 1 }), tx, h + 3.5, tz + (BL ? 7.4 : 9.8), { cast: false });
         st.renderOrder = 2;
       }
       // the north wall behind the bath and the side walls
@@ -821,7 +828,7 @@ export default {
           beads.push({ x: p.x, y: h + 0.75, z: p.z, s: 0.5, color: bc[Math.floor(k++ / 2) % bc.length], ry: p.angle });
         }
       }
-      K.instances(new T.SphereGeometry(1, 12, 8), K.plastic(0xffffff, 0.22), beads, { colors: true });
+      if (BL) for (const b of beads) note('bead', b.x, b.y, b.z, { s: b.s, ry: -b.ry, color: b.color }); else K.instances(new T.SphereGeometry(1, 12, 8), K.plastic(0xffffff, 0.22), beads, { colors: true });
     }
 
     // ============================================================================
@@ -930,7 +937,7 @@ export default {
         heap.add(mm);
       }
       const hp = place(SCALE_S - SL / 2 - RL - 4, 15);
-      heap.position.set(hp.x + 2, 0, hp.z); K.add(heap);
+      heap.position.set(hp.x + 2, 0, hp.z); if (BL) note('heap', hp.x + 2, 0, hp.z, { ry: 0.5 }); else K.add(heap);
       AO(hp.x + 2, hp.z, 11, 10, 0.4);
       K.circle(hp.x + 2, hp.z, 7.5, 6, { mat: 'soft' });
       warnRoad('towel heap', hp.x + 2, hp.z, 7);
@@ -951,8 +958,8 @@ export default {
         o[3] = rr > 0.99 ? 0 : 255;
       });
       const gt = TX.toTexture(gc, { wrap: false });
-      K.mesh(new T.CylinderGeometry(DRAIN_R + 0.9, DRAIN_R + 1.1, 0.24, 40), chrome, p.x, 0.0, p.z, { cast: false });
-      K.mesh(new T.CircleGeometry(DRAIN_R + 0.6, 40), K.std({ map: gt, metalness: 0.85, roughness: 0.25, transparent: true }), p.x, 0.13, p.z, { rx: -PI / 2, cast: false });
+      if (BL) note('grate', p.x, 0, p.z); else K.mesh(new T.CylinderGeometry(DRAIN_R + 0.9, DRAIN_R + 1.1, 0.24, 40), chrome, p.x, 0.0, p.z, { cast: false });
+      if (!BL) K.mesh(new T.CircleGeometry(DRAIN_R + 0.6, 40), K.std({ map: gt, metalness: 0.85, roughness: 0.25, transparent: true }), p.x, 0.13, p.z, { rx: -PI / 2, cast: false });
       const mat = new T.ShaderMaterial({
         transparent: true, depthWrite: false,
         uniforms: { uTime: A.uTime },
@@ -988,6 +995,7 @@ export default {
     };
     {
       const duck = (sc) => {
+        if (BL) { const m = BL.mesh('duck'); m.scale.setScalar(sc); const q = new T.Group(); q.add(m); return q; } // (in a group: the game sets a pushed thing's own scale back to 1)
         const g = new T.Group();
         const Y = 0xffd21f, O = 0xff7a12;
         const b = part(g, new T.SphereGeometry(1, 28, 18), Y, mPlast, 0, 0.55, 0); b.scale.set(2.1, 1.35, 1.6);
@@ -1020,11 +1028,12 @@ export default {
         part(g, new T.CylinderGeometry(0.72, 0.72, 0.5, 14), 0x1b1b1b, mPlast, -2.6, 5.4, 0);
         for (const sz of [-1, 1]) part(g, new T.TorusGeometry(0.55, 0.18, 8, 16), 0xff7a12, mPlast, 0.8, 1.2, sz * 2.25);
         for (let k = 0; k < 3; k++) part(g, new T.CircleGeometry(0.35, 12), 0x1d3a6a, mGloss, -1.4 + k * 0.85, 3.2, 1.42);
-        addFloat(mergeGroup(g), -32, -48, 4.2, 1.6, { ry: 0.6, h: 5 });
+        addFloat(BL ? BL.mesh('tug') : mergeGroup(g), -32, -48, 4.2, 1.6, { ry: 0.6, h: 5 });
         warnRoad('boat', -32, -48, 4.2);
       }
       // bubble-bath foam islands (light, they drift back)
       const foamMat = K.phys({ color: 0xffffff, roughness: 0.38, sheen: 1, sheenColor: new T.Color(0xdff2ff), clearcoat: 0.25, clearcoatRoughness: 0.4 });
+      let heaps = 0;
       const foamIsland = (R) => {
         const g = new T.Group();
         for (let i = 0; i < 9; i++) {
@@ -1033,6 +1042,7 @@ export default {
           m.position.set(Math.cos(a) * d, rr * 0.35, Math.sin(a) * d); m.scale.set(rr, rr * 0.75, rr);
           g.add(m);
         }
+        if (BL) { const m = BL.mesh(`foam${heaps++ % 3}`); m.scale.setScalar(R * 1.05); const q = new T.Group(); q.add(m); return q; }
         return mergeGroup(g);
       };
       for (const [s, off, R] of [[415, -5.5, 3.6], [690, 4.5, 3.2], [318, 2, 3.0]]) { const q = place(s, off); addFloat(foamIsland(R), q.x, q.z, R * 0.9, 0.35, { baseY: 0.05, friction: 2.2, h: 2.2, amp: 0.5, tether: 0.4 }); }
@@ -1040,7 +1050,7 @@ export default {
       // fizzing bath bomb (rolls)
       {
         const bc = TX.paint(256, 128, (px, py, u, v, o) => { const n = Math.random(); const sp = n > 0.985; o[0] = sp ? 255 : 205 + n * 20; o[1] = sp ? 225 : 150 + n * 18; o[2] = sp ? 90 : 222 + n * 15; });
-        const bomb = new T.Mesh(new T.SphereGeometry(3.0, 28, 18), K.std({ map: TX.toTexture(bc), roughness: 0.92 }));
+        const bomb = BL ? BL.mesh('bomb') : new T.Mesh(new T.SphereGeometry(3.0, 28, 18), K.std({ map: TX.toTexture(bc), roughness: 0.92 }));
         const x = -14, z = -44;
         warnRoad('bath bomb', x, z, 3);
         const d = addFloat(bomb, x, z, 3.0, 0.8, { baseY: 2.5, slide: false, friction: 3.5, ball: true, amp: 0.25, h: 5.5, tether: 0.8 });
@@ -1072,21 +1082,22 @@ export default {
         part(bodyParts, new T.SphereGeometry(0.28, 10, 8), 0x111111, mGloss, 3.3, 3.35, sz * 1.0);
       }
       part(bodyParts, new T.TorusGeometry(0.9, 0.12, 6, 16, PI * 0.8), 0xd8322a, mGloss, 3.65, 2.0, 0, { rx: PI / 2, rz: -PI * 0.4 });
-      body.add(mergeGroup(bodyParts));
+      body.add(BL ? BL.mesh('frog') : mergeGroup(bodyParts));
       // wind-up key
       const key = new T.Group(); key.position.set(-1.0, 3.2, 0); body.add(key);
       const brass = K.metal(0xd2a84c, 0.28);
-      const sh = new T.Mesh(new T.CylinderGeometry(0.15, 0.15, 1.1, 8), brass); sh.position.y = 0.4; key.add(sh);
+      const sh = new T.Mesh(new T.CylinderGeometry(0.15, 0.15, 1.1, 8), brass); sh.position.y = 0.4; if (!BL) key.add(sh);
       const bow = new T.Group(); bow.position.y = 1.1; key.add(bow);
-      for (const sd of [-1, 1]) { const lp = new T.Mesh(new T.TorusGeometry(0.55, 0.16, 8, 18), brass); lp.position.z = sd * 0.65; bow.add(lp); }
+      if (BL) bow.add(BL.mesh('frogkey')); else for (const sd of [-1, 1]) { const lp = new T.Mesh(new T.TorusGeometry(0.55, 0.16, 8, 18), brass); lp.position.z = sd * 0.65; bow.add(lp); }
       // legs (back legs kick, front paddle)
       const legs = [];
       for (const sz of [-1, 1]) {
         const back = new T.Group(); back.position.set(-2.2, 1.2, sz * 1.7); root.add(back);
-        const th = new T.Mesh(vcol(new T.SphereGeometry(1, 14, 10), G), mPlast); th.scale.set(1.5, 0.6, 0.7); th.position.set(-1.0, 0, sz * 0.4); back.add(th);
-        const ft = new T.Mesh(vcol(new T.SphereGeometry(1, 12, 8), LG), mPlast); ft.scale.set(1.2, 0.2, 0.9); ft.position.set(-2.4, -0.1, sz * 0.9); back.add(ft);
+        const th = new T.Mesh(vcol(new T.SphereGeometry(1, 14, 10), G), mPlast); th.scale.set(1.5, 0.6, 0.7); th.position.set(-1.0, 0, sz * 0.4); if (!BL) back.add(th);
+        const ft = new T.Mesh(vcol(new T.SphereGeometry(1, 12, 8), LG), mPlast); ft.scale.set(1.2, 0.2, 0.9); ft.position.set(-2.4, -0.1, sz * 0.9); if (!BL) back.add(ft);
         const front = new T.Group(); front.position.set(1.6, 1.0, sz * 1.6); root.add(front);
-        const fl = new T.Mesh(vcol(new T.SphereGeometry(1, 12, 8), LG), mPlast); fl.scale.set(0.7, 0.25, 0.9); fl.position.set(0.3, 0, sz * 0.5); front.add(fl);
+        const fl = new T.Mesh(vcol(new T.SphereGeometry(1, 12, 8), LG), mPlast); fl.scale.set(0.7, 0.25, 0.9); fl.position.set(0.3, 0, sz * 0.5); if (!BL) front.add(fl);
+        if (BL) for (const [n, to] of [['frogback', back], ['frogfront', front]]) { const m = BL.mesh(n); m.scale.z = sz; to.add(m); }
         legs.push({ back, front, sz });
       }
       root.scale.setScalar(0.95);
@@ -1105,9 +1116,10 @@ export default {
       // the slick reaches into the outside of the hairpin exit
       const sp = place(772, -2.6);
       const spill = K.spill(sp.x, sp.z, 7.5, spillMat, { lump: 0.35, stretch: 1.6, angle: sp.angle + 0.5, y: 0.1, thick: 0.18 });
-      K.surface('slick', { poly: spill.poly });
+      K.surface('slick', { poly: spill.poly, ...(BL && { liquid: 'suds' }) });
+      if (BL) { spill.mesh.removeFromParent(); pour(K, [{ poly: spill.poly, x: sp.x, z: sp.z, y: 0.08, h: 0.3 }], 'suds', { envMapIntensity: 0.8 }); }
       A.slicks = [{ x: sp.x, z: sp.z, r: 9 }];
-      for (let i = 0; i < 26; i++) { const a = r() * PI * 2, d = Math.sqrt(r()) * 7; bubbles.push({ x: sp.x + Math.cos(a) * d * 1.3, y: 0.12, z: sp.z + Math.sin(a) * d * 0.8, s: r() < 0.2 ? r.range(0.6, 1.0) : r.range(0.18, 0.45) }); }
+      for (let i = 0; i < 26; i++) { const a = r() * PI * 2, d = Math.sqrt(r()) * 7; bubbles.push({ x: sp.x + Math.cos(a) * d * 1.3, y: BL ? 0.28 : 0.12, z: sp.z + Math.sin(a) * d * 0.8, s: r() < 0.2 ? r.range(0.6, 1.0) : r.range(0.18, 0.45) }); }
       // the bottle lying on its side, neck towards the spill
       const bp = { x: sp.x + 21, z: sp.z + 12 };
       const dx = sp.x - bp.x, dz = sp.z - bp.z, ba = Math.atan2(dz, dx);
@@ -1121,21 +1133,25 @@ export default {
       lg.font = '600 28px Rubik, sans-serif'; lg.fillText('BUBBLE BATH  ·  berry splash', 256, 172);
       for (let i = 0; i < 14; i++) { lg.strokeStyle = 'rgba(255,255,255,0.75)'; lg.lineWidth = 3; lg.beginPath(); lg.arc(30 + i * 36, 30 + (i % 3) * 10, 7 + (i % 2) * 6, 0, 7); lg.stroke(); }
       const body = new T.Mesh(K.lathe(prof, 36), K.phys({ color: 0xd86fd0, roughness: 0.22, clearcoat: 0.8, transparent: true, opacity: 0.86 }));
-      g.add(body);
+      if (!BL) g.add(body);
       const lab = new T.Mesh(new T.CylinderGeometry(4.15, 4.15, 8.5, 36, 1, true), K.std({ map: TX.toTexture(lc, { wrap: true }), roughness: 0.5 }));
       lab.position.y = 7; g.add(lab);
       const holder = new T.Group(); holder.add(g);
       g.rotation.z = -PI / 2; g.position.y = 4.1;
       holder.position.set(bp.x, 0, bp.z); holder.rotation.y = -ba;
+      if (BL) note('bubbly', bp.x, 4.1, bp.z, { ry: -ba });
       K.add(holder);
       AO(bp.x + Math.cos(ba) * 10, bp.z + Math.sin(ba) * 10, 12, 5, 0.45, ba);
       K.capsule(bp.x + Math.cos(ba) * 1.5, bp.z + Math.sin(ba) * 1.5, bp.x + Math.cos(ba) * 18, bp.z + Math.sin(ba) * 18, 3.6, 8);
       warnRoad('bottle', bp.x + Math.cos(ba) * 10, bp.z + Math.sin(ba) * 10, 5);
       // its cap rolled away
-      const cap = K.mesh(vcol(new T.CylinderGeometry(1.8, 1.8, 2.4, 20), 0x7a2dd0), mPlast, bp.x - 8, 1.8, bp.z + 10, { rz: PI / 2, ry: 0.7 });
+      const cap = BL ? note('bubblycap', bp.x - 8, 1.8, bp.z + 10, { ry: 0.7 }) : K.mesh(vcol(new T.CylinderGeometry(1.8, 1.8, 2.4, 20), 0x7a2dd0), mPlast, bp.x - 8, 1.8, bp.z + 10, { rz: PI / 2, ry: 0.7 });
       AO(bp.x - 8, bp.z + 10, 2.5, 2, 0.35);
       // a dribble trail from the neck to the puddle
-      for (let i = 1; i < 4; i++) K.spill(bp.x + dx * (0.35 + i * 0.12) + r.range(-0.6, 0.6), bp.z + dz * (0.35 + i * 0.12) + r.range(-0.6, 0.6), r.range(0.9, 1.6), spillMat, { y: 0.08, thick: 0.12, n: 18 });
+      for (let i = 1; i < 4; i++) {
+        const d = K.spill(bp.x + dx * (0.35 + i * 0.12) + r.range(-0.6, 0.6), bp.z + dz * (0.35 + i * 0.12) + r.range(-0.6, 0.6), r.range(0.9, 1.6), spillMat, { y: 0.08, thick: 0.12, n: 18 });
+        if (BL) d.mesh.removeFromParent(); // these lie under the bottle
+      }
       void cap;
     }
     // soap dish, soap bars (they skid away when hit) and the soapy smear they left
@@ -1144,12 +1160,13 @@ export default {
       const sp = place(smearS, 3.5);
       const smearMat = K.phys({ color: 0xf6fbff, roughness: 0.08, clearcoat: 1, transparent: true, opacity: 0.55, sheen: 0.8, sheenColor: new T.Color(0xffffff) });
       const sm = K.spill(sp.x, sp.z, 6.2, smearMat, { lump: 0.45, stretch: 1.7, angle: sp.angle, y: 0.08, thick: 0.1 });
-      K.surface('slick', { poly: sm.poly });
+      K.surface('slick', { poly: sm.poly, ...(BL && { liquid: 'lather' }) });
+      if (BL) { sm.mesh.removeFromParent(); pour(K, [{ poly: sm.poly, x: sp.x, z: sp.z, y: 0.07, h: 0.18 }], 'lather', { envMapIntensity: 0.8 }); }
       A.slicks.push({ x: sp.x, z: sp.z, r: 8 });
-      for (let i = 0; i < 18; i++) { const a = r() * PI * 2, d = Math.sqrt(r()) * 5.5; bubbles.push({ x: sp.x + Math.cos(a) * d * 1.4, y: 0.1, z: sp.z + Math.sin(a) * d * 0.8, s: r.range(0.15, 0.5) }); }
+      for (let i = 0; i < 18; i++) { const a = r() * PI * 2, d = Math.sqrt(r()) * 5.5; bubbles.push({ x: sp.x + Math.cos(a) * d * 1.4, y: BL ? 0.18 : 0.1, z: sp.z + Math.sin(a) * d * 0.8, s: r.range(0.15, 0.5) }); }
       const soapG = new K.RoundedBoxGeometry(8.0, 2.6, 5.2, 4, 1.2);
       const soap = (hex, x, z, ry) => {
-        const m = new T.Mesh(soapG, K.phys({ color: hex, roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.2, sheen: 0.5, sheenColor: new T.Color(0xffffff) }));
+        const m = BL ? BL.mesh('soap') : new T.Mesh(soapG, K.phys({ color: hex, roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.2, sheen: 0.5, sheenColor: new T.Color(0xffffff) }));
         m.position.set(x, 1.3, z); m.rotation.y = ry;
         K.add(m); keep.push(m);
         const d = K.physics.addDynamic({ x, z, r: 3.2, m: 0.9, h: 2.6, mesh: m, slide: true, friction: 1.6, baseY: 1.3, spin: 0.12, mat: 'soft' });
@@ -1165,8 +1182,8 @@ export default {
       const dg = K.lathe(dprof, 40); dg.scale(1, 1, 0.72);
       part(dish, dg, 0xf3efe6, mGloss, 0, 0, 0);
       for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 2.6; part(dish, new T.CylinderGeometry(0.25, 0.25, 6.2, 6), 0xe6dccb, mGloss, Math.sin(a) * 2.6, 0.9, Math.cos(a) * 1.4, { rz: PI / 2, ry: a + PI / 2 }); }
-      dish.position.set(dp.x, 0, dp.z); dish.rotation.y = 0.3; K.add(dish);
-      K.mesh(soapG, K.phys({ color: 0xffc3d6, roughness: 0.28, clearcoat: 0.6, sheen: 0.5, sheenColor: new T.Color(0xffffff) }), dp.x, 2.2, dp.z, { ry: 0.3, scale: 0.85 });
+      dish.position.set(dp.x, 0, dp.z); dish.rotation.y = 0.3; if (BL) note('soapdish', dp.x, 0, dp.z, { ry: 0.3 }); else K.add(dish);
+      if (!BL) K.mesh(soapG, K.phys({ color: 0xffc3d6, roughness: 0.28, clearcoat: 0.6, sheen: 0.5, sheenColor: new T.Color(0xffffff) }), dp.x, 2.2, dp.z, { ry: 0.3, scale: 0.85 });
       AO(dp.x, dp.z, 8.5, 6.5, 0.4, 0.3);
       K.circle(dp.x, dp.z, 6.6, 3, { mat: 'ceramic' });
     }
@@ -1186,7 +1203,7 @@ export default {
       const roll = new T.Mesh(K.lathe([[2.2, 0], [5.4, 0], [5.6, 0.3], [5.6, 9.7], [5.4, 10], [2.2, 10], [2.2, 0]], 48), paper);
       g.add(roll);
       part(g, new T.CylinderGeometry(2.25, 2.25, 9.9, 28, 1, true), 0xb48a58, mMatte, 0, 5, 0);
-      g.position.set(x, 0, z); K.add(g);
+      g.position.set(x, 0, z); if (BL) note('roll', x, 0, z); else K.add(g);
       AO(x, z, 6.6, 6.6, 0.45);
       K.circle(x, z, 5.6, 10, { mat: 'paper' });
       // trailing sheet, gently wavy, lying on the floor
@@ -1218,28 +1235,30 @@ export default {
       const br = [];
       for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) br.push([14.1 + i * 0.5, (j - 1) * 0.38, (i + j) % 3 === 0 ? 0x23b5c8 : 0xffffff]);
       for (const [bx, bz, c] of br) part(g, new T.CylinderGeometry(0.17, 0.17, 1.5, 6), c, mPlast, bx, 1.6, bz);
-      g.position.set(x - 8, 0, z - 4); g.rotation.y = 0.35; K.add(g);
+      g.position.set(x - 8, 0, z - 4); g.rotation.y = 0.35; if (BL) note('brush', x - 8, 0, z - 4, { ry: 0.35 }); else K.add(g);
       AO(x - 1, z - 6, 9, 2.4, 0.35, -0.35);
       // toothpaste tube (squeezed, crimped end)
       const t = new T.Group();
       const tc = TX.makeCanvas(512, 256), tgc = tc.getContext('2d');
       tgc.fillStyle = '#f8f8f6'; tgc.fillRect(0, 0, 512, 256);
       tgc.fillStyle = '#2f6fe0'; tgc.fillRect(0, 0, 512, 70); tgc.fillRect(0, 196, 512, 60);
-      tgc.fillStyle = '#e5352b'; tgc.font = '78px "Lilita One", Impact, sans-serif'; tgc.textAlign = 'center'; tgc.fillText('SPARKLE', 256, 150);
-      tgc.fillStyle = '#2f6fe0'; tgc.font = '600 26px Rubik, sans-serif'; tgc.fillText('mint fresh toothpaste', 256, 186);
+      tgc.fillStyle = '#e5352b'; tgc.font = '78px "Lilita One", Impact, sans-serif'; tgc.textAlign = 'center'; if (!BL) tgc.fillText('SPARKLE', 256, 150); else for (const u of [0, 512]) { tgc.save(); tgc.translate(u, 133); tgc.rotate(PI / 2); tgc.scale(0.42, 1.2); tgc.fillText('SPARKLE', 0, 14); tgc.restore(); } // along the tube
+      tgc.fillStyle = '#2f6fe0'; tgc.font = '600 26px Rubik, sans-serif'; if (!BL) tgc.fillText('mint fresh toothpaste', 256, 186); else for (const u of [0, 512]) { tgc.save(); tgc.translate(u, 133); tgc.rotate(PI / 2); tgc.scale(0.42, 1.2); tgc.fillText('mint fresh toothpaste', 0, 50); tgc.restore(); }
       const tubeG = new T.CylinderGeometry(1.9, 1.9, 13, 32, 8, true);
       const tp = tubeG.attributes.position;
       for (let i = 0; i < tp.count; i++) {
         const yv = tp.getY(i), f = (yv + 6.5) / 13; // 0 cap end .. 1 crimp end
-        const flat = 0.25 + 0.75 * (1 - Math.pow(f, 1.8));
+        const flat = BL ? 0.07 + 0.93 * (1 - Math.pow(f, 1.8)) : 0.25 + 0.75 * (1 - Math.pow(f, 1.8));
         tp.setX(i, tp.getX(i) * (1 + (1 - flat) * 0.7)); tp.setZ(i, tp.getZ(i) * flat);
       }
+      if (BL) tubeG.rotateY(PI / 2); // the folded end lies flat
       tubeG.computeVertexNormals();
       const tube = new T.Mesh(tubeG, K.phys({ map: TX.toTexture(tc, { wrap: true }), roughness: 0.3, clearcoat: 0.6, side: T.DoubleSide }));
       tube.rotation.z = PI / 2; t.add(tube);
-      const crimp = new T.Mesh(vcol(new T.BoxGeometry(0.8, 0.5, 5.4), 0xe8e8e4), mGloss); crimp.position.x = -6.9; t.add(crimp);
-      const capm = new T.Mesh(vcol(new T.CylinderGeometry(1.1, 1.2, 1.8, 18), 0xffffff), mGloss); capm.rotation.z = PI / 2; capm.position.x = 7.4; t.add(capm);
-      t.position.set(x + 6, 1.8, z + 5); t.rotation.y = -0.5;
+      const crimp = new T.Mesh(vcol(new T.BoxGeometry(0.8, 0.5, 5.4), 0xe8e8e4), mGloss); crimp.position.x = -6.9; if (!BL) t.add(crimp);
+      const capm = new T.Mesh(vcol(new T.CylinderGeometry(1.1, 1.2, 1.8, 18), 0xffffff), mGloss); capm.rotation.z = PI / 2; capm.position.x = 7.4; if (!BL) t.add(capm);
+      t.position.set(x + 6, BL ? 1.95 : 1.8, z + 5); t.rotation.y = -0.5;
+      if (BL) note('tubeends', x + 6, 1.95, z + 5, { ry: -0.5 });
       K.add(t);
       AO(x + 6, z + 5, 8.5, 3, 0.4, 0.5);
       K.capsule(x - 8, z - 4, x + 8, z - 9, 1.2, 1.6, { mat: 'soft' });
@@ -1250,7 +1269,7 @@ export default {
         const a = i * 0.9, rr = 1.3 - i * 0.09;
         part(blob, new T.SphereGeometry(rr, 14, 10), i % 2 ? 0x3fb6e8 : 0xffffff, mGloss, Math.cos(a) * 0.8 * (1 - i / 10), 0.45 + i * 0.18, Math.sin(a) * 0.8 * (1 - i / 10), { s: [1.3, 0.7, 1.0] });
       }
-      blob.position.set(x + 16, 0, z + 1); K.add(blob);
+      blob.position.set(x + 16, 0, z + 1); if (BL) note('blob', x + 16, 0, z + 1); else K.add(blob);
       warnRoad('toothpaste', x + 6, z + 5, 7);
     }
     // ---- bath sponge (east infield) ----
@@ -1269,7 +1288,7 @@ export default {
       const pp = g.attributes.position;
       for (let i = 0; i < pp.count; i++) { const vx = pp.getX(i), vy = pp.getY(i), vz = pp.getZ(i); const w = 1 - 0.08 * Math.cos(vx * 0.45) - 0.05 * Math.sin(vz * 0.7 + vx * 0.3); pp.setXYZ(i, vx, vy * w, vz * (1 - 0.06 * Math.cos(vx * 0.4))); }
       g.computeVertexNormals();
-      K.mesh(g, K.std({ map: TX.toTexture(poreC), roughness: 0.95, bumpMap: TX.toTexture(poreC, { srgb: false }), bumpScale: 3 }), x, 2.4, z, { ry: 0.5 });
+      if (BL) note('sponge', x, 0, z, { ry: 0.5 }); else K.mesh(g, K.std({ map: TX.toTexture(poreC), roughness: 0.95, bumpMap: TX.toTexture(poreC, { srgb: false }), bumpScale: 3 }), x, 2.4, z, { ry: 0.5 });
       AO(x, z, 8, 6, 0.45, 0.5);
       K.circle(x, z, 5.6, 5, { mat: 'soft' });
       warnRoad('sponge', x, z, 6.5);
@@ -1292,9 +1311,9 @@ export default {
         sg.computeVertexNormals();
         const m = new T.Mesh(sg, netMat); m.rotation.set(i * 0.7, i * 1.3, i * 0.4); g.add(m);
       }
-      g.position.set(x, 4.3, z); K.add(g);
+      g.position.set(x, 4.3, z); if (BL) note('pouf', x, 0, z); else K.add(g);
       const cord = new T.Mesh(new T.TorusGeometry(2.6, 0.25, 8, 24), K.std({ color: 0x5fbf8e, roughness: 0.7 }));
-      cord.position.set(x + 5.5, 0.25, z + 1.5); cord.rotation.x = PI / 2; cord.scale.set(1.4, 1, 1); K.add(cord);
+      cord.position.set(x + 5.5, 0.25, z + 1.5); cord.rotation.x = PI / 2; cord.scale.set(1.4, 1, 1); if (!BL) K.add(cord);
       AO(x, z, 6.5, 6.5, 0.5);
       K.circle(x, z, 5.2, 8.5, { mat: 'soft' });
       warnRoad('loofah', x, z, 6);
@@ -1307,7 +1326,7 @@ export default {
         const R = 5.2 - i * 0.65;
         const g = K.lathe([[R * 0.82, 0], [R, R * 1.25], [R - 0.3, R * 1.25], [R * 0.82 - 0.3, 0.3], [0, 0.3]], 32);
         const [x, z, lying] = spots[i];
-        K.mesh(vcol(g, c), mGloss, x, lying ? R * 0.9 : 0, z, lying ? { rz: PI / 2, ry: 0.4 + i * 0.9 } : {});
+        if (BL) note(lying ? 'stackcuplie' : 'stackcup', x, 0, z, { s: R / 5.2, ry: lying ? 0.4 + i * 0.9 : 0, color: c }); else K.mesh(vcol(g, c), mGloss, x, lying ? R * 0.9 : 0, z, lying ? { rz: PI / 2, ry: 0.4 + i * 0.9 } : {});
         AO(x, z, R + 1, R + 1, 0.35);
         K.circle(x, z, R, R * 1.25);
         warnRoad('cup', x, z, R);
@@ -1328,7 +1347,7 @@ export default {
         const col = part(g, new T.TorusGeometry(1, 0.55, 10, 28, PI), 0xffffff, mMatte, 5.0, 1.3, 0, { rx: -PI / 2, rz: PI / 2 }); col.scale.set(1.0, 3.1, 1.6);
         part(g, new T.IcosahedronGeometry(1.4, 2), 0xffffff, mMatte, 11.6, 3.7, 0);
         g.position.set(x, 0, z); g.rotation.y = ry + (flip ? 0.35 : 0);
-        K.add(g);
+        if (BL) note(flip ? 'slipper1' : 'slipper0', x, 0, z, { ry: ry + (flip ? 0.35 : 0) }); else K.add(g);
         AO(x + Math.cos(-ry) * 6.5, z + Math.sin(-ry) * 6.5, 8.5, 4, 0.4, -ry);
         K.capsule(x, z, x + Math.cos(-ry) * 12, z + Math.sin(-ry) * 12, 3.2, 4.5, { mat: 'soft' });
       };
@@ -1345,10 +1364,11 @@ export default {
       lg.fillStyle = '#ffffff'; lg.font = '54px "Lilita One", Impact, sans-serif'; lg.textAlign = 'center'; lg.fillText('Kids', 256, 100);
       lg.font = '600 30px Rubik, sans-serif'; lg.fillText('no-tears shampoo', 256, 150); lg.fillText('apple + pear', 256, 190);
       const bottle = new T.Group();
-      bottle.add(new T.Mesh(K.lathe(prof, 32), K.phys({ color: 0x8be0c8, roughness: 0.2, clearcoat: 0.8 })));
+      if (!BL) bottle.add(new T.Mesh(K.lathe(prof, 32), K.phys({ color: 0x8be0c8, roughness: 0.2, clearcoat: 0.8 })));
       const lab = new T.Mesh(new T.CylinderGeometry(3.45, 3.45, 8, 32, 1, true), K.std({ map: TX.toTexture(lc, { wrap: true }), roughness: 0.5 })); lab.position.y = 7.5; bottle.add(lab);
-      const cap = new T.Mesh(new T.CylinderGeometry(1.8, 1.8, 2.6, 20), K.plastic(0xf6f6f2, 0.3)); cap.position.y = 20.6; bottle.add(cap);
+      const cap = new T.Mesh(new T.CylinderGeometry(1.8, 1.8, 2.6, 20), K.plastic(0xf6f6f2, 0.3)); cap.position.y = 20.6; if (!BL) bottle.add(cap);
       bottle.position.set(x, 0, z); bottle.rotation.y = PI + 0.3; // label towards the player (it faced the wall)
+      if (BL) note('shampoo', x, 0, z, { ry: 0.3 });
       K.add(bottle);
       AO(x, z, 4.6, 4.6, 0.5);
       K.circle(x, z, 3.4, 22);
@@ -1358,8 +1378,8 @@ export default {
       const x = -120, z = -128;
       const wc = TX.paint(256, 256, (px, py, u, v, o) => { const w = Math.sin(u * 80 + (Math.floor(v * 24) % 2) * PI) * 0.5 + 0.5; const k = 0.7 + 0.3 * w; o[0] = 205 * k; o[1] = 168 * k; o[2] = 118 * k; });
       const wt = TX.toTexture(wc); wt.repeat.set(3, 1);
-      K.mesh(K.lathe([[19, 0], [21, 2], [23, 46], [23.6, 48], [22, 48], [21.5, 3], [0, 3]], 48), K.std({ map: wt, roughness: 0.85 }), x, 0, z);
-      K.mesh(new K.RoundedBoxGeometry(30, 3, 20, 3, 1.2), K.std({ map: TX.toTexture(TX.paint(64, 64, (a, b, u, v, o) => { const k = 0.9 + Math.random() * 0.1; o[0] = 120 * k; o[1] = 170 * k; o[2] = 214 * k; })), roughness: 0.95 }), x + 3, 47.5, z + 4, { rz: 0.2, rx: 0.15 });
+      if (BL) note('basket', x, 0, z); else K.mesh(K.lathe([[19, 0], [21, 2], [23, 46], [23.6, 48], [22, 48], [21.5, 3], [0, 3]], 48), K.std({ map: wt, roughness: 0.85 }), x, 0, z);
+      if (BL) note('laundry', x + 1, 46.6, z + 1, { ry: 0.3 }); else K.mesh(new K.RoundedBoxGeometry(30, 3, 20, 3, 1.2), K.std({ map: TX.toTexture(TX.paint(64, 64, (a, b, u, v, o) => { const k = 0.9 + Math.random() * 0.1; o[0] = 120 * k; o[1] = 170 * k; o[2] = 214 * k; })), roughness: 0.95 }), x + 3, 47.5, z + 4, { rz: 0.2, rx: 0.15 });
       AO(x, z, 25, 25, 0.5);
     }
     // ---- bath crayons lying where the kids swapped colours, and a few at the start line ----
@@ -1369,7 +1389,7 @@ export default {
         g.rotateZ(-PI / 2);
         return g;
       };
-      const put = (x, z, c, ry, len = 6.5) => { K.mesh(vcol(cg(len), c), mWax, x, 1.0, z, { ry }); AO(x + Math.cos(-ry) * len / 2, z + Math.sin(-ry) * len / 2, len / 2 + 0.8, 1.6, 0.35, -ry); };
+      const put = (x, z, c, ry, len = 6.5) => { if (BL) note('crayon', x + (Math.hypot(x - 58, z - 58) < 6 ? 8 : 0), len / 6.5, z - (Math.hypot(x - 58, z - 58) < 6 ? 1.6 : 0), { ry, s: len / 6.5, color: c }); else K.mesh(vcol(cg(len), c), mWax, x, 1.0, z, { ry }); AO(x + Math.cos(-ry) * len / 2, z + Math.sin(-ry) * len / 2, len / 2 + 0.8, 1.6, 0.35, -ry); };
       let n = 0;
       for (const ch of crayonChanges) {
         if (n > 9) break;
@@ -1448,13 +1468,13 @@ export default {
         if (!K.offRoad(x, z, 2)) continue;
         el.push({ x, y: 0.28, z, rx: PI / 2 + r.range(-0.1, 0.1), s: r.range(0.9, 1.2), color: c });
       }
-      K.instances(new T.TorusGeometry(1.25, 0.28, 8, 20), K.plastic(0xffffff, 0.5), el, { colors: true });
+      if (BL) for (const q of el) note('elastic', q.x, 0, q.z, { s: q.s, ry: q.x, color: q.color }); else K.instances(new T.TorusGeometry(1.25, 0.28, 8, 20), K.plastic(0xffffff, 0.5), el, { colors: true });
       // cotton buds and hair grips dropped on the floor
       const bud = new T.Group();
       part(bud, new T.CylinderGeometry(0.22, 0.22, 7, 8), 0xf0f0f0, mMatte, 0, 0, 0, { rz: PI / 2 });
       for (const sx of [-3.6, 3.6]) { const h = part(bud, new T.SphereGeometry(0.55, 12, 8), 0xffffff, mMatte, sx, 0, 0); h.scale.set(1.5, 1, 1); }
       for (const [x, z, a] of [[18, 86, 0.4], [26, 89, 1.9], [106, 24, 0.9], [-140, -6, 2.4], [70, 86, 0.2]]) {
-        const b = bud.clone(); b.position.set(x, 0.55, z); b.rotation.y = a; K.add(b);
+        const b = bud.clone(); b.position.set(x, 0.55, z); b.rotation.y = a; if (BL) note('bud', x, 0, z, { ry: a }); else K.add(b);
         warnRoad('bud', x, z, 4);
       }
       for (const [x, z, a, c] of [[-46, 52, 0.8, 0x3a2a24], [88, 32, 2.2, 0xf0559d], [-140, 70, 1.4, 0x3a2a24]]) {
@@ -1462,8 +1482,14 @@ export default {
         part(g, new T.BoxGeometry(5.5, 0.16, 0.35), c, mGloss, 2.75, 0.1, 0);
         part(g, new T.BoxGeometry(5.0, 0.16, 0.35), c, mGloss, 2.5, 0.42, 0.55, { ry: 0.08 });
         part(g, new T.TorusGeometry(0.4, 0.09, 6, 10, PI), c, mGloss, 0, 0.26, 0.28, { rx: PI / 2, rz: PI / 2 });
-        g.position.set(x, 0, z); g.rotation.y = a; K.add(g);
+        g.position.set(x, 0, z); g.rotation.y = a; if (BL) note('grip', x, 0, z, { ry: a, color: c }); else K.add(g);
       }
+    }
+
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], { cell: 0, ...o }); };
+      set(['heap', 'bubbly', 'bubblycap', 'soapdish', 'roll', 'brush', 'tubeends', 'blob', 'sponge', 'pouf', 'stackcup', 'stackcuplie', 'slipper0', 'slipper1', 'shampoo', 'basket', 'laundry', 'crayon', 'elastic', 'bud', 'grip', 'bead', 'mixer']);
+      set(['foamfar0', 'foamfar1', 'grate'], { cast: false });
     }
 
     // ---------------- contact shadows: one instanced draw ----------------
@@ -1488,7 +1514,7 @@ export default {
       const buckets = new Map();
       K.group.traverse((o) => {
         if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || isKept(o)) return;
-        if (o.material.transparent || o.renderOrder) return;
+        if (o.material.transparent || o.renderOrder || o.geometry.attributes.aCol) return; // models stay as they are
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
         if (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 80) return;
