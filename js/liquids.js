@@ -23,6 +23,7 @@ const LOOKS = {
   paint: { rim: 0x27aba6, deep: 0x178581, clear: 1, solid: 1, wave: 0.10, size: 5.2, depth: 2.6, rough: 0.07, soak: 0x1c2a26, dark: 0.45, shade: 0.16 }, // teal wall paint
   motoroil: { rim: 0x6e3d10, deep: 0x1e1004, clear: 0.42, solid: 0.93, wave: 0.04, size: 6, depth: 2.4, rough: 0.02, soak: 0x1c0f05, dark: 0.55, shade: 0.10, wide: 2.2 }, // look only, flows like oil
   glue: { rim: 0xf2efe6, deep: 0xe4ddcc, clear: 0.55, solid: 0.98, wave: 0.12, size: 4.4, depth: 2.6, rough: 0.08, soak: 0x3a3428, dark: 0.42, shade: 0.16 }, // white craft glue, still wet
+  splash: { rim: 0x9fb8c2, deep: 0x4f6c78, clear: 0.14, solid: 0.40, wave: 0.03, size: 5, depth: 2.4, rough: 0.02, soak: 0x4a4a48, dark: 0.34, shade: 0.06, wide: 2.0, sky: 0.45 }, // look only: clear water on paper and lacquer
   honey: { rim: 0xe39418, deep: 0x984300, clear: 0.42, solid: 0.90, wave: 0.12, size: 5.5, depth: 4.2, rough: 0.05, soak: 0x5a3206, dark: 0.45, shade: 0.12 },
 };
 

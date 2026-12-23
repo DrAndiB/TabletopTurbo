@@ -32,7 +32,7 @@ function light(cfg) {
   const L = { ...DAY, ...cfg }; sun.color.set(L.sunColor); sun.intensity = L.sunIntensity; hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = L.hemiIntensity;
   scene.environmentIntensity = L.envIntensity; r.toneMappingExposure = L.exposure; scene.background.set(L.background); return new THREE.Vector3(...L.sunDir);
 }
-const NIGHT = new Set(['rooftop', 'gingerbread', 'toybox', 'bowling', 'fouer', 'tomb']), OWN = new Set(['rooftop', 'garden', 'gingerbread', 'toybox', 'butter', 'pass', 'bowling', 'moselle', 'fouer', 'grund', 'oldtown', 'giza', 'nile', 'tomb', 'valley', 'workshop']); // OWN: shown in the table's own light
+const NIGHT = new Set(['rooftop', 'gingerbread', 'toybox', 'bowling', 'fouer', 'tomb']), OWN = new Set(['rooftop', 'garden', 'gingerbread', 'toybox', 'butter', 'pass', 'bowling', 'moselle', 'fouer', 'grund', 'oldtown', 'giza', 'nile', 'tomb', 'valley', 'workshop', 'boardroom']); // OWN: shown in the table's own light
 
 // The two rows of buttons scroll sideways: by finger, by mouse wheel, and by themselves to the chosen button.
 const ROWS = [$('#groups'), $('#assets')];

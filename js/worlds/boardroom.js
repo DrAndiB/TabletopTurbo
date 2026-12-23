@@ -3,6 +3,8 @@
 // Luxury SUVs race on a trail of sticky notes (highlighter edges, paper clips), jump off a bound report onto a
 // closed laptop, dodge a buzzing phone, a spinning speakerphone, a presenter's laser dot, coffee and condensation.
 
+import { loadProps } from '../props.js';
+import { pour } from '../liquids.js';
 import * as THREE from '../../vendor/three.bundle.js';
 
 const TRACK = [
@@ -81,6 +83,7 @@ export default {
     slick: { color: 0xdff0ff, size: 0.6, life: 0.5, up: 3, grav: 25, alpha: 0.85, grow: 1, rate: 2 },
     rough: { color: 0xd9dde3, size: 0.45, life: 0.35, up: 3, grav: 30, alpha: 1, grow: 1, rate: 1.5 },
   },
+  wetColors: { coffee: 0x3a1c0a, water: 0x46545c }, // tracks that wheels carry out of the coffee and the water
   lighting: {
     sunDir: [-0.55, 0.45, -0.7], sunColor: 0xffc27e, sunIntensity: 3.4,
     hemiSky: 0xd9d2cc, hemiGround: 0x3a2418, hemiIntensity: 0.62,
@@ -92,7 +95,10 @@ export default {
     const { THREE: T, TX, r, track } = K;
     const PI = Math.PI, TAU = PI * 2, L = track.length;
     const V2 = (a, b = a) => new T.Vector2(a, b);
-    const t0 = performance.now();
+
+    const BL = K.simpleProps ? null : await loadProps('boardroom', K.group); // objects made in Blender
+    // models: noted here, set up at the end
+    const placed = {}, note = (name, x, y, z, o = {}) => { if (BL) (placed[name] ||= []).push({ x, y, z, ...o }); };    const t0 = performance.now();
     A = { track, keep: [], dazzle: [], lastBuzz: -1 };
     const keep = A.keep;
     const warnRoad = (what, x, z, m = 0.5) => { if (!K.offRoad(x, z, m)) console.warn(`boardroom: ${what} on road at ${x.toFixed(1)},${z.toFixed(1)}`); };
@@ -102,6 +108,11 @@ export default {
     const canvas = (w, h, fn) => { const c = TX.makeCanvas(w, h); fn(c.getContext('2d'), w, h); return c; };
     const tex = (c, o = {}) => TX.toTexture(c, { wrap: false, ...o });
 
+    // with models: takes the simple parts out again (they are still built, so the order of random numbers stays); `bare` leaves the
+    // printed faces of a group and what is named
+    const drop = (...ms) => { if (BL) for (const m of ms) m.removeFromParent(); return ms[0]; };
+    const label = (m) => m.material.map && ['PlaneGeometry', 'CircleGeometry'].includes(m.geometry.type);
+    const bare = (g, ...stay) => { if (!BL) return g; const out = []; g.traverse((m) => { if (m.isMesh && !stay.includes(m) && !label(m)) out.push(m); }); out.forEach((m) => m.removeFromParent()); return g; };
     // ============================================================================ batched contact shadows
     const contacts = [];
     const AO = (x, z, rx, rz = rx, op = 0.4, ang = 0, y = 0.05) => contacts.push({ x, y, z, ry: -ang, sx: rx * 2, sy: op, sz: rz * 2 });
@@ -172,7 +183,11 @@ export default {
     const blackGloss = shiny(K.phys({ color: 0x111114, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.06 }), 0.9);
     const blackMatte = K.std({ color: 0x1b1b1e, roughness: 0.6 });
     const graphite = K.phys({ color: 0x2a2c31, roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.3 });
-    const glassMat = shiny(K.glass(0xffffff, 0.16, { envMapIntensity: 1.8 }), 1.8);
+    const clear = (m, k, wide, light) => { // glass: denser and brighter where one looks along it
+      if (BL) m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `float flank = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), ${wide.toFixed(1)}); diffuseColor.a = mix(diffuseColor.a, ${k.toFixed(2)}, flank); outgoingLight += vec3(${light.toFixed(2)}) * flank;\n#include <opaque_fragment>`); };
+      return m;
+    };
+    const glassMat = clear(shiny(K.glass(0xffffff, BL ? 0.08 : 0.16, { envMapIntensity: 1.8 }), 1.8), 0.62, 2.2, 0.16);
     const waterMat = shiny(K.phys({ color: 0xcfe6f2, roughness: 0.03, transparent: true, opacity: 0.38, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false }), 1.6);
     const paperMat = K.std({ color: 0xf3efe6, roughness: 0.92 });
 
@@ -222,8 +237,8 @@ export default {
       const metalG = K.BufferGeometryUtils.mergeGeometries([vc(mg('c'), 0xe6e8ec), vc(mg('b'), 0x1a1a1c)]);
       const metalM = shiny(K.std({ vertexColors: true, metalness: 1, roughness: 0.18 }), 1.1);
       for (const list of [south, ends]) {
-        K.instances(mg('l'), leather, list, { cast: false });
-        K.instances(metalG, metalM, list, { cast: false });
+        drop(K.instances(mg('l'), leather, list, { cast: false }), K.instances(metalG, metalM, list, { cast: false }));
+        for (const c of list) note('chair', list === south ? c.x * 0.3 + (-138 + list.indexOf(c) * 60) * 0.7 : c.x, c.y, c.z, { ry: c.ry, s: (c.s ?? 1) * 0.96 });
       }
     }
 
@@ -297,10 +312,22 @@ export default {
       g.translate(0, -(D + BV), 0);
       // planks run along x: v = x, u = z
       const uv = g.attributes.uv, pos = g.attributes.position;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getZ(i) + 100) / 96 + pos.getY(i) * 0.002, pos.getX(i) / 88);
-      const wal = TX.woodTextures({ size: 1024, seed: 44, planks: 2, base: 0x5c3620, dark: 0x26130a, light: 0x8a5a36, ringFreq: 9, gap: 0.0016, gapColor: 0x120804, roughBase: 0.3, lacquer: 0.8, varyPlanks: 0.08, figure: 1.3 });
+      for (let i = 0; i < uv.count; i++) if (BL) uv.setXY(i, (pos.getX(i) + 2) / 174, (pos.getZ(i) + 2) / 32 + pos.getY(i) * 0.02); else uv.setXY(i, (pos.getZ(i) + 100) / 96 + pos.getY(i) * 0.002, pos.getX(i) / 88);
+      const veneer = () => { // one sheet of walnut, 174 x 32: every other one is laid mirrored, so the figure meets itself at each joint
+        const W = 1024, H = 256, NF = TX.noiseField(256, { seed: 71, period: 8, oct: 4 });
+        const n2 = (x, y) => { const a = ((x % 256) + 256) % 256, b = ((y % 256) + 256) % 256, i = Math.floor(a), j = Math.floor(b), f = a - i, g = b - j, v = (p, q) => NF[(q & 255) * 256 + (p & 255)]; return (v(i, j) * (1 - f) + v(i + 1, j) * f) * (1 - g) + (v(i, j + 1) * (1 - f) + v(i + 1, j + 1) * f) * g; };
+        const c = TX.paint(W, H, (x, y, a, b, o) => {
+          const u = x / W, v = y / H, dv = v - 0.10 + (n2(x * 0.09, y * 0.35) - 0.5) * 0.16, du = u - 0.62 + (n2(x * 0.05 + 40, y * 0.10) - 0.5) * 0.10;
+          const d = Math.sqrt(dv * dv * 60 + 0.10) * 1.55 + Math.abs(du) * 2.2 * Math.exp(-dv * dv * 6) - du * 1.2, t = d * 3.2 - Math.floor(d * 3.2), late = t < 0.7 ? (t / 0.7) ** 2 * 0.55 : t < 0.92 ? 0.55 + (t - 0.7) / 0.22 * 0.45 : (1 - t) / 0.08;
+          const broad = n2(x * 0.018 + 90, y * 0.07 + 10), fib = n2(x * 0.045 + 9, y * 2.1 + 31) - 0.5, hn = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453, n = hn - Math.floor(hn), pore = n2(x * 0.16 + 5, y * 3.7) > 0.70 ? 1 : 0, chat = Math.sin(x * 0.21 + n2(x * 0.03, y * 0.08) * 9) * 0.035;
+          const l = Math.min(1, 0.62 * late + 0.55 * broad * broad), m = 1 + fib * 0.22 + (n - 0.5) * 0.06 + chat - pore * 0.24, joint = Math.min(v, 1 - v) * H < 0.7 ? 0.72 : 1;
+          o[0] = (126 - 70 * l) * m * joint; o[1] = (80 - 50 * l) * m * joint; o[2] = (49 - 33 * l) * m * joint;
+        });
+        const t = TX.toTexture(c); t.wrapS = t.wrapT = T.MirroredRepeatWrapping; return t;
+      };
+      const wal = BL ? { map: veneer() } : TX.woodTextures({ size: 1024, seed: 44, planks: 2, base: 0x5c3620, dark: 0x26130a, light: 0x8a5a36, ringFreq: 9, gap: 0.0016, gapColor: 0x120804, roughBase: 0.3, lacquer: 0.8, varyPlanks: 0.08, figure: 1.3 });
       const tableMat = shiny(K.phys({
-        map: wal.map, normalMap: wal.normalMap, normalScale: V2(0.18), roughness: 0.32, roughnessMap: wal.roughnessMap,
+        map: wal.map, normalMap: wal.normalMap ?? null, normalScale: V2(0.18), roughness: 0.32, roughnessMap: wal.roughnessMap ?? null,
         clearcoat: 1, clearcoatRoughness: 0.045, color: 0xffffff,
       }), 1.05);
       const top = K.mesh(g, tableMat, 0, 0, 0, { cast: false });
@@ -486,7 +513,7 @@ export default {
           clips.push({ x: p.x, y: 0.5, z: p.z, ry: -p.angle + PI / 2 + r.range(-0.12, 0.12), color: r.pick(cols) });
         }
       }
-      K.instances(cg, clipMat, clips, { colors: true, cast: false });
+      drop(K.instances(cg, clipMat, clips, { colors: true, cast: false })); for (const c of clips) note('clip', c.x, 0.44, c.z, c);
     }
 
     // ============================================================================ start / finish: the printed agenda + chequered tape
@@ -542,6 +569,7 @@ export default {
       return K.phys({ map: tex(c), roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.2 });
     })();
     const coffeeDark = K.liquid(0x2a1408, { roughness: 0.05 });
+    const r2 = K.rng(4207); // own random numbers for the models
     const coffeeCup = (x, z, ry = 0, { espresso = false } = {}) => {
       const g = new T.Group();
       g.add(new T.Mesh(cupGeo.saucer, white));
@@ -560,7 +588,7 @@ export default {
       const stem = new T.Mesh(new K.RoundedBoxGeometry(7, 0.25, 0.55, 1, 0.1), chrome); stem.position.x = -4.6; sp.add(stem);
       sp.position.set(-1, 1.25, 6.2); sp.rotation.y = 0.15; g.add(sp);
       g.position.set(x, 0, z); g.rotation.y = ry;
-      K.add(g);
+      K.add(bare(g)); note(espresso ? 'espresso' : 'cup', x, 0, z, { ry, color: r2.pick([0x7a1f2a, 0x1d3a5f, 0x2f5a3a]) });
       AO(x, z, 10, 10, 0.5);
       K.circle(x, z, 8.6, 1.5, { mat: 'ceramic' });
       K.circle(x, z, espresso ? 3.4 : 5.4, espresso ? 5 : 7.6, { mat: 'ceramic' });
@@ -639,7 +667,7 @@ export default {
     // fountain pen
     const resin = shiny(K.phys({ color: 0x0d0d10, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04 }), 1);
     const burgundy = shiny(K.phys({ color: 0x4a0e18, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 }), 1);
-    const pen = (x, z, ry, body = resin) => {
+    const pen = (x, z, ry, body = resin, y = 0) => {
       const g = new T.Group();
       const b = new T.Mesh(K.lathe([[0.01, 0], [0.45, 0.2], [0.72, 1.5], [0.75, 8], [0.7, 9.5], [0.01, 9.6]], 18), body); b.rotation.z = -PI / 2; g.add(b);
       const cap = new T.Mesh(K.lathe([[0.01, 0], [0.62, 0.15], [0.8, 0.8], [0.8, 6.4], [0.5, 6.9], [0.01, 7.0]], 18), body); cap.rotation.z = PI / 2; cap.position.x = 0; g.add(cap);
@@ -647,7 +675,7 @@ export default {
       const clip = new T.Mesh(new K.RoundedBoxGeometry(5, 0.25, 0.4, 1, 0.1), gold); clip.position.set(-3.6, 0.85, 0); g.add(clip);
       const nib = new T.Mesh(new T.ConeGeometry(0.45, 2.2, 12), gold); nib.rotation.z = -PI / 2; nib.position.x = 10.3; g.add(nib);
       g.position.set(x, 0.8, z); g.rotation.y = ry;
-      K.add(g);
+      K.add(bare(g)); note('pen', x, y, z, { ry, color: body === burgundy ? 0x6a1224 : 0x15151b });
       AO(x + Math.cos(-ry) * 2, z + Math.sin(-ry) * 2, 9.5, 1.2, 0.35, -ry);
     };
 
@@ -702,14 +730,14 @@ export default {
       const body = new T.Mesh(new T.BoxGeometry(rlen, 1.6, 27), [pages, pages, cover, pages, pages, pages]);
       body.position.y = -0.8; body.rotation.y = 0;
       // cover texture: rotate so the title reads along the ramp
-      rep.add(body);
+      if (BL) { rep.add(BL.mesh('rampbook')); const top = new T.Mesh(new T.PlaneGeometry(rlen - 0.4, 26.2), cover); top.rotation.x = -PI / 2; top.position.y = 0.02; top.receiveShadow = true; rep.add(top); } else rep.add(body);
       rep.position.set(rx, JUMP.rampH / 2, rz);
       rep.rotation.order = 'YZX'; rep.rotation.y = -ang; rep.rotation.z = Math.atan2(JUMP.rampH, JUMP.rampLen);
       K.add(rep);
       const tex2 = body.material[2].map; tex2.center.set(0.5, 0.5); tex2.rotation = PI / 2;
       // glasses case under the top end
       const gx = rx + dx * (JUMP.rampLen / 2 - 3.4), gz = rz + dz * (JUMP.rampLen / 2 - 3.4);
-      const gc = K.mesh(new K.RoundedBoxGeometry(6, 2.6, 17, 3, 1.2), K.phys({ color: 0x5a1e14, roughness: 0.4, clearcoat: 0.6 }), gx, 1.3, gz, { ry: -ang });
+      const gc = K.mesh(new K.RoundedBoxGeometry(6, 2.6, 17, 3, 1.2), K.phys({ color: 0x5a1e14, roughness: 0.4, clearcoat: 0.6 }), gx, 1.3, gz, { ry: -ang }); drop(gc); note('case', gx, 0, gz, { ry: -ang });
       AO(rx, rz, JUMP.rampLen / 2 + 1, 14, 0.42, ang);
       A.lapTop = { x: P.x, z: P.z, ang };
     }
@@ -730,6 +758,7 @@ export default {
       });
       const deck = new T.Mesh(new T.PlaneGeometry(34.5, 23.5), K.std({ map: tex(kb), roughness: 0.55, metalness: 0.3 }));
       deck.rotation.x = -PI / 2; deck.rotation.z = PI; deck.position.set(0, 1.42, 0); g.add(deck);
+      if (BL) { drop(base, deck); g.add(BL.mesh('laptop')); } // keys at the hinge, touchpad in front
       // lid with the slide deck (3 slides stacked in one texture, flipped through in animate)
       const lid = new T.Group(); lid.position.set(0, 1.3, -12.2); lid.rotation.x = -0.32; g.add(lid);
       const lidB = new T.Mesh(new K.RoundedBoxGeometry(36, 24, 0.6, 3, 0.25), bodyM); lidB.position.set(0, 12, -0.3); lid.add(lidB);
@@ -779,7 +808,7 @@ export default {
       const cb = new T.Mesh(new K.RoundedBoxGeometry(10, 1.4, 3, 3, 0.6), graphite); cb.position.y = 0.7; ck.add(cb);
       for (const [bx, col] of [[1.5, 0x3a3c42], [-1.4, 0x3a3c42]]) { const b = new T.Mesh(new T.CylinderGeometry(0.7, 0.7, 0.3, 14), K.plastic(col)); b.position.set(bx, 1.45, 0); ck.add(b); }
       const lz = new T.Mesh(new T.CylinderGeometry(0.35, 0.35, 0.3, 10), K.std({ color: 0xff2020, emissive: 0xff1010, emissiveIntensity: 2 })); lz.rotation.z = PI / 2; lz.position.set(5.05, 0.8, 0); ck.add(lz);
-      ck.position.set(cx - 30, 0, cz + 4); ck.rotation.y = 0.4; K.add(ck);
+      ck.position.set(cx - 30, 0, cz + 4); ck.rotation.y = 0.4; K.add(bare(ck, lz)); note('clicker', cx - 30, 0, cz + 4, { ry: 0.4 });
       AO(cx - 30, cz + 4, 6, 2.5, 0.4, -0.4);
     }
 
@@ -820,7 +849,7 @@ export default {
       top.rotation.x = -PI / 2; top.position.y = 5.62;
       const tuv = top.geometry.attributes.uv, tpos = top.geometry.attributes.position;
       for (let i = 0; i < tuv.count; i++) tuv.setXY(i, tpos.getX(i) / (2 * R) + 0.5, tpos.getY(i) / (2 * R) + 0.5);
-      grp.add(top);
+      grp.add(top); if (BL) { drop(body, top); grp.add(BL.mesh('speaker')); }
       // centre display + LED ring
       const disp = new T.Mesh(new T.CylinderGeometry(5.6, 6, 0.8, 40), blackGloss); disp.position.y = 6.0; grp.add(disp);
       const ledMat = K.std({ color: 0x062a14, emissive: 0x2cff7a, emissiveIntensity: 1.6, roughness: 0.3 });
@@ -834,7 +863,8 @@ export default {
       K.add(grp);
       keep.push(grp);
       // cable to a floor box
-      const cab = new T.CatmullRomCurve3([new T.Vector3(cx, 0.6, cz), new T.Vector3(cx - 8, 0.5, cz - 10), new T.Vector3(cx - 4, 0.5, cz - 26), new T.Vector3(cx + 2, 0.5, cz - 36)]);
+      const cab = new T.CatmullRomCurve3([new T.Vector3(cx, 0.6, cz), new T.Vector3(cx - 8, 0.5, cz - 10), new T.Vector3(cx - 4, 0.5, cz - 26), new T.Vector3(cx + 2, 0.5, cz - (BL ? 35.6 : 36))]);
+      note('outlet', cx + 2, 0, cz - 39.6);
       K.mesh(new T.TubeGeometry(cab, 32, 0.45, 6), blackMatte, 0, 0, 0);
       AO(cx, cz, R + 2, R + 2, 0.45);
       A.spk = { grp, led: ledMat, hits: [] };
@@ -899,19 +929,20 @@ export default {
     {
       const q = track.place(624, -4.4);
       const mat = shiny(K.liquid(0x3a1c0a, { roughness: 0.06 }), 1.2);
-      const sp = K.spill(q.x, q.z, 5.4, mat, { lump: 0.4, stretch: 1.45, angle: q.angle + 0.1, y: 0.1, thick: 0.18 });
-      K.surface('sticky', { poly: sp.poly });
+      const sp = K.spill(q.x, q.z, 5.4, mat, { lump: 0.4, stretch: 1.45, angle: q.angle + 0.1, y: 0.1, thick: 0.18 }), pools = [{ poly: sp.poly, x: q.x, z: q.z, y: 0.34, h: 0.34 }]; drop(sp.mesh);
+      K.surface('sticky', { poly: sp.poly, liquid: 'coffee' });
       const c = track.place(612, -14);
       const cup = new T.Group();
       const cm = new T.Mesh(cupGeo.espresso, white); cup.add(cm);
       const hm = new T.Mesh(cupGeo.handle, white); hm.scale.setScalar(0.62); hm.position.set(3.5, 3.4, 0); cup.add(hm);
       cup.rotation.order = 'YXZ'; cup.position.set(c.x, 3.2, c.z); cup.rotation.y = -q.angle - 0.8; cup.rotation.x = PI / 2 - 0.12;
-      K.add(cup);
+      K.add(bare(cup)); note('fallen', c.x, 0, c.z, { ry: -q.angle - 0.8 });
       K.circle(c.x, c.z, 3.6, 6, { mat: 'ceramic' });
       AO(c.x, c.z, 4.5, 4, 0.45);
       // trail of drips from the cup to the spill
-      for (let k = 1; k < 4; k++) K.spill(lerp(c.x, q.x, k / 4) + r.range(-1, 1), lerp(c.z, q.z, k / 4) + r.range(-1, 1), r.range(0.7, 1.4), mat, { y: 0.06, thick: 0.1, n: 18 });
-      const saucer = new T.Mesh(cupGeo.saucer, white); saucer.scale.setScalar(0.72); saucer.position.set(c.x - 6, 0, c.z - 7); K.add(saucer);
+      for (let k = 1; k < 4; k++) { const x = lerp(c.x, q.x, k / 4) + r.range(-1, 1), z = lerp(c.z, q.z, k / 4) + r.range(-1, 1), d = K.spill(x, z, r.range(0.7, 1.4), mat, { y: 0.06, thick: 0.1, n: 18 }); drop(d.mesh); pools.push({ poly: d.poly, x, z, y: K.offRoad(x, z, 0) ? 0.06 : 0.34, h: 0.2 }); }
+      if (BL) pour(K, pools, 'coffee');
+      const saucer = new T.Mesh(cupGeo.saucer, white); saucer.scale.setScalar(0.72); saucer.position.set(c.x - 6, 0, c.z - 7); K.add(saucer); drop(saucer); note('saucer', c.x - 6, 0, c.z - 7, { s: 0.72 });
       AO(c.x - 6, c.z - 7, 7, 7, 0.4);
       // a sugar sachet
       ring(c.x - 6, c.z + 6, 0.8);
@@ -920,12 +951,13 @@ export default {
     {
       const q = track.place(378, -3);
       const sp = K.spill(q.x, q.z, 6.6, waterMat, { lump: 0.38, stretch: 1.5, angle: q.angle, y: 0.1, thick: 0.12 });
-      keep.push(sp.mesh);
-      K.surface('slick', { poly: sp.poly });
+      keep.push(sp.mesh); const pools = [{ poly: sp.poly, x: q.x, z: q.z, y: 0.34, h: 0.3 }]; drop(sp.mesh);
+      K.surface('slick', { poly: sp.poly, liquid: 'water' });
       // tiny bright droplets around it
       const gq = track.place(378, -15);
       glassTumbler(gq.x, gq.z, 0.55);
-      for (let k = 0; k < 5; k++) { const d = track.place(378 + r.range(-10, 10), r.range(-8, 6)); keep.push(K.spill(d.x, d.z, r.range(0.4, 0.9), waterMat, { y: 0.06, thick: 0.08, n: 14 }).mesh); }
+      for (let k = 0; k < 5; k++) { const d = track.place(378 + r.range(-10, 10), r.range(-8, 6)); const m = K.spill(d.x, d.z, r.range(0.4, 0.9), waterMat, { y: 0.06, thick: 0.08, n: 14 }); keep.push(m.mesh); drop(m.mesh); pools.push({ poly: m.poly, x: d.x, z: d.z, y: K.offRoad(d.x, d.z, 0) ? 0.06 : 0.34, h: 0.18 }); }
+      if (BL) pour(K, pools, 'water', { look: 'splash' });
     }
     // spilled paper clips (rough) on the NW corner, from a tipped-over box
     {
@@ -938,6 +970,7 @@ export default {
       const bm = K.std({ map: tex(boxC), roughness: 0.6 });
       const side = K.std({ color: 0x2a62cc, roughness: 0.6 });
       const box = K.mesh(new T.BoxGeometry(9, 3.4, 5.6), [side, side, bm, side, side, side], bx.x, 2.8, bx.z, { ry: -q.angle + 0.6, rz: 0.0 });
+      if (BL) { const x = -96.5, z = -78.5, a = Math.PI + 0.62; drop(box); note('clipbox', x, 0, z, { ry: a }); K.mesh(new T.PlaneGeometry(8.8, 5.4), bm, x, 3.42, z, { rx: -PI / 2, rz: a + PI, cast: false }); } // beside the files, not in them
       box.rotation.order = 'YXZ'; box.rotation.x = 0; box.rotation.z = PI / 2 - 0.05; box.position.y = 2.8;
       AO(bx.x, bx.z, 6, 5, 0.4);
       K.circle(bx.x, bx.z, 4.6, 6, { mat: 'plastic' });
@@ -950,21 +983,22 @@ export default {
         const x = lerp(bx.x, q.x, t) + r.gauss() * (2 + t * 6), z = lerp(bx.z, q.z, t) + r.gauss() * (2 + t * 6);
         list.push({ x, y: 0.12 + r() * 0.15, z, ry: r() * TAU, rx: r.range(-0.15, 0.15), rz: r.range(-0.15, 0.15), color: r() < 0.2 ? 0xffd47a : 0xffffff });
       }
-      K.instances(cg, cm, list, { colors: true, cast: false });
+      drop(K.instances(cg, cm, list, { colors: true, cast: false })); for (const c of list) if (c.x > -103 || c.z > -73) note('clip', c.x, c.y + (K.offRoad(c.x, c.z, 0) ? -0.1 : 0.25), c.z, c);
     }
     // cable grommet: a hole at the apex of the east hairpin
     {
       K.hole(HOLE.x, HOLE.z, HOLE.r);
-      K.mesh(new T.TorusGeometry(HOLE.r + 0.35, 0.45, 10, 40), steel, HOLE.x, 0.05, HOLE.z, { rx: PI / 2, cast: false });
+      drop(K.mesh(new T.TorusGeometry(HOLE.r + 0.35, 0.45, 10, 40), steel, HOLE.x, 0.05, HOLE.z, { rx: PI / 2, cast: false })); note('grommet', HOLE.x, 0, HOLE.z);
       const hm = K.mesh(new T.CircleGeometry(HOLE.r, 32), new T.MeshBasicMaterial({ color: 0x000000 }), HOLE.x, 0.03, HOLE.z, { rx: -PI / 2, cast: false });
       // brush bristles
       const br = [];
       for (let k = 0; k < 60; k++) { const a = r() * TAU, d = r.range(0.8, HOLE.r); br.push({ x: HOLE.x + Math.cos(a) * d, y: -0.4, z: HOLE.z + Math.sin(a) * d, s: 0.12, sy: 3, ry: a }); }
-      K.instances(new T.CylinderGeometry(0.4, 0.4, 0.4, 4), K.std({ color: 0x111111, roughness: 0.9 }), br, { cast: false });
+      drop(K.instances(new T.CylinderGeometry(0.4, 0.4, 0.4, 4), K.std({ color: 0x111111, roughness: 0.9 }), br, { cast: false }));
       void hm;
       // a cable snaking out of it
-      const cab = new T.CatmullRomCurve3([new T.Vector3(HOLE.x - 1, -1, HOLE.z + 1), new T.Vector3(HOLE.x - 2.5, 0.5, HOLE.z + 2), new T.Vector3(HOLE.x - 10, 0.5, HOLE.z + 8), new T.Vector3(HOLE.x - 24, 0.5, HOLE.z + 6)]);
-      K.mesh(new T.TubeGeometry(cab, 24, 0.45, 6), K.std({ color: 0xf2f2f2, roughness: 0.5 }), 0, 0, 0);
+      // (with models it charges the tablet; before, it ended under the carafe)
+      const cab = new T.CatmullRomCurve3(BL ? [[HOLE.x - 1, -1, HOLE.z + 0.4], [HOLE.x - 2.6, 0.5, HOLE.z], [HOLE.x - 12, 0.42, HOLE.z - 7], [HOLE.x - 28, 0.42, HOLE.z - 10.5], [HOLE.x - 41, 0.42, HOLE.z - 8.6], [86.4, 0.45, -8.0], [84.6, 0.45, -8.66]].map((p) => new T.Vector3(...p)) : [new T.Vector3(HOLE.x - 1, -1, HOLE.z + 1), new T.Vector3(HOLE.x - 2.5, 0.5, HOLE.z + 2), new T.Vector3(HOLE.x - 10, 0.5, HOLE.z + 8), new T.Vector3(HOLE.x - 24, 0.5, HOLE.z + 6)]);
+      K.mesh(new T.TubeGeometry(cab, BL ? 60 : 24, BL ? 0.36 : 0.45, BL ? 8 : 6), K.std({ color: 0xf2f2f2, roughness: 0.5 }), 0, 0, 0); note('plug', 84.0, 0, -8.9, { ry: -0.35 });
     }
 
     // ============================================================================ landmarks and props
@@ -977,14 +1011,15 @@ export default {
       keep.push(w);
       // lemon slices
       const lem = K.std({ color: 0xf2d34a, roughness: 0.4, emissive: 0x403000 });
-      for (let k = 0; k < 3; k++) K.mesh(new T.CylinderGeometry(2.0, 2.0, 0.3, 20), lem, cx + r.range(-2, 2), 4 + k * 3, cz + r.range(-2, 2), { rx: r.range(-1, 1), rz: r.range(-1, 1), cast: false });
+      for (let k = 0; k < 3; k++) drop(K.mesh(new T.CylinderGeometry(2.0, 2.0, 0.3, 20), lem, cx + r.range(-2, 2), 4 + k * 3, cz + r.range(-2, 2), { rx: r.range(-1, 1), rz: r.range(-1, 1), cast: false }));
+      note('lemons', cx, 0, cz); note('stopper', cx, 26.55, cz);
       AO(cx, cz, 8.5, 8.5, 0.45);
       K.circle(cx, cz, 6.6, 26, { mat: 'glass' });
       // the carafe's caustic: a bright warm patch in its shadow direction
       const caus = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0xffd8a0, transparent: true, opacity: 0.22, alphaMap: TX.blobShadowTexture(), depthWrite: false, blending: T.AdditiveBlending }));
       caus.rotation.x = -PI / 2; caus.rotation.z = -0.9; caus.scale.set(16, 7, 1); caus.position.set(cx + 10, 0.04, cz + 12); K.group.add(caus);
       glassTumbler(cx - 14, cz + 8, 0.7);
-      glassTumbler(cx + 4, cz + 17, 0.35);
+      glassTumbler(cx + 4, cz + 17, 0.35); note('wedge', cx - 14 + 3.6, 11.5, cz + 8 + 2.4, { ry: 0.98 }); note('wedge', cx + 4 - 3.4, 11.5, cz + 17 + 2.7, { ry: -0.9 });
       ring(cx - 2, cz + 24, 0.9);
     }
     // bowl of mints (glass) south of the U, pushable mints on the hairpin
@@ -996,10 +1031,14 @@ export default {
         for (let i = 0; i < 8; i++) { g.fillStyle = '#d8202a'; g.beginPath(); g.moveTo(64, 64); g.arc(64, 64, 64, (i / 8) * TAU, (i / 8) * TAU + 0.32); g.closePath(); g.fill(); }
         g.fillStyle = 'rgba(255,255,255,0.4)'; g.beginPath(); g.arc(64, 64, 14, 0, TAU); g.fill();
       });
-      const mintMat = K.phys({ map: tex(mintC), roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1 });
-      const mintGeo = new T.CylinderGeometry(1.25, 1.25, 0.7, 24);
+      const mintMat = BL ? BL.mat : K.phys({ map: tex(mintC), roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1 });
+      const mintGeo = BL ? BL.mesh('mint').geometry : new T.CylinderGeometry(1.25, 1.25, 0.7, 24);
       const ml = [];
       for (let k = 0; k < 26; k++) { const a = r() * TAU, d = Math.sqrt(r()) * 5.6; ml.push({ x: cx + Math.cos(a) * d, y: 1.6 + r() * 2.6, z: cz + Math.sin(a) * d, rx: r.range(-0.8, 0.8), rz: r.range(-0.8, 0.8), ry: r() * 6 }); }
+      if (BL) { // laid in rings, so that none sticks in another
+        ml.length = 0; const lay = (n, d, y, lean, a0) => { for (let i = 0; i < n; i++) { const a = a0 + (i / n) * TAU; ml.push({ x: cx + Math.cos(a) * d, y: y + r2.range(-0.04, 0.04), z: cz + Math.sin(a) * d, rx: -lean * Math.sin(a), rz: lean * Math.cos(a), ry: r2() * 6 }); } };
+        lay(1, 0, 1.68, 0, 0); lay(5, 2.72, 1.82, 0.12, 0.2); lay(10, 4.95, 2.95, 0.62, 0.1); lay(3, 1.55, 2.55, 0.05, 0.8); lay(6, 3.35, 3.30, 0.42, 0.4); lay(2, 1.4, 3.45, 0.1, 1.1);
+      }
       K.instances(mintGeo, mintMat, ml);
       AO(cx, cz, 9, 9, 0.4);
       K.circle(cx, cz, 8.4, 5, { mat: 'glass' });
@@ -1064,6 +1103,7 @@ export default {
         for (let k = 0; k < n; k++) {
           const h = r.range(1.2, 2.2);
           const m = K.mesh(new T.BoxGeometry(30, h, 21), [pagesM, pagesM, k === n - 1 ? mats[(k + n + cx | 0) & 3] : pagesM, pagesM, pagesM, pagesM], cx + r.range(-1, 1), y + h / 2, cz + r.range(-1, 1), { ry: ang0 + r.range(-0.12, 0.12) });
+          if (BL) { const i = k === n - 1 ? (k + n + cx | 0) & 3 : (k + 1) & 3; drop(m); note('report', m.position.x, y, m.position.z, { ry: m.rotation.y, sy: h, color: covers[i][0] }); if (k === n - 1) K.mesh(new T.PlaneGeometry(29.6, 20.6), mats[i], m.position.x, y + h + 0.012, m.position.z, { rx: -PI / 2, rz: m.rotation.y, cast: false }); }
           y += h;
         }
         AO(cx, cz, 18, 13, 0.5, -ang0);
@@ -1071,9 +1111,8 @@ export default {
         return y;
       };
       const y1 = stack(-36, -84, 4, 0.08);
-      pen(-36, -84, 0.5);
-      void y1;
-      stack(150, 60, 2, -0.5);
+      pen(-36, -84, 0.5, resin, BL ? y1 : 0);
+      const y2 = stack(150, 60, 2, -0.5); note('readers', 148, y2 + 0.02, 62, { ry: -0.25 });
       // upright binders at the north-west edge, spines facing the room
       const spines = canvas(512, 512, (g) => {
         const labs = ['Q1', 'Q2', 'Q3', 'Q4', 'LEGAL', 'KPIs'];
@@ -1081,7 +1120,7 @@ export default {
           const x = k * 85;
           g.fillStyle = ['#1c2b4a', '#4a1018', '#24352a', '#1c2b4a', '#2a2a2e', '#7a5a1a'][k]; g.fillRect(x, 0, 85, 512);
           g.fillStyle = '#f4efe2'; g.fillRect(x + 12, 60, 61, 150);
-          g.fillStyle = '#1c1c22'; g.font = '700 34px Rubik, Arial'; g.textAlign = 'center'; g.fillText(t, x + 42, 150);
+          g.fillStyle = '#1c1c22'; g.font = `700 ${BL && t.length > 3 ? 90 / t.length - 2 : 34}px Rubik, Arial`; g.textAlign = 'center'; g.fillText(t, x + 42, BL ? 146 : 150);
           g.fillStyle = '#c9ccd2'; g.beginPath(); g.arc(x + 42, 400, 18, 0, TAU); g.fill();
           g.fillStyle = '#111'; g.beginPath(); g.ellipse(x + 42, 400, 8, 14, 0, 0, TAU); g.fill();
         });
@@ -1095,7 +1134,11 @@ export default {
         // +z face (index 4) gets its slice of the spine atlas
         for (let i = 16; i < 20; i++) uv.setXY(i, (k + uv.getX(i)) * 85 / 512, uv.getY(i));
         const m = K.mesh(geo, [coverM, coverM, coverM, coverM, spineMat, coverM], x, 15, z, { ry: r.range(-0.03, 0.03) });
-        void m;
+        if (BL) {
+          drop(m); note('binder', x, 0, z, { ry: m.rotation.y, color: ['#1c2b4a', '#4a1018', '#24352a', '#1c2b4a', '#2a2a2e', '#7a5a1a'][k] });
+          const pg = new T.PlaneGeometry(6.1, 9.2), u2 = pg.attributes.uv; for (let i = 0; i < 4; i++) u2.setXY(i, ((k * 85 + 10 + u2.getX(i) * 65) / 512), 1 - (56 + (1 - u2.getY(i)) * 157) / 512); // just the label
+          K.mesh(pg, spineMat, x + Math.sin(m.rotation.y) * 12.05, 22.1, z + Math.cos(m.rotation.y) * 12.05, { ry: m.rotation.y, cast: false });
+        }
       }
       AO(-129, -86, 28, 14, 0.5);
       K.box(-129, -86, 25.5, 12, 0, 30);
@@ -1103,6 +1146,7 @@ export default {
     // orchid in a white pot at the north edge (tall)
     {
       const cx = -8, cz = -86;
+      const before = K.group.children.length;
       K.mesh(K.lathe([[0.01, 0], [5.0, 0], [5.6, 0.6], [6.4, 10], [6.6, 11.4], [6.0, 11.4], [5.8, 10.5], [0.01, 10.2]], 40), white, cx, 0, cz);
       K.mesh(new T.CircleGeometry(5.9, 30), K.std({ color: 0x4a5a2a, roughness: 1 }), cx, 10.6, cz, { rx: -PI / 2, cast: false });
       const leafM = K.phys({ color: 0x2f5a22, roughness: 0.35, clearcoat: 0.6, side: T.DoubleSide });
@@ -1137,6 +1181,7 @@ export default {
       const col2 = new T.SphereGeometry(0.4, 8, 6); col2.translate(0, 0.5, 0); fparts.push(colr(col2.toNonIndexed(), 0xf2d34a));
       const fg = K.BufferGeometryUtils.mergeGeometries(fparts.map((g) => { g.deleteAttribute('uv'); return g; }));
       K.instances(fg, K.phys({ vertexColors: true, roughness: 0.45, sheen: 1, sheenColor: new T.Color(0xffe8ff) }), flowers);
+      if (BL) drop(...K.group.children.slice(before)); note('orchid', cx, 0, cz); note('flowers', cx, 0, cz);
       void petal; void lip; void lips;
       AO(cx, cz, 9, 9, 0.5);
       K.circle(cx, cz, 6.6, 40, { mat: 'ceramic' });
@@ -1144,12 +1189,14 @@ export default {
     // thermos jug at the north edge
     {
       const cx = -62, cz = -88;
+      const before = K.group.children.length;
       const tm = shiny(K.metal(0xd4d7dc, 0.18), 1.2);
       K.mesh(K.lathe([[0.01, 0], [6.2, 0], [6.6, 1], [6.6, 20], [5.8, 23], [4.0, 25.4], [0.01, 25.4]], 48), tm, cx, 0, cz);
       K.mesh(new T.CylinderGeometry(3.6, 4.2, 4, 32), blackGloss, cx, 27, cz);
       K.mesh(new T.BoxGeometry(5, 2, 2.4), blackGloss, cx + 5.6, 25.4, cz, { rz: -0.4 });
       const hd = new T.TorusGeometry(5.5, 0.9, 10, 24, PI);
       K.mesh(hd, blackGloss, cx - 6.6, 14, cz, { rz: PI / 2, ry: 0 });
+      if (BL) drop(...K.group.children.slice(before)); note('jug', cx, 0, cz, { ry: -0.35 });
       AO(cx, cz, 9, 9, 0.5);
       K.circle(cx, cz, 6.8, 30, { mat: 'metal' });
       coffeeCup(-80, -84, 0.5, { espresso: true });
@@ -1157,6 +1204,7 @@ export default {
     // succulent centrepiece in a concrete bowl (west infield)
     {
       const cx = -104, cz = 4;
+      const before = K.group.children.length;
       const con = TX.mottledTextures({ size: 256, a: 0x9a9890, b: 0x7a7870, seed: 51, period: 24, speck: 0.4, bump: 2.5 });
       K.mesh(K.lathe([[0.01, 0], [9, 0], [12, 1.5], [14, 6], [14.2, 7.2], [13.2, 7.2], [11.5, 3.5], [0.01, 3]], 48), K.std({ map: con.map, normalMap: con.normalMap, roughness: 0.9 }), cx, 0, cz);
       K.mesh(new T.CircleGeometry(13.2, 40), K.std({ color: 0x3a2a1c, roughness: 1 }), cx, 6.2, cz, { rx: -PI / 2, cast: false });
@@ -1173,12 +1221,14 @@ export default {
       }
       const leafG = K.lathe([[0.01, -1.1], [0.55, -0.7], [0.62, 0.1], [0.38, 0.8], [0.01, 1.25]], 10); leafG.rotateZ(-PI / 2); leafG.translate(1.0, 0, 0);
       K.instances(leafG, K.phys({ roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.3 }), leaves, { colors: true });
+      if (BL) drop(...K.group.children.slice(before)); note('succulents', cx, 0, cz);
       AO(cx, cz, 16, 16, 0.5);
       K.circle(cx, cz, 14.2, 8, { mat: 'stone' });
     }
     // muffin on a plate with crumbs (east infield)
     {
       const cx = 74, cz = 26;
+      const before = K.group.children.length;
       K.mesh(K.lathe([[0.01, 0], [7, 0], [7.4, 0.3], [10, 0.9], [10.4, 1.2], [10.1, 1.3], [7.4, 0.65], [0.01, 0.6]], 48), white, cx, 0, cz);
       const paperC = canvas(256, 64, (g) => { for (let x = 0; x < 256; x += 8) { g.fillStyle = x % 16 ? '#c9a06a' : '#e2bd85'; g.fillRect(x, 0, 8, 64); } });
       K.mesh(K.lathe([[3.4, 0.6], [4.4, 5], [4.5, 5.2], [0.01, 5.2]], 36), K.std({ map: tex(paperC, { wrap: true }), roughness: 0.8 }), cx, 0, cz);
@@ -1195,7 +1245,7 @@ export default {
       K.circle(cx, cz, 10.2, 9, { mat: 'ceramic' });
       // a dessert fork
       const fk = K.mesh(new K.RoundedBoxGeometry(12, 0.25, 1.1, 1, 0.1), chrome, cx - 1, 1.5, cz - 8.2, { ry: 0.1 });
-      void fk;
+      void fk; if (BL) drop(...K.group.children.slice(before).filter((m) => !m.isInstancedMesh || m.count !== 60)); note('muffin', cx, 0, cz);
     }
     // coffee cups around the table + rings and stray items
     coffeeCup(-112, 84, 0.3);
@@ -1220,7 +1270,7 @@ export default {
     {
       const cx = -104, cz = 36, ang = 0.2;
       const lt = TX.mottledTextures({ size: 256, a: 0x3a1e12, b: 0x2a140b, seed: 31, period: 32, speck: 0.3, bump: 2 });
-      K.mesh(new K.RoundedBoxGeometry(32, 0.9, 24, 2, 0.4), K.phys({ map: lt.map, normalMap: lt.normalMap, roughness: 0.5, clearcoat: 0.4 }), cx, 0.45, cz, { ry: ang });
+      drop(K.mesh(new K.RoundedBoxGeometry(32, 0.9, 24, 2, 0.4), K.phys({ map: lt.map, normalMap: lt.normalMap, roughness: 0.5, clearcoat: 0.4 }), cx, 0.45, cz, { ry: ang })); note('portfolio', cx, 0, cz, { ry: ang });
       const pad = canvas(360, 512, (g) => {
         g.fillStyle = '#fbf0a0'; g.fillRect(0, 0, 360, 512);
         g.strokeStyle = 'rgba(80,120,200,0.5)'; g.lineWidth = 2; for (let y = 70; y < 512; y += 26) { g.beginPath(); g.moveTo(0, y); g.lineTo(360, y); g.stroke(); }
@@ -1231,7 +1281,7 @@ export default {
       K.mesh(new T.PlaneGeometry(14, 20), K.std({ map: tex(pad), roughness: 0.9 }), cx + 6.5, 0.95, cz, { rx: -PI / 2, ry: 0, cast: false }).rotation.z = ang;
       AO(cx, cz, 18, 14, 0.4, -ang);
       K.box(cx, cz, 16, 12, -ang, 1.2, { mat: 'soft' });
-      pen(cx - 6, cz + 2, -1.3);
+      pen(cx - 6, cz + 2, -1.3, resin, BL ? 0.92 : 0);
     }
 
     // fine scatter: sugar sachets, staples, business cards, dust
@@ -1239,7 +1289,9 @@ export default {
       const sach = [];
       for (const [x, z] of [[-118, 92], [-104, 79], [32, 78], [16, 90], [-130, -42], [118, -60]]) sach.push({ x, y: 0.25, z, ry: r() * 6, color: r.pick([0xf2ede0, 0x8a5a2a, 0x6a8a3a]) });
       const sg = new K.RoundedBoxGeometry(4, 0.5, 2.4, 1, 0.2);
-      for (const q of sach) K.mesh(sg, K.std({ color: q.color, roughness: 0.8 }), q.x, q.y, q.z, { ry: q.ry, cast: false });
+      for (const q of sach) { drop(K.mesh(sg, K.std({ color: q.color, roughness: 0.8 }), q.x, q.y, q.z, { ry: q.ry, cast: false })); note('sachet', q.x, 0, q.z, { ry: q.ry, color: q.color }); }
+      note('stapler', -92, 0, -27, { ry: 0.45 }); for (let i = 0; i < 9; i++) note('staple', -86 + r2.range(-6, 9), 0, -20 + r2.range(-5, 6), { ry: r2() * 6 });
+      note('watch', 97, 0, 29, { ry: 0.6 });
       const cards = [];
       for (const [x, z, a] of [[-58, 88, 0.3], [-52, 89, 0.5], [92, 88, -0.2], [-138, -86, 0.6], [54, 40, 1.2]]) cards.push({ x, y: 0.15, z, ry: a });
       const bc = canvas(256, 150, (g) => { g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, 256, 150); g.fillStyle = '#1d2a44'; g.font = '700 26px Georgia, serif'; g.fillText('Alex Morgan', 20, 60); g.font = '16px Rubik, Arial'; g.fillStyle = '#6a7284'; g.fillText('VP of Alignment', 20, 86); g.fillText('Synergy Partners', 20, 126); g.fillStyle = '#c9a24a'; g.fillRect(0, 140, 256, 10); });
@@ -1265,6 +1317,13 @@ export default {
       im.renderOrder = 1;
     }
     flushAO();
+
+    // ============================================================================ the objects made in Blender
+    if (BL) {
+      const set = (names, o) => { for (const n of names) if (placed[n]) BL.many(n, placed[n], o); };
+      set(['speaker', 'fallen', 'saucer', 'clipbox', 'clicker', 'stapler', 'grommet', 'outlet', 'plug', 'case', 'portfolio', 'readers', 'watch', 'muffin', 'lemons', 'stopper', 'jug', 'succulents', 'orchid'], { cell: 0, plain: true });
+      set(['cup', 'espresso', 'pen', 'report', 'binder', 'chair'], { cell: 140, plain: true }); set(['clip', 'staple', 'sachet', 'wedge'], { cell: 90, cast: false }); set(['flowers'], { cell: 0, mat: BL.thin });
+    }
 
     // ============================================================================ merge static meshes (fewer draw calls)
     {
@@ -1293,7 +1352,7 @@ export default {
         return out;
       };
       K.group.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || isKept(o)) return;
+        if (!o.isMesh || o.isInstancedMesh || o.geometry.attributes.aCol || isKept(o)) return;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         if (o.renderOrder || mats.some((m) => m.transparent || m.isMeshBasicMaterial)) return;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();

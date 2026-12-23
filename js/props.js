@@ -52,7 +52,7 @@ export async function loadProps(table, group = null) {
 // 24 glass over a lit atrium, 25 pebble in the instance's colour, 26 stone, 27 fired clay, 28 weathered wood along X, 29 sand,
 // 30 gingerbread, times the instance's colour, 31 icing and sugar, 32 the same with the instance's colour underneath,
 // 33 fur and wool, 34 dinosaur skin, 35 toy wood along X, 36 toy wood upright, 37 needles (times the instance's colour),
-// 38 marbled urethane of a bowling ball in the instance's colour, 39 cork.
+// 38 marbled urethane of a bowling ball in the instance's colour, 39 cork, 40 leather.
 // The surfaces, as pieces of shader: [[codes], relief height at p] and [[codes], change of the colour `own`]. A material only gets those
 // that its objects use: all of them together take Windows browsers 20 seconds to compile.
 const RELIEF = [
@@ -68,6 +68,7 @@ const RELIEF = [
   [[31, 32], `h = (kind == 32 ? 0.030 : 0.012) * vnoise(p * 11.0) + 0.020 * vnoise(p * 2.3);`],
   [[33], `h = 0.050 * vnoise(p * vec3(6.0, 3.0, 6.0)) + 0.030 * vnoise(p * 13.0);`],
   [[34], `h = 0.030 * smoothstep(0.20, 0.55, pits(p * 1.5)) * -1.0 + 0.010 * vnoise(p * 7.0);`],
+  [[40], `h = -0.030 * smoothstep(0.34, 0.62, pits(p * 2.4)) + 0.008 * vnoise(p * 9.0);`],
   [[21, 22], `h = 0.018 * vnoise(p * 5.0) - 0.014 * smoothstep(0.26, 0.10, pits(p * 1.3));`],
 ];
 const TINT = [
@@ -86,6 +87,7 @@ const TINT = [
   [[33], `{ float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
             own *= 0.80 + 0.34 * vnoise(vObj * vec3(1.7, 1.0, 1.7)) + nearby * 0.46 * (vnoise(vObj * vec3(7.0, 3.5, 7.0)) - 0.5) + 0.55 * rim * rim; }`], // light caught in the hairs at the outline
   [[34], `own *= 0.92 + 0.14 * vnoise(vObj * 0.9) - 0.16 * nearby * smoothstep(0.34, 0.60, pits(vObj * 1.5));`],
+  [[40], `own *= (0.84 + 0.30 * vnoise(vObj * 0.35)) * (1.0 - 0.30 * nearby * smoothstep(0.36, 0.62, pits(vObj * 2.4)));`],
   [[35], `own *= 0.88 + 0.20 * vnoise(vObj * vec3(0.22, 2.6, 2.6)) + nearby * 0.18 * (vnoise(vObj * vec3(0.9, 13.0, 13.0)) - 0.5);`],
   [[38], `{ float w = vnoise(vObj * 0.23), a = vnoise(vObj * vec3(0.17, 0.30, 0.17) + 3.4 * w + 5.0), s = 0.5 + 0.5 * sin(26.0 * a + 5.0 * w); s *= s;
             own = mix(own * 0.16, own * 1.15 + dot(own, vec3(0.45)) * 0.35 * smoothstep(0.80, 1.0, s), s); }`],
