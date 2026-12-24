@@ -216,6 +216,7 @@ export class Game {
       car.ent = ent;
       return ent;
     });
+    this.sound.behindMenu = false;
     this.sound.createEngines(this.cars.length, vtype);
     this.sound.prepareRace(this.def.id);
     this.round = 0;
@@ -1350,7 +1351,8 @@ export class Game {
   startAttract() {
     this.startMatch({ drivers: [0, 1, 2, 3].map((i) => ({ type: 'cpu', color: i })), mode: 'h2h', pointsToWin: 99, skill: 'hard', catchup: 'off' });
     this.state = 'attract';
-    this.sound.stopEngines(); // no engine voices running behind the menus
+    this.sound.stopEngines(); // no engine voices running behind the menus, and no bumps
+    this.sound.behindMenu = true;
     this.hud.message('', null);
   }
 }

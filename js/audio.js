@@ -69,6 +69,7 @@ export class Sound {
     try { this.muted = localStorage.getItem('tabletop-turbo.muted') === '1'; } catch (e) { /* ignore */ }
     this.musicOn = true; // settings (main.js): music and effects
     this.fxOn = true;
+    this.behindMenu = false; // the race behind the menus is seen, not heard: only the menu's own clicks sound (game.js sets this)
     this.engines = [];
     this.vtype = 'sports';
     this.held = false; // engines silenced (pause, results, menus)
@@ -102,7 +103,7 @@ export class Sound {
     if (this.muted) this.ctx.suspend();
     return !this.muted;
   }
-  fx() { return this.fxOn && this.ensure(); }
+  fx(menu = false) { return this.fxOn && (menu || !this.behindMenu) && this.ensure(); }
 
   // build the graph on a context (the game's own, or an OfflineAudioContext in the tools)
   attach(ctx) {
@@ -484,8 +485,8 @@ export class Sound {
   }
 
   // ---------------------------------------------------------------- one-shots
-  tone(freq, dur, { type = 'square', vol = 0.2, when = 0, slideTo = null, attack = 0.005, pan = 0 } = {}) {
-    if (!this.fx()) return;
+  tone(freq, dur, { type = 'square', vol = 0.2, when = 0, slideTo = null, attack = 0.005, pan = 0, menu = false } = {}) {
+    if (!this.fx(menu)) return;
     const ctx = this.ctx, t = ctx.currentTime + when;
     const o = ctx.createOscillator(); o.type = type;
     o.frequency.setValueAtTime(freq, t);
@@ -714,7 +715,7 @@ export class Sound {
     let t = 0;
     seq.forEach((f, i) => { this.tone(f, dur[i] + 0.05, { type: 'square', vol: 0.11, when: t }); this.tone(f / 2, dur[i] + 0.05, { type: 'triangle', vol: 0.08, when: t }); t += dur[i]; });
   }
-  click() { this.tone(1200, 0.04, { type: 'square', vol: 0.05 }); }
+  click() { this.tone(1200, 0.04, { type: 'square', vol: 0.05, menu: true }); }
 
   // filtered noise whose filter (and level) glide over time: whooshes and rushes
   sweep(dur, { from = 500, to = 2000, q = 1.2, vol = 0.1, type = 'bandpass', pan = 0, attack = 0.1, when = 0 } = {}) {
