@@ -1,5 +1,6 @@
 """Driving through liquids in real races: does every crossing sound, does the rolling sound always end, do the switches work?
-usage: python liquid_live.py [world,world] [seconds]      (game served at TT_BASE; the first car counts as a player)"""
+usage: python liquid_live.py [world,world] [seconds]      (game served at TT_BASE; the first car counts as a player)
+Liquids that no car went through on its own are steered through afterwards."""
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
 BASE = os.environ.get('TT_BASE', 'http://localhost:8123/'); WORLDS = (sys.argv[1] if len(sys.argv) > 1 else 'breakfast,rooftop').split(','); SECS = int(sys.argv[2]) if len(sys.argv) > 2 else 50
@@ -41,21 +42,22 @@ async def main():
             await pg.evaluate("(w) => { const s = __tt.settings(); s.mode = 'race'; s.laps = 9; s.skill = 'hard'; s.world = w; s.slots = [0, 1, 2, 3].map(() => ({ type: 'cpu' })); }", w)
             await pg.click('#btn-start'); await pg.wait_for_function("__tt.game.state === 'race'"); await pg.evaluate(WATCH); return pg, bad, got
         # whichever car comes up to a puddle is moved sideways into line with it, at the speed it has
-        DRIVE = """async (sec) => { const G = __tt.game, T = G.track, seen = [], end = performance.now() + sec * 1000, busy = new Set();
-          const spots = G.physics.surfaces.filter((s) => s.liquid).map((q) => { const mx = (q.bb[0] + q.bb[2]) / 2, mz = (q.bb[1] + q.bb[3]) / 2; let k = 0, best = 1e9; for (let j = 0; j < T.x.length; j++) { const d = Math.hypot(T.x[j] - mx, T.z[j] - mz); if (d < best) { best = d; k = j; } }
-            const j = (k + 2) % T.x.length, l = Math.hypot(T.x[j] - T.x[k], T.z[j] - T.z[k]); return { mx, mz, ux: (T.x[j] - T.x[k]) / l, uz: (T.z[j] - T.z[k]) / l }; });
+        DRIVE = """async ([sec, done]) => { const names = new Set(done); const G = __tt.game, T = G.track, seen = [], end = performance.now() + sec * 1000, busy = new Set();
+          const spots = G.physics.surfaces.filter((s) => s.liquid && !names.has(s.liquid)).map((q) => { const name = q.liquid, mx = (q.bb[0] + q.bb[2]) / 2, mz = (q.bb[1] + q.bb[3]) / 2; let k = 0, best = 1e9; for (let j = 0; j < T.x.length; j++) { const d = Math.hypot(T.x[j] - mx, T.z[j] - mz); if (d < best) { best = d; k = j; } }
+            const j = (k + 2) % T.x.length, l = Math.hypot(T.x[j] - T.x[k], T.z[j] - T.z[k]); return { name, mx, mz, ux: (T.x[j] - T.x[k]) / l, uz: (T.z[j] - T.z[k]) / l }; });
           while (performance.now() < end) { await new Promise((r) => requestAnimationFrame(r));
-            G.cars.forEach((e, i) => { const c = e.car; if (busy.has(i)) return; for (const p of spots) { const dx = p.mx - c.x, dz = p.mz - c.z, a = dx * p.ux + dz * p.uz, b = -dx * p.uz + dz * p.ux; if (a < 6 || a > 12 || Math.abs(b) > 12) continue;
+            G.cars.forEach((e, i) => { const c = e.car; if (busy.has(i)) return; for (const p of spots) { const dx = p.mx - c.x, dz = p.mz - c.z, a = dx * p.ux + dz * p.uz, b = -dx * p.uz + dz * p.ux; if (a < 6 || a > 12 || Math.abs(b) > 30) continue;
               c.x -= b * p.uz; c.z += b * p.ux; const v = c.speed; c.angle = Math.atan2(p.uz, p.ux); c.vx = p.ux * v; c.vz = p.uz * v; busy.add(i);
-              const r = { car: e.human ? 'player' : 'rival', speed: 0, frames: 0, spray: 0 }, t = performance.now();
-              const f = () => { const w = G.sound.engines[i].wade; if (c.liquid) { r.frames++; r.speed ||= +c.speed.toFixed(1); } if (w && w.s) r.spray++; if (performance.now() - t < 700) requestAnimationFrame(f); else { r.ended = !w; seen.push(r); busy.delete(i); } }; f(); break; } }); }
+              const r = { liquid: p.name, car: e.human ? 'player' : 'rival', speed: 0, frames: 0, spray: 0 }, t = performance.now();
+              const f = () => { const w = G.sound.engines[i]?.wade; if (c.liquid) { r.frames++; r.speed ||= +c.speed.toFixed(1); } if (w && w.s) r.spray++; if (performance.now() - t < 700) requestAnimationFrame(f); else { r.ended = !w || !!c.liquid; seen.push(r); busy.delete(i); } }; f(); break; } }); }
           return seen; }"""
         for w in WORLDS:
             pg, bad, got = await race(w); await pg.wait_for_timeout(SECS * 1000); r = await pg.evaluate('__h'); print(f'\n{w}: files {sorted(set(got))}\n  crossings {json.dumps(r["calls"])}\n  takes {json.dumps(r["takes"])}, same take twice {r["twice"]}, at most {r["most"]} takes and {r["loops"]} sprays at once, frames sounding outside a liquid {r["late"]}\n  slip in the liquid [frames, above 7, most] {json.dumps(r["slip"])}')
-            if w == 'rooftop':
-                for x in await pg.evaluate(DRIVE, 40): print('  steered through:', json.dumps(x))
-                r = await pg.evaluate('__h'); print('  takes now', json.dumps(r['takes']), 'at most', r['most'], 'sprays', r['loops'], 'outside', r['late'])
-            for n in (['jam', 'honey', 'milk'] if w == 'breakfast' else ['water']): print(f'  {n} by hand:', json.dumps(await pg.evaluate(HAND, n)))
+            names = await pg.evaluate("[...new Set(__tt.game.physics.surfaces.map((q) => q.liquid).filter(Boolean))]"); done = [n for n in names if n + ' in player' in r['calls'] and n + ' out player' in r['calls']]
+            if len(done) < len(names):
+                seen = await pg.evaluate(DRIVE, [40, done]); print(f"  steered through {sorted(set(names) - set(done))}: {len(seen)} times, {sum(x['frames'] > 0 for x in seen)} in the liquid, all ended {all(x['ended'] for x in seen)}, e.g. {json.dumps(seen[:3])}")
+                r = await pg.evaluate('__h'); print('  crossings now', json.dumps(r['calls']), 'takes', json.dumps(r['takes']), 'at most', r['most'], 'sprays', r['loops'], 'outside', r['late'])
+            for n in names: print(f'  {n} by hand:', json.dumps(await pg.evaluate(HAND, n)))
             print('  errors', bad); await pg.close()
         pg, bad, _ = await race(WORLDS[0], True); await pg.wait_for_timeout(15000); r = await pg.evaluate('__h'); print(f'\n{WORLDS[0]} without the recordings: crossings {sum(r["calls"].values())}, takes {json.dumps(r["takes"])}, noise bursts {r["synth"]}, errors {bad}'); await pg.close()
         await b.close()

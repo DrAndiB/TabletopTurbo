@@ -22,7 +22,7 @@ up to four players on one keyboard, plus gamepads and computer drivers.
   the corner to charge sparks (blue, then orange) and steer out of it for a boost.
 - **Music and sound:** an original piece for every world and the menu, with a layer added on the final lap, and
   recorded background sounds for every world. Crashes, landings and skids are recordings that follow what was hit, and so is
-  driving through jam, honey, milk and rain puddles.
+  driving through 29 different liquids, from jam and mud to bath foam.
 - **Modes:** head-to-head (the screen follows the leader; drop off its edge and you're out), lap races,
   cup championships with gold/silver/bronze trophies, and time trial against your own ghost car.
 - **Playing alone:** with one human driver the camera looks about a second down the road and widens when the road

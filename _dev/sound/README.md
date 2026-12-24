@@ -65,7 +65,9 @@ speaker, the seam, notes out of key, notes missing. Add `--encode ../..` for the
   brightness, noise). Choose takes in `SETS` in `tools/hits.py`, then `python -E tools/hits.py ../..` writes `audio/fx/` and prints
   the numbers for `HITS` in `js/samples.js`. Match the levels with `_dev/tools/hit_levels.py`.
 - Driving through liquids: `python -E tools/liquids.py ../.. [name]` builds `audio/fx/liquid-<name>.mp3` from the layers in its `SETS` and
-  prints the numbers for `LIQUIDS` in `js/samples.js`. Match the levels with `_dev/tools/liquid_levels.py`.
+  prints the numbers for `LIQUIDS` in `js/samples.js`. Match the levels with `_dev/tools/liquid_levels.py`. The liquids come in families
+  (heavy, tacky, greasy, thin, foam, water); `like(name, rate, ...)` makes a relative from one that is there. Put something above 6 kHz
+  into a sound that has to be heard over the engines: there they leave room.
 - A background bed with `near` and `r` (`near={...}` in `tools/amb.py`) is heard only while the camera is close to those places.
 - Our own recordings go in `raw/own/<name>.m4a` (or wav, mp3, flac), each with a `<name>.json` (see `tools/credits.py`).
 - `python -E tools/credits.py ../..` regenerates `audio/CREDITS.md` and refuses anything that is neither CC0 nor our own.

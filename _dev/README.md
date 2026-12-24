@@ -289,8 +289,13 @@ puddle made with `pour` gets grooves or ripples (`Stir`, liquids.js). `car.liqui
 What it sounds like goes by the same name (`LIQUIDS` in samples.js; a name that is not there is silent): `sound.liquid(name, 'in' | 'out',
 speed, pan, human)` at the edge, and `sound.updateLiquid(...)` every frame for the smacks or the spray while rolling, which ends as soon as
 `car.liquid` is null. A table needs nothing else, its recordings load by the names of its surfaces (`sound.setLiquids`). The files come from
-`_dev/sound/tools/liquids.py`. Checks: `liquid_probe.py` (how fast and how long cars go through), `liquid_levels.py` (loudness next to the
-engine and crashes), `liquid_live.py` (real races, pause, effects switch, missing files).
+`_dev/sound/tools/liquids.py`. One name has one sound on every table, whether it is sticky or slippery there (`coffee` is both).
+Checks: `liquid_probe.py` (how fast and how long cars go through, on all tables), `liquid_levels.py` (loudness next to the engine and
+crashes; a new name needs a line in its `RUN`), `liquid_live.py` (real races, pause, effects switch, missing files), `liquid_clips.py`
+(short clips to listen to).
+
+The race behind the menus is seen, not heard: `sound.behindMenu` (set by `startAttract`) lets only the menu's own clicks through
+(`tone(..., { menu: true })`). `menu_quiet.py` checks it.
 
 `_dev/viewer/` is a page that shows old and new next to each other; its entries are in `assets.js`, `check.py` goes through all
 of them as a phone, `publish.py` copies it for the website (unlisted, `demos/tabletop-turbo-asset-viewer`).
