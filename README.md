@@ -31,7 +31,7 @@ up to four players on one keyboard, plus gamepads and computer drivers.
   race you: they defend against a car close behind, tuck into a slipstream, and Pro drivers lean on you. Each table
   keeps your best race result as one to three stars.
 - **Pro championships:** win a cup and its Pro version opens: faster rivals (sharper in the corners, but in the same
-  cars, so a rival who got away can be caught on the straights), the close camera without the look-ahead, no catch-up,
+  cars, so a rival who got away can be caught; far ahead of you they ease off a little), the close camera without the look-ahead, no catch-up,
   drifting on every table, walls that cost more, and its own trophies and stars.
 - **Hazard warnings:** a marker at the screen edge points at a hazard on the road ahead that is about to act while it
   is still out of view.

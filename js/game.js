@@ -34,8 +34,11 @@ export const MATCH = { step: 0.015, min: -8, max: 16, aim: 0, perSec: 0.9, maxMo
 // the Drift Cup); each wall hit scrubs `wallScrub` of the speed along the wall instead of 0.12. Pro results don't move
 // the Matched levels. Same cars for everyone (1.9.1): a Pro driver's top speed and pull are at most `topMax` of the
 // car's own (the player's car has none of it), so its pace shows in the corners (MATCH.corner, up to `cornerMax`) and
-// a car that got away can be caught on the straights, in its slipstream.
-export const PRO = { extra: 2, floor: 2, max: 10, topMax: 1.025, cornerMax: 1.08, wallScrub: 0.22, drift:['sports', 'formula', 'rally', 'buggy', 'truck', 'monster', 'suv', 'rover', 'snowmobile', 'drifter'] };
+// a car that got away can be caught on the straights, in its slipstream. A Pro driver well ahead of the best human
+// (fading in from `easeFrom` to `easeFull` track units) gets no slipstream, or a pack would tow itself away at up to 10 %
+// above its cars' top speed, and eases off by up to `ease` on straights and in corners, on top of the caps above: a lost
+// lead can be won back, and near the player it races at full pace.
+export const PRO = { extra: 2, floor: 2, max: 10, topMax: 1.025, cornerMax: 1.08, ease: 0.07, easeFrom: 15, easeFull: 60, wallScrub: 0.22, drift: ['sports', 'formula', 'rally', 'buggy', 'truck', 'monster', 'suv', 'rover', 'snowmobile', 'drifter'] };
 
 // Catch-up (rubber-banding). Humans behind the leader get more top speed (and a bit more pull),
 // growing with the gap; CPU cars ahead of the best-placed human ease off (straights and corners);
@@ -210,7 +213,7 @@ export class Game {
         trackI: 0, trackS: 0, lap: 0, maxLap: 0, progress: 0, lastGoodS: 0, offT: 0, respawnT: 0, lateral: 0,
         ai: d.type === 'cpu' ? new AIDriver(car, this.track, this.physics, skill, i + 1) : null,
         lapStart: 0, bestLap: Infinity, midSeen: false,
-        cu: 1, cuTarget: 1, gasT0: null, turboGrace: 0, launch: null, whooshT: 0, rumbleT: 0,
+        cu: 1, cuTarget: 1, away: 0, gasT0: null, turboGrace: 0, launch: null, whooshT: 0, rumbleT: 0,
         stuckT: 0, stuckP: 0, holdT: 0, gapLaps: null, cutGain: 0, cutX: 0, cutZ: 0,
       };
       car.ent = ent;
@@ -360,8 +363,9 @@ export class Game {
         e.cooldown.update(dt, allCars, { speedMul: 0.7 });
       } else if (e.ai) {
         // Matched and Pro drivers above a Hard driver's pace also corner faster (MATCH.corner, up to cornerMax)
+        const ease = 1 - PRO.ease * e.away;
         const cornerMul = this.paced ? Math.min(this.pro ? PRO.cornerMax : MATCH.cornerMax, 1 + Math.max(0, e.cu - 1) * MATCH.corner) : 1;
-        e.ai.update(dt, allCars, { speedMul: Math.min(e.cu, this.cpuTopMax) * this.boostTop(c), paceMul: e.cu, cornerMul, ...this.aiDodge(e) });
+        e.ai.update(dt, allCars, { speedMul: Math.min(e.cu, this.cpuTopMax) * ease * this.boostTop(c), paceMul: e.cu, cornerMul: cornerMul * ease, ...this.aiDodge(e) });
       } else {
         const ctl = this.input.read(e.driver);
         c.throttle = ctl.throttle; c.brake = ctl.brake; c.steer = ctl.steer;
@@ -389,7 +393,8 @@ export class Game {
       if (!racing && c.state === 'drive') { c.vx = c.vz = c.w = 0; c.drift = null; continue; } // held on the grid
       // humans get the catch-up bonus as more top speed and pull; CPU ease-off lives in the AI's pace
       const cu = e.human ? e.cu : Math.min(this.cpuTopMax, Math.max(1, e.cu));
-      const top = this.boostTop(c) * cu;
+      // (Pro's ease-off far ahead is on the car itself: a driver over its pace only lifts, which holds top speed)
+      const top = this.boostTop(c) * cu * (1 - PRO.ease * e.away);
       const acc = this.boostAcc(c) * (1 + (cu - 1) * 1.5);
       P.stepCar(c, dt, { lateral: e.lateral, trackW: this.track.w[e.trackI], speedMul: top, accelMul: acc });
       if (c.turbo > 0) c.turbo = Math.max(0, c.turbo - dt);
@@ -506,6 +511,9 @@ export class Game {
       }
       e.cuTarget = t;
       e.cu += (t - e.cu) * k;
+      // Pro: 0 near the best human, 1 far ahead (see PRO)
+      const away = this.pro && !e.human && humans && !e.out && !e.finished ? smoothstep(PRO.easeFrom, PRO.easeFull, e.progress - bestH) : 0;
+      e.away += (away - e.away) * k;
     }
   }
 
@@ -531,6 +539,7 @@ export class Game {
           target = Math.max(target, behind < 9 ? 1 : 1 - ((behind - 9) / (DRAFT.range - 9)) * 0.5);
         }
       }
+      target *= 1 - e.away;
       const was = a.draft;
       if (target > a.draft) a.draft = Math.min(target, a.draft + dt / DRAFT.build);
       else a.draft = Math.max(target, a.draft - dt / DRAFT.fade);
