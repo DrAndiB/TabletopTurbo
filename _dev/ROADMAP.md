@@ -1,5 +1,24 @@
 # Tabletop Turbo: roadmap and idea bank
 
+## After 1.9.1 (December 2026): comebacks in Pro
+
+Phone test (24 December 2026): a lost lead in Pro still could not be won back. Two causes were left: a pack tows itself
+(each car in the next one's slipstream, up to 10 % over its top speed) while the player behind drives alone, and Pro
+drivers still corner up to 8 % faster.
+- **Far ahead of the best human** (fading in from `PRO.easeFrom` 15 to `PRO.easeFull` 60 track units) a Pro driver gets
+  no slipstream and eases off by up to `PRO.ease` (7 %) on straights and in corners. Near the player: full pace, as before.
+- The ease-off has to act on the car's top speed too (`stepCar`): a computer driver over its pace only lifts, and a car
+  at part throttle holds its top speed.
+- Measured with a Pro driver in the player's seat, nine tables, 27 races per cell, median gap to the winner
+  (wins in brackets). "Late" starts 2 s after GO, about 3.3 s behind once up to speed:
+
+  | Player's Matched level | Start | 1.9.1 | tow off only | 2.8 % | 5 % | **7 %** | 9 % |
+  |---|---|---|---|---|---|---|---|
+  | 0 | clean | −1.7 s (4) | −1.3 s (3) | −1.2 s (6) | −1.1 s (3) | −0.9 s (3) | −0.7 s (5) |
+  | 0 | late | −5.2 s (0) | −4.9 s (1) | −3.9 s (1) | −2.7 s (0) | −1.7 s (0) | −1.0 s (2) |
+  | 6 | clean | −2.1 s (2) | −1.5 s (3) | −1.4 s (0) | −1.2 s (0) | −1.0 s (2) | −0.9 s (2) |
+  | 6 | late | −6.0 s (0) | −5.4 s (0) | −4.2 s (0) | −3.0 s (1) | −1.8 s (0) | −1.1 s (0) |
+
 ## Version 1.9.1 (December 2026): Pro rivals in the same cars
 
 Andreas (20 December 2026): in Pro, once the pack leads it seems much faster and catching up isn't really possible.
