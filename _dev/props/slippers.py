@@ -171,7 +171,7 @@ def door():      # oak front door in a white frame, middle at x = 0, back at z =
     for x, w in ((-43, 6), (0, 7), (43, 6)): out.append(rbox((x, 35, 2.7), (w, 70, 1.0), .25, 'oak'))
     for y, h in ((4.5, 9), (26, 6.5), (66.5, 7)): out += [rbox((s * 21.7, y, 2.7), (36.6, h, 1.0), .25, 'oak') for s in (-1, 1)]
     for s in (-1, 1):
-        for y, h in ((16, 11.6), (46.2, 31.6)): out += [rbox((s * 21.7, y, 2.7), (32.4, h - 2.2, 1.3), .55, 'oak', 2), lit(tube([(s * 21.7 + a, y + b, 3.0) for a, b in ((-17.6, -h / 2 - .2), (17.6, -h / 2 - .2), (17.6, h / 2 + .2), (-17.6, h / 2 + .2))], .42, 'oakd', 6, True), .5)]
+        for y, h in ((16, 11.6), (46.2, 31.6)): out += [lit(rbox((s * 21.7, y, 2.7), (32.4, h - 2.2, 1.3), .55, 'oak', 2), .8), lit(tube([(s * 21.7 + a, y + b, 3.0) for a, b in ((-17.6, -h / 2 - .2), (17.6, -h / 2 - .2), (17.6, h / 2 + .2), (-17.6, h / 2 + .2))], .42, 'oakd', 6, True), .5)]
     out += [rbox((s * 48.6, 35, 1.8), (5.2, 70, 4.4), .4, 'whitep') for s in (-1, 1)] + [rbox((s * 46.4, 35, 3.6), (1.0, 70, 1.4), .35, 'whitep') for s in (-1, 1)] + [rbox((0, .7, 3.0), (103, 1.4, 6.6), .4, 'brassx'), rbox((21.7, 26, 3.5), (15, 3.4, .7), .3, 'brassx', 2), lit(bx((21.7, 26, 3.9), (12, 1.3, .1), 'dark'), 1), rbox((5.6, 30, 3.5), (2.2, 9, .7), .3, 'brassx', 2), tube([(5.6, 31.5, 3.6), (5.6, 31.5, 6.2), (11.4, 31.5, 6.2)], .62, 'brassx', 8, round_=1.2), ball((5.6, 27.4, 3.9), .5, 'dark', 8, 5)]
     w = [p.moved(np.diag([.92] * 3)).moved(rot('x', PI / 2), (-21.7, 47, 4.6)) for p in wreathring()]; return out + w + [tube([(-21.7, 56, 4.2), (-21.7, 63, 3.6)], .5, 'cope', 5)]
 def wreathring():      # fir wreath lying flat, radius 10.5, bow, baubles and cones, no candles

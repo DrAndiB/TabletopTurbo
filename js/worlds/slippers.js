@@ -386,7 +386,7 @@ export default {
       });
     }
     // fairy lights along the skirting board and round the door frame
-    A.lights = X.fairyLights(K, [[-175, 4, WALL_Z + 2], [-2, 4, WALL_Z + 2], [-2, 40, WALL_Z + 3], [102, 40, WALL_Z + 3], [102, 4, WALL_Z + 2], [175, 4, WALL_Z + 2]], 3.2);
+    A.lights = X.fairyLights(K, [[-175, 4, WALL_Z + 2], [-2, 4, WALL_Z + 2], [-2, 70, WALL_Z + 3], [102, 70, WALL_Z + 3], [102, 4, WALL_Z + 2], [175, 4, WALL_Z + 2]], 3.2);
     // a Luxembourg flag stuck in the sack
     toy(X.flag(14), paint, 34, 20, 18);
     TM.settle();
