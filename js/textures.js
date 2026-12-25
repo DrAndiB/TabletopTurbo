@@ -86,6 +86,9 @@ export function paint(w, h, fn, canvas) {
 
 // Tileable fbm field, cached.
 const fieldCache = new Map();
+// The cache only pays within one table's build (the same field feeds several textures); between tables it just
+// grows (a 1024² field is 4 MB), so kit.dispose() empties it.
+export function clearFieldCache() { fieldCache.clear(); }
 export function noiseField(size, { seed = 1, period = 8, oct = 5, gain = 0.5, sx = 1, sy = 1 } = {}) {
   const key = [size, seed, period, oct, gain, sx, sy].join(',');
   if (fieldCache.has(key)) return fieldCache.get(key);

@@ -8,6 +8,9 @@ import { AIDriver } from './ai.js';
 import { makeKit } from './kit.js';
 import { SkidMarks, WetTracks, Particles } from './fx.js';
 import { PLAYER_COLORS, clamp, damp, smoothstep } from './util.js';
+import { XMAS } from './edition.js';
+import { Collect } from './collect.js';
+import { Snowfall } from './snow.js';
 import { loadBest, saveBest, clearBest, encodeGhost, decodeGhost, GHOST_HZ, formatTime, loadPace, savePace, awardStars } from './records.js';
 
 const STEP = 1 / 120;
@@ -106,7 +109,7 @@ export class Game {
   async loadWorld(def, settings = {}) {
     this.unloadWorld();
     this.def = def;
-    const sounds = this.sound.preload(def.id, def.vehicle || 'sports'); // recordings load while the world builds
+    const sounds = this.sound.preload(def.sound || def.id, def.vehicle || 'sports'); // recordings load while the world builds
     const cars = loadCarModel(def.vehicle || 'sports'); // so does the vehicle's model
     const track = new Track(def.track.points, { width: def.track.width ?? 14 });
     this.track = track;
@@ -128,6 +131,9 @@ export class Game {
     this.updateParticleScale();
     this.world = def;
     this.startS = def.track.startS ?? 0;
+    // Gudde Rutsch!: golden Boxemännercher to collect on every table
+    if (XMAS) { this.collect = this.collect || new Collect(this, this.collectLabels); this.collect.build(); }
+    if (def.snow) this.snow = new Snowfall(this.R);
     this.camX = track.x[0]; this.camZ = track.z[0];
     await sounds;
     await cars;
@@ -152,7 +158,10 @@ export class Game {
     this.cars = [];
     this.removeGhostModel();
     this.tt = null;
+    if (this.collect) this.collect.clear();
+    if (this.snow) { this.snow.dispose(); this.snow = null; }
     if (this.kit) this.kit.dispose();
+    if (this.def && this.def.unload) this.def.unload(); // the world drops its own references (see kit.dispose)
     this.kit = null; this.world = null;
   }
 
@@ -199,7 +208,7 @@ export class Game {
     if (mode === 'tt') drivers = drivers.slice(0, 1);
     const vtype = this.def.vehicle || 'sports';
     this.cars = drivers.map((d, i) => {
-      const spec = { ...VEHICLES[vtype] };
+      const spec = { ...VEHICLES[vtype], ...(this.def.spec || {}) }; // a world may retune its vehicle (def.spec)
       if (this.pro && PRO.drift.includes(vtype) && !spec.drift) { spec.drift = true; spec.proDrift = true; }
       const car = new Car(spec, i);
       const colorDef = PLAYER_COLORS[d.color];
@@ -211,7 +220,7 @@ export class Game {
         name: d.type === 'cpu' ? `CPU ${colorDef.name}` : `${colorDef.name}`,
         points: 0, out: false, finished: false, finishTime: 0, place: 0,
         trackI: 0, trackS: 0, lap: 0, maxLap: 0, progress: 0, lastGoodS: 0, offT: 0, respawnT: 0, lateral: 0,
-        ai: d.type === 'cpu' ? new AIDriver(car, this.track, this.physics, skill, i + 1) : null,
+        ai: d.type === 'cpu' ? Object.assign(new AIDriver(car, this.track, this.physics, skill, i + 1), { driftMul: this.def.aiDrift ?? 1 }) : null,
         lapStart: 0, bestLap: Infinity, midSeen: false,
         cu: 1, cuTarget: 1, away: 0, gasT0: null, turboGrace: 0, launch: null, whooshT: 0, rumbleT: 0,
         stuckT: 0, stuckP: 0, holdT: 0, gapLaps: null, cutGain: 0, cutX: 0, cutZ: 0,
@@ -221,7 +230,7 @@ export class Game {
     });
     this.sound.behindMenu = false;
     this.sound.createEngines(this.cars.length, vtype);
-    this.sound.prepareRace(this.def.id);
+    this.sound.prepareRace(this.def.sound || this.def.id);
     this.round = 0;
     this.raceTime = 0;
     this.finishOrder = [];
@@ -234,6 +243,7 @@ export class Game {
     this.placeGrid(this.startS, null, 0);
     this.snapCamera();
     this.beginCountdown(true);
+    if (this.collect) this.collect.reset();
   }
 
   // Line the cars up behind s0 (2 x 2 grid). baseProg = race progress at s0, so lap counts stay
@@ -294,7 +304,7 @@ export class Game {
     const dt = Math.min(dtReal, 0.05);
     this.acc += dt;
     let steps = 0;
-    while (this.acc >= STEP && steps < 8) {
+    while (this.acc >= STEP - 1e-9 && steps < 8) { // (the margin: whole numbers of steps arrive as sums of floats)
       this.fixedStep(STEP);
       this.acc -= STEP; steps++;
     }
@@ -306,9 +316,34 @@ export class Game {
     this.updateAudio();
     this.hud.update(this);
     if (this.world.animate) this.world.animate(this.time, dt, this);
+    if (this.collect) this.collect.animate(this.time);
+    if (this.snow) this.snow.update(this.time);
+    this.warnHazards();
     this.shake *= Math.exp(-8 * dt);
     this.R.shake = this.reduceMotion ? 0 : this.shake;
     this.R.render();
+  }
+
+  // Early warning for a solo driver: a moving hazard that will be on the road when they get there (a world's
+  // aiHazards() entry with `warn`, its name) is announced while it is still out of view, which on an upright
+  // phone is under a second ahead.
+  warnHazards() {
+    const hz = this.def.aiHazards ? this.def.aiHazards() : null;
+    if (!hz || !this.hud.status) return;
+    let text = null;
+    const humans = this.state === 'race' ? this.cars.filter((e) => e.human && !e.out && !e.finished) : [];
+    if (humans.length === 1) {
+      const e = humans[0], L = this.track.length, sp = Math.max(18, Math.hypot(e.car.vx, e.car.vz));
+      for (const h of hz) {
+        if (!h.warn) continue;
+        const d = (((h.s - e.trackS) % L) + L) % L;
+        if (d < 6 || d > sp * 2.6) continue;
+        const eta = d / sp;
+        const busy = h.warnBusy || h.busy; // a hazard may warn you about more than it makes the computer drivers wait for
+        if (busy(this.time + eta) || busy(this.time + eta * 0.75)) { text = h.warn; break; }
+      }
+    }
+    if (text !== this.hazWarn) { this.hazWarn = text; this.hud.status('hazard', text ? `⚠ ${text}` : null, '#ffd84a'); }
   }
 
   // Advance the simulation without rendering (used by automated tests).
@@ -324,6 +359,7 @@ export class Game {
   fixedStep(dt) {
     this.time += dt;
     const P = this.physics;
+    P.refreshColliderCache(); // boxes and heights of the colliders as they stand now, for the cars and the AI's probes
     const racing = this.state === 'race' || this.state === 'roundEnd' || this.state === 'attract';
     if (this.state === 'countdown') {
       const before = this.countT;
@@ -409,6 +445,7 @@ export class Game {
     if (P.spinners.length) { P.updateSpinners(this.time, dt); if (racing) P.carrySpinners(this.cars.filter((e) => !e.out).map((e) => e.car), dt); }
     // fixed-rate gameplay hook for worlds (currents, wind, force zones): tick(dt, time, game)
     if (this.def.tick && racingOrHeld(this.state)) this.def.tick(dt, this.time, this);
+    if (this.collect) this.collect.step();
     P.stepDynamics(dt, this.cars.filter((e) => !e.out).map((e) => e.car));
 
     // track progress, laps, off-course and respawn
@@ -1363,6 +1400,7 @@ export class Game {
     this.sound.stopEngines(); // no engine voices running behind the menus, and no bumps
     this.sound.behindMenu = true;
     this.hud.message('', null);
+    if (this.collect) this.collect.show();
   }
 }
 

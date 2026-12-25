@@ -6,15 +6,38 @@ import { Sound } from './audio.js';
 import { PILOT } from './samples.js';
 import { Game, ordinal } from './game.js';
 import { Hud } from './hud.js';
-import { WORLDS, CUPS, worldById, cupById, cupWorlds } from './worlds/index.js';
+import { WORLDS, CUPS, SHOW_WORLD, worldById, cupById, cupWorlds } from './worlds/index.js';
 import { PLAYER_COLORS } from './util.js';
 import { simpleCars, setSimpleCars } from './carmodels.js';
 import { formatTime, loadBest, loadTrophies, awardTrophy, MEDALS, loadStars } from './records.js';
+import { XMAS, EARLY, EARLY_TAP, setEarly, storeKey } from './edition.js';
+import { setupCopy } from './copy-edit.js';
+import { COLLECT_N, BOXE_SVG, loadCollected, collectedCount } from './collect.js';
+
+// Gudde Rutsch!: every menu text comes from text/gudde-rutsch.json and can be edited in the page (add #edit to
+// the address). T(key, vars) reads a text; table and cup names and blurbs are filled into their definitions.
+const COPY = XMAS ? await setupCopy({ url: new URL('../text/gudde-rutsch.json', import.meta.url), demo: 'gudde-rutsch' }) : null;
+const T = (key, vars, fallback = key) => { const s = COPY ? COPY.t(key, vars) : key; return s === key ? fallback : s; };
+function applyCopy() {
+  if (!COPY) return;
+  for (const c of CUPS) {
+    c.name = T(`cup.${c.id}.name`, null, c.name); c.blurb = T(`cup.${c.id}.blurb`, null, c.blurb);
+    if (c.soon) c.soon = T('lobby.opens', { date: c.opensText });
+  }
+  for (const w of WORLDS) { w.name = T(`table.${w.id}.name`, null, w.name); w.blurb = T(`table.${w.id}.blurb`, null, w.blurb); }
+}
+applyCopy();
 
 // career stars as text: three places, filled for the ones won
 const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const starTotal = (pro = false) => { const s = loadStars(pro); return WORLDS.reduce((a, w) => a + (s[w.id] || 0), 0); };
 const starNote = (st) => (st ? `${st.pro ? 'Pro ' : ''}${starStr(st.n)}${st.improved ? ' new best' : st.best > st.n ? ` (your best: ${starStr(st.best)})` : ''}` : '');
+// Gudde Rutsch!: Boxemännercher found on the open tables
+const boxeTotal = () => {
+  if (!XMAS) return '';
+  const all = loadCollected(), n = WORLDS.reduce((a, w) => a + collectedCount(w.id, all), 0), total = WORLDS.length * COLLECT_N;
+  return `<span class="boxe-total" title="${T('collect.hint', { found: n, total }, '')}">${BOXE_SVG}${n}/${total}</span>`;
+};
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -22,16 +45,17 @@ const params = new URLSearchParams(location.search);
 // button drives the menus (see window.__ttBack below).
 const IN_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 document.documentElement.classList.toggle('in-app', IN_APP);
-const SETTINGS_KEY = 'tabletop-turbo.settings.v1';
+const SETTINGS_KEY = storeKey('tabletop-turbo.settings.v1');
 const MODES = ['h2h', 'race', 'tt', 'champ'];
 // championships are raced per cup; the "Grand Tour" visits every table, cup after cup
-const GRAND_TOUR = { id: 'all', name: 'Grand Tour', blurb: 'Every table, cup after cup', color: '#4a413a' };
+const GRAND_TOUR = XMAS ? { id: 'all', name: T('tour.name'), blurb: T('tour.blurb'), color: '#4a413a' }
+  : { id: 'all', name: 'Grand Tour', blurb: 'Every table, cup after cup', color: '#4a413a' };
 const CUP_IDS = [...CUPS.map((c) => c.id), GRAND_TOUR.id];
 
 const defaults = {
-  world: WORLDS[0].id,
+  world: SHOW_WORLD.id,
   mode: 'h2h',
-  cup: CUPS[0].id,
+  cup: (CUPS.find((c) => cupWorlds(c).length) || CUPS[0]).id,
   points: 5,
   laps: 3,
   skill: 'auto', // easy | normal | hard | auto (Matched: pace per table follows the player's results)
@@ -46,6 +70,9 @@ const defaults = {
   slots: [{ type: 'keys' }, { type: 'cpu' }, { type: 'cpu' }, { type: 'cpu' }],
 };
 let settings = loadSettings();
+// a table or cup that is not open (yet, or any more) falls back to the first open one
+if (!WORLDS.some((w) => w.id === settings.world)) settings.world = defaults.world;
+if (settings.cup !== GRAND_TOUR.id && !cupWorlds(cupById(settings.cup)).length) settings.cup = defaults.cup;
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
@@ -102,6 +129,7 @@ sound.setMusic(settings.music !== 'off');
 sound.setEffects(settings.sfx !== 'off');
 const hud = new Hud($('#hud'));
 const game = new Game(R, input, sound, hud);
+if (XMAS) game.collectLabels = { one: T('collect.one', null, 'Boxemännchen'), all: T('collect.all', null, 'All {total} Boxemännercher!') };
 const perf = new Perf(R, {
   onScaleChange: () => game.updateParticleScale(),
   onTierChange: (q) => { R.setQuality(q); game.updateParticleScale(); },
@@ -164,6 +192,7 @@ async function ensureWorld(id) {
   await new Promise((r) => setTimeout(r, 30));
   await game.loadWorld(worldById(id), {});
   loadedWorld = id;
+  document.body.classList.toggle('snowing', !!game.def.snow); // Gudde Rutsch!: snow falls over the outdoor tables
   // the card stays up until warmUp() has built the shaders
 }
 
@@ -251,7 +280,9 @@ function worldTile(w, num) {
   const stars = loadStars(pro)[w.id] || 0;
   const starTag = `<span class="wstars${stars ? '' : ' none'}${pro ? ' pro' : ''}" title="Your best${pro ? ' Pro' : ''} race result here: 3 stars for a win, 2 for second, 1 for third">${pro ? '<b>PRO</b> ' : ''}${starStr(stars)}</span>`;
   const bestTag = best ? `<span class="wbest" title="Your best time-trial lap"><span class="wbl">Best </span>${formatTime(best.t)}</span>` : '';
-  b.innerHTML = `<span class="thumb" style="background-image:url(img/${w.id}.jpg)">${num ? `<span class="wnum">${num}</span>` : ''}${starTag}</span><span class="wname">${w.name}${bestTag}</span><span class="wblurb">${w.blurb}</span>`;
+  const found = XMAS ? collectedCount(w.id) : 0;
+  const boxeTag = XMAS ? `<span class="wboxe${found === COLLECT_N ? ' all' : found ? '' : ' none'}" title="${T('collect.name', null, 'Boxemännercher')}: ${found}/${COLLECT_N}">${BOXE_SVG}${found}/${COLLECT_N}</span>` : '';
+  b.innerHTML = `<span class="thumb" style="background-image:url(img/${w.id}.jpg)">${num ? `<span class="wnum">${num}</span>` : ''}${starTag}${boxeTag}</span><span class="wname">${w.name}${bestTag}</span><span class="wblurb">${w.blurb}</span>`;
   if (champMode) b.setAttribute('aria-disabled', 'true');
   b.title = `${w.name}: ${w.blurb}`;
   b.onclick = () => { if (settings.mode === 'champ') return; sound.click(); settings.world = w.id; saveSettings(); renderLobby(); };
@@ -287,6 +318,14 @@ function renderLobby() {
   if (champMode) {
     for (const cup of [...CUPS, GRAND_TOUR]) {
       const count = cup === GRAND_TOUR ? WORLDS.length : cupWorlds(cup).length;
+      if (!count && cup.soon) {
+        const b = document.createElement('button');
+        b.className = 'cup-card soon'; b.disabled = true; b.style.setProperty('--cc', cup.color);
+        b.innerHTML = `${trophySvg(null, cup.color)}<span class="cup-name">${cup.name}</span><span class="cup-count">${cup.soon}</span>`;
+        b.title = `${cup.name}: ${cup.blurb}. ${cup.soon}.`;
+        cl.appendChild(b);
+        continue;
+      }
       if (!count) continue;
       const pro = settings.pro && proUnlocked(cup.id, trophies) && humanCount() === 1;
       const medal = medalOf(trophies, pro ? proKey(cup.id) : cup.id);
@@ -329,20 +368,27 @@ function renderLobby() {
     box.appendChild(row);
     wl.appendChild(box);
   }
+  const soon = !champMode ? CUPS.filter((c) => c.soon && !cupWorlds(c).length) : [];
+  if (soon.length) {
+    const box = document.createElement('div');
+    box.className = 'cup-group soon-group'; box.style.setProperty('--cc', '#6b5f55');
+    box.innerHTML = `<div class="cup-head"><span class="cup-tag">${T('lobby.closed', null, 'Coming soon')}</span><span class="cup-blurb">${soon.map((c) => `<b style="color:${c.color}">${c.name}</b> · ${c.soon}`).join('<br>')}</span></div>`;
+    wl.appendChild(box);
+  }
   if (champMode) {
     const cup = cupInfo(cupId);
     const count = champIds(cup.id).length;
     const pro = proOn(cup.id);
     const medal = medalOf(trophies, pro ? proKey(cup.id) : cup.id);
     const soon = cup.worlds && count < cup.worlds.length ? ' More tables coming soon.' : '';
-    $('#worlds-h').innerHTML = `1 · Pick a cup <span class="sub">top three wins a trophy</span><span class="star-total">${pro ? 'PRO ' : ''}★ ${starTotal(pro)}/${WORLDS.length * 3}</span>`;
+    $('#worlds-h').innerHTML = `1 · Pick a cup <span class="sub">top three wins a trophy</span>${boxeTotal()}<span class="star-total">${pro ? 'PRO ' : ''}★ ${starTotal(pro)}/${WORLDS.length * 3}</span>`;
     $('#world-blurb').innerHTML = `<b>${cup.name}${pro ? ' · Pro' : ''}</b> · ${cup.blurb}. ${count === 1 ? '1 race.' : `${count} races, in this order.`}${soon}`
       + (medal ? ` Your best${pro ? ' in Pro' : ''}: <span class="medal-word m-${medal}">${MEDAL_NAME[medal]}</span>` : '');
     renderProRow(cup, trophies);
   } else {
     // the tiles only show names: describe the selected table underneath
-    const sel = WORLDS.find((w) => w.id === settings.world) || WORLDS[0];
-    $('#worlds-h').innerHTML = `1 · Pick a table<span class="star-total">★ ${starTotal()}/${WORLDS.length * 3}</span>`;
+    const sel = WORLDS.find((w) => w.id === settings.world) || SHOW_WORLD;
+    $('#worlds-h').innerHTML = `1 · Pick a table${boxeTotal()}<span class="star-total">★ ${starTotal()}/${WORLDS.length * 3}</span>`;
     $('#world-blurb').innerHTML = `<b>${sel.name}</b> · ${sel.blurb}`;
   }
   // players
@@ -705,7 +751,21 @@ function togglePause() {
 }
 
 // ---------- buttons ----------
-$('#btn-play').onclick = () => { sound.ensure(); sound.click(); showScreen('lobby'); renderLobby(); };
+$('#btn-play').onclick = () => { if (!WORLDS.length) return; sound.ensure(); sound.click(); showScreen('lobby'); renderLobby(); };
+if (XMAS) {
+  // before the first cup opens: nothing to play yet
+  if (!WORLDS.length) { const b = $('#btn-play'); b.disabled = true; b.textContent = T('title.locked', { date: CUPS[0].opensText }); }
+  // early access for Andreas: five quick taps on the logo open (or lock) every cup, then the page reloads.
+  // Not on the public website (see EARLY_TAP in edition.js).
+  let taps = 0, tapT = 0;
+  if (EARLY_TAP) $('.logo').addEventListener('click', () => {
+    const now = performance.now();
+    taps = now - tapT < 600 ? taps + 1 : 1; tapT = now;
+    if (taps >= 5) { setEarly(!EARLY); location.reload(); }
+  });
+  // texts edited in the page (#edit) show at once
+  COPY.onChange(() => { applyCopy(); GRAND_TOUR.name = T('tour.name'); GRAND_TOUR.blurb = T('tour.blurb'); if (screen === 'lobby') renderLobby(); });
+}
 $('#btn-controls').onclick = () => { sound.click(); showScreen('controls'); renderControls(); };
 $('#btn-controls-back').onclick = () => { sound.click(); input.capture = null; showScreen(prevForControls || 'title'); if (prevForControls === 'lobby') renderLobby(); };
 $('#btn-controls-reset').onclick = () => { input.resetBindings(); renderControls(); };
@@ -857,15 +917,28 @@ window.__ttBack = () => {
 };
 
 // ---------- main loop ----------
+// Even pacing. The physics runs in fixed steps of 1/120 s and a frame shows the last step, so a frame that gets one
+// step more or fewer than its neighbours shows as a small jerk. Frame times from the browser wobble by a fraction of
+// a millisecond, which near 60 Hz made that happen 30 to 45 times a minute. So a frame that arrives on time (or one,
+// two refreshes late) is given exactly that many refresh periods, and a period within 3 % of a whole number of steps
+// (60 Hz: 2, 120 Hz: 1) counts as exactly that. Screens at 90 or 144 Hz still alternate (1-1-2, 2-2-1).
+const STEP_MS = 1000 / 120;
+function evenDt(dtMs) {
+  let T = perf.targetMs;
+  const m = Math.round(dtMs / T);
+  if (m < 1 || m > 3 || Math.abs(dtMs - m * T) > 0.15 * T) return dtMs;
+  const n = Math.round(T / STEP_MS);
+  if (n >= 1 && Math.abs(T - n * STEP_MS) < 0.03 * T) T = n * STEP_MS;
+  return m * T;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   // on 120–240 Hz screens render every k-th refresh (evenly paced, ~60–80 fps) unless "Max" is chosen
   if (!perf.frameStart(now) || warming) return;
   const dtMs = now - lastT;
-  const dt = Math.min(0.1, dtMs / 1000);
   lastT = now;
   pollPads();
-  game.update(dt);
+  game.update(Math.min(0.1, evenDt(dtMs) / 1000));
   perf.frameDone(dtMs, screen === 'none' && game.state === 'race');
   perf.onFrame?.();
 }
@@ -888,6 +961,7 @@ function frame(now) {
     const b = game.def.bounds;
     R.placeCamera((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, (b.maxX - b.minX) * 1.08);
     game.updateCamera = () => {};
+    $('#loading').classList.remove('show');
     showScreen('none');
   } else if (params.get('autostart')) {
     if (params.get('p')) params.get('p').split(',').forEach((t, i) => { settings.slots[i] = { type: t }; });

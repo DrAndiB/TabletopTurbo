@@ -43,10 +43,14 @@ export class AIDriver {
   }
 
   blocked(x, z, rad) {
-    const P = this.physics;
-    for (const c of P.colliders) {
-      if (c.h < 1.2 || (c.bb && (x + rad < c.bb[0] || x - rad > c.bb[2] || z + rad < c.bb[1] || z - rad > c.bb[3]))) continue;
-      if (P.circleVsCollider(x, z, rad, c)) return true;
+    const P = this.physics, cols = P.colliders, n = cols.length;
+    if (!P.cH || P.cH.length !== n) P.refreshColliderCache();
+    const BB = P.cBB, H = P.cH; // boxes and heights as flat arrays (physics.js refreshColliderCache)
+    for (let i = 0; i < n; i++) {
+      if (H[i] < 1.2) continue;
+      const o = i * 4;
+      if (x + rad < BB[o] || x - rad > BB[o + 2] || z + rad < BB[o + 1] || z - rad > BB[o + 3]) continue;
+      if (P.circleVsCollider(x, z, rad, cols[i])) return true;
     }
     for (const d of P.dynamics) {
       if (d.state === 'live' && (x - d.x) ** 2 + (z - d.z) ** 2 < (rad + d.r) ** 2) return true;
@@ -220,7 +224,7 @@ export class AIDriver {
     if (sp.proDrift) { for (let x = 0; x <= 34; x += 4) if (tr.w[tr.idx(s + x)] < 15.5) return false; }
     if (car.brakePrev > 0.3) { car.brake = 0; car.throttle = 0.6; car.steer = Math.sign(turn); return true; } // let go first
     this.driftCool = 1.2;
-    if (this.r() > this.skill.drift) return false;
+    if (this.r() > this.skill.drift * (this.driftMul ?? 1)) return false; // a world may make its computer drivers slide less (def.aiDrift)
     car.steer = Math.sign(turn); car.throttle = 1; car.brake = 1; car.noDriftTap = false; // the tap (the next step lets go)
     return true;
   }

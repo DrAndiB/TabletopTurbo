@@ -38,6 +38,26 @@ up to four players on one keyboard, plus gamepads and computer drivers.
 - **Arcade touches:** adjustable catch-up, slipstream, crashes that shove and spin, turbo starts,
   moving hazards in every world, a mini map, and no shortcuts across the infield.
 
+## Gudde Rutsch! (the Christmas racer)
+
+`gudde-rutsch.html` is a game of its own built on this one: **Gudde Rutsch!**, a Luxembourg Christmas racer
+(https://andreasbraun.lu/demos/gudde-rutsch/). Sixteen tables in four cups follow the season; a cup opens each week
+in December (6, 13, 20, 27). It has its own title, menu theme, texts (`text/gudde-rutsch.json`, editable in the page
+with `#edit`), records and trophies, golden Boxemännercher to collect on every table, and early hazard warnings for
+solo drivers.
+  - Kleeschen Cup: Slipper Sprint, Crémant Curves (winter), Boxemännchen Bakery, Am Himmelsland
+  - Wantermaart Cup: Wantermaart Frenzy (the Fouer as the Christmas market), Kinnekswiss on Ice (hovercraft, skaters,
+    an ice machine; the park's fountain, Villa Vauban and the pirate ship stand about), Viichten Advent (snowmobiles on an Advent calendar below Vianden castle, doors that drop open),
+    Barbara's Gallery (a Minett mine: ore tubs crossing, a timbered gallery, a blast)
+  - Chrëschtdag Cup: Grund Prix (in snow, lights on the bridges, black ice), Beemchen Circuit (under the Christmas
+    tree: a wrapping-paper road, a wooden toy train crossing twice), Midnight Träipen (the kitchen after midnight
+    mass: a spitting pan, mash, apple sauce), Findel Freight (the airport at night: freighters landing beside you
+    and taxiing across, jet blast)
+  - Silvester Cup (all drift): Old Town Jigsaw (the jigsaw on New Year's Eve, in drift cars), Rout Bréck Rush
+    (Kirchberg at midnight: the frozen red bridge over a valley cut into the table, the roundabout, the tram), Mëllerdall Icefall (a bobsleigh run
+    through the sandstone gorges, falling ice), Stroke of Midnight (the party table: round the clock against its
+    second hand, a table bomb). The bobsleigh is a vehicle of its own (`bob`: drift handling on runners).
+
 ## Controls
 
 | Player | Gas | Brake / reverse | Steer |

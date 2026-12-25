@@ -61,6 +61,9 @@ export default {
     fog: { color: 0x05060c, near: 340, far: 900 },
   },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     const TM = tmTools(K);

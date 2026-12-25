@@ -10,6 +10,7 @@
 import { MusicKit, Player, compileSong, pieceFor, mulberry } from './music.js';
 import { Ambience, CUES, EV, makeNoises } from './ambience.js';
 import { SampleLib, SampledPlayer, SampledAmbience, MENU, ENGINES, PILOT, JINGLES, HITS, LIQUIDS, SKIDS, WORLDS, prefetch } from './samples.js';
+import { XMAS } from './edition.js';
 
 const LOOKAHEAD = 0.3;
 const MUSIC_LEVEL = 0.084; // race music sits ~8 dB under one engine at full throttle (see _dev/README.md, Audio)
@@ -32,6 +33,8 @@ const VEH = {
   rover: { electric: true, base: 240, top: 1500, step: 25, a: 'sine', b: 'triangle', bRatio: 1.51, bMix: 0.4, lp: [2400, 4000, 0], q: 0.7, servo: true, vol: 0.7, skid: 'sand' },
   boat: { base: 72, step: 6, gears: 1, spread: 0, range: 1.5, a: 'sawtooth', b: 'square', bRatio: 1, bMix: 0.5, det: 9, drive: 2, am: [1, 0.25], lp: [900, 2600, 800], q: 2, gurgle: true, vol: 0.85, skid: 'spray' },
   hover: { fan: true, base: 55, step: 4, gears: 1, spread: 0, range: 0.7, a: 'sine', b: 'sawtooth', bRatio: 2, bMix: 0.25, lp: [260, 380, 200], q: 0.8, vol: 0.8, skid: 'air' },
+
+  bob: { fan: true, base: 55, step: 4, gears: 1, spread: 0, range: 0.7, a: 'sine', b: 'sawtooth', bRatio: 2, bMix: 0.25, lp: [260, 380, 200], q: 0.8, vol: 0.6, skid: 'snow' },
   snowmobile: { cvt: true, base: 84, step: 7, a: 'square', b: 'sawtooth', bRatio: 1, bMix: 0.6, det: 12, drive: 4, am: [0.5, 0.45], lp: [1100, 3000, 700], q: 2.5, vol: 0.7, skid: 'snow' },
   drifter: { base: 100, step: 9, gears: 5, spread: 0.26, range: 0.8, a: 'sawtooth', b: 'square', bRatio: 0.5, bMix: 0.45, whine: 3, lp: [620, 1900, 700], q: 2, vib: [27, 4], vol: 0.95, crackle: true, skid: 'squeal' },
   bumper: { electric: true, hum: 100, base: 170, top: 520, step: 12, a: 'triangle', b: 'sine', bRatio: 1, bMix: 1, lp: [900, 900, 300], q: 0.7, sparks: true, vol: 0.66, skid: 'rubber' },
@@ -63,7 +66,7 @@ function makeIR(ctx, sec = 0.8) {
 
 export class Sound {
   constructor() {
-    prefetch(MENU.src); // the menu theme downloads while the title waits for the first click
+    if (!XMAS) prefetch(MENU.src); // the menu theme downloads while the title waits for the first click
     this.ctx = null;
     this.muted = false;
     try { this.muted = localStorage.getItem('tabletop-turbo.muted') === '1'; } catch (e) { /* ignore */ }
@@ -128,7 +131,7 @@ export class Sound {
     this.kit = new MusicKit(ctx, this.revIn);
     this.fxA = { ctx, N: this.N, bus: this.sfx };
     this.lib = new SampleLib(ctx); this.lib.old = this.old; this.lib.ab = this.ab;
-    this.menuLoad = this.lib.load(MENU.src);
+    this.menuLoad = XMAS ? null : this.lib.load(MENU.src);
     if (this.want) this.lib.preload(...this.want);
     this.loadLiquids();
     this.shapers = new Map();
@@ -446,7 +449,7 @@ export class Sound {
     this.wantMenu = true;
     if (this.menu || this.menuWait || !this.musicOn || !this.ensure()) return;
     this.raceStop(0.4);
-    if (!this.lib.menu() && this.menuLoad) {
+    if (!XMAS && !this.lib.menu() && this.menuLoad) {
       // (wait once, 4 s at most, then the synthesised theme: asking again after a failed load would spin forever)
       this.menuWait = Promise.race([this.menuLoad, new Promise((r) => setTimeout(r, 4000))]).then(() => {
         this.menuWait = null; this.menuLoad = null;
@@ -454,8 +457,8 @@ export class Sound {
       });
       return;
     }
-    const M = this.lib.menu();
-    this.menu = M ? new SampledPlayer(this.lib, M, this.musicIn) : new Player(this.kit, this.compiled('menu'), this.musicIn);
+    const M = XMAS ? null : this.lib.menu(); // Gudde Rutsch! has its own (synthesised) menu theme
+    this.menu = M ? new SampledPlayer(this.lib, M, this.musicIn) : new Player(this.kit, this.compiled(XMAS ? 'menux' : 'menu'), this.musicIn);
     this.menu.start(this.ctx.currentTime + 0.1);
     this.menuLoad = null;
     this.pump();
@@ -659,7 +662,7 @@ export class Sound {
     }
     if (T === 'hover') { this.sweep(0.35, { from: 900, to: 200, q: 0.8, vol: v * 0.5, type: 'lowpass', pan, attack: 0.02 }); this.tone(80, 0.2, { type: 'sine', vol: v * 0.6, slideTo: 50, pan }); return; }
     if (T === 'bumper') { this.boing(strength * 0.6, pan); return; }
-    if (T === 'snowmobile') { this.noiseBurst(0.25, { freq: 1800, q: 0.8, type: 'bandpass', vol: v * 0.8, pan, buf: 'snow' }); this.tone(75, 0.15, { type: 'sine', vol: v * 0.7, slideTo: 48, pan }); return; }
+    if (T === 'snowmobile' || T === 'bob') { this.noiseBurst(0.25, { freq: 1800, q: 0.8, type: 'bandpass', vol: v * 0.8, pan, buf: 'snow' }); this.tone(75, 0.15, { type: 'sine', vol: v * 0.7, slideTo: 48, pan }); return; }
     const k = T === 'truck' ? 0.8 : T === 'formula' ? 1.3 : T === 'rover' ? 0.9 : 1;
     this.tone(70 * k, 0.18, { type: 'sine', vol: v, slideTo: 45 * k, pan });
     if (T === 'rally' || T === 'truck' || T === 'buggy') this.noiseBurst(0.2, { freq: 900, q: 0.8, type: 'bandpass', vol: v * 0.5, pan, buf: 'gravel' });

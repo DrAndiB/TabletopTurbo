@@ -416,6 +416,22 @@ export const PIECES = {
       { id: 'drums', play: 'drums', ...DR.chip, gain: 0.22 },
     ],
   },
+  // Gudde Rutsch!'s menu theme: a music-box sleigh ride (glockenspiel over harp, pizzicato bass, sleigh bells)
+  menux: {
+    level: 1.1, bpm: 108, key: 'D', form: 'A B A C',
+    sections: {
+      A: ['D', 'G', 'D', 'A7', 'D', 'G', 'A7', 'D'],
+      B: ['G', 'D', 'Em', 'A7', 'Bm', 'G', 'A7', 'D'],
+      C: ['Bm', 'F#m', 'G', 'D', 'Em', 'D', 'A7', 'D'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'glock', rh: 'folk', range: [69, 88], seed: 2026, send: 0.3, gain: 0.9 },
+      { id: 'harp', play: 'comp', inst: 'harp', r: 'x.x.x.x.x.x.x.x.', arp: 'updown', span: 2, center: 60, gain: 1.0, pan: -0.25, send: 0.3 },
+      { id: 'pad', play: 'comp', inst: 'strings', r: 'x...............', voice: 'full', center: 62, gain: 0.7, send: 0.35 },
+      { id: 'bass', play: 'bass', inst: 'pizz', ...B.march, center: 42, gain: 1.6 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x.o.x.o.x.o.x.o.' }, gain: 0.5, pan: 0.2 },
+    ],
+  },
   breakfast: {
     level: 0.759, bpm: 128, key: 'D', form: 'A B A C',
     sections: {
@@ -915,6 +931,203 @@ export const PIECES = {
       { id: 'bass', play: 'bass', inst: 'popBass', ...B.pop8, center: 36, gain: 0.45 },
       { id: 'drums', play: 'drums', ...DR.euro, gain: 0.55 },
       { id: 'arp2', play: 'comp', inst: 'chipArpSoft', r: '..x...x...x...x.', arp: 'up', span: 1, center: 76, gain: 0.8, pan: 0.35, send: 0.3, layer: 'final' },
+    ],
+  },
+  // Christmas edition, Kleeschen Cup: a toy-shop march for the morning of 6 December (toy piano, glockenspiel,
+  // pizzicato bass and sleigh bells), a bakery musette waltz (accordion over harp) and an evening swing in the letter
+  // office (vibraphone and electric piano over a walking bass, sleigh bells on the final lap)
+  slippers: {
+    level: 0.918, bpm: 126, key: 'G', form: 'A B A C',
+    sections: {
+      A: ['G', 'D7', 'G', 'C', 'G', 'Em', 'A7', 'D7'],
+      B: ['C', 'G', 'Am', 'D7', 'Em', 'C', 'D7', 'G'],
+      C: ['C', 'D', 'Bm', 'Em', 'C', 'G', 'D7', 'G'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'toypiano', rh: 'march', range: [67, 86], seed: 206, send: 0.25, gain: 1.0 },
+      { id: 'glock', play: 'comp', inst: 'glock', r: '..x...x...x...x.', arp: 'updown', span: 2, center: 76, gain: 0.7, pan: 0.3, send: 0.3 },
+      { id: 'pad', play: 'comp', inst: 'strings', r: 'x...............', voice: 'full', center: 62, gain: 0.8, send: 0.35 },
+      { id: 'bass', play: 'bass', inst: 'pizz', ...B.march, center: 43, gain: 1.8 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x...o...x...o...', bd: 'o.......o.......' }, fill: { sl: 'x.o.x.o.x.o.x.o.' }, gain: 0.6, pan: 0.2 },
+      { id: 'celesta', play: 'double', of: 'lead', inst: 'celesta', oct: 12, gain: 0.7, layer: 'final', pan: -0.3 },
+    ],
+  },
+  bakery: {
+    level: 1.18, bpm: 150, meter: 3, key: 'F', form: 'A B A C',
+    sections: {
+      A: ['F', 'F', 'C7', 'C7', 'C7', 'C7', 'F', 'F'],
+      B: ['Bb', 'Bb', 'F', 'F', 'G7', 'C7', 'F', 'C7'],
+      C: ['Dm', 'Dm', 'A7', 'A7', 'Gm', 'C7', 'F', 'F'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'accordion', rh: 'waltz', range: [62, 79], seed: 311, send: 0.25, gain: 0.85 },
+      { id: 'harp', play: 'comp', inst: 'harp', r: 'x...x...x...', arp: 'up', span: 2, center: 57, gain: 1.2, pan: -0.3, send: 0.3 },
+      { id: 'oom', play: 'comp', inst: 'squeeze', r: '....x...x...', voice: 'triad', center: 60, gain: 0.5, pan: 0.2 },
+      { id: 'bass', play: 'bass', inst: 'pizz', ...B.waltz, center: 41, gain: 1.9 },
+      { id: 'drums', play: 'drums', ...DR.waltz, gain: 0.5 },
+      { id: 'glock', play: 'double', of: 'lead', inst: 'glock', oct: 12, gain: 0.6, layer: 'final', pan: 0.3 },
+    ],
+  },
+  himmelsland: {
+    level: 0.812, bpm: 112, sub: 2, swing: 0.2, key: 'Bb', form: 'A B A B',
+    sections: {
+      A: ['Bbmaj7', 'Gm7', 'Cm7', 'F7', 'Dm7', 'G7', 'Cm7', 'F7'],
+      B: ['Ebmaj7', 'Edim7', 'Bbmaj7', 'G7', 'Cm7', 'F7', 'Bbmaj7', 'F7'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'vibes', rh: 'jazz', range: [65, 82], seed: 412, send: 0.3, gain: 1.0 },
+      { id: 'keys', play: 'comp', inst: 'epiano', r: '..x...x.', voice: 'full', center: 60, strum: 0.02, gain: 0.3, send: 0.3 },
+      { id: 'bass', play: 'bass', inst: 'upright', ...B.walk2, center: 38, gain: 1.4 },
+      { id: 'drums', play: 'drums', ...DR.jazz, gain: 0.5 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x.o.x.o.' }, gain: 0.45, pan: -0.25, layer: 'final' },
+    ],
+  },
+  // Gudde Rutsch!, Wantermaart Cup: a skating tune on celesta for the ice rink, a flute reel over harp for the castle
+  // road, and a miners' brass band marching for Saint Barbara (Wantermaart Frenzy plays the Fouer's recording)
+  kinnekswiss: {
+    level: 0.646, bpm: 116, key: 'A', form: 'A B A C',
+    sections: {
+      A: ['A', 'E', 'F#m', 'D', 'A', 'E', 'D E', 'A'],
+      B: ['D', 'A', 'Bm', 'E', 'F#m', 'D', 'Bm', 'E7'],
+      C: ['F#m', 'C#m', 'D', 'A', 'Bm', 'A', 'E7', 'A'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'celesta', rh: 'pop', range: [69, 88], seed: 521, send: 0.3, gain: 1.0 },
+      { id: 'keys', play: 'comp', inst: 'epiano', r: 'x...x...x...x...', voice: 'full', center: 60, strum: 0.02, gain: 0.3, send: 0.3 },
+      { id: 'pad', play: 'comp', inst: 'strings', r: 'x...............', voice: 'full', center: 64, gain: 0.8, send: 0.35 },
+      { id: 'bass', play: 'bass', inst: 'popBass', ...B.pop8, center: 40, gain: 0.5 },
+      { id: 'drums', play: 'drums', ...DR.lofi, gain: 0.45 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x.o.x.o.x.o.x.o.' }, gain: 0.45, pan: 0.25, layer: 'final' },
+    ],
+  },
+  viichten: {
+    level: 0.861, bpm: 132, key: 'E', scale: 'dorian', form: 'A B A C',
+    sections: {
+      A: ['Em', 'D', 'Em', 'Bm', 'Em', 'D', 'G D', 'Em'],
+      B: ['G', 'D', 'Em', 'Bm', 'G', 'D', 'A', 'B'],
+      C: ['A', 'Em', 'D', 'Em', 'A', 'Em', 'D B', 'Em'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'flute', rh: 'reel', range: [64, 83], seed: 613, send: 0.3, gain: 0.9 },
+      { id: 'harp', play: 'comp', inst: 'harp', r: 'x.x.x.x.x.x.x.x.', arp: 'updown', span: 2, center: 59, gain: 1.0, pan: -0.3, send: 0.3 },
+      { id: 'bass', play: 'bass', inst: 'pizz', ...B.reel, center: 40, gain: 1.4 },
+      { id: 'drums', play: 'drums', ...DR.folk, gain: 0.5 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x...o...x...o...' }, gain: 0.5, pan: 0.2 },
+      { id: 'fiddle', play: 'double', of: 'lead', inst: 'fiddle', oct: 0, gain: 0.5, layer: 'final', pan: 0.3 },
+    ],
+  },
+  barbara: {
+    level: 1.109, bpm: 108, key: 'Bb', form: 'A B A C',
+    sections: {
+      A: ['Bb', 'F7', 'Bb', 'Eb', 'Bb', 'Gm', 'C7', 'F7'],
+      B: ['Eb', 'Bb', 'Cm', 'F7', 'Gm', 'Eb', 'F7', 'Bb'],
+      C: ['Gm', 'D7', 'Gm', 'Cm', 'Eb', 'Bb', 'F7', 'Bb'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'brass', rh: 'march', range: [58, 77], seed: 704, send: 0.25, gain: 0.8 },
+      { id: 'oom', play: 'comp', inst: 'squeeze', r: '..x...x...x...x.', voice: 'triad', center: 62, gain: 0.5, pan: 0.25 },
+      { id: 'bass', play: 'bass', inst: 'tuba', ...B.march, center: 38, gain: 1.0 },
+      { id: 'drums', play: 'drums', ...DR.march, gain: 0.55 },
+      { id: 'glock', play: 'double', of: 'lead', inst: 'glock', oct: 12, gain: 0.5, layer: 'final', pan: -0.3 },
+    ],
+  },
+  // Gudde Rutsch!, Chrëschtdag Cup: a music box under the tree, a late-night organ trio in the kitchen and night-shift
+  // synths on the airfield (Grund Prix plays its own recording)
+  beemchen: {
+    level: 0.733, bpm: 120, key: 'C', form: 'A B A C',
+    sections: {
+      A: ['C', 'G', 'Am', 'F', 'C', 'G', 'F G', 'C'],
+      B: ['F', 'C', 'Dm', 'G', 'Am', 'F', 'D7', 'G7'],
+      C: ['Am', 'Em', 'F', 'C', 'Dm', 'C', 'G7', 'C'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'musicbox', rh: 'pop', range: [72, 91], seed: 811, send: 0.3, gain: 1.0 },
+      { id: 'harp', play: 'comp', inst: 'harp', r: 'x.x.x.x.x.x.x.x.', arp: 'up', span: 2, center: 60, gain: 0.9, pan: -0.3, send: 0.3 },
+      { id: 'pad', play: 'comp', inst: 'strings', r: 'x...............', voice: 'full', center: 62, gain: 0.7, send: 0.35 },
+      { id: 'bass', play: 'bass', inst: 'pizz', ...B.root4, center: 43, gain: 1.6 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x...o...x...o...', bd: 'o.......o.......' }, fill: { sl: 'x.o.x.o.x.o.x.o.' }, gain: 0.55, pan: 0.2 },
+      { id: 'celesta', play: 'double', of: 'lead', inst: 'celesta', oct: -12, gain: 0.6, layer: 'final', pan: 0.3 },
+    ],
+  },
+  traipen: {
+    level: 1, bpm: 100, sub: 2, swing: 0.22, key: 'F', form: 'A B A B',
+    sections: {
+      A: ['Fmaj7', 'Dm7', 'Gm7', 'C7', 'Am7', 'D7', 'Gm7', 'C7'],
+      B: ['Bbmaj7', 'Bdim7', 'Fmaj7', 'D7', 'Gm7', 'C7', 'Fmaj7', 'C7'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'organLead', rh: 'jazz', range: [62, 79], seed: 1224, send: 0.3, gain: 0.85 },
+      { id: 'keys', play: 'comp', inst: 'epiano', r: '..x...x.', voice: 'full', center: 60, strum: 0.02, gain: 0.3, send: 0.3 },
+      { id: 'bass', play: 'bass', inst: 'upright', ...B.walk2, center: 38, gain: 1.4 },
+      { id: 'drums', play: 'drums', ...DR.jazz, gain: 0.5 },
+      { id: 'vibes', play: 'double', of: 'lead', inst: 'vibes', oct: 12, gain: 0.5, layer: 'final', pan: -0.3 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x.o.x.o.' }, gain: 0.35, pan: 0.25, layer: 'final' },
+    ],
+  },
+  findel: {
+    level: 0.603, bpm: 128, key: 'A', scale: 'minor', form: 'A B A C',
+    sections: {
+      A: ['Am', 'F', 'C', 'G', 'Am', 'F', 'G', 'Am'],
+      B: ['F', 'G', 'Em', 'Am', 'F', 'G', 'C', 'E'],
+      C: ['Dm', 'Am', 'F', 'C', 'Dm', 'Am', 'E', 'Am'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'synLead', rh: 'pop', range: [64, 83], seed: 1225, send: 0.3, gain: 0.7 },
+      { id: 'arp', play: 'comp', inst: 'synpluck', r: 'x.x.x.x.x.x.x.x.', arp: 'updown', span: 2, center: 64, gain: 0.6, pan: -0.3, send: 0.3 },
+      { id: 'pad', play: 'comp', inst: 'pad', r: 'x...............', voice: 'full', center: 60, gain: 0.7, send: 0.35 },
+      { id: 'bass', play: 'bass', inst: 'subBass', ...B.pop8, center: 38, gain: 0.8 },
+      { id: 'drums', play: 'drums', ...DR.pop, gain: 0.5 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x.o.x.o.x.o.x.o.' }, gain: 0.4, pan: 0.25, layer: 'final' },
+    ],
+  },
+  // Gudde Rutsch!, Silvester Cup: night-drive synths over Kirchberg, an alpine polka in the gorges and a brass
+  // countdown for the party table (the Old Town plays its own recording)
+  routbreck: {
+    level: 0.543, bpm: 120, key: 'D', scale: 'minor', form: 'A B A C',
+    sections: {
+      A: ['Dm', 'Bb', 'F', 'C', 'Dm', 'Bb', 'C', 'Dm'],
+      B: ['Gm', 'Dm', 'Bb', 'A', 'Gm', 'Dm', 'A', 'A7'],
+      C: ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'A', 'Dm'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'softLead', rh: 'pop', range: [62, 81], seed: 3112, send: 0.3, gain: 0.8 },
+      { id: 'arp', play: 'comp', inst: 'synpluck', r: 'x.x.x.x.x.x.x.x.', arp: 'up', span: 2, center: 62, gain: 0.6, pan: 0.3, send: 0.3 },
+      { id: 'pad', play: 'comp', inst: 'pad', r: 'x...............', voice: 'full', center: 60, gain: 0.7, send: 0.35 },
+      { id: 'bass', play: 'bass', inst: 'popBass', ...B.pop8, center: 38, gain: 0.9 },
+      { id: 'drums', play: 'drums', ...DR.euro, gain: 0.5 },
+      { id: 'glock', play: 'double', of: 'lead', inst: 'glock', oct: 12, gain: 0.4, layer: 'final', pan: -0.3 },
+    ],
+  },
+  mellerdall: {
+    level: 0.977, bpm: 126, key: 'G', form: 'A B A C',
+    sections: {
+      A: ['G', 'D7', 'G', 'C', 'G', 'D7', 'D7', 'G'],
+      B: ['C', 'G', 'D7', 'G', 'C', 'G', 'A7', 'D7'],
+      C: ['Em', 'Am', 'D7', 'G', 'C', 'G', 'D7', 'G'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'accordion', rh: 'folk', range: [62, 81], seed: 3012, send: 0.25, gain: 0.8 },
+      { id: 'comp', play: 'comp', inst: 'guitar', r: '..x...x...x...x.', voice: 'full', center: 60, strum: 0.02, gain: 0.5, pan: -0.3, send: 0.2 },
+      { id: 'bass', play: 'bass', inst: 'tuba', ...B.march, center: 38, gain: 1.2 },
+      { id: 'drums', play: 'drums', ...DR.folk, gain: 0.5 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x.o.x.o.x.o.x.o.' }, gain: 0.5, pan: 0.2 },
+      { id: 'flute', play: 'double', of: 'lead', inst: 'flute', oct: 12, gain: 0.5, layer: 'final', pan: 0.3 },
+    ],
+  },
+  midnight: {
+    level: 0.966, bpm: 132, key: 'Bb', form: 'A B A C',
+    sections: {
+      A: ['Bb', 'Gm', 'Eb', 'F7', 'Bb', 'Gm', 'Cm F7', 'Bb'],
+      B: ['Eb', 'Bb', 'Cm', 'F7', 'Gm', 'Eb', 'C7', 'F7'],
+      C: ['Gm', 'D7', 'Gm', 'Eb', 'Bb', 'F7', 'Eb F7', 'Bb'],
+    },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'brass', rh: 'funk', range: [62, 82], seed: 2359, send: 0.25, gain: 0.7 },
+      { id: 'keys', play: 'comp', inst: 'epiano', r: '..x..x..x..x..x.', voice: 'full', center: 62, strum: 0.01, gain: 0.35, pan: -0.3, send: 0.25 },
+      { id: 'bass', play: 'bass', inst: 'slapBass', ...B.funk, center: 38, gain: 0.9 },
+      { id: 'drums', play: 'drums', ...DR.funk, gain: 0.5 },
+      { id: 'bells', play: 'drums', pat: { sl: 'x...o...x...o...' }, gain: 0.4, pan: 0.25 },
+      { id: 'glock', play: 'double', of: 'lead', inst: 'glock', oct: 12, gain: 0.4, layer: 'final', pan: 0.3 },
     ],
   },
 };

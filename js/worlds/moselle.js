@@ -73,6 +73,9 @@ export default {
     fog: { color: 0xd8c39d, near: 230, far: 700 },
   },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     const PI = Math.PI, TAU = PI * 2;
@@ -1784,3 +1787,7 @@ export default {
     }
   },
 };
+
+// for the Christmas edition's winter dress of this table (moselle-x.js): the excursion boat's group, the river line
+export function boatGroup() { return A && A.boat ? A.boat.grp : null; }
+export { riverZ, BRIDGE_X, TB as MOSELLE_TABLE };

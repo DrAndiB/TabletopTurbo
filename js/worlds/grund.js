@@ -40,6 +40,8 @@ const RAIL = [[95, -116], [96, -100], [99, -80], [101, -62], [104, -36], [107, -
 const VIA_H = 13; // deck top
 const PI = Math.PI, TAU = PI * 2;
 let A = null; // runtime state shared by build / tick / animate
+// what a dressed-up version of this table (grund-x.js) needs to know: heights, fields, roofs
+export const grundInfo = () => A;
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -93,6 +95,9 @@ export default {
     hemiSky: 0xdfe8f2, hemiGround: 0x5a4c3a, hemiIntensity: 0.62,
     envIntensity: 0.42, exposure: 1.02, background: 0x221c18, shadowRadius: 2.2,
   },
+
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
 
   async build(K) {
     const { THREE: T, TX, r, track } = K;
@@ -200,6 +205,7 @@ export default {
     const rivA = (x, z) => gridN(RVA, x, z, 0);
     const inRiver = (x, z, m = 0) => rivD(x, z) < rivHW(rivA(x, z)) + m;
     const inPlat = (x, z) => x > PL.x0 && x < PL.x1 && z > PL.z0 && z < PL.z1 + 2;
+    A.roadD = roadD; A.inRiver = inRiver; A.roofs = []; A.PL = PL;
 
     // ---------------------------------------------------------------- terrain height model
     const footN = (x) => { // foot of the northern cliffs: the upper town (NW), the Bock (centre), behind the Rives (NE)
@@ -1289,6 +1295,7 @@ export default {
       // slate roof: two slopes, ridge, dormers, chimney
       const slope = Math.hypot(hd + over, (rise * (hd + over)) / hd), pitch = Math.atan2(rise, hd);
       const rc = new T.Color(slate).multiplyScalar(0.88 + r() * 0.22);
+      A.roofs.push({ x, z, ry, base, len, hd, over, wall, rise });
       for (const e of [-1, 1]) {
         const g = new T.BoxGeometry(len + over * 2, 0.28, slope);
         const p = g.attributes.position, u = g.attributes.uv;

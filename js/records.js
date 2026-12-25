@@ -1,8 +1,10 @@
+import { storeKey } from './edition.js';
+
 // Time-trial records: best lap per world plus a compact ghost of that lap, kept in localStorage.
 // Also the championship trophies (best finish per cup), further down.
 // Ghost = samples at GHOST_HZ of position (0.05-unit steps) and heading (1/1000 rad), stored as
 // int16 deltas in base64, so a 25 s lap is ~5 KB.
-const KEY = 'tabletop-turbo.best.v1.';
+const KEY = storeKey('tabletop-turbo.best.v1.');
 export const GHOST_HZ = 20;
 
 export function formatTime(t) {
@@ -29,7 +31,7 @@ export function clearBest(worldId) {
 
 // Championship trophies: the best finish per cup ('all' = Grand Tour), kept in one localStorage entry
 // { <cupId>: { place: 1|2|3, races, t } }. place 1 = gold, 2 = silver, 3 = bronze.
-const TROPHY_KEY = 'tabletop-turbo.trophies.v1';
+const TROPHY_KEY = storeKey('tabletop-turbo.trophies.v1');
 export const MEDALS = { 1: 'gold', 2: 'silver', 3: 'bronze' };
 
 export function loadTrophies() {
@@ -115,7 +117,7 @@ export function decodeGhost(g) {
 // "Matched" computer drivers: the pace level they have reached on each table (see MATCH in game.js), kept in one
 // localStorage entry { <worldId>: level }. Version 2 (1.9): level 0 is a Hard driver's pace (in version 1 it was a
 // Normal driver's), so the old levels are not carried over.
-const PACE_KEY = 'tabletop-turbo.pace.v2';
+const PACE_KEY = storeKey('tabletop-turbo.pace.v2');
 function paces() {
   try { const r = JSON.parse(localStorage.getItem(PACE_KEY) || 'null'); return r && typeof r === 'object' ? r : {}; } catch (e) { return {}; }
 }
@@ -137,8 +139,8 @@ export function savePace(worldId, level, others = 0, lo = -Infinity, hi = Infini
 // Career stars: the best result per table in a race or championship race with one human driver and at least two
 // rivals (3 = won, 2 = second, 1 = third; against Easy drivers at most 1), in one localStorage entry { <worldId>: n }.
 // Pro championship races keep their own stars (PRO_STAR_KEY).
-const STAR_KEY = 'tabletop-turbo.stars.v1';
-const PRO_STAR_KEY = 'tabletop-turbo.stars-pro.v1';
+const STAR_KEY = storeKey('tabletop-turbo.stars.v1');
+const PRO_STAR_KEY = storeKey('tabletop-turbo.stars-pro.v1');
 export function loadStars(pro = false) {
   try { const r = JSON.parse(localStorage.getItem(pro ? PRO_STAR_KEY : STAR_KEY) || 'null'); return r && typeof r === 'object' ? r : {}; } catch (e) { return {}; }
 }

@@ -30,6 +30,9 @@ export default {
     envIntensity: 0.5, exposure: 1.0, background: 0x2b221c,
   },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { HZ = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     // food, cutlery, shakers and the chick modelled in Blender (_dev/props/breakfast.py); null: the simple versions built below

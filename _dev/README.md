@@ -46,6 +46,55 @@ between the new and the previous sound of the tables listed in `PILOT`, samples.
 
 `app/` holds the Android app (Capacitor), built on GitHub by `.github/workflows/android.yml`. See `app/README.md`.
 
+## Gudde Rutsch! (the second game in this repository)
+
+`js/edition.js` decides which game the page plays: `<html data-edition="xmas">` (set by `gudde-rutsch.html`) or
+`?edition=xmas` (handy with the test tools: add `&edition=xmas` to a `tt.py` query; `?test=1` also opens every cup).
+- **Tables and cups:** `js/worlds/index-xmas.js` (the main game's `index.js` hands over to it). Each cup has an `opens`
+  date; a closed cup shows "Opens 13 December". Early access: `?early=1` (`?early=0` locks again) or five quick taps
+  on the title logo; it is only a check in the browser. The taps work on the development page and in the private
+  preview only: the public website is built with `--public`, which leaves them out.
+- **Texts:** every menu text is in `text/gudde-rutsch.json`; `js/copy-edit.js` (shared with the website's explainers)
+  gives the in-page editor at `#edit`. Table and cup names in the world files are fallbacks.
+- **Collecting:** `js/collect.js` places twelve Boxemännercher along each table and saves what was found.
+- **Hazard warnings:** a world's `aiHazards()` entries with `warn: 'name'` are announced to a solo driver about
+  2.6 s ahead (`Game.warnHazards`).
+- **Snow:** `snow: true` on a world shows the falling-snow overlay during races.
+- **Storage:** `storeKey()` gives it its own localStorage entries (`gudde-rutsch.*`); mute and key bindings are shared.
+- **Build:** `python _dev/tools/make_gudde_rutsch.py` writes `gudde-rutsch.html` from `index.html` (run it after
+  changing `index.html`); with `--dist DIR` it also assembles the standalone game (its page as `index.html`, only its
+  own tables, thumbnails and sounds), which is what the website serves at `/demos/gudde-rutsch/`.
+- Shared Christmas props (Kleeschen, the Housecker, Boxemännchen, chalets, lit firs, the Gëlle Fra, snow) are in
+  `js/worlds/xmas-kit.js`. A world can borrow another's music and background with `sound: '<id>'` (the winter
+  Crémant Curves, Wantermaart Frenzy and the snowy Grund Prix wrap `moselle.js`, `fouer.js` and `grund.js`;
+  `grund.js` exports `grundInfo()` with its height field, road and river fields and roofs for the snow).
+- **Performance rules (from the audit of 4 December 2026; scripts and data in the session's scratch/perf):**
+  - *Nothing new on the GPU during a race.* `GameRenderer.warmUp()` draws one frame with everything shown and
+    nothing culled after a world has loaded, plus one frame per kind of shadow caster, so every geometry is
+    uploaded and every program (shadow-depth variants included) exists before the countdown. Keep it that way:
+    create run-time effects during `build()`, hidden, not on first use.
+  - *The number of lights never changes while racing* (`showCar()` in cars.js keeps a hidden car's headlight).
+  - *A table that is left is freed.* `kit.dispose()` releases GPU objects and makes every object let go of its
+    geometry and material; each world file has `unload() { A = null; }` (wrappers also call `base.unload()`),
+    called from `Game.unloadWorld()`. A new world needs that hook, or its whole scene stays in memory. The
+    noise-field cache in textures.js is emptied too, and `SampleLib.preload()` drops other tables' decoded
+    recordings (50 to 60 MB each). Measured over 12 tables: heap 30 → 291 MB before, 40 → 49 MB after.
+  - *No expensive layers over the canvas*: no `backdrop-filter` or `filter` on anything shown during a race;
+    hidden cards are `visibility: hidden`; snow is drawn by the game (js/snow.js), not as CSS layers.
+  - *Even pacing*: main.js `evenDt()` gives an on-time frame exactly one refresh period, so 60 and 120 Hz
+    screens get the same number of physics steps every frame. 90 and 144 Hz still alternate (would need
+    interpolation between steps).
+  - *Collisions*: `Physics.refreshColliderCache()` (once per step) holds the colliders' boxes and heights in
+    flat arrays for `collideCarStatic` and the AI's `blocked`. Worlds may still write collider fields freely.
+  - Not done, by choice: real headlights only on human cars, the shadow map every second frame, a depth
+    material of their own for instanced shadow casters (three.js re-keys the shared one every frame).
+- **Per-table tuning:** `def.spec` overrides fields of the table's vehicle (the Old Town's drift cars have more
+  grip), `def.aiDrift` scales how often computer drivers slide (0.2 there).
+- **Dark tables:** never hide a car's whole model: `showCar()` in `cars.js` keeps its headlight in the scene,
+  switched off. three.js compiles lit shaders per number of lights, so a vanishing light stalls the game.
+- **Hazards:** an entry of `aiHazards()` with `warn: 'text'` is announced to a solo driver about 2.6 s ahead; it can
+  give `warnBusy(t)` when the warning should cover more than the moment the computer drivers wait for (a spool-up).
+
 ## Adding a world
 
 Read `WORLD_GUIDE.md` (units, camera, kit API, quality bar, performance budget). In short:
