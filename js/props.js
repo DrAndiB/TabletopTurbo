@@ -14,9 +14,10 @@ export async function loadProps(table, group = null) {
   try { const sets = await Promise.all(files.map((f) => cache.get(f))); model = sets.length === 1 ? sets[0] : { head: sets[0].head, geo: Object.assign({}, ...sets.map((m) => m.geo)) }; } catch (e) { for (const f of files) cache.delete(f); console.warn(`objects of ${table} not loaded, using the simple ones`, e); return null; }
   const mat = new PropMaterial(), thin = new PropMaterial(); thin.side = THREE.DoubleSide;
   const matte = new PropMaterial(); matte.clearcoat = 0; matte.glow = mat.glow; // for objects without any lacquer: looks the same and costs a good part less per pixel
-  const fit = (own, geo) => (own === mat && !lacquered(geo) ? matte : own);
+  const leafy = new PropMaterial(); leafy.clearcoat = 0; leafy.side = THREE.DoubleSide; leafy.glow = thin.glow; // the same for thin ones
+  const fit = (own, geo) => ((own !== mat && own !== thin) || lacquered(geo) ? own : own === mat ? matte : leafy);
   return {
-    mat, thin, matte, head: model.head, // thin: for leaves and petals, drawn from both sides
+    mat, thin, matte, leafy, head: model.head, // thin: for leaves and petals, drawn from both sides
     // many copies as instanced meshes, one per name and square of the table, so what is out of sight costs nothing.
     // list: { x, y, z, ry, s, sx, sy, sz (stretched), color }; cell: size of the squares, or 0 for one mesh that stays editable;
     // name: may be a list of variants, one per square: a variant costs no extra draw call that way;
@@ -41,10 +42,10 @@ export async function loadProps(table, group = null) {
     mesh(name, wish = mat) { const own = fit(wish, model.geo[name]), m = new THREE.Mesh(own.wear(model.geo[name]), own); m.castShadow = m.receiveShadow = true; return m; },
     place(name, x, y, z, { ry = 0, scale = 1, plain = false, mat: own = mat } = {}) { const m = this.mesh(name, own); if (plain) firstCasts(m); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(scale); this.group.add(m); return m; },
     // a mesh built here, in one of the surfaces of PropMaterial. color: sRGB hex; code: see below
-    dress(geo, { color = 0xffffff, rough = 0.8, metal = 0, coat = 0, code = 0 } = {}, x = 0, y = 0, z = 0, ry = 0) {
+    dress(geo, { color = 0xffffff, rough = 0.8, metal = 0, coat = 0, code = 0, mat: wish = mat } = {}, x = 0, y = 0, z = 0, ry = 0) {
       const n = geo.attributes.position.count, c = [color >> 16 & 255, color >> 8 & 255, color & 255, code], k = [rough, metal, coat, 1].map((v) => v * 255), fill = (v) => { const a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) a.set(v, i * 4); return new THREE.BufferAttribute(a, 4, true); };
       geo.setAttribute('aCol', fill(c)); geo.setAttribute('aMat', fill(k));
-      const own = fit(mat, geo), m = new THREE.Mesh(own.wear(geo), own); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; this.group.add(m); return m;
+      const own = fit(wish, geo), m = new THREE.Mesh(own.wear(geo), own); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; this.group.add(m); return m;
     },
     group,
   };
@@ -152,7 +153,7 @@ function lacquered(geo) {
 }
 
 export class PropMaterial extends CarMaterial {
-  constructor() { super(); this.glow = { uGlow: { value: 1 } }; this.codes = new Set(); this.snow = 0; } // glow: brightness of the glowing parts; snow: how much of it lies on whatever faces up (0 none, 1 all covered), for the winter tables
+  constructor() { super(); this.glow = { uGlow: { value: 1 } }; this.codes = new Set(); this.snow = 0; this.calm = false; } // glow: brightness of the glowing parts; snow: how much of it lies on whatever faces up (0 none, 1 all covered), for the winter tables; calm: relief only really close up, for grounds that fill the picture
 
   // call it for every geometry that gets this material: takes note of its surfaces
   wear(geo) {
@@ -163,14 +164,14 @@ export class PropMaterial extends CarMaterial {
     return geo;
   }
 
-  copy(src) { super.copy(src); this.codes = new Set(src.codes); this.snow = src.snow; return this; }
+  copy(src) { super.copy(src); this.codes = new Set(src.codes); this.snow = src.snow; this.calm = src.calm; return this; }
 
-  customProgramCacheKey() { return `prop-vertex-surface ${this.clearcoat ? '' : 'matte '}${this.snow ? 'snow ' : ''}${[...this.codes].sort()}`; }
+  customProgramCacheKey() { return `prop-vertex-surface ${this.clearcoat ? '' : 'matte '}${this.snow ? 'snow ' : ''}${this.calm ? 'calm ' : ''}${[...this.codes].sort()}`; }
 
   onBeforeCompile(s) {
     super.onBeforeCompile(s); Object.assign(s.uniforms, this.glow); if (this.snow) s.uniforms.uSnow = { value: this.snow };
     const { codes } = this, pick = (list) => list.map(([ks, src]) => [ks.filter((k) => codes.has(k)), src]).filter(([ks]) => ks.length).map(([ks, src]) => `if (${ks.map((k) => `kind == ${k}`).join(' || ')}) ${src}`).join('\n          else ');
-    const shy = [...codes].some((k) => k >= 30 && k !== 41 && k !== 42), strength = shy ? 'bumps' : 'nearby'; // relief of 30 to 32 only really close up: it covers whole streets, and from race height it is not seen but costs 7 ms on an Intel chip
+    const shy = this.calm || [...codes].some((k) => k >= 30 && k !== 41 && k !== 42), strength = shy ? 'bumps' : 'nearby'; // relief of 30 to 32 only really close up: it covers whole streets, and from race height it is not seen but costs 7 ms on an Intel chip
     const bumpy = [...codes].filter((k) => RELIEF.some(([ks]) => ks.includes(k)));
     s.vertexShader = s.vertexShader.replace('attribute vec4 aCol;', 'attribute vec4 aCol; varying vec3 vObj; varying vec3 vWp;').replace('vCol = aCol;', `vCol = aCol; vObj = position;
       #ifdef USE_INSTANCING
@@ -196,7 +197,7 @@ export class PropMaterial extends CarMaterial {
       .replace('float paintCode = floor(vCol.a * 255.0 + 0.5);', `vec3 gleam = vec3(0.0); float paintCode = 0.0; int kind = int(vCol.a * 255.0 + 0.5);
         float px = length(fwidth(vObj)), nearby = 1.0 - smoothstep(0.10, 0.34, px); // px: table units per pixel`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        ${shy ? 'float bumps = kind < 30 ? nearby : 1.0 - smoothstep(0.025, 0.05, px);' : ''}
+        ${shy ? `float bumps = ${this.calm ? '' : 'kind < 30 ? nearby : '}1.0 - smoothstep(0.025, 0.05, px);` : ''}
         if (${strength} > 0.0 && (${bumpy.map((k) => `kind == ${k}`).join(' || ') || 'false'})) {
           bool wide = kind > 20 && kind < 28; vec3 at = wide ? vWp : vObj; float e = max(0.03, px); vec4 h;
           for (int k = 0; k < 4; k++) h[k] = relief(at + e * vec3(k == 1, k == 2, k == 3), kind);

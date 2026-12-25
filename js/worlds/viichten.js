@@ -325,7 +325,7 @@ function printer(K) {
     line(pts, w, color) { for (let i = 0; i < pts.length - 1; i++) { const [a, b] = pts[i], [x, z] = pts[i + 1], l = Math.hypot(x - a, z - b) || 1, nx = (-(z - b) / l) * w / 2, nz = ((x - a) / l) * w / 2; S.poly([[a + nx, b + nz], [x + nx, z + nz], [x - nx, z - nz], [a - nx, b - nz]], color); } },
     done(y, order) {
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx);
-      const m = K.mesh(g, K.std({ color: 0xffffff, vertexColors: true, roughness: 0.85, transparent: true, depthWrite: false }), 0, y, 0, { cast: false }); m.renderOrder = order; return m; // (drawn in order, after all that is solid)
+      const m = K.mesh(g, K.std({ color: 0xffffff, vertexColors: true, roughness: 0.85, depthFunc: T.AlwaysDepth }), 0, y, 0, { cast: false }); m.renderOrder = order; return m; // (drawn first of all, one shape over the other: what lies underneath then costs nothing)
     },
   };
   return S;
@@ -334,26 +334,28 @@ function printer(K) {
 // the picture: a winter night over the Our valley, in paper-cut layers
 function printNight(K, CW, CD) {
   const { THREE: T } = K, rr = K.rng(24), S = printer(K), rnd = (a, b) => a + (b - a) * rr(), hw = CW / 2, hd = CD / 2;
+  // hills in layers: a bright line of snow along the crest, darker towards the foot
+  const crest = (z0, a, b, p) => (x) => z0 + a * Math.sin(x * 0.021 + p) + b * Math.sin(x * 0.055 + 2.1 * p) + 0.35 * b * Math.sin(x * 0.13 + p);
+  const layers = [[38, 7, 3, 0.4, '#a9c2ec', '#4d74bf', '#5a82ca'], [54, 6, 3.4, 2.3, '#bcd2f4', '#5c86cf', '#6a94d8'], [71, 5, 2.6, 4.4, '#cfe0fa', '#6c97d8', '#7ba6e2'], [97, 4, 2.2, 1.2, '#e2eefe', '#7fa9e2', '#8fb6ea'], [112, 3, 1.6, 3.3, '#eef6ff', '#92b8ea', '#a5c6f0']].map(([z0, a, b, p, top, mid, low]) => ({ at: crest(z0, a, b, p), top, mid, low }));
   // the sky with the milky way and the moon's glow, coloured at the corners of a fine grid: no steps, no texture
   const mx = 82, mz = -73, C = (h) => new T.Color(h), stops = [[0, C('#0c1846')], [0.35, C('#1a3684')], [0.62, C('#3f69bb')], [1, C('#5f8bd0')]], milk = C('#5f7fd0'), glow = C('#fff2c8'), c = new T.Color(), nx = 90, nz = 60;
   S.grid(nx, nz, (i, j) => {
-    const x = -hw + (i / nx) * CW, z = -hd + (j / nz) * CD, u = j / nz, k = stops.findIndex(([q]) => q >= u), [a, ca] = stops[Math.max(0, k - 1)], [b, cb] = stops[k], way = Math.exp(-(((z + 40 + 0.24 * x + 6 * Math.sin(x * 0.05)) / 22) ** 2)) * (0.7 + 0.3 * Math.sin(x * 0.11 + z * 0.07)), d = Math.hypot(x - mx, z - mz);
+    const x = -hw + (i / nx) * CW, z = Math.min(-hd + (j / nz) * CD, layers[0].at(x) + 3), u = (z + hd) / CD, k = stops.findIndex(([q]) => q >= u), [a, ca] = stops[Math.max(0, k - 1)], [b, cb] = stops[k], way = Math.exp(-(((z + 40 + 0.24 * x + 6 * Math.sin(x * 0.05)) / 22) ** 2)) * (0.7 + 0.3 * Math.sin(x * 0.11 + z * 0.07)), d = Math.hypot(x - mx, z - mz);
     c.copy(ca).lerp(cb, b > a ? (u - a) / (b - a) : 0).lerp(milk, 0.30 * way).lerp(glow, Math.min(1, 0.62 * Math.exp(-((d / 17) ** 2)) + 0.16 * Math.exp(-((d / 40) ** 2)))); return [x, z, c];
   });
-  K.mesh(new T.BoxGeometry(CW, 1.2, CD), K.std({ color: 0xa81c30, roughness: 0.8 }), 0, -0.58, 0, { cast: false });
+  const board = new T.BoxGeometry(CW, 1.2, CD), sides = [...board.index.array]; sides.splice(12, 6); board.setIndex(sides); // (the picture is its top)
+  K.mesh(board, K.std({ color: 0xa81c30, roughness: 0.8 }), 0, -0.58, 0, { cast: false });
   // stars, the moon with its craters, thin clouds
   for (let i = 0; i < 420; i++) { const x = rnd(-hw, hw), z = rnd(-hd, 44), big = rr() < 0.07; if (Math.hypot(x - mx, z - mz) < 17) continue; S.star(x, z, big ? rnd(1.5, 2.4) : rnd(0.35, 0.95), big ? '#fff2c4' : ['#ffffff', '#cfe0ff', '#fff0cc'][i % 3], 4, big ? 0.16 : 0.34, big ? 0 : rr()); }
   S.disc(mx, mz, 11.5, '#fff7dc', '#ffe9ae', 44);
   for (const [x, z, r] of [[-3.6, -3.4, 2.5], [3.8, 1.6, 3.0], [-2.6, 4.8, 1.7], [4.6, -5.4, 1.4], [-7.4, 1.2, 1.2], [0.6, -7.6, 1.0]]) S.disc(mx + x, mz + z, r, '#f3dca0', '#ecd08c', 20);
   const cloud = (x, z, w, col) => S.poly([...[...Array(17)].map((_, i) => [x - w + (i / 16) * 2 * w, z - Math.sin((i / 16) * PI) * w * 0.10 * (1 + 0.6 * Math.sin(i * 1.7))]), ...[...Array(9)].map((_, i) => [x + w - (i / 8) * 2 * w, z + Math.sin((i / 8) * PI) * w * 0.035])], col);
   cloud(mx + 7, mz + 7.5, 19, '#4a6cb4'); cloud(mx - 12, mz - 4, 12, '#38589f'); for (const [x, z, w] of [[-118, -72, 20], [-86, -18, 24], [28, 6, 26], [100, 6, 18], [-150, -108, 16]]) cloud(x, z, w, '#3a5ba6');
-  // hills in layers: a bright line of snow along the crest, darker towards the foot
-  const crest = (z0, a, b, p) => (x) => z0 + a * Math.sin(x * 0.021 + p) + b * Math.sin(x * 0.055 + 2.1 * p) + 0.35 * b * Math.sin(x * 0.13 + p);
-  const layers = [[38, 7, 3, 0.4, '#a9c2ec', '#4d74bf', '#5a82ca'], [54, 6, 3.4, 2.3, '#bcd2f4', '#5c86cf', '#6a94d8'], [71, 5, 2.6, 4.4, '#cfe0fa', '#6c97d8', '#7ba6e2'], [97, 4, 2.2, 1.2, '#e2eefe', '#7fa9e2', '#8fb6ea'], [112, 3, 1.6, 3.3, '#eef6ff', '#92b8ea', '#a5c6f0']].map(([z0, a, b, p, top, mid, low]) => ({ at: crest(z0, a, b, p), top, mid, low }));
   const tree = (x, z, h, dark, snow) => { S.rect(x - h * 0.035, z - h * 0.12, x + h * 0.035, z, '#2a2440'); for (let i = 0; i < 4; i++) { const w = h * (0.30 - 0.055 * i), b = z - h * (0.08 + 0.21 * i), t = b - h * 0.34; S.poly([[x - w, b], [x - w * 0.5, b + h * 0.02], [x, b - h * 0.015], [x + w * 0.5, b + h * 0.02], [x + w, b], [x, t]], dark); S.poly([[x, t], [x + w * 0.62, b - h * 0.13], [x + w * 0.30, b - h * 0.15], [x + w * 0.05, b - h * 0.10], [x - w * 0.22, b - h * 0.16], [x - w * 0.52, b - h * 0.16]], snow); } };
   const house = (x, z, w, wall, roof = '#eaf3ff') => { const h = w * 0.62; S.rect(x - w / 2, z - h, x + w / 2, z, wall); S.poly([[x - w * 0.60, z - h * 0.96], [x - w * 0.34, z - h * 1.75], [x + w * 0.34, z - h * 1.75], [x + w * 0.60, z - h * 0.96]], roof); S.rect(x + w * 0.16, z - h * 2.0, x + w * 0.27, z - h * 1.7, '#7a4a48'); for (const q of [-0.30, 0, 0.30]) S.rect(x + q * w - w * 0.075, z - h * 0.75, x + q * w + w * 0.075, z - h * 0.35, '#ffd36a'); };
   layers.forEach((L, i) => {
-    S.band(-hw, hw, 4, [[L.at, L.top], [(x) => L.at(x) + 1.3, L.top], [(x) => L.at(x) + 5 + i, L.mid], [(x) => Math.min(hd, L.at(x) + 26), L.low], [() => hd, L.low]]);
+    const foot = (x) => (layers[i + 1] ? Math.min(hd, layers[i + 1].at(x) + 1.5) : hd), upTo = (d) => (x) => Math.min(foot(x), L.at(x) + d); // each hill only as far as the next one covers it
+    S.band(-hw, hw, 4, [[upTo(0), L.top], [upTo(1.3), L.top], [upTo(5 + i), L.mid], [upTo(26), L.low], [foot, L.low]]);
     const dark = ['#2a4688', '#22407e', '#1d3a74', '#1a3568', '#17305e'][i], snow = ['#8fabdc', '#a4beea', '#bcd2f4', '#d2e3fb', '#e6f1ff'][i];
     const list = [...Array(34 - i * 3)].map(() => { const x = rnd(-hw + 8, hw - 8); return [x, L.at(x) + rnd(1.5, 9 + i), rnd(7, 10.5) * (0.75 + 0.13 * i)]; }).sort((a, b) => a[1] - b[1]);
     for (const [x, z, h] of list) tree(x, z, h, dark, snow);
@@ -369,7 +371,7 @@ function printNight(K, CW, CD) {
   const frame = (d, w, col) => { const a = hw - d, b = hd - d; S.rect(-a, -b, a, -b + w, col); S.rect(-a, b - w, a, b, col); S.rect(-a, -b, -a + w, b, col); S.rect(a - w, -b, a, b, col); };
   frame(0, 3.2, '#a81c30'); frame(3.2, 1.7, '#f0c455'); frame(6, 0.5, '#f0c455');
   for (const a of [-1, 1]) for (const b of [-1, 1]) { S.disc(a * (hw - 7), b * (hd - 7), 5.2, '#a81c30', '#a81c30', 24); S.star(a * (hw - 7), b * (hd - 7), 4.6, '#f0c455', 5, 0.42); }
-  S.done(0.032, -3);
+  S.done(0.032, -100);
 }
 
 // the numbered doors that are only printed, and the title: one sheet of print; some doors have been opened already

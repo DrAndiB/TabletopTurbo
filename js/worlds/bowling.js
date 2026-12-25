@@ -253,7 +253,7 @@ export default {
     });
     const envTex = tex(envC, [1, 1], false);
     envTex.mapping = T.EquirectangularReflectionMapping;
-    if (BL) for (const m of [BL.mat, BL.matte, BL.thin]) { m.envMap = envTex; m.envMapIntensity = 0.9; }
+    if (BL) for (const m of [BL.mat, BL.matte, BL.thin, BL.leafy]) { m.envMap = envTex; m.envMapIntensity = 0.9; }
 
     // ============================================================ lane maple (13 boards across a 35-unit tile)
     const BOARD = (2 * LHW) / 39;

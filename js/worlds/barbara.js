@@ -396,7 +396,8 @@ function earth(K, BL) {
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) pos.push(-w / 2 + (w * i) / nx, 0, -d / 2 + (d * j) / nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
   const deep = C(0x5a2417), red = C(0x8a3c26), dust = C(0xa8623f), coal = C(0x3a2622), white = C(0xe4ebf4), spots = [[36, -83, 21], [64, -83, 21], [70, -106, 19], [-104, -46, 17], [24, 46, 12], [-24, -60, 12]];
-  const m = BL.dress(flatMesh(T, pos, idx), { rough: 0.95, code: 29 }, 0, 0.02, 0); m.castShadow = false;
+  const soil = BL.matte.clone(); soil.calm = true; // no fine relief at race height: it fills the picture, is not seen from there and cost 10 ms on an Intel chip
+  const m = BL.dress(flatMesh(T, pos, idx), { rough: 0.95, code: 29, mat: soil }, 0, 0.02, 0); m.castShadow = false;
   tintAll(T, m, (i, c) => {
     const x = pos[i * 3], z = pos[i * 3 + 2], n = waves(x, z), f = waves(x * 3.1 + 40, z * 3.1), off = track.distTo(x, z).dist - W / 2;
     c.copy(deep).lerp(red, 0.55 + 0.55 * n + 0.25 * f).lerp(dust, 0.75 * smooth(7, 0, off + 2 * f));
@@ -407,7 +408,7 @@ function earth(K, BL) {
   const L = track.length, rows = Math.ceil(L / 2.2), lat = [-1.06, -0.96, -0.70, -0.54, -0.38, -0.16, 0, 0.16, 0.38, 0.54, 0.70, 0.96, 1.06], tone = [-0.6, 0.15, 0.55, -0.45, 0.35, 0.6, 0.45, 0.6, 0.35, -0.45, 0.55, 0.15, -0.6], cols = lat.length, rp = [], ri = [];
   for (let i = 0; i < rows; i++) lat.forEach((q, j) => { const e = j === 0 || j === cols - 1 ? 0.35 * Math.sin(i * 1.9 + j) + 0.25 * Math.sin(i * 0.7) : 0, p = track.place((i / rows) * L, (q * W) / 2 + e * Math.sign(q)); rp.push(p.x, j === 0 || j === cols - 1 ? 0.03 : 0.07, p.z); });
   for (let i = 0; i < rows; i++) for (let j = 0; j < cols - 1; j++) { const a = i * cols + j, b = ((i + 1) % rows) * cols + j; ri.push(a, a + 1, b, a + 1, b + 1, b); }
-  const road = BL.dress(flatMesh(T, rp, ri), { rough: 0.95, code: 29 }), lo = C(0x98502f), hi = C(0xd08d62); road.castShadow = false;
+  const road = BL.dress(flatMesh(T, rp, ri), { rough: 0.95, code: 29, mat: soil }), lo = C(0x98502f), hi = C(0xd08d62); road.castShadow = false;
   tintAll(T, road, (i, c) => { const x = rp[i * 3], z = rp[i * 3 + 2], t = tone[i % cols]; c.copy(lo).lerp(hi, 0.5 + 0.42 * t + 0.28 * waves(x * 2.3, z * 2.3) + 0.12 * waves(x * 7, z * 7)); });
 }
 

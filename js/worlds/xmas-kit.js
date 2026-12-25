@@ -239,7 +239,7 @@ export function xmasTools(TM) {
       img.data[k] = 244; img.data[k + 1] = 248; img.data[k + 2] = 255; img.data[k + 3] = 255 * Math.min(1, a);
     }
     g.putImageData(img, 0, 0);
-    const mesh = K.mesh(new T.PlaneGeometry(w, d), K.std({ map: K.TX.toTexture(c, { wrap: false }), transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), (x0 + x1) / 2, y, (z0 + z1) / 2, { rx: -PI / 2, cast: false });
+    const mesh = K.mesh(new T.PlaneGeometry(w, d), K.std({ map: K.TX.toTexture(c, { wrap: false }), transparent: true, alphaTest: 0.04, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), (x0 + x1) / 2, y, (z0 + z1) / 2, { rx: -PI / 2, cast: false });
     mesh.renderOrder = 1;
     return mesh;
   }
