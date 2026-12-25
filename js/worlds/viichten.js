@@ -6,6 +6,8 @@
 // snowballs roll where they are pushed. Timbered houses, lit fir trees and the lift's stations stand about.
 import { tmTools, mod, cueOK } from './timemachine-kit.js';
 import { xmasTools } from './xmas-kit.js';
+import { loadProps } from '../props.js';
+import { pointInPoly } from '../util.js';
 
 const TRACK = [
   [-140, 92], [-40, 96], [60, 92], [126, 84], [152, 58], [142, 30], [104, 20], [20, 22], [-60, 20], [-100, 16], [-122, -8],
@@ -21,7 +23,7 @@ const doorU = (i, t) => mod(t - 2 - i * (DOOR.period / DOORS.length), DOOR.perio
 const doorOpen = (u) => u < DOOR.open;
 const doorWarn = (u) => u > DOOR.period - DOOR.warn;
 // the chairlift: from the valley station (south-west) to the castle hill (north-east)
-const LIFT = { x0: -150, z0: 62, x1: 150, z1: -70, y: 24, n: 5, period: 40 };
+const LIFT = { x0: -150, z0: 62, x1: 150, z1: -70, y: 24, n: 5, period: 40, chairs: 12, r: 3.3, round: 84 }; // chairs, r, round: number, half the width and time of the lift that goes round (models)
 
 let A = null;
 
@@ -61,16 +63,20 @@ export default {
     const TM = tmTools(K);
     const { G, P, toy, geoOf, wedge, table, startLine, edges, sAt } = TM;
     const X = xmasTools(TM);
-    A = { haz: [], doors: [], chairs: [], lights: [], prev: [] };
+    A = { haz: [], doors: [], chairs: [], lights: [], prev: [], masts: [], lift: null };
     const paint = K.plastic(0xffffff, 0.45, { vertexColors: true });
     const card = K.std({ color: 0xffffff, roughness: 0.9, vertexColors: true });
     const plain = K.std({ color: 0xffffff, roughness: 0.9 });
     const lit = K.std({ color: 0xffffff, roughness: 0.6, vertexColors: true, emissive: 0xffc070, emissiveIntensity: 0.4 });
+    // objects from Blender (_dev/props/viichten.py, xmas.py); without them the simple versions below
+    const BL = K.simpleProps ? null : await loadProps('viichten xmas', K.group);
+    TM.use(BL);
 
     // ---------------- the calendar: a printed night over the Our valley, door numbers and all ----------------
     table({ w: TB.w, d: TB.d, wood: [0x6e4428, 0x3e2414, 0x8e5e38], floorA: '#2a2a3a', floorB: '#1e1e2a' });
     const CW = TB.w - 10, CD = TB.d - 10;
-    {
+    if (BL) printNight(K, CW, CD);
+    else {
       const c = TX.makeCanvas(2048, 1408), g = c.getContext('2d'), rr = K.rng(24), sx = 2048 / CW, sz = 1408 / CD;
       const sky = g.createLinearGradient(0, 0, 0, 1408);
       sky.addColorStop(0, '#0e1a4a'); sky.addColorStop(0.45, '#1d3a86'); sky.addColorStop(1, '#3e6ab8');
@@ -106,7 +112,9 @@ export default {
       for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(170,195,230,${rr() * 0.25})`; g.fillRect(rr() * 128, rr() * 256, 1 + rr() * 3, 2 + rr() * 9); }
       g.strokeStyle = 'rgba(150,180,220,0.55)'; g.lineWidth = 3; for (const x of [34, 46, 82, 94]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); }
       K.ribbon({ mat: K.std({ map: TX.toTexture(c), roughness: 0.8 }), y: 0.06, vScale: 14 });
-      edges(new T.SphereGeometry(1, 10, 6, 0, TAU, 0, PI / 2), plain, 2.8, 0.8, (p) => ({ x: p.x + r.range(-0.4, 0.4), y: 0, z: p.z + r.range(-0.4, 0.4), ry: r() * 6, s: r.range(1.0, 1.7), sy: r.range(0.5, 0.9), color: 0xffffff }), { cast: false });
+      const lump = (p) => ({ x: p.x + r.range(-0.4, 0.4), y: 0, z: p.z + r.range(-0.4, 0.4), ry: r() * 6, s: r.range(1.0, 1.7), sy: r.range(0.5, 0.9), color: 0xffffff });
+      if (BL) { for (const side of [-1, 1]) track.edgePoints(side, 2.8, 0.8).forEach(lump); }
+      else edges(new T.SphereGeometry(1, 10, 6, 0, TAU, 0, PI / 2), plain, 2.8, 0.8, lump, { cast: false });
       startLine(START, 0.09, '#8a1a22', '#ffffff');
     }
 
@@ -116,6 +124,16 @@ export default {
       DOORS.forEach(([x, z, side, num], i) => {
         const s = sAt(x, z), lat = side * (W / 2 - hd - 0.4), p = track.place(s, lat);
         const hole = K.trapdoor(p.x, p.z, DOOR.hw, hd, p.angle, false);
+        const pivot = new T.Group(), hinge = track.place(s, lat + side * hd), south = Math.cos(p.angle) < 0 ? PI : 0; // (the number reads from the camera's side)
+        pivot.position.set(hinge.x, 0.09, hinge.z); pivot.rotation.y = -p.angle; K.group.add(pivot);
+        A.haz.push({ s, lo: Math.min(lat - hd, lat + hd), hi: Math.max(lat - hd, lat + hd), warn: `Door ${num} opens`, busy: (t) => { const u = doorU(i, t); return doorOpen(u) || doorWarn(u); } });
+        if (BL) {
+          const ry = south - p.angle, pit = BL.place(`pit${i + 1}`, p.x, 0.075, p.z, { ry }), glow = BL.place('doorglow', p.x, 0.085, p.z, { ry }), flap = BL.mesh(`door${i + 1}`);
+          pit.visible = glow.visible = false; pit.castShadow = glow.castShadow = false;
+          flap.position.set(0, 0, -side * hd); flap.rotation.y = south; pivot.add(flap);
+          A.doors.push({ hole, pit, pivot, glow, side, x: p.x, z: p.z, s });
+          return;
+        }
         // the pit: dark, with a chocolate in it
         const pc = TX.makeCanvas(128), pg = pc.getContext('2d'), gr = pg.createRadialGradient(64, 64, 8, 64, 64, 90);
         gr.addColorStop(0, '#3a2414'); gr.addColorStop(1, '#0a0604'); pg.fillStyle = gr; pg.fillRect(0, 0, 128, 128);
@@ -128,16 +146,12 @@ export default {
         dg.setLineDash([14, 9]); dg.strokeStyle = '#fff'; dg.lineWidth = 6; dg.strokeRect(8, 8, 240, 112);
         dg.fillStyle = '#fff'; dg.textAlign = 'center'; dg.textBaseline = 'middle'; dg.font = '92px "Lilita One", sans-serif'; dg.fillText(String(num), 128, 70);
         const dt = TX.toTexture(dc, { wrap: false });
-        if (Math.cos(p.angle) < 0) { dt.center.set(0.5, 0.5); dt.rotation = PI; } // the number reads from the camera's side
+        if (south) { dt.center.set(0.5, 0.5); dt.rotation = PI; }
         const dm = K.std({ map: dt, roughness: 0.8, emissive: 0xff3a1a, emissiveIntensity: 0 });
-        const pivot = new T.Group();
-        const hinge = track.place(s, lat + side * hd);
-        pivot.position.set(hinge.x, 0.09, hinge.z); pivot.rotation.y = -p.angle;
         const flap = new T.Mesh(new T.BoxGeometry(DOOR.hw * 2, 0.16, hd * 2), [K.std({ color: 0xf2e6c8 }), K.std({ color: 0xf2e6c8 }), dm, K.std({ color: 0xd8c8a0 }), K.std({ color: 0xf2e6c8 }), K.std({ color: 0xf2e6c8 })]);
         flap.position.set(0, 0, -side * hd); flap.receiveShadow = true;
-        pivot.add(flap); K.group.add(pivot);
+        pivot.add(flap);
         A.doors.push({ hole, pit, pivot, dm, side, x: p.x, z: p.z, s });
-        A.haz.push({ s, lo: Math.min(lat - hd, lat + hd), hi: Math.max(lat - hd, lat + hd), warn: `Door ${num} opens`, busy: (t) => { const u = doorU(i, t); return doorOpen(u) || doorWarn(u); } });
       });
     }
 
@@ -162,12 +176,12 @@ export default {
       parts.push(P(G.cyl(3.2, 3.5, 12, 10), wall, cx - 46, 9, cz + 8), P(G.cone(4, 5.5, 10), slate, cx - 46, 17.6, cz + 8));
       // snow on the roofs
       parts.push(P(G.box(40, 0.6, 3), 0xf8fbff, cx - 8, 24.4, cz), P(G.cone(5, 3.4, 16), 0xf8fbff, cx + 22, 24, cz), P(G.cone(3.4, 3.6, 12), 0xf8fbff, cx - 36, 27.6, cz + 2));
-      toy(parts, card);
+      if (BL) BL.place('castle', cx, 0, cz); else toy(parts, card);
       // lit windows
       const win = [];
       for (let i = 0; i < 9; i++) win.push(P(G.box(1.6, 2.6, 0.3), 0xffd27a, cx - 24 + i * 4, 12, cz + 6.6));
       for (const [x, y, z] of [[36, 20, 3.6], [36, 12, 3.6], [22, 11, 7], [-36, 15, 6.4], [-46, 10, 11.3]]) win.push(P(G.box(1.4, 2.4, 0.3), 0xffd27a, cx + x, y, cz + z));
-      toy(win, K.std({ color: 0xffd27a, emissive: 0xffb84a, emissiveIntensity: 1.6, vertexColors: true }), 0, 0, 0, 0, { cast: false });
+      if (!BL) toy(win, K.std({ color: 0xffd27a, emissive: 0xffb84a, emissiveIntensity: 1.6, vertexColors: true }), 0, 0, 0, 0, { cast: false });
       K.box(cx, cz + 2, 50, 11, 0, 30); K.contact(cx, cz + 2, 54, 15, 0.4);
       // a Luxembourg flag on the white tower
       toy(X.flag(9), paint, cx + 36, 36, cz - 1);
@@ -180,13 +194,15 @@ export default {
       for (const [x, z, h] of [[LIFT.x0, LIFT.z0, LIFT.y], [(LIFT.x0 + LIFT.x1) / 2 + 6, (LIFT.z0 + LIFT.z1) / 2 + 12, LIFT.y], [LIFT.x1, LIFT.z1, LIFT.y]]) {
         const sp = X.freeSpot(K, [[x, z], [x + 8, z], [x - 8, z], [x, z + 8], [x, z - 8], [x + 12, z + 10], [x - 12, z - 10]], 3);
         if (!sp) continue;
-        toy([P(G.cyl(0.7, 1.1, h, 8), 0x8a8e96, 0, h / 2, 0), P(G.box(9, 0.7, 0.9), 0x8a8e96, 0, h, 0), P(G.rbox(5, 4, 5, 0.6), 0x8a5a32, 0, 2, 0), P(G.box(6, 0.7, 6), 0xf6fbff, 0, 4.4, 0)], card, sp[0], 0, sp[1], -ang + PI / 2);
+        A.masts.push(sp);
+        if (!BL) toy([P(G.cyl(0.7, 1.1, h, 8), 0x8a8e96, 0, h / 2, 0), P(G.box(9, 0.7, 0.9), 0x8a8e96, 0, h, 0), P(G.rbox(5, 4, 5, 0.6), 0x8a5a32, 0, 2, 0), P(G.box(6, 0.7, 6), 0xf6fbff, 0, 4.4, 0)], card, sp[0], 0, sp[1], -ang + PI / 2);
         K.circle(sp[0], sp[1], 3, 12); K.contact(sp[0], sp[1], 4.5, 4.5, 0.35);
       }
-      K.mesh(new T.CylinderGeometry(0.12, 0.12, len, 5).rotateZ(PI / 2), K.std({ color: 0x2a2a30, roughness: 0.6 }), (LIFT.x0 + LIFT.x1) / 2, LIFT.y, (LIFT.z0 + LIFT.z1) / 2, { ry: -ang, cast: false });
+      if (BL) A.lift = liftRound(K, BL, A.masts);
+      else K.mesh(new T.CylinderGeometry(0.12, 0.12, len, 5).rotateZ(PI / 2), K.std({ color: 0x2a2a30, roughness: 0.6 }), (LIFT.x0 + LIFT.x1) / 2, LIFT.y, (LIFT.z0 + LIFT.z1) / 2, { ry: -ang, cast: false });
       const chair = () => [P(G.cyl(0.1, 0.1, 5, 4), 0x3a3a40, 0, -2.5, 0), P(G.box(4.4, 0.4, 1.6), 0xc8283a, 0, -5, 0), P(G.box(4.4, 2, 0.3), 0xc8283a, 0, -4, -0.8),
         P(G.cyl(0.6, 0.8, 1.8, 8), 0x2f6fe0, -1, -3.9, 0), P(G.sph(0.6, 8), 0xf1c7a4, -1, -2.6, 0), P(G.cyl(0.6, 0.8, 1.8, 8), 0xf2c23a, 1, -3.9, 0), P(G.sph(0.6, 8), 0xf1c7a4, 1, -2.6, 0)];
-      for (let k = 0; k < LIFT.n; k++) {
+      for (let k = 0; k < LIFT.n && !BL; k++) {
         const m = toy(chair(), paint, 0, LIFT.y, 0, -ang + PI / 2);
         const sh = K.contact(0, 0, 2.6, 1.4, 0.3, -ang);
         A.chairs.push({ m, sh });
@@ -199,12 +215,14 @@ export default {
       const p = track.place(sAt(x, z), lat);
       const sp = K.spill(p.x, p.z, rad, K.liquid(0x7fb6dc, { roughness: 0.04, transparent: true, opacity: 0.7 }), { lump: 0.4, stretch: 1.5, angle: ang, thick: 0.06, y: 0.08 });
       K.surface('slick', { poly: sp.poly });
+      if (BL) { sp.mesh.removeFromParent(); blackIce(K, BL, sp.poly, p); }
     }
     {
       const s = sAt(-160, 6), len = 9, h = 2.4, p = track.at(s);
       K.ramp(p.x, p.z, p.angle, len, W + 1, h, 0);
-      const m = K.mesh(wedge(len, h, 0.6, W + 1), K.std({ color: 0xf6faff, roughness: 0.9 }), p.x, 0.05, p.z); m.rotation.y = -p.angle;
-      for (const sd of [-1, 1]) { const q = track.place(s + 3, sd * (W / 2 + 1.6)); toy([P(G.cyl(0.25, 0.25, 6, 5), 0xc8283a, 0, 3, 0), P(G.box(2.4, 1.4, 0.2), 0xf2c23a, 1.2, 5.2, 0)], paint, q.x, 0, q.z); }
+      if (BL) BL.place('kicker', p.x, 0.03, p.z, { ry: -p.angle });
+      else K.mesh(wedge(len, h, 0.6, W + 1), K.std({ color: 0xf6faff, roughness: 0.9 }), p.x, 0.05, p.z).rotation.y = -p.angle;
+      for (const sd of [-1, 1]) { const q = track.place(s + 3, sd * (W / 2 + (BL ? 2.5 : 1.6))); toy([P(G.cyl(0.25, 0.25, 6, 5), 0xc8283a, 0, 3, 0), P(G.box(2.4, 1.4, 0.2), 0xf2c23a, 1.2, 5.2, 0)], paint, q.x, 0, q.z, 0, { model: 'slalom' }); }
     }
 
     // ---------------- the town below the castle: houses, trees with lights, snow ----------------
@@ -213,7 +231,7 @@ export default {
       let k = 0;
       for (const [x, z, a] of [[-60, 58, 0.1], [-20, 60, -0.1], [30, 56, 0.05], [80, 54, 0.12], [-30, -8, 0.0], [20, -8, 0.06], [70, -8, -0.05], [-150, -114, 0.2], [150, 112, -0.3], [120, -14, 0.1]]) {
         if (!X.clear(K, x, z, 9)) continue;
-        toy(X.chalet(14, 10, 8, roofs[k++ % 4]), lit, x, 0, z, a);
+        if (BL) BL.place(`houses${(k++ % 3) + 1}`, x, 0, z, { ry: -a }); else toy(X.chalet(14, 10, 8, roofs[k++ % 4]), lit, x, 0, z, a);
         K.box(x, z, 7, 5, a, 12); K.contact(x, z, 9.5, 7.5, 0.35, a);
       }
       for (const [x, z, h] of [[-100, 56, 18], [112, 50, 16], [-70, -6, 14], [100, -72, 16], [-92, -66, 18], [-170, 108, 14], [168, -8, 16], [60, -66, 12]]) {
@@ -224,27 +242,29 @@ export default {
       }
       X.snowfall(K, [-178, 178, -122, 122], { flakes: 420, heaps: 120 });
       // printed doors with gold numbers wherever the picture is still free
-      const g = A.cal.g, used = new Set(DOORS.map((d) => d[3]));
+      const g = BL ? null : A.cal.g, used = new Set(DOORS.map((d) => d[3])), printed = [];
       let n = 1;
-      g.setLineDash([16, 10]); g.lineWidth = 5; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '64px "Lilita One", sans-serif';
+      if (g) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '64px "Lilita One", sans-serif'; }
       for (const [x, z] of [[-150, 30], [-66, -68], [66, -8], [-120, 60], [150, 8], [-10, 58], [58, 58], [112, 112], [-60, 112], [20, 114], [-110, -112], [70, -114], [150, -112], [-140, -30], [44, -70], [0, -10], [-80, 40], [100, 60], [-170, -70], [170, 40]]) {
         while (used.has(n)) n++;
         if (n > 24) break;
         if (!X.clear(K, x, z, 8)) continue;
+        if (BL) { printed.push({ n, x, z }); used.add(n); continue; }
         g.setLineDash([16, 10]); g.lineWidth = 5; g.strokeStyle = 'rgba(255,214,110,0.95)'; g.strokeRect(px(x) - 54, pz(z) - 40, 108, 80);
         g.setLineDash([]); g.lineWidth = 7; g.strokeStyle = '#14233a'; g.strokeText(String(n), px(x), pz(z) + 4);
         g.fillStyle = '#ffd66e'; g.fillText(String(n), px(x), pz(z) + 4);
         used.add(n);
       }
-      A.calTex.needsUpdate = true;
+      if (BL) printDoors(K, BL, X, printed); else A.calTex.needsUpdate = true;
     }
 
     // ---------------- snowballs to push ----------------
     for (const [x, z, rad] of [[-80, 96, 2.2], [90, 90, 1.8], [60, 22, 2.4], [-40, 20, 1.6], [0, -36, 2.2], [110, -40, 1.8], [80, -102, 2.4], [-100, -98, 1.8], [-160, -30, 2.0], [-158, 40, 1.6]]) {
-      const p = track.place(sAt(x, z), r.range(-5, 5)), gg = geoOf([P(G.ico(rad), 0xfafdff, 0, 0, 0)]);
-      const m = K.add(new T.Mesh(gg, K.std({ vertexColors: true, roughness: 0.95, flatShading: true })));
+      const p = track.place(sAt(x, z), r.range(-5, 5)), m = K.add(BL ? new T.Group().add(BL.mesh('snowball')) : new T.Mesh(geoOf([P(G.ico(rad), 0xfafdff, 0, 0, 0)]), K.std({ vertexColors: true, roughness: 0.95, flatShading: true })));
+      if (BL) m.children[0].scale.setScalar(rad);
       K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.2 * rad * rad, h: rad * 2, mesh: m, friction: 3.5, baseY: rad });
     }
+    if (BL) { snowBanks(K, BL); joinShadows(K); }
   },
 
   aiHazards() { return A ? A.haz : null; },
@@ -272,7 +292,8 @@ export default {
       if (u < 0.18) a = u / 0.18; else if (u < DOOR.open - 0.3) a = 1; else if (u < DOOR.open) a = (DOOR.open - u) / 0.3;
       D.pivot.rotation.z = 0; D.pivot.rotation.x = D.side * a * 1.75 + (warn ? Math.sin(time * 40) * 0.035 : 0);
       D.pit.visible = a > 0.02;
-      D.dm.emissiveIntensity = warn ? 0.5 + 0.5 * Math.sin(time * 18) : 0;
+      if (D.glow) D.glow.visible = warn && Math.sin(time * 18) > -0.2;
+      else D.dm.emissiveIntensity = warn ? 0.5 + 0.5 * Math.sin(time * 18) : 0;
     });
     A.chairs.forEach((c, k) => {
       const [x, z, u] = A.liftAt(k, time), sway = Math.sin(time * 1.3 + k) * 0.06;
@@ -280,6 +301,169 @@ export default {
       c.m.visible = u > 0.02 && u < 0.98;
       c.sh.position.set(x + 6, 0.07, z + 5); c.sh.visible = c.m.visible;
     });
+    if (A.lift) A.lift.move(time);
     for (const l of A.lights) l.twinkle(time);
   },
 };
+
+// ---------------- the winter table with models: the printed picture, snow banks, ice, the lift ----------------
+
+// Flat printing on the calendar: coloured shapes in the order they are drawn, all in one mesh, sharp at any distance
+function printer(K) {
+  const { THREE: T } = K, pos = [], col = [], idx = [], c = new T.Color();
+  const v = (x, z, color) => { c.set(color); pos.push(x, 0, z); col.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
+  const tri = (a, b, d) => { const X = (i) => pos[i * 3], Z = (i) => pos[i * 3 + 2]; if ((Z(b) - Z(a)) * (X(d) - X(a)) - (X(b) - X(a)) * (Z(d) - Z(a)) > 0) idx.push(a, b, d); else idx.push(a, d, b); };
+  const S = {
+    poly(pts, color) { const o = pos.length / 3; for (const [x, z] of pts) v(x, z, color); for (const f of T.ShapeUtils.triangulateShape(pts.map(([x, z]) => new T.Vector2(x, z)), [])) tri(o + f[0], o + f[1], o + f[2]); },
+    fan(x, z, pts, color, rim = color) { const m = v(x, z, color), o = m + 1; for (const p of pts) v(p[0], p[1], rim); pts.forEach((_, i) => tri(m, o + i, o + ((i + 1) % pts.length))); },
+    disc(x, z, r, color, rim = color, n = 28) { S.fan(x, z, [...Array(n)].map((_, i) => [x + r * Math.cos((i / n) * TAU), z + r * Math.sin((i / n) * TAU)]), color, rim); },
+    star(x, z, r, color, n = 4, k = 0.22, a = 0) { S.fan(x, z, [...Array(n * 2)].map((_, i) => { const q = i % 2 ? r * k : r, t = a + (i * PI) / n; return [x + q * Math.sin(t), z - q * Math.cos(t)]; }), color); },
+    rect(x0, z0, x1, z1, color) { S.poly([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], color); },
+    // a band between lines: rows of [zAt(x), colour] from north to south
+    band(x0, x1, step, rows) { const n = Math.ceil((x1 - x0) / step), o = pos.length / 3; for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; for (const [zAt, color] of rows) v(x, zAt(x), color); } const m = rows.length; for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++) { const a = o + i * m + j; tri(a, a + m, a + 1); tri(a + 1, a + m, a + m + 1); } },
+    grid(nx, nz, at) { const o = pos.length / 3; for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) v(...at(i, j)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = o + i * (nz + 1) + j; tri(a, a + nz + 1, a + 1); tri(a + 1, a + nz + 1, a + nz + 2); } },
+    line(pts, w, color) { for (let i = 0; i < pts.length - 1; i++) { const [a, b] = pts[i], [x, z] = pts[i + 1], l = Math.hypot(x - a, z - b) || 1, nx = (-(z - b) / l) * w / 2, nz = ((x - a) / l) * w / 2; S.poly([[a + nx, b + nz], [x + nx, z + nz], [x - nx, z - nz], [a - nx, b - nz]], color); } },
+    done(y, order) {
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx);
+      const m = K.mesh(g, K.std({ color: 0xffffff, vertexColors: true, roughness: 0.85, transparent: true, depthWrite: false }), 0, y, 0, { cast: false }); m.renderOrder = order; return m; // (drawn in order, after all that is solid)
+    },
+  };
+  return S;
+}
+
+// the picture: a winter night over the Our valley, in paper-cut layers
+function printNight(K, CW, CD) {
+  const { THREE: T } = K, rr = K.rng(24), S = printer(K), rnd = (a, b) => a + (b - a) * rr(), hw = CW / 2, hd = CD / 2;
+  // the sky with the milky way and the moon's glow, coloured at the corners of a fine grid: no steps, no texture
+  const mx = 82, mz = -73, C = (h) => new T.Color(h), stops = [[0, C('#0c1846')], [0.35, C('#1a3684')], [0.62, C('#3f69bb')], [1, C('#5f8bd0')]], milk = C('#5f7fd0'), glow = C('#fff2c8'), c = new T.Color(), nx = 90, nz = 60;
+  S.grid(nx, nz, (i, j) => {
+    const x = -hw + (i / nx) * CW, z = -hd + (j / nz) * CD, u = j / nz, k = stops.findIndex(([q]) => q >= u), [a, ca] = stops[Math.max(0, k - 1)], [b, cb] = stops[k], way = Math.exp(-(((z + 40 + 0.24 * x + 6 * Math.sin(x * 0.05)) / 22) ** 2)) * (0.7 + 0.3 * Math.sin(x * 0.11 + z * 0.07)), d = Math.hypot(x - mx, z - mz);
+    c.copy(ca).lerp(cb, b > a ? (u - a) / (b - a) : 0).lerp(milk, 0.30 * way).lerp(glow, Math.min(1, 0.62 * Math.exp(-((d / 17) ** 2)) + 0.16 * Math.exp(-((d / 40) ** 2)))); return [x, z, c];
+  });
+  K.mesh(new T.BoxGeometry(CW, 1.2, CD), K.std({ color: 0xa81c30, roughness: 0.8 }), 0, -0.58, 0, { cast: false });
+  // stars, the moon with its craters, thin clouds
+  for (let i = 0; i < 420; i++) { const x = rnd(-hw, hw), z = rnd(-hd, 44), big = rr() < 0.07; if (Math.hypot(x - mx, z - mz) < 17) continue; S.star(x, z, big ? rnd(1.5, 2.4) : rnd(0.35, 0.95), big ? '#fff2c4' : ['#ffffff', '#cfe0ff', '#fff0cc'][i % 3], 4, big ? 0.16 : 0.34, big ? 0 : rr()); }
+  S.disc(mx, mz, 11.5, '#fff7dc', '#ffe9ae', 44);
+  for (const [x, z, r] of [[-3.6, -3.4, 2.5], [3.8, 1.6, 3.0], [-2.6, 4.8, 1.7], [4.6, -5.4, 1.4], [-7.4, 1.2, 1.2], [0.6, -7.6, 1.0]]) S.disc(mx + x, mz + z, r, '#f3dca0', '#ecd08c', 20);
+  const cloud = (x, z, w, col) => S.poly([...[...Array(17)].map((_, i) => [x - w + (i / 16) * 2 * w, z - Math.sin((i / 16) * PI) * w * 0.10 * (1 + 0.6 * Math.sin(i * 1.7))]), ...[...Array(9)].map((_, i) => [x + w - (i / 8) * 2 * w, z + Math.sin((i / 8) * PI) * w * 0.035])], col);
+  cloud(mx + 7, mz + 7.5, 19, '#4a6cb4'); cloud(mx - 12, mz - 4, 12, '#38589f'); for (const [x, z, w] of [[-118, -72, 20], [-86, -18, 24], [28, 6, 26], [100, 6, 18], [-150, -108, 16]]) cloud(x, z, w, '#3a5ba6');
+  // hills in layers: a bright line of snow along the crest, darker towards the foot
+  const crest = (z0, a, b, p) => (x) => z0 + a * Math.sin(x * 0.021 + p) + b * Math.sin(x * 0.055 + 2.1 * p) + 0.35 * b * Math.sin(x * 0.13 + p);
+  const layers = [[38, 7, 3, 0.4, '#a9c2ec', '#4d74bf', '#5a82ca'], [54, 6, 3.4, 2.3, '#bcd2f4', '#5c86cf', '#6a94d8'], [71, 5, 2.6, 4.4, '#cfe0fa', '#6c97d8', '#7ba6e2'], [97, 4, 2.2, 1.2, '#e2eefe', '#7fa9e2', '#8fb6ea'], [112, 3, 1.6, 3.3, '#eef6ff', '#92b8ea', '#a5c6f0']].map(([z0, a, b, p, top, mid, low]) => ({ at: crest(z0, a, b, p), top, mid, low }));
+  const tree = (x, z, h, dark, snow) => { S.rect(x - h * 0.035, z - h * 0.12, x + h * 0.035, z, '#2a2440'); for (let i = 0; i < 4; i++) { const w = h * (0.30 - 0.055 * i), b = z - h * (0.08 + 0.21 * i), t = b - h * 0.34; S.poly([[x - w, b], [x - w * 0.5, b + h * 0.02], [x, b - h * 0.015], [x + w * 0.5, b + h * 0.02], [x + w, b], [x, t]], dark); S.poly([[x, t], [x + w * 0.62, b - h * 0.13], [x + w * 0.30, b - h * 0.15], [x + w * 0.05, b - h * 0.10], [x - w * 0.22, b - h * 0.16], [x - w * 0.52, b - h * 0.16]], snow); } };
+  const house = (x, z, w, wall, roof = '#eaf3ff') => { const h = w * 0.62; S.rect(x - w / 2, z - h, x + w / 2, z, wall); S.poly([[x - w * 0.60, z - h * 0.96], [x - w * 0.34, z - h * 1.75], [x + w * 0.34, z - h * 1.75], [x + w * 0.60, z - h * 0.96]], roof); S.rect(x + w * 0.16, z - h * 2.0, x + w * 0.27, z - h * 1.7, '#7a4a48'); for (const q of [-0.30, 0, 0.30]) S.rect(x + q * w - w * 0.075, z - h * 0.75, x + q * w + w * 0.075, z - h * 0.35, '#ffd36a'); };
+  layers.forEach((L, i) => {
+    S.band(-hw, hw, 4, [[L.at, L.top], [(x) => L.at(x) + 1.3, L.top], [(x) => L.at(x) + 5 + i, L.mid], [(x) => Math.min(hd, L.at(x) + 26), L.low], [() => hd, L.low]]);
+    const dark = ['#2a4688', '#22407e', '#1d3a74', '#1a3568', '#17305e'][i], snow = ['#8fabdc', '#a4beea', '#bcd2f4', '#d2e3fb', '#e6f1ff'][i];
+    const list = [...Array(34 - i * 3)].map(() => { const x = rnd(-hw + 8, hw - 8); return [x, L.at(x) + rnd(1.5, 9 + i), rnd(7, 10.5) * (0.75 + 0.13 * i)]; }).sort((a, b) => a[1] - b[1]);
+    for (const [x, z, h] of list) tree(x, z, h, dark, snow);
+    if (i === 1) for (const [x, w, wall] of [[-84, 8, '#e8c9a0'], [-73, 6.5, '#d9a79a'], [-46, 8, '#c9d2c4'], [4, 7, '#e8c9a0'], [14, 8.5, '#d9b27a'], [66, 7, '#d9a79a']]) house(x, L.at(x) + 7.5, w, wall);
+    if (i === 2) { // the village round its church, and the river Our
+      for (const [x, w, wall] of [[-34, 9, '#efd6ac'], [-22, 8, '#e0aa98'], [-4, 8.5, '#efd6ac'], [8, 9, '#cfd8c8'], [104, 9, '#e8c088'], [-118, 9, '#cfd8c8']]) house(x, L.at(x) + 8, w, wall);
+      const x = -13, z = L.at(-13) + 7.5; S.rect(x - 2.2, z - 13, x + 2.2, z, '#f2e2c4'); S.poly([[x - 2.7, z - 13], [x, z - 22], [x + 2.7, z - 13]], '#33508e'); S.rect(x - 0.5, z - 11, x + 0.5, z - 8, '#ffd36a'); S.star(x, z - 23, 1.3, '#ffe28a', 5, 0.42);
+      const mid = (q) => 90 + 3.2 * Math.sin(q * 0.032 + 1) + 1.4 * Math.sin(q * 0.09); S.band(-hw, hw, 4, [[(q) => mid(q) - 3.4, '#dcebff'], [(q) => mid(q) - 2.6, '#2f5cae'], [(q) => mid(q), '#234c9c'], [(q) => mid(q) + 2.6, '#2f5cae'], [(q) => mid(q) + 3.4, '#dcebff']]);
+      for (let j = 0; j < 46; j++) { const q = rnd(-hw + 6, hw - 6), w = rnd(1.5, 5), y = mid(q) + rnd(-2, 2); S.line([[q - w, y], [q + w, y]], 0.28, '#9fc4f2'); }
+    }
+  });
+  // gold frame with a star in each corner
+  const frame = (d, w, col) => { const a = hw - d, b = hd - d; S.rect(-a, -b, a, -b + w, col); S.rect(-a, b - w, a, b, col); S.rect(-a, -b, -a + w, b, col); S.rect(a - w, -b, a, b, col); };
+  frame(0, 3.2, '#a81c30'); frame(3.2, 1.7, '#f0c455'); frame(6, 0.5, '#f0c455');
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { S.disc(a * (hw - 7), b * (hd - 7), 5.2, '#a81c30', '#a81c30', 24); S.star(a * (hw - 7), b * (hd - 7), 4.6, '#f0c455', 5, 0.42); }
+  S.done(0.032, -3);
+}
+
+// the numbered doors that are only printed, and the title: one sheet of print; some doors have been opened already
+function printDoors(K, BL, X, list) {
+  const { THREE: T, TX } = K, open = list.filter(({ x, z }) => X.clear(K, x, z, 11) && X.clear(K, x, z - 14, 12)).sort((a, b) => a.n - b.n).slice(0, 5), shut = list.filter((d) => !open.includes(d) && Math.abs(d.x) < 160 && !(d.z > 100 && Math.abs(d.x) < 90)); // (not over the frame or the title)
+  open.forEach(({ x, z }, i) => BL.place(`window${(i % 4) + 1}`, x, 0.05, z, { mat: BL.thin }).castShadow = false);
+  const c = TX.makeCanvas(2048, 2048), g = c.getContext('2d'), pos = [], uv = [], idx = [], cw = 512, ch = 384;
+  const quad = (x, z, w, d, u0, v0, u1, v1) => { const o = pos.length / 3; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(x + (a * w) / 2, 0, z + (b * d) / 2); uv.push(a < 0 ? u0 : u1, 1 - (b < 0 ? v0 : v1)); } idx.push(o, o + 2, o + 1, o, o + 3, o + 2); };
+  const star = (x, y, r, n = 5, k = 0.45) => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const q = i % 2 ? r * k : r, a = (i * PI) / n; g.lineTo(x + q * Math.sin(a), y - q * Math.cos(a)); } g.closePath(); g.fill(); };
+  shut.slice(0, 16).forEach(({ n, x, z }, i) => {
+    const x0 = (i % 4) * cw, y0 = Math.floor(i / 4) * ch, col = ['#a81c30', '#1c6a4c', '#23479c', '#8a5a14'][n % 4];
+    g.save(); g.translate(x0, y0);
+    g.fillStyle = col; g.globalAlpha = 0.80; g.fillRect(22, 22, cw - 44, ch - 44); g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(8,14,40,0.55)'; g.lineWidth = 9; g.strokeRect(20, 20, cw - 40, ch - 40);
+    g.strokeStyle = '#fff6dc'; g.lineWidth = 6; g.setLineDash([22, 13]); g.strokeRect(20, 20, cw - 40, ch - 40); g.setLineDash([]);
+    g.strokeStyle = 'rgba(240,196,85,0.9)'; g.lineWidth = 4; g.strokeRect(44, 44, cw - 88, ch - 88);
+    g.fillStyle = '#f0c455'; for (const [a, b] of [[80, 80], [cw - 80, 80], [80, ch - 80], [cw - 80, ch - 80]]) star(a, b, 24);
+    g.strokeStyle = 'rgba(240,196,85,0.45)'; g.lineWidth = 5; g.beginPath(); g.arc(cw / 2, ch / 2, 128, 0, 7); g.stroke();
+    g.font = '210px "Lilita One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 22; g.strokeStyle = '#14203c'; g.strokeText(String(n), cw / 2, ch / 2 + 12); g.fillStyle = '#ffdf86'; g.fillText(String(n), cw / 2, ch / 2 + 12);
+    g.restore();
+    quad(x, z, 19.6, 14.7, x0 / 2048, y0 / 2048, (x0 + cw) / 2048, (y0 + ch) / 2048);
+  });
+  g.font = '150px "Lilita One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 26; g.strokeStyle = '#1c3470'; g.strokeText('Schéi Chrëschtdeeg · Veianen', 1024, 1800, 1960); g.fillStyle = '#ffe9b0'; g.fillText('Schéi Chrëschtdeeg · Veianen', 1024, 1800, 1960);
+  quad(0, 110.8, 138, 13.5, 0, 1700 / 2048, 1, 1900 / 2048);
+  const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); q.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); q.setIndex(idx);
+  K.mesh(q, K.std({ map: TX.toTexture(c, { wrap: false }), transparent: true, roughness: 0.8, depthWrite: false }), 0, 0.036, 0, { cast: false }).renderOrder = -2;
+}
+
+// what the snow plough pushed aside: a ridge of snow along both edges of the road
+function snowBanks(K, BL) {
+  const { THREE: T, track } = K, L = track.length, n = Math.ceil(L / 1.6), prof = [[-0.12, 0], [0.12, 0.5], [0.6, 0.98], [1.35, 0.86], [2.2, 0.38], [3.1, 0]], m = prof.length, pos = [], idx = [], solid = K.physics.colliders.filter((c) => !c.moverFn && c.h > 2);
+  for (const side of [-1, 1]) {
+    const o = pos.length / 3, w = (i, k, p) => Math.sin((i / n) * TAU * k + p + side);
+    for (let i = 0; i < n; i++) {
+      const s = (i / n) * L, wide = 1 + 0.16 * w(i, 61, 0) + 0.12 * w(i, 143, 2), mid = track.place(s, side * (W / 2 + 1.2)), free = !K.offRoad(mid.x, mid.z, 0.3) ? 0 : solid.some((c) => K.physics.circleVsCollider(mid.x, mid.z, 1.9, c)) ? 0.3 : 1; // (nothing where another stretch of road runs, low where something stands)
+      const h = free * (0.95 + 0.20 * w(i, 47, 1) + 0.16 * w(i, 113, 3) + 0.14 * w(i, 257, 5));
+      prof.forEach(([d, y], j) => { const p = track.place(s, side * (W / 2 + (d < 0 ? d + 0.1 * w(i, 199, j) : d * wide + 0.15 * w(i, 311, j * 1.7)))); pos.push(p.x, y * h + (y ? 0.10 * w(i, 389, j * 2.1) * h : 0), p.z); });
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++) { const a = o + i * m + j, b = o + ((i + 1) % n) * m + j; if (side > 0) idx.push(a, a + 1, b, a + 1, b + 1, b); else idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  if (g.attributes.normal.getY(2) < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; g.setIndex(idx); g.computeVertexNormals(); }
+  BL.dress(g, { color: 0xf1f6ff, rough: 0.85, code: 31 }).castShadow = false;
+  const a = g.attributes.aCol.array; for (let i = 0; i < a.length / 4; i++) { const j = i % m; if (j === 0 || j === m - 1 || j === 1) a.set(j === 1 ? [222, 233, 250] : [176, 198, 232], i * 4); } // blue shade at the foot
+}
+
+// the soft shadow spots under everything that stands still: one mesh for each strength instead of one for each spot
+function joinShadows(K) {
+  const { THREE: T } = K, by = new Map();
+  for (const m of [...K.group.children]) if (m.isMesh && m.geometry === K._blobGeo) { const k = Math.round(m.material.opacity * 10); if (!by.has(k)) by.set(k, []); by.get(k).push(m); }
+  for (const L of by.values()) {
+    const im = new T.InstancedMesh(K._blobGeo, L[0].material, L.length); im.renderOrder = 1;
+    L.forEach((m, i) => { m.updateMatrix(); im.setMatrixAt(i, m.matrix); m.removeFromParent(); }); im.computeBoundingSphere(); K.group.add(im);
+  }
+}
+
+// black ice: dark and mirror-smooth in the middle, white frost at the rim, a few cracks
+function blackIce(K, BL, poly, mid) {
+  const { THREE: T } = K, rr = K.rng(9), rings = [[1, 0xf4f9ff], [0.93, 0xc4dcf0], [0.82, 0x86b2d6], [0.55, 0x4d7eac], [0, 0x3f6f9e]], n = poly.length, pos = [], col = [], idx = [];
+  const put = (x, y, z, c) => { pos.push(x, y, z); col.push(c); return pos.length / 3 - 1; };
+  rings.forEach(([k, c], j) => poly.forEach(([x, z]) => put(mid.x + (x - mid.x) * k, j ? 0.10 : 0.07, mid.z + (z - mid.z) * k, c)));
+  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + ((i + 1) % n); idx.push(a, b, a + n, b, b + n, a + n); }
+  for (let q = 0; q < 9; q++) {
+    let a = rr() * TAU, x = mid.x + (rr() - 0.5) * 3, z = mid.z + (rr() - 0.5) * 3, w = 0.13;
+    for (let i = 0; i < 6; i++) { const l = 0.7 + rr() * 1.1, x1 = x + Math.cos(a) * l, z1 = z + Math.sin(a) * l, nx = -Math.sin(a) * w, nz = Math.cos(a) * w, e = w * 0.72; if (!pointInPoly(mid.x + (x1 - mid.x) / 0.86, mid.z + (z1 - mid.z) / 0.86, poly)) break; const o = put(x + nx, 0.112, z + nz, 0xd6e8f6); put(x - nx, 0.112, z - nz, 0xd6e8f6); put(x1 - nx * e / w, 0.112, z1 - nz * e / w, 0xd6e8f6); put(x1 + nx * e / w, 0.112, z1 + nz * e / w, 0xd6e8f6); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); x = x1; z = z1; w = e; a += (rr() - 0.5) * 1.3; }
+  }
+  for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3]; if ((pos[b + 2] - pos[a + 2]) * (pos[c] - pos[a]) - (pos[b] - pos[a]) * (pos[c + 2] - pos[a + 2]) < 0) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx);
+  const m = BL.dress(g, { rough: 0.05, coat: 1 }), a = g.attributes.aCol; m.castShadow = false;
+  col.forEach((c, i) => { a.array[i * 4] = c >> 16 & 255; a.array[i * 4 + 1] = c >> 8 & 255; a.array[i * 4 + 2] = c & 255; });
+}
+
+// the chairlift: masts, the endless rope round the wheels of both stations, chairs going up on one side and down on the other
+function liftRound(K, BL, at) {
+  const { THREE: T } = K, R = LIFT.r, last = at.length - 1, dir = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const d = at.map((_, i) => { const a = dir(at[Math.max(0, i - 1)], at[Math.max(1, i)]), b = dir(at[Math.min(last - 1, i)], at[Math.min(last, i + 1)]), l = Math.hypot(a[0] + b[0], a[1] + b[1]); return [(a[0] + b[0]) / l, (a[1] + b[1]) / l]; });
+  at.forEach(([x, z], i) => { const end = i === 0 || i === last; BL.place(end ? 'station' : 'mast', x, 0, z, { ry: end ? (i ? 0.35 : -0.25) : -Math.atan2(d[i][1], d[i][0]) }); }); // (the huts turn their front to the camera)
+  const pts = [], side = (i, s) => [at[i][0] - d[i][1] * R * s, at[i][1] + d[i][0] * R * s];
+  const span = (p, q) => { for (let k = 0; k < 24; k++) { const u = k / 24; pts.push(new T.Vector3(p[0] + (q[0] - p[0]) * u, LIFT.y - 5.2 * u * (1 - u), p[1] + (q[1] - p[1]) * u)); } };
+  const wheel = (i, s) => { const [x, z] = side(i, s), a = Math.atan2(z - at[i][1], x - at[i][0]); for (let k = 0; k < 10; k++) { const t = a - (k / 10) * PI; pts.push(new T.Vector3(at[i][0] + Math.cos(t) * R, LIFT.y, at[i][1] + Math.sin(t) * R)); } };
+  for (let i = 0; i < last; i++) span(side(i, 1), side(i + 1, 1));
+  wheel(last, 1);
+  for (let i = last; i > 0; i--) span(side(i, -1), side(i - 1, -1));
+  wheel(0, -1);
+  const n = pts.length, len = [0]; for (let i = 0; i < n; i++) len.push(len[i] + pts[i].distanceTo(pts[(i + 1) % n]));
+  BL.dress(new T.TubeGeometry({ getPointAt: (u) => pts[Math.round(u * n) % n], getTangentAt: (u) => { const i = Math.round(u * n) % n; return pts[(i + 1) % n].clone().sub(pts[(i + n - 1) % n]).normalize(); }, computeFrenetFrames: T.Curve.prototype.computeFrenetFrames }, n, 0.11, 5, true), { color: 0x1c1c20, rough: 0.5, metal: 0.4 });
+  const coats = [0xd8323a, 0x2f8a5a, 0x3a6fd8, 0xe06aa0, 0x7a4ab8, 0xf08a2c], list = [...Array(LIFT.chairs)].map((_, i) => ({ x: at[0][0], y: LIFT.y, z: at[0][1], color: coats[i % 6] })), [im] = BL.many('chair', list, { cell: 0, mat: BL.thin }); im.frustumCulled = false;
+  const o = new T.Object3D(); o.rotation.order = 'YZX';
+  return { move(t) {
+    for (let k = 0; k < LIFT.chairs; k++) {
+      const s = mod(t / LIFT.round + k / LIFT.chairs, 1) * len[n]; let i = 0, j = n; while (j - i > 1) { const m = (i + j) >> 1; if (len[m] <= s) i = m; else j = m; }
+      const a = pts[i], b = pts[(i + 1) % n], c = pts[(i + 2) % n], u = (s - len[i]) / (len[i + 1] - len[i]), h0 = Math.atan2(b.z - a.z, b.x - a.x); let h1 = Math.atan2(c.z - b.z, c.x - b.x) - h0; h1 -= Math.round(h1 / TAU) * TAU;
+      o.position.lerpVectors(a, b, u); o.rotation.set(0.05 * Math.sin(t * 0.9 + k * 2), -(h0 + h1 * u), 0.05 * Math.sin(t * 1.3 + k)); o.updateMatrix(); im.setMatrixAt(k, o.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+  } };
+}
