@@ -252,5 +252,9 @@ def snowball():      # radius 1 round the origin, pressed by hand
 
 
 C4 = ((.76, .12, .19), (.12, .52, .34), (.18, .42, .84), (.88, .66, .16))
-PROPS = dict(castle=castle, houses1=lambda: pair(0), houses2=lambda: pair(1), houses3=lambda: pair(2), mast=mastv, station=station, chair=chairv, door1=lambda: door('6', C4[0]), door2=lambda: door('13', C4[1]), door3=lambda: door('20', C4[2]), door4=lambda: door('24', C4[3]), doorglow=frameglow, pit1=lambda: pit('star'), pit2=lambda: pit('bell'), pit3=lambda: pit('fir'), pit4=lambda: pit('heart'),
+def big_first(f):      # parts in the order of area per triangle: the game lets only the first share of them throw a shadow (shadowShare)
+    area = lambda p: np.linalg.norm(np.cross(p.V[p.F[:, 1]] - p.V[p.F[:, 0]], p.V[p.F[:, 2]] - p.V[p.F[:, 0]]), axis=1).sum(); return lambda: sorted(f(), key=lambda p: -area(p) / len(p.F))
+
+
+PROPS = dict(castle=big_first(castle), houses1=big_first(lambda: pair(0)), houses2=big_first(lambda: pair(1)), houses3=big_first(lambda: pair(2)), mast=mastv, station=station, chair=big_first(chairv), door1=lambda: door('6', C4[0]), door2=lambda: door('13', C4[1]), door3=lambda: door('20', C4[2]), door4=lambda: door('24', C4[3]), doorglow=frameglow, pit1=lambda: pit('star'), pit2=lambda: pit('bell'), pit3=lambda: pit('fir'), pit4=lambda: pit('heart'),
              window1=lambda: window('fir'), window2=lambda: window('bell'), window3=lambda: window('heart'), window4=lambda: window('star'), kicker=kicker, slalom=slalom, snowball=snowball)

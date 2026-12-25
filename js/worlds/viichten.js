@@ -176,7 +176,7 @@ export default {
       parts.push(P(G.cyl(3.2, 3.5, 12, 10), wall, cx - 46, 9, cz + 8), P(G.cone(4, 5.5, 10), slate, cx - 46, 17.6, cz + 8));
       // snow on the roofs
       parts.push(P(G.box(40, 0.6, 3), 0xf8fbff, cx - 8, 24.4, cz), P(G.cone(5, 3.4, 16), 0xf8fbff, cx + 22, 24, cz), P(G.cone(3.4, 3.6, 12), 0xf8fbff, cx - 36, 27.6, cz + 2));
-      if (BL) BL.place('castle', cx, 0, cz); else toy(parts, card);
+      if (BL) shadowShare(BL.place('castle', cx, 0, cz), 0.4); else toy(parts, card);
       // lit windows
       const win = [];
       for (let i = 0; i < 9; i++) win.push(P(G.box(1.6, 2.6, 0.3), 0xffd27a, cx - 24 + i * 4, 12, cz + 6.6));
@@ -231,7 +231,7 @@ export default {
       let k = 0;
       for (const [x, z, a] of [[-60, 58, 0.1], [-20, 60, -0.1], [30, 56, 0.05], [80, 54, 0.12], [-30, -8, 0.0], [20, -8, 0.06], [70, -8, -0.05], [-150, -114, 0.2], [150, 112, -0.3], [120, -14, 0.1]]) {
         if (!X.clear(K, x, z, 9)) continue;
-        if (BL) BL.place(`houses${(k++ % 3) + 1}`, x, 0, z, { ry: -a }); else toy(X.chalet(14, 10, 8, roofs[k++ % 4]), lit, x, 0, z, a);
+        if (BL) shadowShare(BL.place(`houses${(k++ % 3) + 1}`, x, 0, z, { ry: -a }), 0.4); else toy(X.chalet(14, 10, 8, roofs[k++ % 4]), lit, x, 0, z, a);
         K.box(x, z, 7, 5, a, 12); K.contact(x, z, 9.5, 7.5, 0.35, a);
       }
       for (const [x, z, h] of [[-100, 56, 18], [112, 50, 16], [-70, -6, 14], [100, -72, 16], [-92, -66, 18], [-170, 108, 14], [168, -8, 16], [60, -66, 12]]) {
@@ -456,7 +456,7 @@ function liftRound(K, BL, at) {
   wheel(0, -1);
   const n = pts.length, len = [0]; for (let i = 0; i < n; i++) len.push(len[i] + pts[i].distanceTo(pts[(i + 1) % n]));
   BL.dress(new T.TubeGeometry({ getPointAt: (u) => pts[Math.round(u * n) % n], getTangentAt: (u) => { const i = Math.round(u * n) % n; return pts[(i + 1) % n].clone().sub(pts[(i + n - 1) % n]).normalize(); }, computeFrenetFrames: T.Curve.prototype.computeFrenetFrames }, n, 0.11, 5, true), { color: 0x1c1c20, rough: 0.5, metal: 0.4 });
-  const coats = [0xd8323a, 0x2f8a5a, 0x3a6fd8, 0xe06aa0, 0x7a4ab8, 0xf08a2c], list = [...Array(LIFT.chairs)].map((_, i) => ({ x: at[0][0], y: LIFT.y, z: at[0][1], color: coats[i % 6] })), [im] = BL.many('chair', list, { cell: 0, mat: BL.thin }); im.frustumCulled = false;
+  const coats = [0xd8323a, 0x2f8a5a, 0x3a6fd8, 0xe06aa0, 0x7a4ab8, 0xf08a2c], list = [...Array(LIFT.chairs)].map((_, i) => ({ x: at[0][0], y: LIFT.y, z: at[0][1], color: coats[i % 6] })), [im] = BL.many('chair', list, { cell: 0, mat: BL.thin }); im.frustumCulled = false; shadowShare(im, 0.4);
   const o = new T.Object3D(); o.rotation.order = 'YZX';
   return { move(t) {
     for (let k = 0; k < LIFT.chairs; k++) {
@@ -467,3 +467,6 @@ function liftRound(K, BL, at) {
     im.instanceMatrix.needsUpdate = true;
   } };
 }
+
+// only the first share of a model's triangles throws a shadow: its large parts (big_first in the Blender script)
+function shadowShare(m, share) { const g = m.geometry, n = Math.floor((g.index.count * share) / 3) * 3; m.onBeforeShadow = () => g.setDrawRange(0, n); m.onAfterShadow = () => g.setDrawRange(0, Infinity); return m; }

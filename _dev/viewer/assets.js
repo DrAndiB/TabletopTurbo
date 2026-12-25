@@ -18,8 +18,9 @@ function table(id, set) {
     const def = await world(id), track = new Track(def.track.points, { width: def.track.width ?? 14 });
     const physics = new PhysicsWorld(track, { bounds: def.bounds, fallOffEdges: true, floorY: def.floorY ?? -70, offroad: null, gravity: 1 });
     const kit = makeKit({ scene: new THREE.Scene(), track, physics, quality: QUALITY.medium, seed: def.seed ?? 7 });
-    kit.simpleProps = set === 'old'; await def.build(kit, {}); def.animate?.(SHOWN_AT[id] ?? 0, 0, { state: 'show', cars: [], onScreen: () => false, sound: {}, camX: 0, camZ: 0, R: { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), sun: {}, hemi: {} } });
+    kit.simpleProps = set === 'old'; await def.build(kit, {});
     for (const d of physics.dynamics) d.mesh?.position.set(d.x, d.baseY ?? d.r, d.z); // things to push: where the game puts them
+    def.animate?.(SHOWN_AT[id] ?? 0, 0, { state: 'show', cars: [], onScreen: () => false, sound: {}, camX: 0, camZ: 0, R: { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), sun: {}, hemi: {} } });
     kit.group.updateMatrixWorld(true); return { kit, track };
   })());
   return tables.get(key);
@@ -502,4 +503,19 @@ export const ASSETS = [
 ['fir', 'Fir with lights', 44, [20, -96], 7, 1.45, .4],
 ['bank', 'Snow banks, footprints and tracks', 60, [-110, 84], 1, 1.45, .7]].map((a) => whole('kinnekswiss', 'Kinnekswiss on Ice', ...a)),
   whole('kinnekswiss', 'Kinnekswiss on Ice', 'table', 'Whole table', 330),
+  ...[['tree', 'Christmas tree', 125, [0, -30], 38, 1.45, .4],
+['crib', 'Crib', 36, [0, 88], 6, 1.45, .4],
+['window', 'Window onto the snow', 125, [-70, -110], 44, 1.45, .1],
+['fireplace', 'Fireplace with stockings', 84, [72.8, -112], 24, 1.45, .2],
+['engine', 'Beech railway on the rug', 60, [0, 52], 2, 1.45, .5],
+['xpost', 'Crossing post', 30, [55, 47], 4, 1.45, .45],
+['station', 'Railway station', 40, [0, -62], 4, .35, .6],
+['lid', 'Box lid to jump', 40, [-34, -92], 1, 1.45, .5],
+['wrap', 'Slippery gift wrap', 42, [-118, -90], 0, 1.45, .6],
+['needle', 'Fir needles', 40, [0, 12], 1, 1.45, .7],
+['tinsel1', 'Tinsel', 40, [150, -24], 0, 1.45, .7],
+['ccane', 'Candy cane', 28, [-104, 68], 1, 1.45, .7],
+['bauble2', 'Rolling baubles', 24, [-60, -93], 2, 1.45, .5],
+['rug', 'Rug', 170, [0, 30], 0, 1.45, .9]].map((a) => whole('beemchen', 'Beemchen Circuit', ...a)),
+  whole('beemchen', 'Beemchen Circuit', 'table', 'Whole table', 330),
 ];
