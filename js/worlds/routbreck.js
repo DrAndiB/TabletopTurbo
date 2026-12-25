@@ -42,6 +42,7 @@ export default {
   snow: true,
   skidColor: 0x101216,
   dustColor: 0xe8f0fa,
+  wetColors: { water: 0x26282c }, // tracks that wheels carry out of the wet patches
   headlights: { intensity: 60, distance: 56, angle: 0.62, color: 0xfff4e0 },
   dust: {
     normal: { color: 0xe8f0fa, size: 0.7, life: 0.4, up: 1.6, grav: 6, alpha: 0.2, grow: 1.6, rate: 0.4 },
@@ -161,7 +162,7 @@ export default {
       const wall = (xa, za, xb, zb) => {
         const cx = (xa + xb) / 2, cz = (za + zb) / 2, lx = Math.abs(xb - xa) + 1.2, lz = Math.abs(zb - za) + 1.2;
         stone.push(P(G.box(lx, 1.8, lz), 0x9a8a72, cx, 0.9, cz), P(G.box(lx + 0.3, 0.35, lz + 0.3), 0xf2f6fc, cx, 1.95, cz));
-        K.box(cx, cz, lx / 2, lz / 2, 0, 3);
+        K.box(cx, cz, lx / 2, lz / 2, 0, 3, { mat: 'metal' });
         { const L = Math.max(lx, lz), n = Math.round(L / 6.2), e = lx > lz; for (let i = 0; i < n; i++) { const o = ((i + 0.5) / n - 0.5) * L; walls.push({ x: cx + (e ? o : 0), z: cz + (e ? 0 : o), ry: e ? 0 : PI / 2 + (i % 2) * PI, sx: L / n / 6.2 }); } }
       };
       for (const x of [VAL.x0 - 0.7, VAL.x1 + 0.7]) { wall(x, VAL.z0 - 0.7, x, zn); wall(x, zs, x, hd - 1.6); }
@@ -195,7 +196,7 @@ export default {
         const z = sd * (W / 2 + 1.5);
         parts.push(P(G.box(len, 2.4, 1.6), red, 0, 1.2, z), P(G.box(len, 0.3, 2), dark, 0, 2.5, z));
         for (let x = -len / 2 + 2; x <= len / 2 - 2; x += 7) parts.push(P(G.box(0.4, 1.5, 0.4), 0xd8dee6, x, 3.3, z), P(G.sph(0.42, 6), 0xffe9a8, x, 4.2, z));
-        K.box(cx, BR.z + z, len / 2, 0.9, 0, 4);
+        K.box(cx, BR.z + z, len / 2, 0.9, 0, 4, { mat: 'metal' });
         // the girder under the deck, and this side's two legs: feet on the slope, heads under the deck
         parts.push(P(G.box(len, 3, 2.6), red, 0, -1.9, sd * gz));
       }
@@ -211,7 +212,7 @@ export default {
       for (const [x, lat, rad, ang] of [[-96, -3, 5.4, 0.2], [-66, 3.5, 5, -0.3], [76, -30, 5, 1.2]]) {
         const p = track.place(sAt(x, x > 0 ? -44 : BR.z), x > 0 ? 2 : lat);
         const sp = K.spill(p.x, p.z, rad, K.phys({ color: 0x9fc4de, roughness: 0.05, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.6 }), { lump: 0.5, stretch: 1.7, angle: ang, thick: 0.05, y: 0.1 });
-        K.surface('slick', { poly: sp.poly });
+        K.surface('slick', { poly: sp.poly, liquid: 'water' });
         if (BL) { sp.mesh.removeFromParent(); pour(K, [{ poly: joined([sp.poly], p.x, p.z, 90, 0), x: p.x, z: p.z, y: 0.09, h: 0.16, near: true }], 'water', { look: 'splash', color: 0xcfe6ff, envMapIntensity: 1.2 }); }
       }
       TM.flat(-12, 110, 46, 9, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#5a6a8a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.round(h * 0.86)}px "Lilita One", sans-serif`;
@@ -234,11 +235,11 @@ export default {
       if (BL) g.add(put('tram', 0, 0, 0, PI / 2)); else g.add(new T.Mesh(TM.geoOf([...car(-10, -1), ...car(0, 0), ...car(10, 1), P(G.box(0.3, 2.2, 0.3), 0x1d1d1d, 0, 6.2, 0), P(G.box(0.2, 0.2, 5), 0x1d1d1d, 0, 7.3, 0)]), K.std({ color: 0xffffff, roughness: 0.4, vertexColors: true, emissive: 0xfff0d0, emissiveIntensity: 0.22 })));
       g.children[0].castShadow = true;
       A.tram = { g, sh: K.contact(TRAM.x, TRAM.zS, 4, 17, 0.42) };
-      K.mover({ type: 'box', hw: TRAM.hw, hd: TRAM.hd, h: 8 }, (t) => ({ x: TRAM.x, z: tramZ(t), angle: PI / 2 }));
+      K.mover({ mat: 'metal', type: 'box', hw: TRAM.hw, hd: TRAM.hd, h: 8 }, (t) => ({ x: TRAM.x, z: tramZ(t), angle: PI / 2 }));
       for (const [z, sd] of [[TRAM.zS, 1], [TRAM.zN, -1]]) {
         if (BL) put('tramstop', TRAM.x + 6.4, 0, z + sd * 2);
         else toy([P(G.box(7, 0.6, 22), 0x8a8e96, 0, 0.3, 0), P(G.box(0.4, 6, 0.4), 0x3a3e46, 2.4, 3.3, -8), P(G.box(0.4, 6, 0.4), 0x3a3e46, 2.4, 3.3, 8), P(G.box(4.4, 0.4, 20), 0x8ad0ff, 1.2, 6.4, 0), P(G.box(0.3, 2.4, 3), LUX.red, 2.4, 3.6, 0)], lit(0x8ad0ff, 0.2), TRAM.x + 6.4, 0, z + sd * 2);
-        K.box(TRAM.x + 6.4, z + sd * 2, 3.5, 11, 0, 7);
+        K.box(TRAM.x + 6.4, z + sd * 2, 3.5, 11, 0, 7, { mat: 'glass' });
       }
       const zc = -19, s = sAt(TRAM.x, zc), rp = track.at(s);
       const busy = (t) => Math.abs(tramZ(t) - rp.z) < TRAM.hw + W / 2 + 4;
@@ -247,9 +248,9 @@ export default {
       const posts = [];
       for (const sd of [-1, 1]) for (const back of [-1, 1]) {
         const q = track.place(s + back * 9, sd * (W / 2 + 2));
-        if (BL) { posts.push({ x: q.x, z: q.z }); K.circle(q.x, q.z, 0.6, 7); continue; }
+        if (BL) { posts.push({ x: q.x, z: q.z }); K.circle(q.x, q.z, 0.6, 7, { mat: 'metal' }); continue; }
         toy([P(G.cyl(0.3, 0.4, 6, 6), 0xf2f2ee, 0, 3, 0), P(G.box(2.2, 2.2, 0.8), 0x1d1d1d, 0, 6.4, 0)], paint, q.x, 0, q.z);
-        A.sig.push(K.mesh(new T.SphereGeometry(0.7, 8, 6), lamp(0xff2a1a, 0), q.x, 6.4, q.z + 0.5, { cast: false })); K.circle(q.x, q.z, 0.6, 7);
+        A.sig.push(K.mesh(new T.SphereGeometry(0.7, 8, 6), lamp(0xff2a1a, 0), q.x, 6.4, q.z + 0.5, { cast: false })); K.circle(q.x, q.z, 0.6, 7, { mat: 'metal' });
       }
       if (BL) { // two lamps in each, flashing in turn, and their red light on the ground
         BL.many('crosslight', posts, { cell: 0 });
@@ -266,7 +267,7 @@ export default {
       if (!BL) K.mesh(new T.CircleGeometry(19, 40), K.std({ color: 0xe6eef8, roughness: 0.95 }), rx, 0.05, rz, { rx: -PI / 2, cast: false });
       if (!BL) K.mesh(new T.RingGeometry(18.4, 19.6, 48), K.std({ color: 0x8a8e96, roughness: 0.7 }), rx, 0.06, rz, { rx: -PI / 2, cast: false });
       if (!BL) toy([P(G.box(1, 26, 7), 0x8a4a2a, -3, 13, 0, { rz: 0.07, ry: 0.4 }), P(G.box(1, 28, 7), 0x7a4024, 3, 14, 1, { rz: -0.06, ry: -0.5 }), P(G.box(1, 24, 7), 0x9a542e, 0, 12, -3, { rx: 0.06, ry: 1.5 })], matte, rx, 0, rz);
-      K.circle(rx, rz, 6, 28); K.contact(rx, rz, 10, 10, 0.5);
+      K.circle(rx, rz, 6, 28, { mat: 'metal' }); K.contact(rx, rz, 10, 10, 0.5);
       // the Philharmonie: a ring of slim white columns round a lit hall
       const px = -44, pz = -96, cols = [];
       for (let i = 0; i < 46; i++) { const a = (i / 46) * TAU; cols.push({ x: px + Math.cos(a) * 21, y: 6.5, z: pz + Math.sin(a) * 12.5 }); }
@@ -315,7 +316,7 @@ export default {
         g.fillStyle = 'rgba(90,64,16,0.6)'; for (let y = 2; y < 512; y += 15) g.fillRect(0, y, 128, 2);
         if (BL) put('court', 166, 0, -109);
         for (const [x, z, h] of [[168, -112, 46], [154, -118, 38], [176, -98, 32]]) {
-          K.box(x, z, 5.6, 4.6, 0.2, h); if (BL) continue;
+          K.box(x, z, 5.6, 4.6, 0.2, h, { mat: 'glass' }); if (BL) continue;
           const rep = { repeat: [1, h / 46] };
           K.mesh(new T.BoxGeometry(10, h, 8), K.std({ map: TX.toTexture(fc, rep), emissive: 0xffffff, emissiveMap: TX.toTexture(ec, rep), emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.45 }), x, h / 2 + 1.2, z, { ry: -0.2 });
           toy([P(G.box(11.2, 1.2, 9.2), 0x4a3a1e, 0, 0.6, 0), P(G.box(10.5, 0.7, 8.5), 0x8a6a2a, 0, h + 1.55, 0), P(G.box(6, 1.6, 4.4), 0x6a5220, 0, h + 2.6, 0)], matte, x, 0, z, 0.2);
@@ -337,7 +338,7 @@ export default {
         else toy(roof, K.std({ color: 0xffffff, roughness: 0.5, metalness: 0.25, vertexColors: true, side: T.DoubleSide }));
         if (!BL) toy(front, K.std({ color: 0xffffff, roughness: 0.4, vertexColors: true, emissive: 0xffc890, emissiveIntensity: 0.75 }));
       }
-      for (const [x, z, h] of [[52, 46, 14], [-20, 34, 12], [128, 18, 12], [-136, -30, 12], [-20, -70, 10]]) if (X.clear(K, x, z, h * 0.36) && !inValley(x, z, 6)) { toy(X.fir(h), matte, x, 0, z); A.lights.push(X.firLights(K, x, z, h, 40)); K.circle(x, z, h * 0.08, h); K.contact(x, z, h * 0.4, h * 0.4, 0.35); }
+      for (const [x, z, h] of [[52, 46, 14], [-20, 34, 12], [128, 18, 12], [-136, -30, 12], [-20, -70, 10]]) if (X.clear(K, x, z, h * 0.36) && !inValley(x, z, 6)) { toy(X.fir(h), matte, x, 0, z); A.lights.push(X.firLights(K, x, z, h, 40)); K.circle(x, z, h * 0.08, h, { mat: 'wood' }); K.contact(x, z, h * 0.4, h * 0.4, 0.35); }
       // the old town side: gabled houses with lit windows
       const house = (w, d, h, col, roof) => [P(G.box(w, h, d), col, 0, h / 2, 0), P(G.cyl(d * 0.72, d * 0.72, w, 3), roof, 0, h + d * 0.36, 0, { ry: PI / 2, rz: PI / 2, order: 'ZYX' }), P(G.box(1.2, 1.6, 0.2), 0xffd27a, -w * 0.22, h * 0.6, d / 2 + 0.05), P(G.box(1.2, 1.6, 0.2), 0xffd27a, w * 0.22, h * 0.6, d / 2 + 0.05)];
       const hc = [0xe8d8b8, 0xd8b8a0, 0xc8d0d8, 0xe0c8a8, 0xd0c0b0];
@@ -384,7 +385,7 @@ export default {
       const rad = kind ? r.range(1.5, 2.1) : 1.4;
       const m = BL ? K.add(new T.Group().add(BL.mesh(kind ? 'snowball' : 'cone'))) : K.add(new T.Mesh(kind ? new T.IcosahedronGeometry(rad, 1) : TM.geoOf([P(G.cone(1.1, 3.2, 12), 0xff6a1a, 0, 1.7, 0), P(G.cyl(1.02, 1.02, 0.5, 12), 0xf7f2ea, 0, 1.6, 0, { sx: 0.62, sz: 0.62 }), P(G.box(2.6, 0.3, 2.6), 0xff6a1a, 0, 0.15, 0)]), kind ? K.std({ color: 0xf6f9ff, roughness: 0.95 }) : paint));
       if (BL && kind) m.children[0].scale.setScalar(rad);
-      K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.3, h: 3, mesh: m, friction: kind ? 2.4 : 5, baseY: kind ? rad : 0, slide: !kind });
+      K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.3, h: 3, mesh: m, friction: kind ? 2.4 : 5, baseY: kind ? rad : 0, slide: !kind, mat: kind ? 'soft' : 'plastic' });
     }
     TM.settle();
   },

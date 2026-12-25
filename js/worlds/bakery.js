@@ -172,7 +172,7 @@ export default {
       const bx = p.x + 18, bz = p.z + 2;
       const bowl = BL ? BL.place('eggbowl', bx, 4.4, bz, { mat: BL.thin }) : K.mesh(K.lathe([[0, 0.2], [6, 0.2], [8.2, 3.2], [8.6, 4.6], [8.2, 4.7], [7.6, 3.6], [5.6, 1], [0, 1]], 36), K.ceramic(0x3a6fb8), bx, 4.4, bz);
       bowl.rotation.z = 1.25; bowl.rotation.y = 0.2;
-      K.circle(bx, bz, 6, 9); K.contact(bx, bz, 8, 6, 0.4);
+      K.circle(bx, bz, 6, 9, { mat: 'ceramic' }); K.contact(bx, bz, 8, 6, 0.4);
       if (BL) { BL.place('brush', p.x + 17, 0, p.z - 13, { ry: -0.35, mat: BL.thin }); BL.place('eggshell1', p.x + 21, 0, p.z + 15.5, { mat: BL.thin }); BL.place('eggshell2', p.x + 27, 0, p.z + 13, { ry: 2, mat: BL.thin }); }
       else toy([P(G.cyl(0.6, 0.7, 14, 8), 0xc89a62, 0, 0, 0, { rz: PI / 2 }), P(G.box(3.6, 1.2, 3.2), 0xd9b07a, 8, 0, 0), P(G.box(3.2, 0.8, 3.0), 0xf2d27a, 11, 0, 0)], matte, p.x + 12, 1, p.z - 9, 0.6);
     }
@@ -187,7 +187,7 @@ export default {
       const sack = BL ? null : K.mesh(new T.CapsuleGeometry(13, 22, 6, 20).rotateZ(PI / 2), K.std({ map: jute.map, normalMap: jute.normalMap, roughness: 1 }), fx, 9, fz, { ry: 0.35 });
       if (sack) sack.scale.set(1, 0.7, 1);
       if (!BL) K.mesh(new T.PlaneGeometry(22, 11), K.std({ map: TX.toTexture(lab, { wrap: false }), transparent: true, roughness: 1, depthWrite: false }), fx - 2, 17.6, fz + 2, { rx: -1.2, ry: 0.35, cast: false });
-      K.capsule(fx - 22 * Math.cos(0.35), fz + 22 * Math.sin(0.35), fx + 22 * Math.cos(0.35), fz - 22 * Math.sin(0.35), 12, 18); K.contact(fx, fz, 26, 14, 0.4, -0.35);
+      K.capsule(fx - 22 * Math.cos(0.35), fz + 22 * Math.sin(0.35), fx + 22 * Math.cos(0.35), fz - 22 * Math.sin(0.35), 12, 18, { mat: 'soft' }); K.contact(fx, fz, 26, 14, 0.4, -0.35);
       // the drift: soft white heaps from the torn corner to the road and across it
       const s = sAt(48, -92), p = track.place(s, 0);
       const drift = K.spill(p.x + 4, p.z - 2, 10, K.std({ color: 0xfdfbf6, roughness: 1 }), { lump: 0.5, stretch: 1.4, angle: -0.6, thick: 0.35, y: 0.3 });
@@ -210,7 +210,7 @@ export default {
     // ---------------- the jump on the left leg: a bench scraper on a folded tea towel ----------------
     {
       const s = sAt(-72, 86), len = 8, h = 2.1, p = track.at(s);
-      K.ramp(p.x, p.z, p.angle, len, W + 1.5, h, 0);
+      K.ramp(p.x, p.z, p.angle, len, W + 1.5, h, 0).mat = 'metal';
       if (BL) BL.place('scraper', p.x, 0.02, p.z, { ry: -p.angle });
       const tc = TX.makeCanvas(256, 256), g = tc.getContext('2d');
       g.fillStyle = '#f6f2ea'; g.fillRect(0, 0, 256, 256); g.fillStyle = 'rgba(200,40,58,0.85)';
@@ -236,7 +236,7 @@ export default {
         if (BL) men.push({ x, y: 0.42, z, ry: -turn, s: 13 / 15 });
         else toy(X.boxemann(13), glazed, x, 0.4, z, turn);
       }
-      K.box(cx, cz, w / 2, d / 2, a, 4); K.contact(cx, cz, w / 2 + 2, d / 2 + 2, 0.35, a);
+      K.box(cx, cz, w / 2, d / 2, a, 4, { mat: 'metal' }); K.contact(cx, cz, w / 2 + 2, d / 2 + 2, 0.35, a);
     };
     tray(140, 86, 0.08, 6); tray(130, 46, -0.05, 5);
     tray(-138, 84, -0.1, 6);
@@ -248,17 +248,17 @@ export default {
       if (BL) { BL.place('mixbowl', mx, 0, mz, { mat: BL.thin }); BL.place('mixer', -150, 0, -104, { mat: BL.thin }); BL.place('scales', 150, 0, -80, { mat: BL.thin }); }
       if (!BL) K.mesh(K.lathe([[0, 0], [11, 0], [16, 5], [19, 12], [19.6, 15], [18.8, 15.2], [18.2, 12], [15, 5.6], [10, 1], [0, 1]], 40), K.metal(0xd8dce2, 0.2), mx, 0, mz);
       if (!BL) K.mesh(new T.SphereGeometry(15, 24, 12, 0, PI * 2, 0, PI / 2.6), K.phys({ color: 0xf2dfb4, roughness: 0.6, sheen: 0.4 }), mx, 4.5, mz, { scale: 1 }).scale.y = 0.55;
-      K.circle(mx, mz, 19, 15); K.contact(mx, mz, 21, 21, 0.4);
+      K.circle(mx, mz, 19, 15, { mat: 'metal' }); K.contact(mx, mz, 21, 21, 0.4);
       if (!BL) toy([P(G.cyl(0.8, 0.8, 30, 8), 0xc89a62, 0, 0, 0, { rz: PI / 2 }), P(G.sph(2.6, 10), 0xc89a62, 16, 0, 0, { sy: 0.4 })], matte, mx + 10, 17, mz + 2, 0.5).rotation.z = 0.5;
       // stand mixer at the north edge
       const sx = -150, sz = -104;
       if (!BL) toy([P(G.rbox(22, 6, 30, 3), 0xc8283a, 0, 3, 0), P(G.rbox(10, 34, 10, 4), 0xc8283a, 0, 20, -10), P(G.rbox(14, 10, 32, 5), 0xc8283a, 0, 40, 2), P(G.cyl(9, 7, 14, 24), 0xd8dce2, 0, 13, 5), P(G.cyl(0.8, 0.8, 6, 8), 0xd8dce2, 0, 31, 6), P(G.box(1.4, 1.4, 4), 0xf2f2f2, 6, 44, -8)], K.plastic(0xffffff, 0.25, { vertexColors: true }), sx, 0, sz);
-      K.box(sx, sz, 11, 15, 0, 46); K.contact(sx, sz, 14, 17, 0.4);
+      K.box(sx, sz, 11, 15, 0, 46, { mat: 'metal' }); K.contact(sx, sz, 14, 17, 0.4);
       // kitchen scales with a lump of dough on the pan
       const kx = 150, kz = -80;
       if (!BL) toy([P(G.rbox(22, 4, 18, 2), 0xf2efe8, 0, 2, 0), P(G.cyl(9, 8, 1.2, 28), 0xd8dce2, 0, 4.6, 0), P(G.box(9, 0.3, 4), 0x2c3a2c, 0, 4.1, 8.6)], K.plastic(0xffffff, 0.3, { vertexColors: true }), kx, 0, kz);
       if (!BL) K.mesh(new T.SphereGeometry(7, 20, 12), K.phys({ color: 0xf2dfb4, roughness: 0.6, sheen: 0.4 }), kx, 6.2, kz, { scale: 1 }).scale.y = 0.55;
-      K.box(kx, kz, 11, 9, 0, 9); K.contact(kx, kz, 13, 11, 0.35);
+      K.box(kx, kz, 11, 9, 0, 9, { mat: 'plastic' }); K.contact(kx, kz, 13, 11, 0.35);
       const dg = TX.makeCanvas(128, 48), dgg = dg.getContext('2d'); dgg.fillStyle = '#2c3a2c'; dgg.fillRect(0, 0, 128, 48); dgg.fillStyle = '#9cf09c'; dgg.font = '34px monospace'; dgg.textAlign = 'center'; dgg.fillText('0550 g', 64, 36, 120);
       if (!BL) K.mesh(new T.PlaneGeometry(8.6, 3.4), K.std({ map: TX.toTexture(dg, { wrap: false }), emissive: 0x9cf09c, emissiveIntensity: 0.4, emissiveMap: TX.toTexture(dg, { wrap: false }) }), kx, 4.28, kz + 8.7, { rx: -PI / 2, cast: false });
       // the recipe card
@@ -274,11 +274,11 @@ export default {
       if (!BL) toy([P(G.tor(4, 0.35, PI * 2, 24), 0xc8cdd4, 0, 0.4, 0, { rx: PI / 2 })], K.metal(0xffffff, 0.3, { vertexColors: true }), -102, 0, 64);
       if (!BL) K.mesh(K.lathe([[0, 0], [4, 0], [5.6, 3], [5.8, 3.2], [5.4, 3.2], [3.8, 0.6], [0, 0.6]], 24), K.ceramic(0xf6f2ea), 170, 0, -62);
       if (!BL) toy([...Array(14)].map((_, i) => P(G.sph(0.7, 6), XCOL.raisin, Math.cos(i * 2.4) * (i % 4) * 0.9, 1.6 + (i % 3) * 0.3, Math.sin(i * 2.4) * (i % 4) * 0.9, { sy: 0.6 })), matte, 170, 0, -62);
-      K.circle(170, -62, 5.8, 3.2);
+      K.circle(170, -62, 5.8, 3.2, { mat: 'ceramic' });
       // a stack of paper bags for the shop
       const bag = TX.makeCanvas(256, 128), bg = bag.getContext('2d'); bg.fillStyle = '#e8d8b8'; bg.fillRect(0, 0, 256, 128); bg.fillStyle = '#c8283a'; bg.textAlign = 'center'; bg.font = '34px "Lilita One", sans-serif'; bg.fillText('Bäckerei', 128, 56); bg.font = '22px "Rubik", sans-serif'; bg.fillText('frësch all Moien', 128, 96);
       if (!BL) K.mesh(new T.BoxGeometry(30, 2.4, 16), [K.std({ color: 0xe0cfa8 }), K.std({ color: 0xe0cfa8 }), K.std({ map: TX.toTexture(bag, { wrap: false }), roughness: 0.9 }), K.std({ color: 0xe0cfa8 }), K.std({ color: 0xe0cfa8 }), K.std({ color: 0xe0cfa8 })], 0, 1.2, 116);
-      K.box(0, 116, 15, 8, 0, 2.6);
+      K.box(0, 116, 15, 8, 0, 2.6, { mat: 'paper' });
     }
 
     // ---------------- pushable raisins and hazelnuts, a chocolate Kleeschen ----------------
@@ -286,14 +286,14 @@ export default {
       const sph = (r0, parts) => { const gg = geoOf(parts); gg.translate(0, -r0, 0); return new T.Mesh(gg, glazed); };
       for (const [x, z] of [[150, -26], [160, 0], [108, 14], [60, 100], [-56, 112], [-150, -2], [-120, -42], [-60, -60], [30, -110], [-12, -108]]) {
         const m = BL ? K.add(new T.Group().add(BL.mesh('raisin'))) : K.add(sph(1.1, [P(G.sph(1.1, 8), XCOL.raisin, 0, 1.1, 0, { sx: 1.3, sy: 0.8 })]));
-        K.physics.addDynamic({ x, z, r: 1.1, m: 0.25, h: 1.8, mesh: m, friction: 9, baseY: 1.1 });
+        K.physics.addDynamic({ x, z, r: 1.1, m: 0.25, h: 1.8, mesh: m, friction: 9, baseY: 1.1, mat: 'soft' });
       }
       for (const [x, z] of [[84, 30], [86, 112], [-88, 30], [-96, -18], [-20, 84], [20, 84]]) {
         const m = BL ? K.add(new T.Group().add(BL.mesh('hazel'))) : K.add(sph(1.6, [P(G.sph(1.6, 10), 0x9a6a3a, 0, 1.6, 0), P(G.sph(0.9, 6), 0xd8c09a, 0, 2.6, 0, { sy: 0.4 })]));
         K.physics.addDynamic({ x, z, r: 1.6, m: 0.4, h: 3.2, mesh: m, friction: 6, baseY: 1.6 });
       }
       toy(X.chocKleeschen(14), K.std({ color: 0xffffff, roughness: 0.22, metalness: 0.85, vertexColors: true }), 170, 0, 30, 0.3);
-      K.circle(170, 30, 3, 14);
+      K.circle(170, 30, 3, 14, { mat: 'sugar' });
     }
     // flour dust on everything: fine white specks scattered over the bench
     scatter(G.sph(0.3, 5), K.std({ color: 0xffffff, roughness: 1 }), 90, [-182, 182, -128, 128], 0.6, (x, z) => ({ x, y: 0.03, z, s: r.range(0.5, 1.1), sy: 0.2 }), { cast: false, model: 'flour1', cell: 190 });

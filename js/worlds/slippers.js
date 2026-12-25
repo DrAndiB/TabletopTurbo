@@ -44,6 +44,7 @@ export default {
   offroad: { kind: 'slow', margin: 2 },
   skidColor: 0x4a3626,
   dustColor: 0xd9c7a8,
+  wetColors: { water: 0x6b4a30, syrup: 0x9a2046 }, // tracks that wheels carry out of the meltwater and the syrup
   dust: {
     normal: { color: 0xe8dcc4, size: 0.8, life: 0.4, up: 1.2, grav: 4, alpha: 0.18, grow: 1.6, rate: 0.35 },
     slow: { color: 0xb08a5a, size: 0.7, life: 0.4, up: 2.4, grav: 12, alpha: 0.4, grow: 1.4, rate: 0.9 },
@@ -111,7 +112,7 @@ export default {
     // radiator on the north wall, west of the door
     if (BL) BL.place('radiator', -68.5, 0, WALL_Z + 5);
     else toy([...Array(16)].map((_, i) => P(G.rbox(3.2, 44, 7, 1.2), 0xf4f1ea, -100 + i * 4.2, 30, WALL_Z + 5)).concat([P(G.cyl(0.8, 0.8, 70, 8), 0xe8e4dc, -100 + 31.5, 7, WALL_Z + 5, { rz: PI / 2 })]), K.std({ vertexColors: true, roughness: 0.35, metalness: 0.2 }));
-    K.box(-68, WALL_Z + 5, 36, 4.5, 0, 50);
+    K.box(-68, WALL_Z + 5, 36, 4.5, 0, 50, { mat: 'metal' });
 
     // ---------------- the road: drawing paper taped down with red and white tape ----------------
     const paper = TX.mottledTextures({ size: 256, a: 0xf6f1e6, b: 0xebe3d2, seed: 8, period: 14, bump: 0.6 });
@@ -150,7 +151,7 @@ export default {
       const bx = 116, bz = -100;
       if (BL) BL.place('tray', bx, 0, bz);
       else K.mesh(new T.BoxGeometry(44, 1.4, 22), K.std({ color: 0x2c2c30, roughness: 0.6 }), bx, 0.7, bz);
-      K.box(bx, bz, 22, 11, 0, 1.6);
+      K.box(bx, bz, 22, 11, 0, 1.6, { mat: 'rubber' });
       const boot = (col, cuff) => [P(G.rbox(8.5, 3, 24, 1.4), 0x232326, 0, 1.5, 4), P(G.rbox(8.6, 26, 10, 3), col, 0, 15, -2), P(G.rbox(8, 6, 14, 3), col, 0, 5, 5), P(G.cyl(5.2, 5.2, 5, 14), cuff, 0, 27, -2, { sz: 0.9 }), P(G.sph(2.6, 8), 0xf7f7f7, 0, 23, -1, { sy: 0.3 })];
       for (const [x, z, a, c1, c2] of [[bx - 15, bz + 1, 0.1, 0x2f5f8f, 0xe9e2d4], [bx - 4, bz - 1, -0.06, 0x2f5f8f, 0xe9e2d4], [bx + 8, bz + 2, 0.2, 0xb8323a, 0xf2ede4], [bx + 18, bz, 0.05, 0xb8323a, 0xf2ede4]]) {
         if (BL) toy(X.as([], m1('boot', c1)), null, x, 0.5, z, a);
@@ -192,7 +193,7 @@ export default {
       const out = kind === 'mann' || kind === 'present' ? -1.9 : 1.9, vx = x + Math.cos(a) * out, vz = z + Math.sin(a) * out;
       toy(BL ? X.as([], m1(pom ? 'slipper1' : 'slipper2')) : slipper(c1, c2, pom), matte, vx, 0, vz, a + PI / 2, { scale: 0.92 });
       fill(vx, vz, a + PI / 2, kind);
-      K.capsule(x - Math.cos(a) * 7, z - Math.sin(a) * 7, x + Math.cos(a) * 7, z + Math.sin(a) * 7, 5, 6);
+      K.capsule(x - Math.cos(a) * 7, z - Math.sin(a) * 7, x + Math.cos(a) * 7, z + Math.sin(a) * 7, 5, 6, { mat: 'soft' });
       K.contact(vx, vz, 12, 6, 0.38, a);
     }
 
@@ -204,17 +205,17 @@ export default {
       const sack = BL ? null : K.mesh(K.lathe([[0, 0], [15, 0], [17, 6], [16.5, 14], [12, 20], [7, 23], [7.6, 25], [9.5, 27], [8, 28.5], [0, 28]], 28), K.std({ map: jute.map, normalMap: jute.normalMap, roughness: 1 }), sx, 0, sz);
       if (sack) { sack.scale.set(1, 0.9, 0.86); sack.rotation.z = 0.12; }
       if (!BL) toy([P(G.tor(7.4, 0.6, PI * 2, 18), 0xc8283a, 0, 23.2, 0, { rx: PI / 2 })], paint, sx + 2.5, 0, sz);
-      K.circle(sx, sz, 15, 24); K.contact(sx, sz, 19, 17, 0.45);
+      K.circle(sx, sz, 15, 24, { mat: 'soft' }); K.contact(sx, sz, 19, 17, 0.45);
       // presents tumbled out of it
       const pres = [[sx - 22, sz + 8, 0.3, 9, 7, 8, 0x2a7a4a, 0xf2d24a], [sx - 14, sz + 18, -0.4, 7, 5, 7, 0x3a6fb8, 0xf6f2ea], [sx + 20, sz + 12, 0.6, 8, 9, 8, 0xc8283a, 0xe8b93a], [sx - 6, sz - 19, 0.1, 10, 6, 7, 0xf2d24a, 0xc8283a], [sx + 18, sz - 14, -0.2, 6, 6, 6, 0x7a4ab8, 0xf6f2ea]];
       X.presents(pres.map(([x, z, a, w, h, d, color, ribbon]) => ({ x, z, ry: -a, w, h, d, color, ribbon })));
-      for (const [x, z, a, w, h, d, c1, c2] of pres) { if (!BL) toy(X.present(w, h, d, c1, c2), paint, x, 0, z, a); K.box(x, z, w / 2, d / 2, a, h); K.contact(x, z, w * 0.62, d * 0.62, 0.35, a); }
+      for (const [x, z, a, w, h, d, c1, c2] of pres) { if (!BL) toy(X.present(w, h, d, c1, c2), paint, x, 0, z, a); K.box(x, z, w / 2, d / 2, a, h, { mat: 'paper' }); K.contact(x, z, w * 0.62, d * 0.62, 0.35, a); }
       // a toy drum and a teddy
       toy([P(G.cyl(4, 4, 5, 18), 0xd8323a, 0, 2.5, 0), P(G.cyl(4.1, 4.1, 0.5, 18), 0xf2e6c8, 0, 5.1, 0), P(G.cyl(4.1, 4.1, 0.5, 18), 0xe8b93a, 0, 0.25, 0), ...[0, 1, 2, 3, 4, 5].map((i) => P(G.cyl(0.12, 0.12, 5.6, 4), 0xf2e6c8, Math.cos(i * 1.05) * 4, 2.5, Math.sin(i * 1.05) * 4, { rz: i % 2 ? 0.7 : -0.7, ry: i * 1.05 }))], paint, sx + 30, 0, sz - 2, 0, { model: 'drum' });
       K.circle(sx + 30, sz - 2, 4.3, 5.5); K.contact(sx + 30, sz - 2, 5, 5, 0.35);
       const bear = 0xb07a45;
       toy(BL ? X.as([], m1('teddy')) : [P(G.sph(5, 12), bear, 0, 5, 0, { sy: 1.1 }), P(G.sph(3.6, 12), bear, 0, 11.5, 0), P(G.sph(1.4, 8), bear, -2.4, 14.4, 0), P(G.sph(1.4, 8), bear, 2.4, 14.4, 0), P(G.sph(1.5, 8), 0xe0b88a, 0, 11, 3.1), P(G.sph(0.35, 6), 0x1a1a1a, -1.2, 12.4, 3.1), P(G.sph(0.35, 6), 0x1a1a1a, 1.2, 12.4, 3.1), P(G.cap(1.6, 3, 8), bear, -5.2, 6.4, 1.5, { rz: 0.9 }), P(G.cap(1.6, 3, 8), bear, 5.2, 6.4, 1.5, { rz: -0.9 }), P(G.cap(1.8, 2.6, 8), bear, -2.6, 1.8, 3.4, { rx: 1.3 }), P(G.cap(1.8, 2.6, 8), bear, 2.6, 1.8, 3.4, { rx: 1.3 }), P(G.tor(3.3, 0.5, PI * 2, 14), 0xc8283a, 0, 9.2, 0, { rx: PI / 2 })], matte, sx - 30, 0, sz - 8, 0.4);
-      K.circle(sx - 30, sz - 8, 5.6, 14); K.contact(sx - 30, sz - 8, 7, 6, 0.4);
+      K.circle(sx - 30, sz - 8, 5.6, 14, { mat: 'soft' }); K.contact(sx - 30, sz - 8, 7, 6, 0.4);
     }
 
     // ---------------- a plate of Boxemännchen (west infield) and the letter to Kleeschen (east infield) ----------------
@@ -225,7 +226,7 @@ export default {
       if (!BL) toy([P(G.tor(14, 0.25, PI * 2, 40), 0xc8283a, 0, 1.6, 0, { rx: PI / 2 })], paint, px, 0, pz);
       toy(X.boxemann(15), glazed, px - 2, 0.7, pz - 3.5, 0.3);
       toy(X.boxemann(15), glazed, px + 3, 0.7, pz + 4.5, -0.15);
-      K.circle(px, pz, 15.4, 1.8); K.contact(px, pz, 17, 17, 0.35);
+      K.circle(px, pz, 15.4, 1.8, { mat: 'ceramic' }); K.contact(px, pz, 17, 17, 0.35);
       // clementine peel beside it
       const peel = [];
       for (let i = 0; i < 6; i++) peel.push({ x: px + 20 + r.range(-3, 3), y: 0.15, z: pz - 10 + r.range(-3, 3), rx: r.range(-0.4, 0.4) + PI, ry: r() * 6 });
@@ -264,7 +265,7 @@ export default {
       g.fillStyle = '#fbf6ec'; g.fillRect(40, 80, 176, 96); g.fillStyle = '#c8283a'; g.textAlign = 'center'; g.font = '44px "Lilita One", sans-serif'; g.fillText('TIITCHEN', 128, 142, 160);
       if (BL) BL.place('bag', bx, 0, bz, { ry: 0.5, mat: BL.thin });
       const bag = BL ? null : K.mesh(new T.CylinderGeometry(6, 7, 16, 4, 1, true), K.std({ map: TX.toTexture(c, { wrap: false }), roughness: 0.85, side: T.DoubleSide }), bx, 5.2, bz, { rz: PI / 2 - 0.15, ry: 0.5 });
-      void bag; K.capsule(bx - 7, bz - 4, bx + 7, bz + 4, 5.5, 10); K.contact(bx, bz, 10, 7, 0.35, 0.5);
+      void bag; K.capsule(bx - 7, bz - 4, bx + 7, bz + 4, 5.5, 10, { mat: 'paper' }); K.contact(bx, bz, 10, 7, 0.35, 0.5);
       const sp = K.spill(p.x - 1.5, p.z, 4.6, K.liquid(0xd8326a, { roughness: 0.15 }), { lump: 0.45, stretch: 1.7, angle: PI / 2 - 0.1, thick: 0.1 });
       K.surface('sticky', { poly: sp.poly, liquid: 'syrup' });
       if (BL) { sp.mesh.removeFromParent(); pour(K, [{ poly: joined([sp.poly], p.x - 1.5, p.z, 90, 0), x: p.x - 1.5, z: p.z, y: 0.09, h: 0.4, near: true }], 'syrup', { envMapIntensity: 1.2 }); }
@@ -278,7 +279,7 @@ export default {
     // ---------------- the picture-book jump on the south straight ----------------
     {
       const s = sAt(62, 88), len = 9, h = 2.4, p = track.at(s);
-      K.ramp(p.x, p.z, p.angle, len, W + 2, h, 0);
+      K.ramp(p.x, p.z, p.angle, len, W + 2, h, 0).mat = 'paper';
       if (BL) BL.place('book', p.x, 0, p.z, { ry: -p.angle });
       else {
       const cov = TX.makeCanvas(512, 256), g = cov.getContext('2d');
@@ -309,7 +310,7 @@ export default {
       for (const [dx, z] of [[-9, 74], [9, 104]]) {
         toy([P(G.cyl(0.35, 0.45, 9, 6), 0xf2ede4, 0, 4.5, 0), P(G.rbox(2.4, 3.6, 1.4, 0.4), 0x1d1d1d, 0, 9.4, 0), P(G.box(3.4, 0.5, 0.5), 0xf2ede4, 0, 6.2, 0, { rz: 0.6 }), P(G.box(3.4, 0.5, 0.5), 0xf2ede4, 0, 6.2, 0, { rz: -0.6 })], paint, TRAM.x + dx, 0, z, 0, { model: 'signal' });
         const lamp = K.mesh(new T.SphereGeometry(0.75, 10, 8), K.std({ color: 0x5a1010, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: 0.4 }), TRAM.x + dx, 10.1, z + 0.6, { cast: false });
-        A.sig.push(lamp); K.circle(TRAM.x + dx, z, 0.8, 10);
+        A.sig.push(lamp); K.circle(TRAM.x + dx, z, 0.8, 10, { mat: 'metal' });
       }
       // the tram: red and cream tin body, a pantograph, Kleeschen waving from the back platform
       const tram = new T.Group();
@@ -330,7 +331,7 @@ export default {
       K.add(tram);
       const sh = K.contact(TRAM.x, TRAM.zN, 4, 8, 0.4);
       A.tram = { g: tram, sh };
-      K.mover({ type: 'box', hw: TRAM.len / 2, hd: TRAM.wid / 2, h: 7 }, (t) => ({ x: TRAM.x, z: tramZ(t), angle: PI / 2 }));
+      K.mover({ mat: 'metal', type: 'box', hw: TRAM.len / 2, hd: TRAM.wid / 2, h: 7 }, (t) => ({ x: TRAM.x, z: tramZ(t), angle: PI / 2 }));
       const sC = sAt(TRAM.x, 88);
       A.cross = sC;
       A.haz = [{ s: sC, lo: -W / 2, hi: W / 2, warn: 'Tram crossing', busy: (t) => { const z = tramZ(t); return z > 88 - W / 2 - TRAM.len / 2 - 2 && z < 88 + W / 2 + TRAM.len / 2 + 2; } }];
@@ -344,7 +345,7 @@ export default {
       };
       for (const [x, z] of [[-128, -52], [-146, -20], [-120, -86], [-98, -60], [130, -54], [44, 68]]) {
         const m = K.add(sph(2.8, X.clementine(2.8)));
-        K.physics.addDynamic({ x, z, r: 2.8, m: 0.9, h: 5.6, mesh: m, friction: 4, baseY: 2.8 });
+        K.physics.addDynamic({ x, z, r: 2.8, m: 0.9, h: 5.6, mesh: m, friction: 4, baseY: 2.8, mat: 'soft' });
       }
       for (const [x, z] of [[-60, 80], [-30, 96], [10, -66], [-4, -84], [-70, -52], [118, -48], [146, 4], [136, 36]]) {
         const m = K.add(sph(1.6, X.walnut(1.6), { mat: matte }));
@@ -357,7 +358,7 @@ export default {
       for (const [x, z] of [[-96, 78], [-84, 96], [104, 70], [120, 76], [158, -20], [24, -98], [-6, -60], [-150, 16], [-140, 52]]) {
         const m = K.add(BL ? new T.Group().add(X.model('coin', 0.88)(BL)) : new T.Mesh(new T.CylinderGeometry(1.5, 1.5, 0.35, 18), coinMat));
         if (BL) m.children[0].position.y = -0.18;
-        K.physics.addDynamic({ x, z, r: 1.5, m: 0.25, h: 0.6, mesh: m, slide: true, friction: 18, baseY: 0.2 });
+        K.physics.addDynamic({ x, z, r: 1.5, m: 0.25, h: 0.6, mesh: m, slide: true, friction: 18, baseY: 0.2, mat: 'metal' });
       }
     }
 

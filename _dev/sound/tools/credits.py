@@ -16,9 +16,11 @@ for f in glob.glob(os.path.join(LAB, 'raw', '*', '*.json')):
 # which source ids went into which file
 ENG = {'sports': [669623], 'formula': [481726], 'rally': [141459], 'truck': [487152], 'monster': [213977], 'suv': [748027],
        'boat': [637744], 'hover': [162251], 'snowmobile': [560870], 'rover': [824119], 'bumper': [846905],
-       'drifter': [496171], 'buggy': [331707]}
+       'drifter': [496171], 'buggy': [331707], 'bob': [558792]}
 NEW_MUSIC = ['the menu theme', 'the jingles', 'Opening Night', 'Ten-Pin Drift', 'Robo Rumble', 'Switchback Pass', 'Neon Rooftop', 'Vinyl Frenzy', 'Sushi Express', 'Butter Slide',
-             'Giza Sandpit', 'Nile Cruise', "Pharaoh's Tomb", 'Sandstorm Valley', 'Dino Dash', 'Castle Siege', 'Pirate Cove', 'Eruption!']
+             'Giza Sandpit', 'Nile Cruise', "Pharaoh's Tomb", 'Sandstorm Valley', 'Dino Dash', 'Castle Siege', 'Pirate Cove', 'Eruption!',
+             'Slipper Sprint', 'Boxemännchen Bakery', 'Am Himmelsland', 'Kinnekswiss on Ice', 'Viichten Advent', "Barbara's Gallery", 'Beemchen Circuit',
+             'Midnight Träipen', 'Findel Freight', 'Rout Bréck Rush', 'Mëllerdall Icefall', 'Stroke of Midnight']
 files = {f'eng/{k}.mp3': v for k, v in ENG.items()}
 files.update({'amb/breakfast-room.mp3': [413852], 'amb/breakfast-window.mp3': [608154], 'amb/breakfast-fx.mp3': [565723, 848942, 665189, 181718]})
 src = open(os.path.join(LAB, 'tools', 'amb.py'), encoding='utf-8').read()

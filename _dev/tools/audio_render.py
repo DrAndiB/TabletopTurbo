@@ -18,7 +18,7 @@ from playwright.async_api import async_playwright
 BASE = os.environ.get('TT_BASE', 'http://localhost:8123/')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', 'audio')
 SR = 44100
-VEHICLES = ['sports', 'formula', 'rally', 'truck', 'monster', 'suv', 'rover', 'boat', 'hover', 'snowmobile', 'bumper', 'drifter', 'buggy']
+VEHICLES = ['sports', 'formula', 'rally', 'truck', 'monster', 'suv', 'rover', 'boat', 'hover', 'snowmobile', 'bumper', 'drifter', 'buggy', 'bob']
 WORLDS = ['breakfast', 'garden', 'gingerbread', 'toybox', 'desk', 'bathroom', 'pool', 'watertable', 'workshop', 'boardroom',
           'mars', 'railway', 'pinball', 'chemlab', 'dollhouse', 'watchmaker', 'moselle', 'fouer', 'grund', 'oldtown', 'butter', 'pass', 'bowling', 'rooftop', 'sushi', 'vinyl', 'stage', 'volcano', 'giza', 'nile', 'tomb', 'valley', 'dino', 'castle', 'pirate', 'robot', 'slippers', 'bakery', 'himmelsland', 'kinnekswiss', 'viichten', 'barbara', 'beemchen', 'traipen', 'findel', 'routbreck', 'mellerdall', 'midnight', 'menux']
 
@@ -30,7 +30,7 @@ async ({ kind, id, sec, sr, music, fx, synth, old, final }) => {
   s.musicOn = music; s.fxOn = fx;
   s.old = s.ab = old; s.attach(ctx);
   if (!synth) { await (kind === 'menu' ? s.menuLoad : kind === 'engine' ? s.lib.preload(null, id, 60) : s.lib.preload(id, null, 60)); }
-  else { s.lib.preload = async () => {}; s.lib.get = () => null; }
+  else { s.lib.preload = async () => {}; s.lib.get = () => null; s.menuLoad = null; }
   const at = (t, fn) => ctx.suspend(t).then(() => { fn(); ctx.resume(); });
   if (kind === 'engine') {
     s.createEngines(1, id);

@@ -24,3 +24,5 @@ mkdir -p work/flat
 python -E tools/flat_pitch.py raw/veh/331707.mp3 work/flat/buggy.wav --from 38.4 --to 44.0
 python -E tools/flat_pitch.py raw/veh/496171.mp3 work/flat/drifter.wav --from 12.8 --to 18.4
 for t in buggy drifter; do python -E tools/make_loop.py work/flat/$t.wav work/loops/$t.wav --from 0.1 --to 5.0 --len 2.4 --mono --hp 25 --flat 0.3; done
+# the bobsleigh has no engine: skis racing down a slope, a little heavier
+python -E tools/make_loop.py raw/engine/558792.mp3 work/loops/bob.wav --from 147.6 --to 153.0 --len 3.0 --mono --hp 25 --flat 0.3 --noise --low 7

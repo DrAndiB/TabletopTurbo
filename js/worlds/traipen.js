@@ -48,6 +48,7 @@ export default {
   offroad: { kind: 'slow', margin: 1.5 },
   skidColor: 0x5a4a3a,
   dustColor: 0xb8b4ae,
+  wetColors: { glue: 0xe6d8a6, honey: 0xd2a04a }, // tracks that wheels carry out of the mash and the apple sauce
   headlights: { intensity: 46, distance: 50, angle: 0.62, color: 0xfff0d8 },
   dust: {
     normal: null,
@@ -133,7 +134,7 @@ export default {
       else K.mesh(K.lathe([[0, 0.6], [pr - 3, 0.6], [pr, 5], [pr + 0.5, 5.2], [pr + 0.2, 5.4], [pr - 3.6, 1.1], [0, 1.1]], 48), K.std({ color: 0x1a1a1c, roughness: 0.45, metalness: 0.6 }), x, 0, z);
       // the handle lies towards the front of the worktop, inside the loop
       if (!BL) toy([P(G.rbox(24, 1.6, 3.4, 0.7), 0x1a1a1c, 0, 4.6, 0), P(G.cyl(0.7, 0.7, 0.4, 10), 0x8a8e96, 9, 5.5, 0)], K.std({ color: 0xffffff, roughness: 0.5, metalness: 0.5, vertexColors: true }), x, 0, z + pr + 11, PI / 2);
-      K.capsule(x, z + pr, x, z + pr + 22, 1.9, 6);
+      K.capsule(x, z + pr, x, z + pr + 22, 1.9, 6, { mat: 'metal' });
       // fat in the pan, four Träipen browning in it
       if (BL) pour(K, [{ poly: Array.from({ length: 72 }, (_, i) => [x + 17.7 * Math.cos((i / 72) * TAU), z + 17.7 * Math.sin((i / 72) * TAU)]), x, z, y: 1.1, h: 0.35, near: true }], 'oil', { look: 'butter', envMapIntensity: 1.1 });
       else K.mesh(new T.CircleGeometry(pr - 3.4, 40), K.phys({ color: 0xb8842a, roughness: 0.08, transparent: true, opacity: 0.7, clearcoat: 1 }), x, 1.25, z, { rx: -PI / 2, cast: false });
@@ -144,7 +145,7 @@ export default {
       for (let i = 0; i < 46; i++) { const a = r() * TAU, d = Math.sqrt(r()) * (pr - 4.5); bub.push({ x: x + Math.cos(a) * d, y: 1.3, z: z + Math.sin(a) * d, s: r.range(0.3, 0.8) }); }
       A.bubbles = K.instances(new T.SphereGeometry(0.5, 8, 6), K.phys({ color: 0xf2d27a, roughness: 0.1, transparent: true, opacity: 0.8 }), bub, { cast: false });
       A.bubList = bub;
-      K.circle(x, z, pr + 0.6, 6); K.contact(x, z, pr + 5, pr + 5, 0.5);
+      K.circle(x, z, pr + 0.6, 6, { mat: 'metal' }); K.contact(x, z, pr + 5, pr + 5, 0.5);
       // drops of fat that fly out when it spits, and the marks they leave
       const dropMat = K.std({ color: 0xf2c24a, emissive: 0xffa53a, emissiveIntensity: 0.8, roughness: 0.2 });
       for (let i = 0; i < SPIT.drops; i++) {
@@ -178,7 +179,7 @@ export default {
       toy([P(G.box(0.3, 0.2, 14), 0xd8dee6, 34, 0.3, -4), P(G.rbox(1.6, 0.8, 9, 0.3), 0x2a1a12, 34, 0.5, 8), P(G.box(1.8, 0.2, 5), 0xd8dee6, -34, 0.3, -8), P(G.box(0.5, 0.25, 16), 0xd8dee6, -34, 0.3, 2)], steel, px, 0, pz);
       }
       K.circle(px, pz, 28.4, 3); K.contact(px, pz, 31, 31, 0.4);
-      K.box(px + 34, pz + 2, 1, 12, 0, 1.2); K.box(px - 34, pz - 1, 1, 11, 0, 1.2);
+      K.box(px + 34, pz + 2, 1, 12, 0, 1.2, { mat: 'metal' }); K.box(px - 34, pz - 1, 1, 11, 0, 1.2, { mat: 'metal' });
     }
 
     // ---------------- the potato pot inside the western loop, a masher, peelings ----------------
@@ -192,7 +193,7 @@ export default {
       toy([P(G.cyl(0.7, 0.7, 26, 8), 0xd8dee6, 4, 28, 4, { rz: 0.35 }), P(G.rbox(3, 8, 3, 1), 0x8a5a32, 8.6, 42, 4, { rz: 0.35 }), P(G.cyl(5, 5, 0.6, 12), 0xd8dee6, -0.4, 17.4, 4)], steel, px, 0, pz);
       for (const sd of [-1, 1]) toy([P(G.tor(3, 0.7, PI, 10), 0x1d1d1d, 0, 19, 0, { rx: PI / 2 })], matte, px + sd * 23, 0, pz, sd > 0 ? 0 : PI);
       }
-      K.circle(px, pz, 22.5, 24); K.contact(px, pz, 27, 27, 0.5);
+      K.circle(px, pz, 22.5, 24, { mat: 'metal' }); K.contact(px, pz, 27, 27, 0.5);
       const peel = [];
       for (let i = 0; i < 30; i++) { const a = r() * TAU, d = r.range(26, 38); const x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d; if (K.offRoad(x, z, 2)) peel.push({ x, y: 0.15, z, ry: r() * 6, s: r.range(0.7, 1.5), color: r.pick([0x8a6a3a, 0xa8824a, 0xd8c08a]) }); }
       TM.instances(new T.BoxGeometry(3.2, 0.12, 1), K.std({ color: 0xffffff, roughness: 0.9 }), BL ? peel.map(({ color, ...o }) => ({ ...o, y: 0.03 })) : peel, { colors: true, cast: false, model: 'peel1 peel2 peel3', thin: true, cell: 0 });
@@ -202,7 +203,7 @@ export default {
     {
       const p = track.place(sAt(-160, -24), 2.6);
       const sp = K.spill(p.x, p.z, 5.2, K.std({ color: 0xf2e6b8, roughness: 0.8 }), { lump: 0.5, stretch: 1.5, angle: 1.4, thick: 0.5, y: 0.5 });
-      K.surface('sticky', { poly: sp.poly });
+      K.surface('sticky', { poly: sp.poly, liquid: 'glue' }); // (mash: the nearest recorded sound)
       if (BL) {
         sp.mesh.removeFromParent(); pour(K, [{ poly: joined([sp.poly], p.x, p.z, 90, 0), x: p.x, z: p.z, y: 0.09, h: 0.75, near: true }], 'glue', { look: 'wax', color: 0xffe8a8, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.5 });
         put('spoon', p.x - 13, 0, p.z + 5, 0.5);
@@ -212,7 +213,7 @@ export default {
       } else toy([P(G.sph(3.4, 12), 0xd8dee6, 0, 0.5, 0, { sy: 0.3, sx: 1.4 }), P(G.box(15, 0.4, 1.3), 0xd8dee6, 11, 0.9, 0, { rz: 0.07 })], steel, p.x - 13, 0, p.z + 5, 0.5);
       const q = track.place(sAt(-36, 2), -2.4);
       const sa = K.spill(q.x, q.z, 5.6, K.liquid(0xe0a83a, { roughness: 0.08, transparent: true, opacity: 0.85 }), { lump: 0.5, stretch: 1.8, angle: 0.5, thick: 0.1, y: 0.12 });
-      K.surface('slick', { poly: sa.poly });
+      K.surface('slick', { poly: sa.poly, liquid: 'honey' });
       const jx = q.x + 3, jz = q.z + 17, jar = X.clear(K, jx, jz, 6);
       if (BL) { // the sauce has run out of the jar's mouth onto the towel
         const run = Array.from({ length: 14 }, (_, i) => [jx + 2.3 * Math.cos((i / 14) * TAU), jz - 8.4 + 1.8 * Math.sin((i / 14) * TAU)]);
@@ -222,15 +223,15 @@ export default {
         put('jarfill', jx, 0, jz); put('jarlabel', jx, 0, jz); put('lid', jx + 11.5, 0, jz - 1.5);
         const g = new T.LatheGeometry([[0, 5.6], [3.6, 5.6], [4.35, 5.2], [4.45, 4.4], [4.45, -2.4], [4.2, -3.2], [3.45, -4.0], [3.4, -5.0], [3.6, -5.2], [3.6, -5.5], [3.4, -5.7], [3.4, -6.9], [3.55, -7.2], [3.3, -7.3]].map(([a, b]) => new T.Vector2(a, b)), 36).rotateX(PI / 2);
         K.mesh(g, K.glass ? K.glass(0xeaf4f0) : K.phys({ color: 0xeaf4f0, transparent: true, opacity: 0.3, roughness: 0.05, side: T.DoubleSide }), jx, 4.5, jz, { cast: false });
-        K.box(jx, jz, 4.6, 6, 0, 9); K.contact(jx, jz, 6.5, 8, 0.4);
+        K.box(jx, jz, 4.6, 6, 0, 9, { mat: 'glass' }); K.contact(jx, jz, 6.5, 8, 0.4);
       } else if (jar) {
         K.mesh(new T.CylinderGeometry(4.4, 4.4, 10, 20, 1, true), K.glass ? K.glass(0xdfeee8) : K.phys({ color: 0xdfeee8, transparent: true, opacity: 0.35, roughness: 0.05 }), jx, 4.5, jz, { rx: PI / 2 });
         toy([P(G.cyl(3.9, 3.9, 6, 16), 0xe0a83a, 0, 4.5, 2, { rx: PI / 2 }), P(G.cyl(4.7, 4.7, 1.4, 20), 0xc8283a, 0, 4.5, 6, { rx: PI / 2 })], paint, jx, 0, jz);
-        K.box(jx, jz, 4.6, 6, 0, 9); K.contact(jx, jz, 6.5, 8, 0.4);
+        K.box(jx, jz, 4.6, 6, 0, 9, { mat: 'glass' }); K.contact(jx, jz, 6.5, 8, 0.4);
       }
       // the Bûche: a slice laid down as a ramp on the front straight, the rest of the log beside the road
       const s = sAt(18, 87), len = 9, h = 2.5, c = track.at(s);
-      K.ramp(c.x, c.z, c.angle, len, W + 1, h, 0);
+      K.ramp(c.x, c.z, c.angle, len, W + 1, h, 0).mat = 'soft';
       if (BL) put('bucheramp', c.x, 0.06, c.z, c.angle);
       else {
         const m = K.mesh(wedge(len, h, 0.8, W + 1), K.std({ color: 0x4a2a1a, roughness: 0.7 }), c.x, 0.06, c.z); m.rotation.y = -c.angle;
@@ -242,7 +243,7 @@ export default {
         P(G.cyl(4, 4.4, 7, 16), 0x4a2a1a, -8, 12, -3, { rx: -0.5 }), P(G.cyl(4, 4, 0.4, 16), 0xf7f0e0, -8, 15, -4.6, { rx: -0.5 }),
         P(G.sph(1, 8), 0xc8283a, 4, 14.4, 0), P(G.sph(1, 8), 0xc8283a, 5.6, 14.2, 1), P(G.sph(2.2, 6), 0x1f6a3a, 2, 14.2, 1, { sy: 0.2, sz: 0.5 }), P(G.sph(2.2, 6), 0x1f6a3a, 7, 14, -0.6, { sy: 0.2, sz: 0.5, ry: 1 }),
         P(G.cyl(0.8, 1, 2.4, 8), 0xf7f0e0, -16, 15, 1), P(G.sph(1.8, 10), 0xe8dcc8, -16, 16.6, 1, { sy: 0.6 })], matte, lx, 0, lz);
-      K.box(lx, lz, 21, 7.5, 0, 14); K.contact(lx, lz, 25, 10, 0.45);
+      K.box(lx, lz, 21, 7.5, 0, 14, { mat: 'soft' }); K.contact(lx, lz, 25, 10, 0.45);
       const dust = [];
       for (let i = 0; i < 60; i++) dust.push({ x: lx + r.range(-26, 26), y: 0.1, z: lz + r.range(-12, 10), s: r.range(0.4, 1.1), ry: r() * 6 });
       if (BL) for (const k of [0, 1, 2]) BL.many(`heap${k + 1}`, dust.filter((d, i) => i % 3 === k && K.offRoad(d.x, d.z, 1.5) && (Math.abs(d.x - lx) > 21.6 || Math.abs(d.z - lz) > 8.2)).map((d) => ({ ...d, y: 0.02, sy: 0.16 })), { cast: false, cell: 0 });
@@ -265,7 +266,7 @@ export default {
       const glow = K.mesh(new T.PlaneGeometry(110, 110), new T.MeshBasicMaterial({ map: TX.toTexture(pool, { wrap: false }), transparent: true, blending: T.AdditiveBlending, depthWrite: false }), wx, 0.14, wz, { rx: -PI / 2, cast: false });
       glow.renderOrder = 2; A.glow = glow;
       for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4, c = X.candle(K, wx + Math.cos(a) * wr, wz + Math.sin(a) * wr, 9 + i * 1.6, 1.5, 0xc8283a); c.body.position.y = 2; c.flame.position.y += 2; A.flames.push(c.flame); }
-      K.circle(wx, wz, wr + 3, 5); K.contact(wx, wz, wr + 7, wr + 7, 0.45);
+      K.circle(wx, wz, wr + 3, 5, { mat: 'soft' }); K.contact(wx, wz, wr + 7, wr + 7, 0.45);
       // the clock: a round kitchen clock propped up, both hands on twelve
       const cx = -78, cz = 40;
       if (BL) put('clock', cx, 0, cz + 0.5);
@@ -281,11 +282,11 @@ export default {
       clock.rotation.set(PI / 2 - 0.42, 0, 0);
       toy([P(G.cyl(0.6, 0.6, 14, 6), 0x8a8e96, 0, 6, -6, { rx: -0.5 })], steel, cx, 0, cz);
       }
-      K.box(cx, cz - 2, 13, 5, 0, 24); K.contact(cx, cz - 1, 15, 8, 0.45);
+      K.box(cx, cz - 2, 13, 5, 0, 24, { mat: 'plastic' }); K.contact(cx, cz - 1, 15, 8, 0.45);
     }
 
     // ---------------- salt and pepper, a sprig of holly, bay leaves; potatoes and onions to shove ----------------
-    for (const [x, z, col] of [[-150, 110, 0xf7f2ea], [-140, 112, 0x2a2a2e], [150, 108, 0x8a5a32]]) if (X.clear(K, x, z, 4)) { toy([P(G.cyl(3, 3.4, 9, 16), col, 0, 4.5, 0), P(G.sph(3, 12), 0xc8ccd4, 0, 9, 0, { sy: 0.6 })], china, x, 0, z, 0, { model: col === 0xf7f2ea ? 'salt' : col === 0x2a2a2e ? 'pepper' : 'mill' }); K.circle(x, z, 3.5, 11); K.contact(x, z, 4.6, 4.6, 0.4); }
+    for (const [x, z, col] of [[-150, 110, 0xf7f2ea], [-140, 112, 0x2a2a2e], [150, 108, 0x8a5a32]]) if (X.clear(K, x, z, 4)) { toy([P(G.cyl(3, 3.4, 9, 16), col, 0, 4.5, 0), P(G.sph(3, 12), 0xc8ccd4, 0, 9, 0, { sy: 0.6 })], china, x, 0, z, 0, { model: col === 0xf7f2ea ? 'salt' : col === 0x2a2a2e ? 'pepper' : 'mill' }); K.circle(x, z, 3.5, 11, { mat: 'wood' }); K.contact(x, z, 4.6, 4.6, 0.4); }
     {
       const leaves = [];
       for (let i = 0; i < 40; i++) { const x = r.range(-178, 178), z = r.range(-120, 120); if (X.clear(K, x, z, 3) && !(x > 44 && z < 0)) leaves.push({ x, y: 0.14, z, ry: r() * 6, s: r.range(0.8, 1.4), color: r.pick([0x1f6a3a, 0x2a7a3a, 0x4a6a2a]) }); }
@@ -300,7 +301,7 @@ export default {
         m = K.add(new T.Mesh(kind ? new T.SphereGeometry(rad, 14, 10) : new T.IcosahedronGeometry(rad, 1), kind ? K.phys({ color: 0xc88a3a, roughness: 0.35, clearcoat: 0.6 }) : K.std({ color: tone, roughness: 0.95 })));
         if (!kind) m.scale.set(1.25, 0.85, 1);
       }
-      K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.45, h: rad * 2, mesh: m, friction: 4, baseY: rad * (kind ? 1 : 0.85) });
+      K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.45, h: rad * 2, mesh: m, friction: 4, baseY: rad * (kind ? 1 : 0.85), mat: 'soft' });
     }
     TM.settle();
   },

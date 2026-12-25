@@ -5,6 +5,8 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
 
 - `eng/boat.mp3`
   - outboard motor boat onboard high speed.flac by kyles — https://freesound.org/s/637744/ (creativecommons.org/publicdomain/zero/1.0)
+- `eng/bob.mp3`
+  - french ski ressort down the slopes by bruno.auzet — https://freesound.org/s/558792/ (creativecommons.org/publicdomain/zero/1.0)
 - `eng/buggy.mp3`
   - auto, '74 vw bug, ext, contact mic on hood, idle, revs, accelerate, drive on tarmac road, various speeds.wav by be_a_hero_not_a_patriot — https://freesound.org/s/331707/ (creativecommons.org/publicdomain/zero/1.0)
 - `eng/bumper.mp3`
@@ -29,11 +31,29 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - Sedan engine loop by Dmitry_mansurev64 — https://freesound.org/s/748027/ (creativecommons.org/publicdomain/zero/1.0)
 - `eng/truck.mp3`
   - R03-32-Old Truck Engine Working Hard.wav by craigsmith — https://freesound.org/s/487152/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/bakery-bed1.mp3`
+  - Restaurant Kitchen Ambience by CHallSmith — https://freesound.org/s/870512/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/bakery-fx.mp3`
+  - Handling Baking Tray by IENBA — https://freesound.org/s/848945/ (creativecommons.org/publicdomain/zero/1.0)
+  - Glass and Utensil Clinks 2 .wav by jeremjuru — https://freesound.org/s/339676/ (creativecommons.org/publicdomain/zero/1.0)
+  - Kitchen Timer by maphill — https://freesound.org/s/204103/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/barbara-bed1.mp3`
+  - 170720_Falun_Mine_1.wav by blaukreuz — https://freesound.org/s/398830/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/barbara-bed2.mp3`
+  - underground mine dripping.wav by poots — https://freesound.org/s/627789/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/barbara-fx.mp3`
+  - Mining with Pick Axe in a group by MiraclesHappen — https://freesound.org/s/457585/ (creativecommons.org/publicdomain/zero/1.0)
+  - minecart.wav by wmquincy101 — https://freesound.org/s/351382/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/bathroom-bed1.mp3`
   - dripping water.wav by soundofsong — https://freesound.org/s/641338/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/bathroom-fx.mp3`
   - 200088_RossJuterbock_Bath Draining Plug Gurgle.wav by RossJuterbock — https://freesound.org/s/543465/ (creativecommons.org/publicdomain/zero/1.0)
   - Bubbles 001.wav by ristooooo1 — https://freesound.org/s/539823/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/beemchen-bed1.mp3`
+  - Aachen_Burning Fireplace Crackling Fire Sounds.wav by visionear — https://freesound.org/s/501417/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/beemchen-fx.mp3`
+  - Wine glass hits.wav by speedygonzo — https://freesound.org/s/235726/ (creativecommons.org/publicdomain/zero/1.0)
+  - Model/toy train set by robindouglasjohnson — https://freesound.org/s/698992/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/boardroom-bed1.mp3`
   - Office ambience.wav by Chelly01 — https://freesound.org/s/541117/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/boardroom-fx.mp3`
@@ -85,6 +105,11 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
 - `amb/dollhouse-fx.mp3`
   - Clean Creaks.wav by Apenguin73 — https://freesound.org/s/428133/ (creativecommons.org/publicdomain/zero/1.0)
   - Distant Thunder Clap_Gentle.wav by mikala_oidua — https://freesound.org/s/347562/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/findel-bed1.mp3`
+  - Runway of airport with airplane.wav by BonnyOrbit — https://freesound.org/s/465440/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/findel-fx.mp3`
+  - Airplane Flyby by oscaraudiogeek — https://freesound.org/s/431206/ (creativecommons.org/publicdomain/zero/1.0)
+  - machinery siren.wav by vestibule-door — https://freesound.org/s/668980/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/fouer-bed1.mp3`
   - Bumper cars at Linnanmäki amusement park // Linnanmäen sähköautot by YleArkisto — https://freesound.org/s/524697/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/fouer-bed2.mp3`
@@ -110,11 +135,36 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - River - Light stream, daytime by Vrymaa — https://freesound.org/s/734931/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/grund-fx.mp3`
   - Bells_distant_in_town.wav by ivolipa — https://freesound.org/s/266525/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/himmelsland-bed1.mp3`
+  - hungarian post office ambience - a busy day by Frigus_XIII — https://freesound.org/s/460082/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/himmelsland-fx.mp3`
+  - stamp post office mail.wav by frank_the_noise — https://freesound.org/s/160879/ (creativecommons.org/publicdomain/zero/1.0)
+  - Typing on a typewriter with ding at end of each line.wav by evsecrets — https://freesound.org/s/334458/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/kinnekswiss-bed1.mp3`
+  - Ice Skating Rink Ambience.wav by Rehanjo — https://freesound.org/s/593605/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/kinnekswiss-bed2.mp3`
+  - Skating people on lake by darthbaul — https://freesound.org/s/260707/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/kinnekswiss-fx.mp3`
+  - Skates on Ice.wav by Rehanjo — https://freesound.org/s/593623/ (creativecommons.org/publicdomain/zero/1.0)
+  - small crowd cheering by HowardV — https://freesound.org/s/264377/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/mars-bed1.mp3`
   - Looping Gentle Wind Ambience on an Open Desert Plain.wav by dhallcomposer — https://freesound.org/s/697217/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/mars-fx.mp3`
   - Space SFX #6 - Radio Signal (Static).mp3 by Yin_Yang_Jake007 — https://freesound.org/s/418963/ (creativecommons.org/publicdomain/zero/1.0)
   - Lots of Morse Code by Buss1000 — https://freesound.org/s/204968/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/mellerdall-bed1.mp3`
+  - Tumbling stream in mountain forest (winter) by darthbaul — https://freesound.org/s/262647/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/mellerdall-fx.mp3`
+  - Cracking by IJerry2595I — https://freesound.org/s/316603/ (creativecommons.org/publicdomain/zero/1.0)
+  - Tawny owl hooting by Patrick_Corra — https://freesound.org/s/745208/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/midnight-bed1.mp3`
+  - House party, inside, voices, talking, 10.mp3 by TRP — https://freesound.org/s/576456/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/midnight-fx.mp3`
+  - plopp.wav by Echograin — https://freesound.org/s/32264/ (creativecommons.org/publicdomain/zero/1.0)
+  - Champagne Cork by KenRT — https://freesound.org/s/392624/ (creativecommons.org/publicdomain/zero/1.0)
+  - Glass Ding / Toast with champagne glasses by Breviceps — https://freesound.org/s/458408/ (creativecommons.org/publicdomain/zero/1.0)
+  - Wine glass hits.wav by speedygonzo — https://freesound.org/s/235726/ (creativecommons.org/publicdomain/zero/1.0)
+  - fireworks, distant.wav by monotraum — https://freesound.org/s/212671/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/moselle-bed1.mp3`
   - Calmont – Wide Valley Ambience from the Moselhöhenweg - 250810_001 by TSP-Talk — https://freesound.org/s/844067/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/moselle-fx.mp3`
@@ -168,6 +218,17 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
 - `amb/rooftop-fx.mp3`
   - Distant Ambulance Siren by brunoboselli — https://freesound.org/s/469363/ (creativecommons.org/publicdomain/zero/1.0)
   - Distant horn beeps 09.flac by TRP — https://freesound.org/s/575262/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/routbreck-bed1.mp3`
+  - Under Bridge Howling_WASHINGTON_DC.wav by logancircle2 — https://freesound.org/s/342176/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/routbreck-fx.mp3`
+  - Helsinki_Tram_Passing_City_Evening_Close_Finland_210811_0337.wav by Villehardt — https://freesound.org/s/614003/ (creativecommons.org/publicdomain/zero/1.0)
+  - FXSaSc Berlin Tram Train Ring Bell Alexanderplatz.wav by Profispiesser — https://freesound.org/s/543825/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/slippers-bed1.mp3`
+  - Windy UK Woodland in late Winter with European Robin singing by chris_dagorne — https://freesound.org/s/563153/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/slippers-fx.mp3`
+  - Wood Creak.wav by claretcanelon — https://freesound.org/s/346140/ (creativecommons.org/publicdomain/zero/1.0)
+  - Sleigh Bells by Zott820 — https://freesound.org/s/261006/ (creativecommons.org/publicdomain/zero/1.0)
+  - Bells_distant_in_town.wav by ivolipa — https://freesound.org/s/266525/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/stage-bed1.mp3`
   - Walla Teatro by Mariayolanda511 — https://freesound.org/s/850562/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/stage-fx.mp3`
@@ -189,10 +250,20 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - toy ratchet.wav by monotraum — https://freesound.org/s/376195/ (creativecommons.org/publicdomain/zero/1.0)
   - Squeaky Toy #2 by Breviceps — https://freesound.org/s/468444/ (creativecommons.org/publicdomain/zero/1.0)
   - Squeaky Toy #3 by Breviceps — https://freesound.org/s/483921/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/traipen-bed1.mp3`
+  - Sausages Sizzling in a Pan with Boiling Eggs Kitchen Ambience by bassimat — https://freesound.org/s/862622/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/traipen-fx.mp3`
+  - Glass and Utensil Clinks 2 .wav by jeremjuru — https://freesound.org/s/339676/ (creativecommons.org/publicdomain/zero/1.0)
+  - Bells_distant_in_town.wav by ivolipa — https://freesound.org/s/266525/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/valley-bed1.mp3`
   - Dark Sahara Egypt by szegvari — https://freesound.org/s/557552/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/valley-fx.mp3`
   - Sandy Breeze (foley) by FableVision_Studios — https://freesound.org/s/182868/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/viichten-bed1.mp3`
+  - Wind during snow storm #1.m4a by guyburns — https://freesound.org/s/473815/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/viichten-fx.mp3`
+  - Raven call.wav by deleted_user_958643 — https://freesound.org/s/328846/ (creativecommons.org/publicdomain/zero/1.0)
+  - Bells_distant_in_town.wav by ivolipa — https://freesound.org/s/266525/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/vinyl-bed1.mp3`
   - Bar Crowd in Belgrade by EpicWizard — https://freesound.org/s/394290/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/vinyl-bed2.mp3`
@@ -497,7 +568,7 @@ All music is original, composed for Tabletop Turbo: the menu theme, the jingles 
 - Played by MuseScore 4 (https://musescore.org) with Muse Sounds (https://www.musehub.com) and its basic sound set, by
   Surge XT (https://surge-synthesizer.github.io, its own patches) and with instruments of the Versilian Community Sample
   Library (CC0 1.0, https://github.com/sgossner/VCSL):
-  the menu theme, the jingles, Opening Night, Ten-Pin Drift, Robo Rumble, Switchback Pass, Neon Rooftop, Vinyl Frenzy, Sushi Express, Butter Slide, Giza Sandpit, Nile Cruise, Pharaoh's Tomb, Sandstorm Valley, Dino Dash, Castle Siege, Pirate Cove, Eruption!.
+  the menu theme, the jingles, Opening Night, Ten-Pin Drift, Robo Rumble, Switchback Pass, Neon Rooftop, Vinyl Frenzy, Sushi Express, Butter Slide, Giza Sandpit, Nile Cruise, Pharaoh's Tomb, Sandstorm Valley, Dino Dash, Castle Siege, Pirate Cove, Eruption!, Slipper Sprint, Boxemännchen Bakery, Am Himmelsland, Kinnekswiss on Ice, Viichten Advent, Barbara's Gallery, Beemchen Circuit, Midnight Träipen, Findel Freight, Rout Bréck Rush, Mëllerdall Icefall, Stroke of Midnight.
 - Played by FluidSynth with the GeneralUser GS SoundFont v2.0.3 by S. Christian Collins
   (https://www.schristiancollins.com), whose licence allows its use in music production, including commercial use:
   the other tables.

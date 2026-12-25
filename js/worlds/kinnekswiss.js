@@ -208,7 +208,7 @@ export default {
         const m = toy(skater(...cols[k]), paint, 0, 0, 0, 0, { scale: BL ? 1 : 0.85, model: `skater${k + 1}` });
         const sh = K.contact(0, 0, 1.8, 1.8, 0.4, 0, 0.1);
         A.skaters.push({ m, sh });
-        K.mover({ type: 'circle', r: 1.5, h: 6 }, (t) => { const [x, z] = skPos(k, t); return { x, z }; });
+        K.mover({ mat: 'plastic', type: 'circle', r: 1.5, h: 6 }, (t) => { const [x, z] = skPos(k, t); return { x, z }; });
       }
       // the groove they have skated into the snow, and the hazard for the computer drivers
       let rink = null;
@@ -237,7 +237,7 @@ export default {
       A.zam = { m: z, lamp, sh };
       const L = track.length;
       A.zamAt = (t) => { const s = (ZAM.s0 + ZAM.speed * t) % L, p = track.place(s, ZAM.off); return { s, x: p.x, z: p.z, angle: p.angle }; };
-      K.mover({ type: 'box', hw: ZAM.hw, hd: ZAM.hd, h: 6 }, (t) => { const p = A.zamAt(t); return { x: p.x, z: p.z, angle: p.angle }; });
+      K.mover({ mat: 'metal', type: 'box', hw: ZAM.hw, hd: ZAM.hd, h: 6 }, (t) => { const p = A.zamAt(t); return { x: p.x, z: p.z, angle: p.angle }; });
       A.zamHaz = { s: ZAM.s0, lo: ZAM.off - ZAM.hd - 0.6, hi: W / 2, warn: 'Ice machine ahead', busy: () => true };
       A.haz.push(A.zamHaz);
     }
@@ -245,7 +245,7 @@ export default {
     // ---------------- the park's giant heart over the west straight (it faces the camera there) ----------------
     {
       const s = sAt(-160, 6), p = track.at(s), nx = -Math.sin(p.angle), nz = Math.cos(p.angle), half = W / 2 + 2.5, bulbs = [];
-      for (const sd of [-1, 1]) { const x = p.x + nx * sd * half, z = p.z + nz * sd * half; if (!BL) toy([P(G.cyl(0.5, 0.7, 9, 8), 0x8a1a22, 0, 4.5, 0)], paint, x, 0, z); K.circle(x, z, 0.9, 9); }
+      for (const sd of [-1, 1]) { const x = p.x + nx * sd * half, z = p.z + nz * sd * half; if (!BL) toy([P(G.cyl(0.5, 0.7, 9, 8), 0x8a1a22, 0, 4.5, 0)], paint, x, 0, z); K.circle(x, z, 0.9, 9, { mat: 'metal' }); }
       if (BL) { // the whole heart, its bulbs along the side that the camera sees
         const a0 = Math.atan2(nz, -nx), fx = Math.sin(a0) * 1.0, fz = Math.cos(a0) * 1.0; BL.place('heart', p.x, 0, p.z, { ry: a0 });
         for (let i = 0; i < 72; i++) { const a = (i / 72) * TAU, u = Math.sin(a) ** 3 * half * 1.02; bulbs.push([p.x - nx * u + fx, 15.85 + 0.62 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)), p.z - nz * u + fz]); }
@@ -278,7 +278,7 @@ export default {
       if (X.clear(K, bx, bz, 11)) {
         if (BL) BL.place('bandstand', bx, 0, bz, { mat: BL.thin });
         else toy([P(G.cyl(10, 10.6, 2, 8), 0xe8e0d0, 0, 1, 0), ...[...Array(8)].map((_, i) => P(G.cyl(0.4, 0.4, 9, 6), 0xf6f2ea, Math.cos(i * PI / 4 + PI / 8) * 9, 6.5, Math.sin(i * PI / 4 + PI / 8) * 9)), P(G.cone(11.5, 5, 8), 0x1f6a5a, 0, 13.5, 0), P(G.cone(8.6, 3.2, 8), 0xf4f9ff, 0, 15, 0), P(G.sph(0.8, 8), 0xe8b93a, 0, 16.8, 0)], matte, bx, 0, bz);
-        K.circle(bx, bz, 10.6, 12); K.contact(bx, bz, 12.5, 12.5, 0.4);
+        K.circle(bx, bz, 10.6, 12, { mat: 'metal' }); K.contact(bx, bz, 12.5, 12.5, 0.4);
       }
       // ---- the park's landmarks: the fountain basin, Villa Vauban, the pirate ship of the playground ----
       const warm = K.std({ color: 0xffe2a0, emissive: 0xffc860, emissiveIntensity: 1.7, roughness: 0.5 });
@@ -297,7 +297,7 @@ export default {
         K.mesh(new T.CircleGeometry(11.6, 40), K.phys({ color: 0xa8d4ee, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.1 }), fx, 1.5, fz, { rx: -PI / 2, cast: false });
         const lamps = []; for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.5; lamps.push({ x: fx + Math.cos(a) * 12.3, y: 3.1, z: fz + Math.sin(a) * 12.3 }); }
         if (!BL) K.instances(new T.SphereGeometry(0.5, 8, 6), warm, lamps, { cast: false });
-        K.circle(fx, fz, 13.5, 8); K.contact(fx, fz, 16.5, 16.5, 0.4);
+        K.circle(fx, fz, 13.5, 8, { mat: 'stone' }); K.contact(fx, fz, 16.5, 16.5, 0.4);
       }
       // Villa Vauban: the cream villa with its slate mansard roof and lit windows, the copper-clad museum wing beside it
       {
@@ -321,7 +321,7 @@ export default {
         for (let i = 0; i < 5; i++) parts.push(P(G.box(0.25, 8, 0.2), 0x8a5226, -30 + i * 2.75, 4.5, 3.08));
         if (BL) { BL.place('villa', vx, 0, vz, { mat: BL.thin }); BL.place('villaname', vx - 2, 0, vz + 15.5).castShadow = false; }
         else { toy(parts, matte, vx, 0, vz); K.instances(new T.BoxGeometry(1.3, 2.7, 0.16), warm, win, { cast: false }); }
-        K.box(vx, vz, 15.7, 6.7, 0, 16); K.box(vx, vz + 8, 4.8, 2.6, 0, 12); K.box(vx - 24.5, vz - 2, 7.2, 5.2, 0, 10); K.contact(vx - 4, vz + 1, 30, 12, 0.4);
+        K.box(vx, vz, 15.7, 6.7, 0, 16, { mat: 'stone' }); K.box(vx, vz + 8, 4.8, 2.6, 0, 12, { mat: 'stone' }); K.box(vx - 24.5, vz - 2, 7.2, 5.2, 0, 10, { mat: 'stone' }); K.contact(vx - 4, vz + 1, 30, 12, 0.4);
         if (!BL) TM.flat(vx - 2, vz + 15.5, 30, 5, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#5a6a8a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.round(h * 0.86)}px "Lilita One", sans-serif`; g.fillText('VILLA VAUBAN', w / 2, h * 0.55, w * 0.96); }, { y: 0.05, px: 384 }).material.transparent = true;
       }
       // the playground's pirate ship: a wooden hull to climb on, two masts with furled sails, a crow's nest, a slide off the stern
@@ -383,7 +383,7 @@ export default {
       const peng = () => { if (BL) return BL.mesh('penguin'); const g = geoOf([P(G.sph(1.5, 12), 0x1d2430, 0, 2.2, 0, { sy: 1.5 }), P(G.sph(1.15, 10), 0xf6f2ea, 0, 2, 0.75, { sy: 1.35, sz: 0.7 }), P(G.cone(0.4, 0.9, 6), 0xf2a23a, 0, 3.4, 1.5, { rx: PI / 2 }), P(G.sph(0.18, 5), 0xffffff, -0.5, 3.8, 1.2), P(G.sph(0.18, 5), 0xffffff, 0.5, 3.8, 1.2), P(G.box(2.6, 0.3, 0.5), 0xc8283a, 0, 3.0, -1.5), P(G.sph(0.7, 6), 0xf2a23a, -0.7, 0.2, 0.6, { sy: 0.3 }), P(G.sph(0.7, 6), 0xf2a23a, 0.7, 0.2, 0.6, { sy: 0.3 })]); return new T.Mesh(g, paint); };
       for (const [x, z] of [[-90, 84], [0, 90], [112, 58], [130, -40], [20, -58], [-14, 14], [-98, -50], [-156, 20]]) {
         const p = track.place(sAt(x, z), r.range(-5, 5)), m = K.add(peng());
-        K.physics.addDynamic({ x: p.x, z: p.z, r: 1.6, m: 0.6, h: 4.5, mesh: m, slide: true, friction: 2.2, baseY: 0 });
+        K.physics.addDynamic({ x: p.x, z: p.z, r: 1.6, m: 0.6, h: 4.5, mesh: m, slide: true, friction: 2.2, baseY: 0, mat: 'plastic' });
       }
     }
   },

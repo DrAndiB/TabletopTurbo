@@ -66,7 +66,7 @@ function makeIR(ctx, sec = 0.8) {
 
 export class Sound {
   constructor() {
-    if (!XMAS) prefetch(MENU.src); // the menu theme downloads while the title waits for the first click
+    prefetch(MENU.src); // the menu theme downloads while the title waits for the first click
     this.ctx = null;
     this.muted = false;
     try { this.muted = localStorage.getItem('tabletop-turbo.muted') === '1'; } catch (e) { /* ignore */ }
@@ -131,7 +131,7 @@ export class Sound {
     this.kit = new MusicKit(ctx, this.revIn);
     this.fxA = { ctx, N: this.N, bus: this.sfx };
     this.lib = new SampleLib(ctx); this.lib.old = this.old; this.lib.ab = this.ab;
-    this.menuLoad = XMAS ? null : this.lib.load(MENU.src);
+    this.menuLoad = this.lib.load(MENU.src);
     if (this.want) this.lib.preload(...this.want);
     this.loadLiquids();
     this.shapers = new Map();
@@ -449,7 +449,7 @@ export class Sound {
     this.wantMenu = true;
     if (this.menu || this.menuWait || !this.musicOn || !this.ensure()) return;
     this.raceStop(0.4);
-    if (!XMAS && !this.lib.menu() && this.menuLoad) {
+    if (!this.lib.menu() && this.menuLoad) {
       // (wait once, 4 s at most, then the synthesised theme: asking again after a failed load would spin forever)
       this.menuWait = Promise.race([this.menuLoad, new Promise((r) => setTimeout(r, 4000))]).then(() => {
         this.menuWait = null; this.menuLoad = null;
@@ -457,7 +457,7 @@ export class Sound {
       });
       return;
     }
-    const M = XMAS ? null : this.lib.menu(); // Gudde Rutsch! has its own (synthesised) menu theme
+    const M = this.lib.menu(); // (Gudde Rutsch! has its own theme: samples.js MENU, music.js menux)
     this.menu = M ? new SampledPlayer(this.lib, M, this.musicIn) : new Player(this.kit, this.compiled(XMAS ? 'menux' : 'menu'), this.musicIn);
     this.menu.start(this.ctx.currentTime + 0.1);
     this.menuLoad = null;

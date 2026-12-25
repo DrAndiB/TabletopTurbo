@@ -47,6 +47,7 @@ export default {
   offroad: { kind: 'slow', margin: 1.5 },
   skidColor: 0x4a1e12,
   dustColor: 0xb0603a,
+  wetColors: { water: 0x6a3822, mud: 0x4e1c10 }, // tracks that wheels carry out of the seep and the red mud
   headlights: { intensity: 60, distance: 54, angle: 0.62, color: 0xfff0d8 },
   dust: {
     normal: { color: 0xb86a44, size: 1.0, life: 0.55, up: 2, grav: 5, alpha: 0.45, grow: 2.2, rate: 1.0 },
@@ -116,7 +117,7 @@ export default {
         for (const sd of [-1, 1]) {
           const x = p.x + p.nx * sd * half, z = p.z + p.nz * sd * half;
           posts.push({ x, y: 4.6, z, ry: r() * 0.3, color: 0x6a4a2a });
-          K.circle(x, z, 0.75, 9);
+          K.circle(x, z, 0.75, 9, { mat: 'wood' });
         }
         beams.push(P(G.cyl(0.6, 0.6, half * 2 + 2.4, 7), 0x7a5632, p.x, 9.4, p.z, { ry: -p.angle + PI / 2, rz: PI / 2, order: 'YXZ' }));
         if (BL) { frames.push({ x: p.x, y: 9.4, z: p.z, ry: -p.angle + PI / 2 }); if (k % 2 === 0) glows.push({ x: p.x, y: 0.16, z: p.z, ry: k }); }
@@ -145,7 +146,7 @@ export default {
       else K.instances(G.ico(1), K.std({ color: 0xffffff, roughness: 1, flatShading: true }), rocks, { colors: true });
       // a seep of water on the gallery floor (slick)
       const q = track.place(sAt(-36, 2), 2.5), sp = K.spill(q.x, q.z, 5.2, K.liquid(0x4a3a36, { roughness: 0.03, transparent: true, opacity: 0.7 }), { lump: 0.45, stretch: 1.7, angle: 1.3, thick: 0.06, y: 0.1 });
-      K.surface('slick', { poly: sp.poly });
+      K.surface('slick', { poly: sp.poly, liquid: 'water' });
       if (BL) { sp.mesh.removeFromParent(); pour(K, [{ poly: joined([sp.poly], q.x, q.z, 90, 0), x: q.x, z: q.z, y: 0.1, h: 0.28, near: true }], 'water', { look: 'melt', envMapIntensity: 1.2 }); }
     }
 
@@ -160,7 +161,7 @@ export default {
       if (!BL) K.instances(new T.BoxGeometry(5.4, 0.3, 1), K.std({ color: 0x4a3222, roughness: 0.9 }), sl, { cast: false });
       // where they come from: a loading chute; where they go: a tipple at the table's edge
       if (!BL) toy([P(G.box(9, 9, 7), 0x5a3a22, 0, 4.5, 0), P(G.box(10, 0.8, 8), 0x3a3a40, 0, 9.4, 0), P(G.box(6, 5, 1), 0x1a1210, 0, 2.6, dir * 3.6), P(G.box(4, 0.6, 6), 0x7a7e86, 0, 7, dir * 5, { rx: -dir * 0.6 })], matte, R.x, 0, R.z0 - dir * 5.5);
-      K.box(R.x, R.z0 - dir * 5.5, 4.5, 3.5, 0, 10);
+      K.box(R.x, R.z0 - dir * 5.5, 4.5, 3.5, 0, 10, { mat: 'metal' });
       const road = track.at(sAt(R.x, dir > 0 ? 89 : -103));
       // warning lights each side of the crossing
       const lights = [];
@@ -168,7 +169,7 @@ export default {
         const x = R.x + sd * 6.5, z = road.z - dir * (W / 2 + 2.2);
         toy([P(G.cyl(0.3, 0.4, 7, 6), 0xf2ede4, 0, 3.5, 0), P(G.box(3.2, 0.45, 0.45), 0xc8283a, 0, 5, 0, { rz: 0.7 }), P(G.box(3.2, 0.45, 0.45), 0xc8283a, 0, 5, 0, { rz: -0.7 })], paint, x, 0, z, 0, { model: 'crossing' });
         lights.push(K.mesh(new T.SphereGeometry(0.6, 10, 8), K.std({ color: 0x5a1010, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: 0.4 }), x, 7.4, z, { cast: false }));
-        K.circle(x, z, 0.6, 8);
+        K.circle(x, z, 0.6, 8, { mat: 'metal' });
       }
       const n = tubsOf(R), tubs = [];
       for (let k = 0; k < n; k++) {
@@ -179,7 +180,7 @@ export default {
         ], paint);
         const sh = BL ? null : K.contact(0, 0, 3.4, 4.2, 0.4);
         tubs.push({ m, sh, i: count++ });
-        K.mover({ type: 'box', hw: 3.2, hd: 2.5, h: 6 }, (t) => { const z = tubZ(R, k, t); return { x: z == null ? 9999 : R.x, z: z == null ? 9999 : z, angle: PI / 2 }; });
+        K.mover({ mat: 'metal', type: 'box', hw: 3.2, hd: 2.5, h: 6 }, (t) => { const z = tubZ(R, k, t); return { x: z == null ? 9999 : R.x, z: z == null ? 9999 : z, angle: PI / 2 }; });
       }
       A.tubs.push({ R, tubs, lights, roadZ: road.z });
       const busy = (t) => { for (let k = 0; k < n; k++) { const z = tubZ(R, k, t); if (z != null && Math.abs(z - road.z) < W / 2 + 4.2) return true; } return false; };
@@ -225,7 +226,7 @@ export default {
     for (const [x, z, lat, rad, ang, kind, col] of [[76, 84, 3, 5.4, 0.2, 'sticky', 0x5a1e12], [148, 30, -3, 5.6, 1.4, 'sticky', 0x5a1e12], [142, -84, 0, 7.5, 1.5, 'rough', 0xb89a7a], [-100, -95, 2, 5, 0.2, 'sticky', 0x5a1e12]]) {
       const p = track.place(sAt(x, z), lat);
       const sp = K.spill(p.x, p.z, rad, kind === 'rough' ? K.std({ color: col, roughness: 1 }) : K.liquid(col, { roughness: 0.2 }), { lump: 0.5, stretch: 1.5, angle: ang, thick: 0.1, y: 0.1 });
-      K.surface(kind, { poly: sp.poly });
+      K.surface(kind, { poly: sp.poly, liquid: kind === 'sticky' ? 'mud' : undefined });
       if (!BL) continue;
       sp.mesh.removeFromParent();
       if (kind === 'sticky') mud.push({ poly: joined([sp.poly], p.x, p.z, 90, 0), x: p.x, z: p.z, y: 0.11, h: 0.42, near: true }); else gravel(K, BL, sp.poly, p, STONES);
@@ -247,7 +248,7 @@ export default {
         P(G.cyl(0.9, 1, 3, 8), 0xcfc4b0, 2.6, 7.4, 1), P(G.cone(1.1, 1.2, 8), 0x3a4458, 2.6, 9.5, 1), P(G.box(0.2, 5, 0.9), 0x2f8a4a, -2.6, 8, 1, { rz: 0.2 })], paint, bx, 2, bz);
       }
       if (BL) {
-        const L = [-5, -3.2, 3.2, 5].map((dx) => { const h = 3 + Math.abs(dx) * 0.3, x = bx + dx, z = bz + 4.6; K.circle(x, z, 0.8, h); return { x, y: 2, z, s: 0.6 / 1.4, sy: h / 9 / (0.6 / 1.4), color: 0xf2e6c8, top: h + (h / 9) * 0.35 + 2.45 }; });
+        const L = [-5, -3.2, 3.2, 5].map((dx) => { const h = 3 + Math.abs(dx) * 0.3, x = bx + dx, z = bz + 4.6; K.circle(x, z, 0.8, h, { mat: 'soft' }); return { x, y: 2, z, s: 0.6 / 1.4, sy: h / 9 / (0.6 / 1.4), color: 0xf2e6c8, top: h + (h / 9) * 0.35 + 2.45 }; });
         BL.many('candle', L, { cell: 0 }); A.fire = { L, im: BL.many('flame', L, { cell: 0, cast: false })[0] };
       } else for (const dx of [-5, -3.2, 3.2, 5]) { const c = X.candle(K, bx + dx, bz + 4.6, 3 + Math.abs(dx) * 0.3, 0.6, 0xf2e6c8); c.body.position.y = 2; c.flame.position.y += 2; A.flames.push(c.flame); }
       K.circle(bx, bz, 9, 18); K.contact(bx, bz, 11, 10, 0.45);
@@ -284,7 +285,7 @@ export default {
         const wg = TM.geoOf(wheel), wm = K.std({ color: 0xffffff, roughness: 0.5, metalness: 0.3, vertexColors: true });
         if (BL) { const [im] = BL.many('sheave', [{ x: 0, z: -2.4 }, { x: 0, z: 2.4 }], { cell: 0 }); im.position.set(hx, 35.9, hz); A.wheels.push(im); }
         else for (const dz of [-2.4, 2.4]) A.wheels.push(K.mesh(wg, wm, hx, 35.9, hz + dz));
-        K.box(hx, hz, 6, 5, 0, 30); K.contact(hx, hz, 12, 9, 0.45);
+        K.box(hx, hz, 6, 5, 0, 30, { mat: 'metal' }); K.contact(hx, hz, 12, 9, 0.45);
       }
       // Belval: two blast furnaces with their stoves and a gas main
       for (const [fx, fz] of [[36, -83], [64, -83]]) {
@@ -295,13 +296,13 @@ export default {
         const glow = K.mesh(BL ? new T.CircleGeometry(1.1, 18) : new T.SphereGeometry(1.6, 10, 8), K.std({ color: 0xff7a2a, emissive: 0xff5a1a, emissiveIntensity: 2.4 }), fx, BL ? 1.4 : 3.4, fz + (BL ? 7.83 : 5.6), { cast: false });
         if (BL && A.pool) { const g = K.mesh(new T.PlaneGeometry(20, 14).rotateX(-PI / 2), A.pool, fx, 0.1, fz + 11, { cast: false }); g.renderOrder = 2; }
         A.lamps.push({ lamp: glow, ph: fx });
-        K.circle(fx, fz, 6.6, 34); K.contact(fx, fz, 10, 9, 0.45);
+        K.circle(fx, fz, 6.6, 34, { mat: 'metal' }); K.contact(fx, fz, 10, 9, 0.45);
       }
       // pit props stacked, a parked tub, sacks; three miners' houses with snow on the roofs
       for (const [x, z, a] of [[-120, 40, 0.3], [70, 44, -0.2], [118, 20, 1.2], [-70, -70, 0.1]]) {
         if (!X.clear(K, x, z, 6)) continue;
         toy([...Array(7)].map((_, i) => P(G.cyl(0.7, 0.7, 11, 7), [0x7a5632, 0x6a4a2a, 0x8a6238][i % 3], 0, 0.7 + Math.floor(i / 4) * 1.3, (i % 4) * 1.5 - 2.2 + Math.floor(i / 4) * 0.7, { rz: PI / 2 })), matte, x, 0, z, a, { model: 'propstack' });
-        K.box(x, z, 5.5, 3, a, 3);
+        K.box(x, z, 5.5, 3, a, 3, { mat: 'wood' });
       }
       let homes = 0;
       // with models: no stones on the rails, before the tunnel mouths, on the boards or round the miners

@@ -174,6 +174,7 @@ export default {
   offroad: { kind: 'slow', margin: 1.5 },
   skidColor: 0x8a7a5a,
   dustColor: 0xf2e6c8,
+  wetColors: { wine: 0xc9ac54 }, // tracks that wheels carry out of the spilt Crémant
   headlights: { intensity: 44, distance: 50, angle: 0.62, color: 0xfff0d8 },
   dust: {
     normal: null,
@@ -251,8 +252,8 @@ export default {
       }
       K.add(sh); sh.position.set(x, 1.1, z);
       A.hand = sh;
-      K.mover({ type: 'box', hw: len / 2 - 4, hd: 0.9, h: 3 }, (t) => { const a = handA(t); return { x: x + Math.cos(a) * (len / 2 + 4), z: z + Math.sin(a) * (len / 2 + 4), angle: a }; });
-      K.circle(x, z, 3, 2);
+      K.mover({ mat: 'metal', type: 'box', hw: len / 2 - 4, hd: 0.9, h: 3 }, (t) => { const a = handA(t); return { x: x + Math.cos(a) * (len / 2 + 4), z: z + Math.sin(a) * (len / 2 + 4), angle: a }; });
+      K.circle(x, z, 3, 2, { mat: 'metal' });
       // for the computer drivers and the warning: the inner half of the bend is closed wherever the hand will be
       for (let d = -75; d <= 75; d += 25) {
         const a = (d * PI) / 180, s = sAt(x + Math.cos(a) * CLOCK.R, z + Math.sin(a) * CLOCK.R);
@@ -272,7 +273,7 @@ export default {
         for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; toy([P(G.box(1.2, 0.2, 1.2), 0xfff2b0, Math.cos(a) * 4.5, 3 + (i % 3) * 2, Math.sin(a) * 4.5, { ry: a, rx: PI / 4 })], shiny, x, 0, z); }
         A.fuse = K.mesh(new T.SphereGeometry(0.8, 8, 6), K.std({ color: 0xfff2b0, emissive: 0xffc23a, emissiveIntensity: 0, roughness: 0.3 }), x - 0.5, 12.4, z, { cast: false });
       }
-      K.circle(x, z, 4.8, 10); contact(x, z, 6.5, 6.5, 0.45);
+      K.circle(x, z, 4.8, 10, { mat: 'paper' }); contact(x, z, 6.5, 6.5, 0.45);
       const bits = [], cols = [0xffd27a, 0xff5a4a, 0x7ad0ff, 0x9dff7a, 0xff9ae0, 0xffffff];
       for (let i = 0; i < 90; i++) bits.push({ x, y: -5, z, s: 1, color: r.pick(cols) });
       if (BL) { A.bits = BL.many('conf1', bits, { cell: 0, cast: false, mat: BL.thin })[0]; A.bits.boundingSphere = new T.Sphere(new T.Vector3(x, 8, z), BOMB.r + 12); } // (they fly out of the sphere they start in)
@@ -286,13 +287,13 @@ export default {
     {
       const p = track.place(sAt(-150, 4), 2);
       const sp = K.spill(p.x, p.z, 6.4, K.liquid(0xf2d27a, { roughness: 0.06, transparent: true, opacity: 0.7 }), { lump: 0.5, stretch: 1.9, angle: 0.9, thick: 0.08, y: 0.13 });
-      K.surface('slick', { poly: sp.poly });
+      K.surface('slick', { poly: sp.poly, liquid: 'wine' });
       if (BL) { sp.mesh.removeFromParent(); pour(K, [{ poly: joined([sp.poly], p.x, p.z, 90, 0), x: p.x, z: p.z, y: 0.12, h: 0.3, near: true }], 'wine', { look: 'riesling', envMapIntensity: 1.2 }); }
       const bx = p.x + 24, bz = p.z - 4;
       if (X.clear(K, bx, bz, 9)) {
         if (BL) BL.place('bottle', bx, 0, bz, { ry: 0.25 });
         else toy([P(G.cyl(4.2, 4.2, 15, 20), 0x1f4a2a, 0, 4.2, 0, { rz: PI / 2 }), P(G.cyl(1.4, 4.2, 6, 20), 0x1f4a2a, -10.4, 4.2, 0, { rz: PI / 2 }), P(G.cyl(1.4, 1.4, 5, 14), 0xe8b93a, -15.6, 4.2, 0, { rz: PI / 2 }), P(G.cyl(4.25, 4.25, 6, 20), 0xf6efe0, 1, 4.2, 0, { rz: PI / 2 })], shiny, bx, 0, bz, 0.25);
-        K.capsule(bx - 14, bz + 3.6, bx + 7, bz - 1.8, 4.2, 8.4); contact(bx - 3, bz, 15, 6, 0.45, 0.25);
+        K.capsule(bx - 14, bz + 3.6, bx + 7, bz - 1.8, 4.2, 8.4, { mat: 'glass' }); contact(bx - 3, bz, 15, 6, 0.45, 0.25);
       }
       const glasses = [];
       const flute = K.lathe([[0, 0.1], [3.2, 0.1], [3.2, 0.4], [0.4, 0.7], [0.4, 9], [1.4, 10], [2.6, 14], [2.9, 22], [2.7, 22], [2.4, 14.2], [0.3, 10.4], [0, 10.4]], 20);
@@ -301,7 +302,7 @@ export default {
         if (n >= 7 || !X.clear(K, fx, fz, 4.5)) continue;
         if (BL) glasses.push({ x: fx, z: fz, full }); else K.mesh(flute, glass, fx, 0, fz);
         if (full && !BL) K.mesh(new T.CylinderGeometry(2.6, 1.3, 7, 14), K.liquid(0xf2d27a, { roughness: 0.1, transparent: true, opacity: 0.75 }), fx, 16.5, fz, { cast: false });
-        K.circle(fx, fz, 3.3, 22); contact(fx, fz, 4.6, 4.6, 0.35); n++;
+        K.circle(fx, fz, 3.3, 22, { mat: 'glass' }); contact(fx, fz, 4.6, 4.6, 0.35); n++;
       }
       if (BL) flutes(K, glasses);
       const q = track.place(sAt(-104, 86), 0);
@@ -318,7 +319,7 @@ export default {
         else toy([P(G.cyl(2.6, 3, 2, 14), 0x8a8e96, 0, 1, 0), P(G.cyl(0.1, 0.1, 16, 5), 0x8a8e96, 0, 10, 0, { rz: 0.12 }), P(G.cyl(0.3, 0.3, 9, 6), 0x5a5a5a, -1.1, 14, 0, { rz: 0.12 })], paint, sx, 0, sz);
         const m = BL ? BL.mesh('sparkstar') : K.mesh(new T.IcosahedronGeometry(1.6, 0), K.std({ color: 0xfff6d0, emissive: 0xffd27a, emissiveIntensity: 3, roughness: 0.3 }), sx - 1.7, 18.6, sz, { cast: false });
         if (BL) { m.castShadow = false; m.position.set(sx - 1.7, 18.6, sz); K.group.add(m); }
-        A.sparks.push(m); K.circle(sx, sz, 2.8, 4);
+        A.sparks.push(m); K.circle(sx, sz, 2.8, 4, { mat: 'metal' });
       }
     }
 
@@ -327,12 +328,12 @@ export default {
       const sp = X.freeSpot(K, [[-40, 6], [-70, 30], [50, 96], [-20, -20]], 13);
       if (sp) X.yearSign(K, sp[0], sp[1]);
       const pig = X.freeSpot(K, [[-104, -40], [-96, -8], [30, 100]], 7);
-      if (pig) { if (BL) BL.place('pig', pig[0], 0, pig[1], { ry: -0.5, scale: 0.86 }); else toy([P(G.sph(4.4, 14), 0xf4a8b8, 0, 4.4, 0, { sx: 1.3 }), P(G.sph(2.8, 12), 0xf4a8b8, 5.6, 5.6, 0), P(G.cyl(1.2, 1.2, 1, 10), 0xe88aa0, 8.2, 5.4, 0, { rz: PI / 2 }), P(G.cone(0.9, 1.6, 4), 0xe88aa0, 5, 8.2, 1.4), P(G.cone(0.9, 1.6, 4), 0xe88aa0, 5, 8.2, -1.4), P(G.sph(0.3, 6), 0x1d1d1d, 7.6, 6.6, 1), P(G.sph(0.3, 6), 0x1d1d1d, 7.6, 6.6, -1), ...[[-2.4, 1.6], [-2.4, -1.6], [2.6, 1.6], [2.6, -1.6]].map(([lx, lz]) => P(G.cyl(0.8, 0.8, 2, 8), 0xe88aa0, lx, 1, lz)), P(G.sph(1.3, 8), 0x2f8a3a, 8.8, 4.2, 1.6, { sy: 0.2 })], paint, pig[0], 0, pig[1], 0.5); K.circle(pig[0], pig[1], 6, 9); contact(pig[0], pig[1], 8, 6, 0.4); }
+      if (pig) { if (BL) BL.place('pig', pig[0], 0, pig[1], { ry: -0.5, scale: 0.86 }); else toy([P(G.sph(4.4, 14), 0xf4a8b8, 0, 4.4, 0, { sx: 1.3 }), P(G.sph(2.8, 12), 0xf4a8b8, 5.6, 5.6, 0), P(G.cyl(1.2, 1.2, 1, 10), 0xe88aa0, 8.2, 5.4, 0, { rz: PI / 2 }), P(G.cone(0.9, 1.6, 4), 0xe88aa0, 5, 8.2, 1.4), P(G.cone(0.9, 1.6, 4), 0xe88aa0, 5, 8.2, -1.4), P(G.sph(0.3, 6), 0x1d1d1d, 7.6, 6.6, 1), P(G.sph(0.3, 6), 0x1d1d1d, 7.6, 6.6, -1), ...[[-2.4, 1.6], [-2.4, -1.6], [2.6, 1.6], [2.6, -1.6]].map(([lx, lz]) => P(G.cyl(0.8, 0.8, 2, 8), 0xe88aa0, lx, 1, lz)), P(G.sph(1.3, 8), 0x2f8a3a, 8.8, 4.2, 1.6, { sy: 0.2 })], paint, pig[0], 0, pig[1], 0.5); K.circle(pig[0], pig[1], 6, 9, { mat: 'soft' }); contact(pig[0], pig[1], 8, 6, 0.4); }
       // (the search below ends at a place on the dial, so the simple table has no horseshoe; this one lies further from the road than a bob gets)
       if (BL) BL.place('horseshoe', LUCK[0], 0.03, LUCK[1], { ry: 0.7 });
       const hs = X.freeSpot(K, [[70, -10], [90, 14], [-60, -50]], 6);
-      if (hs && Math.hypot(hs[0] - CLOCK.x, hs[1] - CLOCK.z) > CLOCK.R + W) { K.mesh(new T.TorusGeometry(4.4, 1, 6, 20, PI * 1.35), K.metal(0xc8ccd4, 0.3), hs[0], 0.9, hs[1], { rx: -PI / 2, rz: 2.2 }); K.circle(hs[0], hs[1], 4.6, 2); }
-      for (const [cx, cz, h] of [[60, 104, 16], [-140, 110, 12], [-176, 40, 14], [20, -110, 13]]) if (X.clear(K, cx, cz, 3)) { const cd = X.candle(K, cx, cz, h, 1.7, 0xf6efe0); A.flames.push(cd.flame); K.circle(cx, cz, 1.9, h); glows.push([cx, cz, 13]); }
+      if (hs && Math.hypot(hs[0] - CLOCK.x, hs[1] - CLOCK.z) > CLOCK.R + W) { K.mesh(new T.TorusGeometry(4.4, 1, 6, 20, PI * 1.35), K.metal(0xc8ccd4, 0.3), hs[0], 0.9, hs[1], { rx: -PI / 2, rz: 2.2 }); K.circle(hs[0], hs[1], 4.6, 2, { mat: 'metal' }); }
+      for (const [cx, cz, h] of [[60, 104, 16], [-140, 110, 12], [-176, 40, 14], [20, -110, 13]]) if (X.clear(K, cx, cz, 3)) { const cd = X.candle(K, cx, cz, h, 1.7, 0xf6efe0); A.flames.push(cd.flame); K.circle(cx, cz, 1.9, h, { mat: 'soft' }); glows.push([cx, cz, 13]); }
       if (BL) BL.place('greeting', -40, 0.03, 108).castShadow = false;
       else TM.flat(-40, 108, 74, 11, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#e8b93a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.round(h * 0.84)}px "Lilita One", sans-serif`; g.fillText('PROSIT NEIJOER!', w / 2, h * 0.55, w * 0.96); }, { y: 0.06, px: 512 }).material.transparent = true;
     }
@@ -349,7 +350,7 @@ export default {
         const p = track.place(sAt(x, z), r.range(-5.5, 5.5));
         const one = BL && BL.mesh('mcork'); if (one) one.scale.setScalar(1.12);
         const m = BL ? K.add(new T.Group().add(one)) : K.add(new T.Mesh(TM.geoOf([P(G.cyl(1.2, 1.5, 2.6, 12), 0xc8a06a, 0, 1.3, 0), P(G.sph(1.75, 10), 0xd2ac74, 0, 3.1, 0, { sy: 0.7 })]), K.std({ color: 0xffffff, roughness: 0.9, vertexColors: true })));
-        K.physics.addDynamic({ x: p.x, z: p.z, r: 1.7, m: 0.25, h: 4, mesh: m, friction: 3, baseY: 0, slide: true });
+        K.physics.addDynamic({ x: p.x, z: p.z, r: 1.7, m: 0.25, h: 4, mesh: m, friction: 3, baseY: 0, slide: true, mat: 'wood' });
       }
       if (BL) { streamers(K, X, papers, K.rng(18)); paperMesh(K, papers, BL); warmth(K, TX, glows); contacts(K, TX, shades); }
     }

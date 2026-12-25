@@ -18,6 +18,8 @@ ap.add_argument('--sr', type=int, default=44100); ap.add_argument('--mono', acti
 ap.add_argument('--xfade', type=float, default=0.08)
 ap.add_argument('--hp', type=float, default=0, help='high-pass Hz (rumble / handling noise)')
 ap.add_argument('--flat', type=float, default=0, help='even out level swells slower than this many seconds (around the loop)')
+ap.add_argument('--noise', action='store_true', help='a rush without a pitch: equal-power crossfade (nothing to line up, so the plain one would dip 3 dB)')
+ap.add_argument('--low', type=float, default=0, help='dB more below 200 Hz (weight)')
 o = ap.parse_args()
 
 ch = 1 if o.mono else 2
@@ -47,7 +49,8 @@ seg = x[i:j].copy()
 # crossfade: the material just before i, faded out, blends into the loop's end so end -> start is continuous
 xf = int(o.xfade * sr)
 t = np.linspace(0, np.pi / 2, xf)[:, None]
-seg[-xf:] = seg[-xf:] * np.cos(t) ** 2 + x[i - xf:i] * np.sin(t) ** 2  # x[i-xf:i] flows into x[i] = seg[0]
+q = 1 if o.noise else 2
+seg[-xf:] = seg[-xf:] * np.cos(t) ** q + x[i - xf:i] * np.sin(t) ** q  # x[i-xf:i] flows into x[i] = seg[0]
 if o.flat:
     # a held-revs recording still swells; looped and sped up that becomes a throb, so ride the gain flat
     # (envelope measured around the loop, so the seam stays continuous)
@@ -55,6 +58,9 @@ if o.flat:
     ring = np.concatenate([p2[-k:], p2, p2[:k]])
     env = np.sqrt(np.convolve(ring, np.hanning(k) / np.hanning(k).sum(), 'same')[k:-k])
     seg *= np.clip(np.sqrt(np.mean(p2)) / (env + 1e-9), 0.4, 2.5)[:, None]
+if o.low:  # filtered around the loop, so the seam stays continuous
+    q = np.fft.rfftfreq(len(seg), 1 / sr); g = 10 ** (o.low / 20 / (1 + (q / 200) ** 4))
+    seg = np.fft.irfft(np.fft.rfft(seg, axis=0) * g[:, None], len(seg), axis=0)
 seg *= 0.89 / (np.abs(seg).max() + 1e-12)
 sf.write(o.out, np.concatenate([seg, seg]), sr, subtype='PCM_16')
 

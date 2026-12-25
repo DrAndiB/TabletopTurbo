@@ -86,7 +86,7 @@ export default {
       K.ribbon({ mat: K.phys({ map: TX.toTexture(c), roughness: 0.2, clearcoat: 0.9, clearcoatRoughness: 0.12 }), y: 0.07, vScale: 32 });
       startLine(START, 0.1, '#1c2a4a', '#f7fbff');
       const pts = [-1, 1].map((side) => track.edgePoints(side, 9, 1.5)); // the walls that keep the sleighs in
-      for (const L of pts) for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; if (Math.hypot(a.x - b.x, a.z - b.z) < 20) K.capsule(a.x, a.z, b.x, b.z, 1.2, 3); }
+      for (const L of pts) for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; if (Math.hypot(a.x - b.x, a.z - b.z) < 20) K.capsule(a.x, a.z, b.x, b.z, 1.2, 3, { mat: 'soft' }); }
     } else {
       const sn = TX.mottledTextures({ size: 512, a: 0xf4f8ff, b: 0xdde8f6, seed: 5, period: 24, bump: 2.2 });
       for (const t of Object.values(sn)) if (t && t.isTexture) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(7, 5); }
@@ -99,7 +99,7 @@ export default {
       startLine(START, 0.1, '#1c2a4a', '#f7fbff');
       // the banks: lumps of packed snow shoulder to shoulder, and a wall behind them that keeps the sleighs in
       edges(new T.IcosahedronGeometry(1, 1), K.std({ color: 0xf6f9ff, roughness: 0.95, flatShading: true }), 2.6, 1.5, (p, side, i) => ({ x: p.x, y: 0.5, z: p.z, s: 1.5 + ((i * 7) % 5) * 0.12, sy: 0.75, ry: i, color: i % 9 === 0 ? 0xdde8f6 : 0xffffff }), { cast: false });
-      for (const side of [-1, 1]) { const pts = track.edgePoints(side, 9, 1.5); for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if (Math.hypot(a.x - b.x, a.z - b.z) < 20) K.capsule(a.x, a.z, b.x, b.z, 1.2, 3); } }
+      for (const side of [-1, 1]) { const pts = track.edgePoints(side, 9, 1.5); for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if (Math.hypot(a.x - b.x, a.z - b.z) < 20) K.capsule(a.x, a.z, b.x, b.z, 1.2, 3, { mat: 'soft' }); } }
     }
 
     // ---------------- sandstone: towers and blocks with snow on top, firs between them ----------------
@@ -125,7 +125,7 @@ export default {
         const x = r.range(-178, 178), z = r.range(-122, 120), h = r.range(9, 15);
         if (!X.clear(K, x, z, h * 0.36) || Math.hypot(x - 18, z - 30) < 40 || (Math.abs(x - 48) < 42 && Math.abs(z - 62) < 14)) continue;
         if (BL) firs.push({ x, z, s: h / 18, ry: i, q: h * 0.42 }); else { toy(X.fir(h), matte, x, 0, z); K.contact(x, z, h * 0.4, h * 0.4, 0.35); }
-        K.circle(x, z, h * 0.08, h); n++;
+        K.circle(x, z, h * 0.08, h, { mat: 'wood' }); n++;
       }
       if (BL) {
         // nobody gets there with a sleigh: firs that would grow into a rock or into each other step aside
@@ -188,7 +188,7 @@ export default {
       const shards = BL ? BL.many('shard', bits, { cell: 0, cast: false })[0] : K.instances(new T.IcosahedronGeometry(1, 0), ice, bits, { cast: false });
       if (BL) shards.frustumCulled = false; // they fly out of the sphere they start in
       const lying = (t) => { const u = iceU(t, ph); return u >= ICE.warn && u < ICE.warn + ICE.lie; };
-      K.mover({ type: 'circle', r: ICE.r, h: 6 }, (t) => (lying(t) ? { x: p.x, z: p.z, angle: 0 } : { x: 9999, z: 9999, angle: 0 }));
+      K.mover({ mat: 'glass', type: 'circle', r: ICE.r, h: 6 }, (t) => (lying(t) ? { x: p.x, z: p.z, angle: 0 } : { x: 9999, z: 9999, angle: 0 }));
       A.haz.push({ s, lo: side < 0 ? -W / 2 : -0.5, hi: side < 0 ? 0.5 : W / 2, warn: 'Falling ice', busy: (t) => { const u = iceU(t, ph); return u > ICE.warn - 0.25 && u < ICE.warn + ICE.lie; }, warnBusy: (t) => { const u = iceU(t, ph); return u > ICE.warn - 1.2 && u < ICE.warn + ICE.lie; } });
       A.falls.push({ s, p, ph, block, shadow, shards, seeds: bits.map(() => [r() * TAU, r.range(4, 11)]) });
       A.prev[k] = null;
@@ -196,7 +196,7 @@ export default {
       const q = track.place(s, side * (W / 2 + 7));
       if (BL) { r(); BL.place('overhang', q.x, 0, q.z, { ry: -Math.atan2(p.z - q.z, p.x - q.x) }); stand.push([q.x, q.z, 5.5, 16]); } // leaning over the run
       else toy([P(G.ico(1, 1), 0xb8905a, 0, 6, 0, { sx: 6, sy: 7, sz: 5 }), P(G.ico(1, 1), 0xc9a36a, 0, 13, 0, { sx: 7.5, sy: 3.4, sz: 6 }), P(G.sph(1, 8), 0xf6f9ff, 0, 16, 0, { sx: 6.6, sy: 1.3, sz: 5.2 }), P(G.cone(0.7, 4, 6), 0xdff2fb, -2, 9.6, 3, { rx: PI }), P(G.cone(0.6, 3.4, 6), 0xdff2fb, 1.5, 9.8, 3.6, { rx: PI })], rock, q.x, 0, q.z, r() * 6);
-      K.circle(q.x, q.z, 5, 16);
+      K.circle(q.x, q.z, 5, 16, { mat: 'glass' });
     });
 
     // bare ice: dark and clear, cracks in it, white frost round the edge
@@ -215,7 +215,7 @@ export default {
     // ---------------- a snow kicker, bare slick ice, a sign, snowballs and cones to shove ----------------
     {
       const s = sAt(-160, -20), len = 9, h = 2.4, c = track.at(s);
-      K.ramp(c.x, c.z, c.angle, len, W + 0.6, h, 0);
+      K.ramp(c.x, c.z, c.angle, len, W + 0.6, h, 0).mat = 'soft';
       if (BL) BL.place('kicker', c.x, 0.06, c.z, { ry: -c.angle });
       else K.mesh(wedge(len, h, 0.8, W + 0.6), K.std({ color: 0xf6f9ff, roughness: 0.95 }), c.x, 0.06, c.z).rotation.y = -c.angle;
       for (const [x, z, lat, rad, ang] of [[104, 86, 2, 4.6, 0.2], [70, -66, -2, 4.4, 1.0], [-60, -100, 2.5, 4.6, 0.1], [-148, 24, -2, 4.2, 1.4]]) {
@@ -225,8 +225,8 @@ export default {
         if (BL) { sp.mesh.removeFromParent(); bareIce(sp.poly); }
       }
       const sp = X.freeSpot(K, [[-90, 40], [-60, 20], [80, 30], [100, 0]], 10);
-      if (sp && BL) { BL.place('trailsign', sp[0], snowY(...sp) - 0.2, sp[1]); K.box(sp[0], sp[1] - 1, 10.4, 0.8, 0, 9); K.circle(sp[0], sp[1], 1.2, 10); }
-      else if (sp) { TM.signBoard(sp[0], sp[1], 'MËLLERDALL', { w: 26, h: 5.4, y: 7, bg: '#f2c23a', fg: '#1d1d1d', edge: '#1d1d1d' }); K.circle(sp[0], sp[1], 1.2, 10); }
+      if (sp && BL) { BL.place('trailsign', sp[0], snowY(...sp) - 0.2, sp[1]); K.box(sp[0], sp[1] - 1, 10.4, 0.8, 0, 9, { mat: 'wood' }); K.circle(sp[0], sp[1], 1.2, 10, { mat: 'wood' }); }
+      else if (sp) { TM.signBoard(sp[0], sp[1], 'MËLLERDALL', { w: 26, h: 5.4, y: 7, bg: '#f2c23a', fg: '#1d1d1d', edge: '#1d1d1d' }); K.circle(sp[0], sp[1], 1.2, 10, { mat: 'wood' }); }
     }
     if (BL) {
       // the ground: one sheet of drifted snow, shaded where rocks and firs stand, and the walls of the run pressed up out of it
@@ -265,7 +265,7 @@ export default {
       if (one) { one.scale.setScalar(rad * (kind ? 0.95 : 1)); if (kind) { one.rotation.set(0, x, 1.45); one.position.y = -rad * 0.12; } }
       const m = BL ? K.add(new T.Group().add(one)) : K.add(new T.Mesh(kind ? new T.IcosahedronGeometry(rad, 0) : new T.IcosahedronGeometry(rad, 1), kind ? K.std({ color: 0x6a4a2a, roughness: 0.9, flatShading: true }) : K.std({ color: 0xf6f9ff, roughness: 0.95 })));
       if (kind && !BL) m.scale.set(0.8, 1.2, 0.8);
-      K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.3, h: rad * 2, mesh: m, friction: 2.2, baseY: rad });
+      K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.3, h: rad * 2, mesh: m, friction: 2.2, baseY: rad, mat: 'soft' });
     }
   },
 

@@ -14,7 +14,7 @@ def midi(n):
     while i < len(n) and n[i] in '#b': p += 1 if n[i] == '#' else -1; i += 1
     return p + 12 * (int(n[i:]) + 1)
 
-QUAL = {'': (0, 4, 7), 'm': (0, 3, 7), '7': (0, 4, 7, 10), 'm7': (0, 3, 7, 10), 'maj7': (0, 4, 7, 11), 'sus4': (0, 5, 7), 'sus2': (0, 2, 7), '6': (0, 4, 7, 9), 'add9': (0, 4, 7, 14)}
+QUAL = {'dim7': [0, 3, 6, 9], '': (0, 4, 7), 'm': (0, 3, 7), '7': (0, 4, 7, 10), 'm7': (0, 3, 7, 10), 'maj7': (0, 4, 7, 11), 'sus4': (0, 5, 7), 'sus2': (0, 2, 7), '6': (0, 4, 7, 9), 'add9': (0, 4, 7, 14)}
 def chord(sym):
     """'F#m7' -> (root pc, [intervals]); slash bass ignored here (see bass parts)."""
     sym = sym.split('/')[0]

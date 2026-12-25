@@ -46,7 +46,16 @@ KITS = {
     # the jungle: bass drum, congas, log drums, wood block, shaker
     'jungle': {KICK: ('vcsl:Bass Drum 1|v5', 0, .4, 0), SNARE: ('vcsl:Conga|Quinto_HitN_v3', 0, .3, -3), MTOM: ('vcsl:Conga|Conga_HitN_v3', 0, .3, -2), LTOM: ('vcsl:Conga|Tumba_HitN_v3', 0, .3, -1), HTOM: ('vcsl:Slit Drum|Hi_MedM_v3', 0, .35, -4),
                STICK: ('vcsl:Struck Idiophones/Woodblock|click_f', 0, .15, -9), SHAKER: ('vcsl:Shaker, Small|HighFaster_(Down|Up)', 0, .16, -12), CLAP: ('vcsl:Struck Idiophones/Claps|Clap_rr', 0, .15, -6), CRASH: ('vcsl:Suspended Cymbal 1', 0, 1.8, -9)},
+    # winter: sleigh bells (tamb, softer: shaker), a parade's bass drum and rope snare, triangle (open: ohat, damped: hat), wood block
+    'xmas': {KICK: ('vcsl:Bass Drum 1|v3', 0, .45, 0), SNARE: ('vcsl:Snare Drum, Rope Tension|hi_sn_Main_vl2', 0, .22, -5), TAMB: ('vcsl:Sleigh Bells|hit_loud|Hit_rr', 0, .4, -6), SHAKER: ('vcsl:Sleigh Bells|hit_2|Hit_rr2', 0, .3, -11),
+             OHAT: ('vcsl:Triangles|triangle1_hit_mp\\.', 0, 1.2, -14), HAT: ('vcsl:Triangles|triangle1_hit_mp_muted', 0, .15, -16), STICK: ('vcsl:Struck Idiophones/Woodblock|click_mp', 0, .15, -9), CLAP: ('vcsl:Struck Idiophones/Claps|Clap_rr', 0, .15, -6),
+             CRASH: ('vcsl:Suspended Cymbal 1|hit_f', 0, 2.0, -11)},
 }
+
+
+def swing(bars):
+    """L and S in a tune are the long and the short half of a swung beat, M a beat and a third"""
+    return [re.sub(r":([LSM])", lambda m: {"L": ":0.6666666667", "S": ":0.3333333333", "M": ":1.3333333333"}[m[1]], b) for b in bars]
 
 
 def limit(x, over=11.0):
@@ -89,6 +98,13 @@ class Band(Song):
                         for q in p.split('+'): P.add(t, d * (.5 if "'" in mk else legato), midi(q) + shift, vel + (12 if '!' in mk else 0), (['staccato'] if "'" in mk else []) + (['accent'] if '!' in mk else []))
                     t += d
                 assert abs(t - (bar + i + 1) * s.meter) < 1e-6, (P.name, bar + i, txt, t - (bar + i) * s.meter)
+
+    def under(s, src, dst, gap=3, vel=-6):
+        """a second voice: for every note of src the nearest tone of its chord at least gap semitones below"""
+        for b, d, m, v in src.notes:
+            r, q = chord(s.chord_at(b))[:2]; n = m - gap
+            while (n - r) % 12 not in [x % 12 for x in q]: n -= 1
+            dst.add(b, d, n, v + vel, src.arts.get((round(b * 12), m), ()))
 
     def bassline(s, part, *a, **k):
         """song.py's bass lines; its flat seventh becomes the sixth where the key has no flat seventh"""
@@ -151,11 +167,12 @@ class Band(Song):
     def muse(s, P, kind, arg, notes, n):
         arg, _, sound = arg.partition('#'); k, _, tech = arg.partition(':'); LEAD = 2; g = {}; perc = k in rx.PERC; q = lambda v: round(v * 12) / 12
         for a, l, m, v in notes: g.setdefault(round(a * 12), []).append((l, m, v))
-        ts = sorted(g); part = rx.Part(k); cur = None
+        ts = sorted(g); part = rx.Part(k); cur = None; swung = any(t % 3 for t in ts) and all(t % 4 == 0 for t in ts)
         for i, t in enumerate(ts):
             L = g[t]; l = max(x[0] for x in L); v = np.mean([x[2] for x in L]); nx = (ts[i + 1] if i + 1 < len(ts) else s.end * 12) - t
             art = P.arts.get((t, L[0][1]), []); l = round(l * 12) * 2 if 'staccato' in art else round(l * 12 / .95 / 3) * 3 or 3
             if nx % 3 or t % 3: l = min(l, nx)                                 # triplets
+            if swung: l = max(4, round(max(x[0] for x in L) * 12 / .95 / 4) * 4)  # thirds of a beat throughout
             dyn = next(q for lim, q in ((45, 'p'), (62, 'mp'), (82, 'mf'), (100, 'f'), (200, 'ff')) if v < lim); a = {}
             if dyn != cur: a['dyn'] = cur = dyn
             if i == 0 and tech: a['tech'] = tech

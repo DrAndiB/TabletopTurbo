@@ -83,13 +83,17 @@ if '--dist' in sys.argv:
     for m in sorted(models):
         if os.path.exists(os.path.join(root, 'models', m)): copy('models/' + m)
         else: print('no model file', m)
-    # recordings: only those of the tables whose sound a Christmas table borrows (`sound: '<id>'`)
+    # recordings: the menu theme, the jingles, the hits, and per table its own or the ones it borrows (`sound: '<id>'`),
+    # its skid and the liquids it has
+    for f in ('music/menux.mp3', 'music/fanfare.mp3', 'fx/hits.mp3'): copy('audio/' + f)
     for t in tables:
-        m = re.search(r"sound: '([\w-]+)'", open(os.path.join(W, t + '.js'), encoding='utf-8').read())
-        if not m: continue
-        a = src.index(f"\n  {m.group(1)}: {{"); b = src.index('\n  },', a)
+        w = open(os.path.join(W, t + '.js'), encoding='utf-8').read(); m = re.search(r"sound: '([\w-]+)'", w)
+        a = src.find(f"\n  {m.group(1) if m else t}: {{", src.index('export const WORLDS'))
+        if a < 0: print('no recorded sound', t); continue  # (xmas-kit.js is no table)
+        b = src.index('\n  },', a)
         block = src[a:b]
-        files = set(re.findall(r"'((?:amb|music)/[\w-]+\.mp3)'", block))
+        files = set(re.findall(r"'((?:amb|music)/[\w-]+\.mp3)'", block)) | {f'fx/skid-{k}.mp3' for k in re.findall(r"skid: '(\w+)'", block)}
+        files |= {f'fx/liquid-{k}.mp3' for q in re.findall(r"liquid: ([^,}]+)", w) for k in re.findall(r"'(\w+)'", q)} - {'fx/liquid-sticky.mp3'}
         for sid in re.findall(r"song\('([\w-]+)'", block): files |= {f'music/{sid}.mp3', f'music/{sid}-final.mp3'}
         for f in files:
             if os.path.exists(os.path.join(root, 'audio', f)): copy('audio/' + f)

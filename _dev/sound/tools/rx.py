@@ -107,6 +107,14 @@ TRIP = [(F(2, 3), 'quarter'), (F(1, 3), 'eighth'), (F(1, 6), '16th')]
 def pieces(start, dur, bar_start):
     """split a span inside one bar into writable values, aligned to beats where possible"""
     out = []; t = start; end = start + dur
+    if any((x - bar_start) * 4 % 1 and (x - bar_start) * 3 % 1 == 0 for x in (start, end)):   # swung: whole beats, and triplets inside a beat
+        while t < end:
+            rem = end - t; pos = t - bar_start
+            v, name, dots = next(((v, n, d) for v, n, d in TYPES if pos % 1 == 0 and v <= rem and v % 1 == 0), (0, 0, 0))
+            if v: out.append((t, v, name, dots, None))
+            else: v, name = next((v, n) for v, n in TRIP if v <= min(rem, 1 - pos % 1)); out.append((t, v, name, 0, 'trip'))
+            t += v
+        return out
     while t < end:
         rem = end - t; pos = t - bar_start
         for v, name, dots in TYPES:

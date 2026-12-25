@@ -47,7 +47,7 @@ info = {}
 
 if 'engine' in STEPS:
     # loop cut by make_loop.py (seamless, doubled): just level it and encode (loops that are not in work/loops are left alone)
-    for t, f in [('sports', 'sports_mid')] + [(t, t) for t in ('formula', 'rally', 'truck', 'monster', 'suv', 'boat', 'hover', 'snowmobile', 'rover', 'bumper', 'drifter', 'buggy')]:
+    for t, f in [('sports', 'sports_mid')] + [(t, t) for t in ('formula', 'rally', 'truck', 'monster', 'suv', 'boat', 'hover', 'snowmobile', 'rover', 'bumper', 'drifter', 'buggy', 'bob')]:
         if not os.path.exists(os.path.join(LAB, f'work/loops/{f}.wav')): continue
         x, sr = sf.read(os.path.join(LAB, f'work/loops/{f}.wav'), always_2d=True)
         mp3(norm(x, -16), os.path.join(AUD, f'eng/{t}.mp3'), 96)

@@ -157,7 +157,7 @@ export function xmasTools(TM) {
     const BL = has('flame'), flame = BL ? new T.Group().add(BL.mesh('flame')) : K.mesh(new T.SphereGeometry(0.42, 10, 8), K.std({ color: 0xffc46a, emissive: 0xffa53a, emissiveIntensity: 2.4, roughness: 1 }), x, h + 0.95, z, { cast: false });
     if (BL) { const m = flame.children[0]; m.castShadow = false; m.scale.set(1.15, 0.62, 1.15); flame.position.set(x, h + (h / 9) * 0.35 + 0.45, z); K.group.add(flame); } // (the tables stretch it 1.9 times and make it flicker)
     flame.scale.set(1, 1.9, 1);
-    K.circle(x, z, r + 0.2, h);
+    K.circle(x, z, r + 0.2, h, { mat: 'soft' });
     K.contact(x, z, r * 1.8, r * 1.8, 0.35);
     return { body, flame };
   }
@@ -302,7 +302,7 @@ export function xmasTools(TM) {
   // the new year in gold foil on two sticks, facing the front of the table (26 wide, solid)
   const yearSign = (K, x, z, text = NEW_YEAR) => {
     const BL = text === '2027' && has('yearsign'); // foil balloons
-    if (BL) { BL.place('yearsign', x, 0, z); K.box(x, z + 0.4, 11, 2.4, 0, 14); K.contact(x, z, 13, 4, 0.4); return; }
+    if (BL) { BL.place('yearsign', x, 0, z); K.box(x, z + 0.4, 11, 2.4, 0, 14, { mat: 'metal' }); K.contact(x, z, 13, 4, 0.4); return; }
     const T = K.THREE, c = K.TX.makeCanvas(512, 200), g = c.getContext('2d');
     g.font = '190px "Lilita One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     g.strokeStyle = '#7a5a12'; g.lineWidth = 16; g.strokeText(text, 256, 108);
@@ -310,7 +310,7 @@ export function xmasTools(TM) {
     g.fillStyle = gr; g.fillText(text, 256, 108);
     K.mesh(new T.PlaneGeometry(24, 9.4), new T.MeshBasicMaterial({ map: K.TX.toTexture(c, { wrap: false }), transparent: true, alphaTest: 0.4, side: T.DoubleSide, toneMapped: false }), x, 10, z, { rx: -0.2, cast: false });
     TM.toy([P(G.cyl(0.2, 0.2, 9, 6), 0xd8dee6, -8, 4, 0.4), P(G.cyl(0.2, 0.2, 9, 6), 0xd8dee6, 8, 4, 0.4), P(G.cyl(2.2, 2.6, 0.8, 12), 0x2a2a30, -8, 0.4, 0.4), P(G.cyl(2.2, 2.6, 0.8, 12), 0x2a2a30, 8, 0.4, 0.4)], K.plastic(0xffffff, 0.4, { vertexColors: true }), x, 0, z);
-    K.box(x, z + 0.4, 11, 2.4, 0, 14); K.contact(x, z, 13, 4, 0.4);
+    K.box(x, z + 0.4, 11, 2.4, 0, 14, { mat: 'metal' }); K.contact(x, z, 13, 4, 0.4);
   };
   // snow lying on the Blender models of the table underneath (winter versions): amount 0..1 on whatever faces up.
   // Moving parts hang in groups of their own and stay clear; but: names of models of the base table that stay clear too

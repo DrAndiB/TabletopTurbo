@@ -196,7 +196,7 @@ export default {
         if (!sp) continue;
         A.masts.push(sp);
         if (!BL) toy([P(G.cyl(0.7, 1.1, h, 8), 0x8a8e96, 0, h / 2, 0), P(G.box(9, 0.7, 0.9), 0x8a8e96, 0, h, 0), P(G.rbox(5, 4, 5, 0.6), 0x8a5a32, 0, 2, 0), P(G.box(6, 0.7, 6), 0xf6fbff, 0, 4.4, 0)], card, sp[0], 0, sp[1], -ang + PI / 2);
-        K.circle(sp[0], sp[1], 3, 12); K.contact(sp[0], sp[1], 4.5, 4.5, 0.35);
+        K.circle(sp[0], sp[1], 3, 12, { mat: 'metal' }); K.contact(sp[0], sp[1], 4.5, 4.5, 0.35);
       }
       if (BL) A.lift = liftRound(K, BL, A.masts);
       else K.mesh(new T.CylinderGeometry(0.12, 0.12, len, 5).rotateZ(PI / 2), K.std({ color: 0x2a2a30, roughness: 0.6 }), (LIFT.x0 + LIFT.x1) / 2, LIFT.y, (LIFT.z0 + LIFT.z1) / 2, { ry: -ang, cast: false });
@@ -219,7 +219,7 @@ export default {
     }
     {
       const s = sAt(-160, 6), len = 9, h = 2.4, p = track.at(s);
-      K.ramp(p.x, p.z, p.angle, len, W + 1, h, 0);
+      K.ramp(p.x, p.z, p.angle, len, W + 1, h, 0).mat = 'soft';
       if (BL) BL.place('kicker', p.x, 0.03, p.z, { ry: -p.angle });
       else K.mesh(wedge(len, h, 0.6, W + 1), K.std({ color: 0xf6faff, roughness: 0.9 }), p.x, 0.05, p.z).rotation.y = -p.angle;
       for (const sd of [-1, 1]) { const q = track.place(s + 3, sd * (W / 2 + (BL ? 2.5 : 1.6))); toy([P(G.cyl(0.25, 0.25, 6, 5), 0xc8283a, 0, 3, 0), P(G.box(2.4, 1.4, 0.2), 0xf2c23a, 1.2, 5.2, 0)], paint, q.x, 0, q.z, 0, { model: 'slalom' }); }
@@ -262,7 +262,7 @@ export default {
     for (const [x, z, rad] of [[-80, 96, 2.2], [90, 90, 1.8], [60, 22, 2.4], [-40, 20, 1.6], [0, -36, 2.2], [110, -40, 1.8], [80, -102, 2.4], [-100, -98, 1.8], [-160, -30, 2.0], [-158, 40, 1.6]]) {
       const p = track.place(sAt(x, z), r.range(-5, 5)), m = K.add(BL ? new T.Group().add(BL.mesh('snowball')) : new T.Mesh(geoOf([P(G.ico(rad), 0xfafdff, 0, 0, 0)]), K.std({ vertexColors: true, roughness: 0.95, flatShading: true })));
       if (BL) m.children[0].scale.setScalar(rad);
-      K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.2 * rad * rad, h: rad * 2, mesh: m, friction: 3.5, baseY: rad });
+      K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.2 * rad * rad, h: rad * 2, mesh: m, friction: 3.5, baseY: rad, mat: 'soft' });
     }
     if (BL) { snowBanks(K, BL); joinShadows(K); }
   },

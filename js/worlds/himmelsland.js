@@ -214,7 +214,7 @@ export default {
       const D = 26, H = 20, px = head.x, pz = head.z - D; // the post stands north of the road; the arm pivots at its top
       if (BL) BL.place('stamppost', px, 0.15, pz);
       else toy([P(G.cyl(5, 6, 2, 20), 0x2c2c30, 0, 1, 0), P(G.cyl(1.6, 1.8, H, 12), 0x3a3a40, 0, H / 2, 0), P(G.box(5, 5, 5), 0x2c2c30, 0, H, 0)], K.metal(0xffffff, 0.35, { vertexColors: true }), px, 0, pz);
-      K.circle(px, pz, 6, H + 4); K.contact(px, pz, 8, 8, 0.45);
+      K.circle(px, pz, 6, H + 4, { mat: 'metal' }); K.contact(px, pz, 8, 8, 0.45);
       // built in its down pose: the arm slopes from the pivot to the stamp, which sits flat on the road
       const arm = new T.Group(); arm.position.set(px, H, pz);
       const drop = H - 5.6, aLen = Math.hypot(drop, D);
@@ -235,7 +235,7 @@ export default {
       ig.strokeRect(16, 16, 224, 224); ig.textAlign = 'center'; ig.font = '76px "Lilita One", sans-serif'; ig.fillText('6 DEC', 128, 118, 210); ig.font = '28px "Rubik", sans-serif'; ig.fillText('AM HIMMELSLAND', 128, 176, 210);
       const imp = K.mesh(new T.PlaneGeometry(STAMP.wAlong, STAMP.wAcross), K.std({ map: TX.toTexture(imc, { wrap: false }), transparent: true, opacity: 0, roughness: 0.6, depthWrite: false }), head.x, 0.3, head.z, { cast: false });
       imp.rotation.order = 'YXZ'; imp.rotation.y = -head.angle; imp.rotation.x = -PI / 2;
-      A.stamp = { arm, lamp, imp, x: head.x, z: head.z, reach, col: K.box(head.x, head.z, STAMP.wAlong / 2, STAMP.wAcross / 2, head.angle, 0) };
+      A.stamp = { arm, lamp, imp, x: head.x, z: head.z, reach, col: K.box(head.x, head.z, STAMP.wAlong / 2, STAMP.wAcross / 2, head.angle, 0, { mat: 'metal' }) };
       const sS = sAt(head.x, head.z);
       A.haz.push({ s: sS, lo: STAMP.lat - STAMP.wAcross / 2, hi: STAMP.lat + STAMP.wAcross / 2, warn: 'Date stamp', busy: (t) => { const u = stampU(t); return u < 1.25 || u > 5.6; } });
       A.stampS = sS;
@@ -252,19 +252,19 @@ export default {
       const ix = p.x + 4, iz = p.z + 15;
       if (BL) { spilt(sp, p.x, p.z, [[ix - 7.5, iz - 7], [ix - 4.6, iz - 8.2], [ix - 5.2, iz - 5.2], [ix - 7.6, iz - 4.2]], 'ink'); joint(['inkpad', ix, 0.15, iz, -0.3], ['inkwell', 12, 0.15, 54, 2.6]); }
       else toy([P(G.rbox(14, 1.6, 9, 0.6), 0x2c2c30, 0, 0.8, 0), P(G.box(12.4, 0.3, 7.4), 0x1b2550, 0, 1.6, 0), P(G.rbox(14, 0.8, 9, 0.4), 0x8a1a22, 0, 3.8, -5.6, { rx: -1.1 })], paint, ix, 0, iz, 0.3);
-      K.box(ix, iz, 7, 4.5, 0.3, 2); K.contact(ix, iz, 9, 6, 0.35, 0.3);
+      K.box(ix, iz, 7, 4.5, 0.3, 2, { mat: 'metal' }); K.contact(ix, iz, 9, 6, 0.35, 0.3);
       const g = sAt(-138, -56), q = track.place(g, W / 2 - 3);
       const gl = K.spill(q.x, q.z, 4.8, K.liquid(0xf2eedc, { roughness: 0.2 }), { lump: 0.5, stretch: 1.5, angle: 1.2, thick: 0.12, y: 0.3 });
       K.surface('sticky', { poly: gl.poly, liquid: 'glue' });
       if (BL) { spilt(gl, q.x, q.z, [[q.x - 3.4, q.z + 0.2], [q.x - 3.4, q.z + 4.4], [q.x - 1.6, q.z + 4.6], [q.x - 1.6, q.z]], 'glue'); BL.place('gluepot', q.x - 9, 0.15, q.z + 1, { ry: -0.25, mat: BL.thin }); }
       if (!BL) toy([P(G.cyl(3.2, 3.6, 7, 16), 0xd8d2c0, 0, 0, 0, { rz: PI / 2 }), P(G.cyl(2.2, 2.2, 1, 14), 0x8a5a2a, 4, 0, 0, { rz: PI / 2 }), P(G.cyl(0.4, 0.4, 9, 6), 0x8a5a2a, 6, 1, 2, { rz: 1.2 })], paint, q.x - 9, 3.4, q.z + 1, 0.4);
-      K.circle(q.x - 9, q.z + 1, 4, 7);
+      K.circle(q.x - 9, q.z + 1, 4, 7, { mat: 'glass' });
     }
 
     // ---------------- the parcel chute: a jump over a mail sack on the lower leg ----------------
     {
       const s = sAt(-56, 35), len = 9, h = 2.6, p = track.at(s);
-      K.ramp(p.x, p.z, p.angle, len, W + 1.5, h, 0);
+      K.ramp(p.x, p.z, p.angle, len, W + 1.5, h, 0).mat = 'paper';
       if (BL) BL.place('chute', p.x, 0.2, p.z, { ry: -p.angle });
       else { const m = K.mesh(wedge(len, h, 1.2, W + 1.5), K.std({ color: 0xb08a5a, roughness: 0.9 }), p.x, 0.22, p.z); m.rotation.y = -p.angle; }
       const ls = Math.hypot(len, h), cg = new T.PlaneGeometry(ls, W + 1.5).rotateX(-PI / 2).rotateZ(Math.atan2(h, len));
@@ -275,7 +275,7 @@ export default {
       const q = track.place(s - len / 2 - 9, -(W / 2 + 2));
       if (BL) BL.place('mailsack', q.x, 0.15, q.z, { ry: PI - p.angle, mat: BL.thin });
       else toy([P(G.sph(1, 14), 0x8a7a5a, 0, 3.2, 0, { sx: 7, sy: 3.2, sz: 5 }), P(G.cyl(1.6, 2.4, 2.4, 10), 0x8a7a5a, 6.4, 4.4, 0, { rz: -0.6 }), P(G.tor(1.8, 0.35, PI * 2, 10), 0xc8283a, 5.4, 4.6, 0, { ry: PI / 2, rz: -0.6 })], matte, q.x, 0, q.z, p.angle);
-      K.circle(q.x, q.z, 5, 5); K.contact(q.x, q.z, 8, 6, 0.4, p.angle);
+      K.circle(q.x, q.z, 5, 5, { mat: 'soft' }); K.contact(q.x, q.z, 8, 6, 0.4, p.angle);
     }
 
     // ---------------- the pigeonholes along the north edge, a town on every slot ----------------
@@ -316,7 +316,7 @@ export default {
       const caps = [-1, 1].map((sd) => P(new T.CircleGeometry(7, 20, 0, PI), 0x1f8a52, sx0, sy0 - 3.4, sd * (sl / 2), { ry: sd > 0 ? 0 : PI }));
       if (!BL) toy([P(half(7, sl), 0x1f8a52, sx0, sy0 - 3.4, 0, { rx: PI / 2 }), ...caps], K.phys({ color: 0xffffff, vertexColors: true, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08, emissive: 0x1a8a4a, emissiveIntensity: 0.55, side: T.DoubleSide }), lx, 0, lz, a);
       if (!BL) toy([P(half(6.6, sl - 0.6), 0xfff2cc, sx0, sy0 - 3.4, 0, { rx: PI / 2 }), P(G.cyl(1.3, 1.3, sl * 0.7, 10), 0xfff6dc, sx0, sy0 - 1.2, 0, { rx: PI / 2 })], K.std({ color: 0xffffff, vertexColors: true, emissive: 0xffe2a8, emissiveIntensity: 1.5, roughness: 0.5, side: T.BackSide }), lx, 0, lz, a, { cast: false });
-      K.circle(lx, lz, 8, 30); K.contact(lx, lz, 10, 10, 0.4);
+      K.circle(lx, lz, 8, 30, { mat: 'metal' }); K.contact(lx, lz, 10, 10, 0.4);
       const c = TX.makeCanvas(256), g = c.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
       gr.addColorStop(0, 'rgba(255,214,150,0.5)'); gr.addColorStop(0.6, 'rgba(255,196,120,0.18)'); gr.addColorStop(1, 'rgba(255,196,120,0)');
       g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
@@ -365,7 +365,7 @@ export default {
       }
       if (!BL) bodies.push(P(G.box(16, n * 0.5, 10), 0xf2ead8, x, n * 0.25, z, { ry: -a }));
       if (!BL) for (let k = Math.max(0, n - 3); k < n; k++) sheet(x + r.range(-0.8, 0.8), 0.27 + k * 0.5, z + r.range(-0.8, 0.8), 16, 10, a + r.range(-0.2, 0.2), Math.floor(r() * 6));
-      K.box(x, z, 8.5, 5.5, a, 0.5 * n + 0.3); K.contact(x, z, 10, 7, 0.35, a);
+      K.box(x, z, 8.5, 5.5, a, 0.5 * n + 0.3, { mat: 'paper' }); K.contact(x, z, 10, 7, 0.35, a);
     };
     for (const [x, z, n, a] of [[-60, 62, 9, 0.2], [-30, 66, 5, -0.3], [98, 60, 12, 0.1], [-110, 12, 6, 0.4], [-84, -60, 8, -0.2], [100, -62, 7, 0.5], [128, -6, 4, 0.2], [-160, 104, 6, 0]]) {
       if (K.offRoad(x, z, 8)) stack(x, z, n, a);
@@ -379,7 +379,7 @@ export default {
       if (!K.offRoad(x, z, 9)) continue;
       if (BL) joint([`parcel${++parcelNo}`, x, 0.2, z, -a], ...(parcelNo === 1 ? [['mitre', 41.5, 10.05, 60.5, -0.35, 0.92]] : [])); // (his mitre lies on the first)
       else toy([P(G.rbox(w, h, d, 0.4), col, 0, h / 2, 0), P(G.box(w + 0.1, h + 0.1, 0.4), 0xf2e6c8, 0, h / 2, 0), P(G.box(0.4, h + 0.1, d + 0.1), 0xf2e6c8, 0, h / 2, 0), P(G.tor(1.2, 0.25, PI * 2, 8), 0xf2e6c8, 0, h + 0.3, 0, { rx: PI / 2 })], matte, x, 0.2, z, a);
-      K.box(x, z, w / 2, d / 2, a, h); K.contact(x, z, w / 2 + 1.5, d / 2 + 1.5, 0.35, a);
+      K.box(x, z, w / 2, d / 2, a, h, { mat: 'paper' }); K.contact(x, z, w / 2 + 1.5, d / 2 + 1.5, 0.35, a);
     }
     // Kleeschen's golden book on its stand (between the middle legs) and his mitre on a parcel
     {
@@ -392,10 +392,10 @@ export default {
       if (BL) BL.place('book', bx, 0.15, bz, { mat: BL.thin });
       else toy([P(G.box(30, 1.2, 16), 0xc9a24a, 0, 3.6, 0, { rx: -0.35 }), P(G.box(4, 4, 8), 0x5a3a22, 0, 1.6, 2)], K.metal(0xffffff, 0.4, { vertexColors: true }), bx, 0, bz);
       if (!BL) K.mesh(new T.PlaneGeometry(29, 15), K.std({ map: TX.toTexture(pg, { wrap: false }), roughness: 0.8 }), bx, 4.35, bz, { rx: -PI / 2 + 0.35, cast: false });
-      K.box(bx, bz, 15, 8, 0, 5); K.contact(bx, bz, 17, 10, 0.4);
+      K.box(bx, bz, 15, 8, 0, 5, { mat: 'paper' }); K.contact(bx, bz, 17, 10, 0.4);
       const ink = K.std({ color: 0x1b2550, roughness: 0.2 });
       if (!BL) K.mesh(new T.CylinderGeometry(2.4, 2.6, 4, 16), ink, 12, 2, 54);
-      K.circle(12, 54, 2.8, 4);
+      K.circle(12, 54, 2.8, 4, { mat: 'glass' });
       if (!BL) toy([P(G.cyl(0.25, 0.1, 16, 6), 0xf6f2ea, 0, 0, 0, { rz: PI / 2 }), P(G.sph(1.6, 8), 0xf6f2ea, 6, 0.4, 0, { sx: 3, sy: 0.3 })], matte, 18, 3, 56, 0.4).rotation.z = 0.3;
     }
     // a little Kleeschen and the Housecker sorting on the east side, a Luxembourg flag on the pigeonholes

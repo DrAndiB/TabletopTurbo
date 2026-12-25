@@ -102,8 +102,8 @@ export default {
       for (let i = 0; i < 16; i++) rad.push(P(G.rbox(4.2, 17, 3, 1.2), 0xf2efe8, -36 + i * 4.8, 11, 0));
       toy(rad, K.std({ color: 0xffffff, roughness: 0.4, vertexColors: true }), wx, 0, -114.5);
     }
-    K.box(0, -116, 190, 4, 0, 80);
-    for (const sx of [-1, 1]) K.box(sx * 182, 0, 3, 130, 0, 80);
+    K.box(0, -116, 190, 4, 0, 80, { mat: 'stone' });
+    for (const sx of [-1, 1]) K.box(sx * 182, 0, 3, 130, 0, 80, { mat: 'stone' });
     K.box(0, 118, 190, 3, 0, 0.5);
 
     // ---------------- the road: kraft wrapping paper printed with stars, baker's twine along the edges ----------------
@@ -214,7 +214,7 @@ export default {
         if (!X.clear(K, x, z, rad) || Math.abs(A.rail.distTo(x, z).dist) < rad + 4) continue;
         const color = cols[i % cols.length], ribbon = rib[i % 3 === 0 && color === 0xf7f2ea ? 2 : i % 2];
         if (BL) gifts.push({ x, z, ry: -a, w, h, d, color, ribbon }); else toy(X.present(w, h, d, color, ribbon), paint, x, 0, z, a);
-        K.box(x, z, w / 2, d / 2, a, h); K.contact(x, z, w * 0.7, d * 0.7, 0.4, a); i++;
+        K.box(x, z, w / 2, d / 2, a, h, { mat: 'paper' }); K.contact(x, z, w * 0.7, d * 0.7, 0.4, a); i++;
       }
       if (BL) X.presents(gifts);
     }
@@ -222,7 +222,7 @@ export default {
     // ---------------- a lid for a jump, glossy gift wrap (slick), a tangle of tinsel (sticky) ----------------
     {
       const s = sAt(-34, -92), len = 10, h = 2.6, p = track.at(s);
-      K.ramp(p.x, p.z, p.angle, len, W + 1, h, 0);
+      K.ramp(p.x, p.z, p.angle, len, W + 1, h, 0).mat = 'paper';
       if (BL) BL.place('lid', p.x, 0.05, p.z, { ry: -p.angle }).castShadow = false;
       else {
         const m = K.mesh(wedge(len, h, 0.8, W + 1), K.std({ color: 0x1f8a5b, roughness: 0.5 }), p.x, 0.05, p.z); m.rotation.y = -p.angle;
@@ -265,7 +265,7 @@ export default {
       const cane = [], canes = [];
       for (let i = 0; i < 9; i++) cane.push(P(G.cyl(0.55, 0.55, 1.2, 8), i % 2 ? 0xc8283a : 0xf7f2ea, -5 + i * 1.2, 0.55, 0, { rz: PI / 2 }));
       cane.push(P(G.tor(1.6, 0.55, PI, 12), 0xc8283a, 6.2, 0.55, 1.6, { rx: PI / 2, ry: 0, rz: -PI / 2 }));
-      for (const [x, z, a] of [[-104, 68, 0.4], [112, 70, -0.5], [-124, -30, 1.2], [128, -60, 1.9], [0, 34, 0.1], [-150, 104, 0.2], [150, -106, 0.1]]) if (X.clear(K, x, z, 7) && Math.abs(A.rail.distTo(x, z).dist) > 9) { if (BL) { canes.push({ x, z, ry: -a }); K.contact(x, z, 7.5, 2, 0.4, a); } else toy(cane, shiny, x, 0, z, a); K.capsule(x - Math.cos(a) * 5, z - Math.sin(a) * 5, x + Math.cos(a) * 5, z + Math.sin(a) * 5, 0.7, 1.2); }
+      for (const [x, z, a] of [[-104, 68, 0.4], [112, 70, -0.5], [-124, -30, 1.2], [128, -60, 1.9], [0, 34, 0.1], [-150, 104, 0.2], [150, -106, 0.1]]) if (X.clear(K, x, z, 7) && Math.abs(A.rail.distTo(x, z).dist) > 9) { if (BL) { canes.push({ x, z, ry: -a }); K.contact(x, z, 7.5, 2, 0.4, a); } else toy(cane, shiny, x, 0, z, a); K.capsule(x - Math.cos(a) * 5, z - Math.sin(a) * 5, x + Math.cos(a) * 5, z + Math.sin(a) * 5, 0.7, 1.2, { mat: 'sugar' }); }
       if (BL) BL.many('ccane', canes, { cell: 0, cast: false });
     }
 
@@ -276,7 +276,7 @@ export default {
       const m = K.add(BL ? new T.Object3D() : new T.Mesh(new T.SphereGeometry(rad, 18, 12), K.phys({ color, roughness: 0.12, metalness: 0.8, clearcoat: 1 })));
       if (BL) A.glass.balls.push({ m, s: rad, color });
       else { const cap = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 0.6, 8), K.metal(0xe8b93a, 0.3)); cap.position.y = rad; m.add(cap); }
-      K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.35, h: rad * 2, mesh: m, friction: 2.2, baseY: rad });
+      K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.35, h: rad * 2, mesh: m, friction: 2.2, baseY: rad, mat: 'glass' });
     }
     if (BL) { // those with snow crystals: the ones on the floor and a third of the ones on the tree in one mesh
       const { hung, balls } = A.glass; [A.glass.im] = BL.many('bauble2', [...balls.map(({ m, s, color }) => ({ x: m.position.x, y: m.position.y, z: m.position.z, s, color })), ...hung], { cell: 0 }); { const { im } = A.glass, all = im.count; im.frustumCulled = false; im.onBeforeShadow = () => { im.count = balls.length; }; im.onAfterShadow = () => { im.count = all; }; } A.glass.m4 = new T.Matrix4(); A.glass.size = new T.Vector3();

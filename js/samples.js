@@ -7,6 +7,7 @@
 // Beds are long recordings that loop by crossfading two copies (xf seconds); the file holds loop + xf.
 // Music is rendered once with its reverb tail: copy k starts at k * loop and rings over copy k + 1 (no fades),
 // and an optional `final` layer runs alongside in sync and fades in on the final lap.
+import { XMAS } from './edition.js';
 
 export const ENGINES = {
   // Dec 2026: every loop re-cut away from its old crossfade (it dipped ~2 dB once per loop: a throb at top speed),
@@ -30,14 +31,16 @@ export const ENGINES = {
   suv: { src: 'eng/suv.mp3', loop: 2.688027, f0: 97, bend: 0.7, gain: 0.352, lp: [1200, 3500, 3000] }, // sedan engine
   boat: { src: 'eng/boat.mp3', loop: 2.532766, f0: 104, bend: 0.7, gain: 0.487, lp: [1600, 5000, 4000] }, // outboard at speed
   hover: { src: 'eng/hover.mp3', loop: 2.631066, f0: 62, bend: 0.7, gain: 0.414, lp: [1000, 3000, 3000] }, // air-cushion hovercraft
-  bob: { src: 'eng/hover.mp3', loop: 2.631066, f0: 62, bend: 0.8, gain: 0.3, lp: [1400, 3600, 3000] }, // bobsleigh: the hovercraft's rush, quieter and brighter
+  // the bobsleigh has no engine: skis racing down a slope (a rush without a pitch, so it bends less)
+  bob: { src: 'eng/bob.mp3', loop: 3.031837, f0: 62, bend: 0.6, gain: 0.45, lp: [1400, 3600, 3000],
+    was: { src: 'eng/hover.mp3', loop: 2.631066, f0: 62, bend: 0.8, gain: 0.3, lp: [1400, 3600, 3000] } },
   snowmobile: { src: 'eng/snowmobile.mp3', loop: 2.580181, f0: 124, bend: 0.75, gain: 0.487, lp: [1600, 5000, 4000] },
   rover: { src: 'eng/rover.mp3', loop: 2.61517, f0: 688, bend: 0.5, gain: 0.578, lp: [3000, 5000, 3000] }, // electric motor whine
   bumper: { src: 'eng/bumper.mp3', loop: 2.323583, f0: 285, bend: 0.6, gain: 0.533, lp: [1500, 3000, 2000] }, // electric motor hum
 };
 
 // the title and lobby theme (no final layer)
-export const MENU = { src: 'music/menu.mp3', loop: 58.181814, gain: 2.1 };
+export const MENU = XMAS ? { src: 'music/menux.mp3', loop: 71.111111, gain: 2.1 } : { src: 'music/menu.mp3', loop: 58.181814, gain: 2.1 };
 
 // the jingles in one file (_dev/sound/scores/fanfare.py): [start, seconds]; until it is loaded the old bleeps play
 export const JINGLES = { src: 'music/fanfare.mp3', gain: 0.27, cuts: { finish: [0.25, 2.3], win: [2.8, 5.6], podium: [8.65, 8.2] } };
@@ -843,12 +846,211 @@ export const WORLDS = {
     },
     ev: [['rumble', 18, 36, 8, 0.224]],
   },
+  // Gudde Rutsch: the twelve Christmas tables (the four winter ones borrow the sound of the table they are laid on)
+  slippers: {
+    hits: { mat: 'wood', land: 'landWood', skid: 'wood' },
+    music: song('slippers', 60.952381),
+    // the hall on Kleeschen morning: a robin outside the door, the house waking up, church bells far off
+    beds: [
+      { src: 'amb/slippers-bed1.mp3', loop: 46, xf: 2, g: 0.221, pan: 0.2 },
+    ],
+    fx: {
+      src: 'amb/slippers-fx.mp3',
+      cuts: {
+        creak: [[0.28, 1.64], [2.18, 1.64], [4.08, 1.64], [5.98, 1.64]],
+        jingle: [[7.88, 2.44], [10.58, 2.44]],
+        bells: [[13.28, 16.04]],
+      },
+    },
+    ev: [['creak', 9, 20, 4, 0.129], ['jingle', 14, 30, 7, 0.111], ['bells', 45, 80, 20, 0.111]],
+  },
+  bakery: {
+    hits: { mat: 'wood', land: 'landWood', skid: 'wood' },
+    music: song('bakery', 57.6),
+    // a bakery before dawn: people at work, trays, the oven timer
+    beds: [
+      { src: 'amb/bakery-bed1.mp3', loop: 37.2, xf: 2, g: 0.316 },
+    ],
+    fx: {
+      src: 'amb/bakery-fx.mp3',
+      cuts: {
+        tray: [[0.28, 1.64], [2.18, 1.64], [4.08, 1.64]],
+        clink: [[5.98, 0.94], [7.18, 0.94], [8.38, 0.94], [9.58, 0.94], [10.78, 0.94], [11.98, 0.94], [13.18, 0.94]],
+        timer: [[14.38, 3.54]],
+      },
+    },
+    ev: [['tray', 8, 18, 3, 0.185], ['clink', 5, 13, 2, 0.185], ['timer', 35, 65, 16, 0.145]],
+  },
+  himmelsland: {
+    hits: { mat: 'wood', land: 'landWood', skid: 'wood' },
+    music: song('himmelsland', 60),
+    // the letter office in the evening: a hushed hall, stamps, a typewriter
+    beds: [
+      { src: 'amb/himmelsland-bed1.mp3', loop: 46, xf: 2, g: 0.207 },
+    ],
+    fx: {
+      src: 'amb/himmelsland-fx.mp3',
+      cuts: {
+        stamp: [[0.28, 0.74], [1.28, 0.74], [2.28, 0.74], [3.28, 0.74], [4.28, 0.74], [5.28, 0.74]],
+        typing: [[6.28, 3.24], [9.78, 3.24], [13.28, 3.24]],
+      },
+    },
+    ev: [['stamp', 5, 13, 2, 0.121], ['typing', 9, 20, 5, 0.103]],
+  },
+  kinnekswiss: {
+    hits: { mat: 'wood' },
+    music: song('kinnekswiss', 57.931043),
+    // an ice rink outdoors: skates and voices, a cheer
+    beds: [
+      { src: 'amb/kinnekswiss-bed1.mp3', loop: 46, xf: 2, g: 0.219 },
+      { src: 'amb/kinnekswiss-bed2.mp3', loop: 40, xf: 2, g: 0.109, pan: 0.3 },
+    ],
+    fx: {
+      src: 'amb/kinnekswiss-fx.mp3',
+      cuts: {
+        skate: [[0.28, 2.24], [2.78, 2.24]],
+        cheer: [[5.28, 5.04], [10.58, 5.04]],
+      },
+    },
+    ev: [['skate', 6, 14, 2, 0.119], ['cheer', 18, 36, 8, 0.109]],
+  },
+  viichten: {
+    hits: { mat: 'paper' },
+    music: song('viichten', 58.181814),
+    // a snowy road at night: wind, a raven, church bells far off
+    beds: [
+      { src: 'amb/viichten-bed1.mp3', loop: 46, xf: 2, g: 0.432 },
+    ],
+    fx: {
+      src: 'amb/viichten-fx.mp3',
+      cuts: {
+        raven: [[0.28, 2.64], [3.18, 2.64]],
+        bells: [[6.08, 18.04]],
+      },
+    },
+    ev: [['raven', 14, 30, 6, 0.216], ['bells', 40, 70, 15, 0.234]],
+  },
+  barbara: {
+    hits: { mat: 'stone', land: 'landStone', skid: 'sand' },
+    music: song('barbara', 62.222222),
+    // down in the mine: water running, picks in another gallery, a tub on the rails
+    beds: [
+      { src: 'amb/barbara-bed1.mp3', loop: 24, xf: 1.5, g: 0.309 },
+      { src: 'amb/barbara-bed2.mp3', loop: 44, xf: 2, g: 0.155, pan: 0.3 },
+    ],
+    fx: {
+      src: 'amb/barbara-fx.mp3',
+      cuts: {
+        pick: [[0.28, 1.04], [1.58, 1.04], [2.88, 1.04], [4.18, 1.04], [5.48, 1.04], [6.78, 1.04]],
+        tub: [[8.08, 4.04], [12.38, 4.04]],
+      },
+    },
+    ev: [['pick', 5, 12, 2, 0.167], ['tub', 16, 34, 8, 0.167]],
+  },
+  beemchen: {
+    hits: { mat: 'wood', land: 'landWood', skid: 'cloth' },
+    music: song('beemchen', 64),
+    // the parlour: a fire in the hearth, glasses, a clockwork train
+    beds: [
+      { src: 'amb/beemchen-bed1.mp3', loop: 46, xf: 2, g: 0.309, pan: -0.2 },
+    ],
+    fx: {
+      src: 'amb/beemchen-fx.mp3',
+      cuts: {
+        clink: [[0.28, 1.24], [1.78, 1.24], [3.28, 1.24], [4.78, 1.24], [6.28, 1.24]],
+        train: [[7.78, 4.54], [12.58, 4.54]],
+      },
+    },
+    ev: [['clink', 8, 18, 4, 0.167], ['train', 14, 30, 8, 0.155]],
+  },
+  traipen: {
+    hits: { mat: 'ceramic', land: 'landSoft', skid: 'cloth' },
+    music: song('traipen', 57.6),
+    // a stand at the Christmas market: sausages in the pan, glasses, the bells at midnight
+    beds: [
+      { src: 'amb/traipen-bed1.mp3', loop: 46, xf: 2, g: 0.17 },
+    ],
+    fx: {
+      src: 'amb/traipen-fx.mp3',
+      cuts: {
+        clink: [[0.28, 0.94], [1.48, 0.94], [2.68, 0.94], [3.88, 0.94], [5.08, 0.94], [6.28, 0.94], [7.48, 0.94]],
+        bells: [[8.68, 18.04]],
+      },
+    },
+    ev: [['clink', 7, 16, 4, 0.092], ['bells', 26, 50, 8, 0.092]],
+  },
+  findel: {
+    hits: { mat: 'metal', land: 'landSoft', skid: 'smooth' },
+    music: song('findel', 60),
+    // the apron at night: engines idling, a jet passing, a loader backing up
+    beds: [
+      { src: 'amb/findel-bed1.mp3', loop: 33, xf: 2, g: 0.38 },
+    ],
+    fx: {
+      src: 'amb/findel-fx.mp3',
+      cuts: {
+        jet: [[0.28, 9.04]],
+        reverse: [[9.58, 4.04]],
+      },
+    },
+    ev: [['jet', 28, 55, 10, 0.222], ['reverse', 18, 38, 5, 0.158]],
+  },
+  routbreck: {
+    hits: { mat: 'stone', land: 'landStone', skid: 'smooth' },
+    music: song('routbreck', 64),
+    // on the bridge: wind and the town far below, a tram and its bell
+    beds: [
+      { src: 'amb/routbreck-bed1.mp3', loop: 46, xf: 2, g: 0.339 },
+    ],
+    fx: {
+      src: 'amb/routbreck-fx.mp3',
+      cuts: {
+        tram: [[0.28, 7.04]],
+        bell: [[7.58, 1.09]],
+      },
+    },
+    ev: [['tram', 20, 42, 7, 0.198], ['bell', 13, 30, 4, 0.141]],
+  },
+  mellerdall: {
+    hits: { mat: 'stone' },
+    music: song('mellerdall', 60.952381),
+    // the frozen valley: a stream under the ice, the ice cracking, an owl
+    beds: [
+      { src: 'amb/mellerdall-bed1.mp3', loop: 46, xf: 2, g: 0.408 },
+    ],
+    fx: {
+      src: 'amb/mellerdall-fx.mp3',
+      cuts: {
+        ice: [[0.28, 2.24], [2.78, 2.24], [5.28, 2.24]],
+        owl: [[7.78, 2.64]],
+      },
+    },
+    ev: [['ice', 9, 20, 4, 0.221], ['owl', 22, 45, 10, 0.204]],
+  },
+  midnight: {
+    hits: { mat: 'ceramic' },
+    music: song('midnight', 58.181814),
+    // New Year's Eve: a party, corks and glasses, fireworks over the town
+    beds: [
+      { src: 'amb/midnight-bed1.mp3', loop: 46, xf: 2, g: 0.207 },
+    ],
+    fx: {
+      src: 'amb/midnight-fx.mp3',
+      cuts: {
+        cork: [[0.28, 1.44], [1.98, 0.707]],
+        glasses: [[2.947, 2.04], [5.247, 1.24], [6.747, 1.24], [8.247, 1.24]],
+        fireworks: [[9.747, 3.04], [13.047, 3.04], [16.347, 3.54]],
+      },
+    },
+    ev: [['cork', 12, 28, 5, 0.112], ['glasses', 7, 16, 3, 0.112], ['fireworks', 10, 24, 7, 0.121]],
+  },
 };
 
 // Sound pilot: the tables whose new music or new effects can be compared with what they had before. With ?ab=1 a
 // button in the race flips between the two (main.js, Sound.setOld); without it the new sound simply plays.
 export const PILOT = {
-  music: new Set(['stage', 'bowling', 'butter', 'castle', 'dino', 'giza', 'nile', 'pass', 'pirate', 'robot', 'rooftop', 'sushi', 'tomb', 'valley', 'vinyl', 'volcano']),
+  music: new Set(['stage', 'bowling', 'butter', 'castle', 'dino', 'giza', 'nile', 'pass', 'pirate', 'robot', 'rooftop', 'sushi', 'tomb', 'valley', 'vinyl', 'volcano',
+    'slippers', 'bakery', 'himmelsland', 'kinnekswiss', 'viichten', 'barbara', 'beemchen', 'traipen', 'findel', 'routbreck', 'mellerdall', 'midnight']),
   fx: new Set(Object.keys(WORLDS).filter((w) => WORLDS[w].hits)),
 };
 

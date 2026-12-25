@@ -54,6 +54,7 @@ export default {
   snow: true,
   skidColor: 0x101216,
   dustColor: 0xe8f0fa,
+  wetColors: { oil: 0x6e4630 }, // tracks that wheels carry out of the de-icing fluid
   headlights: { intensity: 64, distance: 58, angle: 0.62, color: 0xfff4e0 },
   dust: {
     normal: { color: 0xe8f0fa, size: 0.7, life: 0.4, up: 1.6, grav: 6, alpha: 0.2, grow: 1.6, rate: 0.4 },
@@ -288,7 +289,7 @@ export default {
         const a = r.range(-0.4, 0.4), rib = i % 2 ? 0xe8b93a : 0xf7f2ea;
         if (BL) gifts.push({ x: x + dx, y: 0, z: z + dz, ry: -a, w, h, d: w, color: cols[i % 5], ribbon: i % 5 === 4 ? 0xc8283a : rib });
         else toy(X.present(w, h, w, cols[i % 5], rib), paint, x + dx, 0, z + dz, a);
-        K.box(x + dx, z + dz, w / 2, w / 2, 0, h); K.contact(x + dx, z + dz, w * 0.75, w * 0.75, 0.4); i++;
+        K.box(x + dx, z + dz, w / 2, w / 2, 0, h, { mat: 'wood' }); K.contact(x + dx, z + dz, w * 0.75, w * 0.75, 0.4); i++;
       }
       const tug = [P(G.rbox(5, 2, 3.4, 0.4), 0xf2c23a, 0, 1.6, 0), P(G.box(2, 1.4, 3), 0x2a3140, -0.8, 3.2, 0)];
       for (let k = 1; k <= 3; k++) tug.push(P(G.box(4.4, 0.5, 3.2), 0x8a8e96, -k * 5.4, 1.1, 0), ...X.present(3, 2.2, 2.6, cols[k], 0xe8b93a).map((q) => q.translate(-k * 5.4, 1.3, 0)));
@@ -320,7 +321,7 @@ export default {
         rays.renderOrder = 4; rays.castShadow = false;
         g.add(BL.mesh('beacon'), rays); g.children[0].castShadow = false; g.position.set(tx, 34.85, tz); K.group.add(g); A.tower = g;
       } else A.tower = K.mesh(new T.BoxGeometry(5, 1, 1), lamp(0x8affb0, 3), tx, 34.6, tz, { cast: false });
-      K.circle(tx, tz, 4.8, 36); K.contact(tx, tz, 9, 9, 0.45);
+      K.circle(tx, tz, 4.8, 36, { mat: 'stone' }); K.contact(tx, tz, 9, 9, 0.45);
       TM.flat(-30, 26, 78, 15, (g, w, h) => {
         g.clearRect(0, 0, w, h); g.fillStyle = '#1c2a4a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.round(h * 0.9)}px "Lilita One", sans-serif`;
         if (BL) { // dug out of the snow: a bright rim thrown up round the letters, shadow inside along the edge the moon comes from
@@ -356,7 +357,7 @@ export default {
           if (BL) trees.push({ x, z, s: h / 18, ry: x }); else toy(X.fir(h), matte, x, 0, z);
           A.firs.push(X.firLights(K, x, z, h, 40)); if (BL) A.firs.at(-1).star.removeFromParent();
         }
-        K.circle(x, z, h * 0.08, h); K.contact(x, z, BL && x === 70 ? 2.6 : h * 0.4, BL && x === 70 ? 1.4 : h * 0.4, 0.35);
+        K.circle(x, z, h * 0.08, h, { mat: 'wood' }); K.contact(x, z, BL && x === 70 ? 2.6 : h * 0.4, BL && x === 70 ? 1.4 : h * 0.4, 0.35);
       }
       if (BL) { BL.many('fir', trees, { cell: 120, mat: BL.thin }); BL.many('star', trees.map((o) => ({ ...o, y: o.s * 19.26 })), { cell: 120, cast: false }); }
       A.lie = []; // the models draw this snow themselves, in one go with the banks and the drift (see below)
@@ -367,7 +368,7 @@ export default {
     for (const [x, z, lat, rad, ang] of [[150, 50, -2.5, 5.4, 1.2], [-110, -92, 2.5, 5.2, 0.1], [44, -14, 3, 4.6, 0.3]]) {
       const p = track.place(sAt(x, z), lat);
       const sp = K.spill(p.x, p.z, rad, K.liquid(0xff8a3a, { roughness: 0.06, transparent: true, opacity: 0.7 }), { lump: 0.5, stretch: 1.6, angle: ang, thick: 0.08, y: 0.1 });
-      K.surface('slick', { poly: sp.poly });
+      K.surface('slick', { poly: sp.poly, liquid: 'oil' });
       if (BL) { sp.mesh.removeFromParent(); pour(K, [{ poly: joined([sp.poly], p.x, p.z, 90, 0), x: p.x, z: p.z, y: 0.09, h: 0.3, near: true }], 'oil', { look: 'egg', color: 0xffa878, envMapIntensity: 0.7 }); }
     }
     {
@@ -400,7 +401,7 @@ export default {
       let m, rad;
       const own = (o, s, sy = s) => { o.scale.set(s, sy, s); return K.add(new T.Group().add(o)); };
       if (kind) { rad = 1.7; const col = r.pick([0xc8283a, 0x1f8a5b, 0x2f6fe0]); m = BL ? own(BL.one('parcel', col), 0.52, 0.55) : K.add(new T.Mesh(TM.geoOf(X.present(2.6, 2.2, 2.6, col, 0xe8b93a)), paint)); } else { rad = 1.4; m = BL ? own(BL.mesh('cone'), 1) : K.add(new T.Mesh(TM.geoOf([P(G.cone(1.1, 3.2, 12), 0xff6a1a, 0, 1.7, 0), P(G.cyl(1.02, 1.02, 0.5, 12), 0xf7f2ea, 0, 1.6, 0, { sx: 0.62, sz: 0.62 }), P(G.box(2.6, 0.3, 2.6), 0xff6a1a, 0, 0.15, 0)]), paint)); }
-      K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.3, h: 3, mesh: m, friction: 5, baseY: 0, slide: true });
+      K.physics.addDynamic({ x: p.x, z: p.z, r: rad, m: 0.3, h: 3, mesh: m, friction: 5, baseY: 0, slide: true, mat: 'plastic' });
     }
     TM.settle();
   },

@@ -1704,5 +1704,776 @@
     0.16
    ]
   ]
+ },
+ "bakery": {
+  "note": "a bakery before dawn: people at work, trays, the oven timer",
+  "beds": [
+   {
+    "src": "amb/bakery-bed1.mp3",
+    "loop": 37.2,
+    "xf": 2,
+    "g": 0.316
+   }
+  ],
+  "fx": {
+   "src": "amb/bakery-fx.mp3",
+   "cuts": {
+    "tray": [
+     [
+      0.28,
+      1.64
+     ],
+     [
+      2.18,
+      1.64
+     ],
+     [
+      4.08,
+      1.64
+     ]
+    ],
+    "clink": [
+     [
+      5.98,
+      0.94
+     ],
+     [
+      7.18,
+      0.94
+     ],
+     [
+      8.38,
+      0.94
+     ],
+     [
+      9.58,
+      0.94
+     ],
+     [
+      10.78,
+      0.94
+     ],
+     [
+      11.98,
+      0.94
+     ],
+     [
+      13.18,
+      0.94
+     ]
+    ],
+    "timer": [
+     [
+      14.38,
+      3.54
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "tray",
+    8,
+    18,
+    3,
+    0.185
+   ],
+   [
+    "clink",
+    5,
+    13,
+    2,
+    0.185
+   ],
+   [
+    "timer",
+    35,
+    65,
+    16,
+    0.145
+   ]
+  ]
+ },
+ "himmelsland": {
+  "note": "the letter office in the evening: a hushed hall, stamps, a typewriter",
+  "beds": [
+   {
+    "src": "amb/himmelsland-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.207
+   }
+  ],
+  "fx": {
+   "src": "amb/himmelsland-fx.mp3",
+   "cuts": {
+    "stamp": [
+     [
+      0.28,
+      0.74
+     ],
+     [
+      1.28,
+      0.74
+     ],
+     [
+      2.28,
+      0.74
+     ],
+     [
+      3.28,
+      0.74
+     ],
+     [
+      4.28,
+      0.74
+     ],
+     [
+      5.28,
+      0.74
+     ]
+    ],
+    "typing": [
+     [
+      6.28,
+      3.24
+     ],
+     [
+      9.78,
+      3.24
+     ],
+     [
+      13.28,
+      3.24
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "stamp",
+    5,
+    13,
+    2,
+    0.121
+   ],
+   [
+    "typing",
+    9,
+    20,
+    5,
+    0.103
+   ]
+  ]
+ },
+ "barbara": {
+  "note": "down in the mine: water running, picks in another gallery, a tub on the rails",
+  "beds": [
+   {
+    "src": "amb/barbara-bed1.mp3",
+    "loop": 24,
+    "xf": 1.5,
+    "g": 0.309
+   },
+   {
+    "src": "amb/barbara-bed2.mp3",
+    "loop": 44,
+    "xf": 2,
+    "g": 0.155,
+    "pan": 0.3
+   }
+  ],
+  "fx": {
+   "src": "amb/barbara-fx.mp3",
+   "cuts": {
+    "pick": [
+     [
+      0.28,
+      1.04
+     ],
+     [
+      1.58,
+      1.04
+     ],
+     [
+      2.88,
+      1.04
+     ],
+     [
+      4.18,
+      1.04
+     ],
+     [
+      5.48,
+      1.04
+     ],
+     [
+      6.78,
+      1.04
+     ]
+    ],
+    "tub": [
+     [
+      8.08,
+      4.04
+     ],
+     [
+      12.38,
+      4.04
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "pick",
+    5,
+    12,
+    2,
+    0.167
+   ],
+   [
+    "tub",
+    16,
+    34,
+    8,
+    0.167
+   ]
+  ]
+ },
+ "beemchen": {
+  "note": "the parlour: a fire in the hearth, glasses, a clockwork train",
+  "beds": [
+   {
+    "src": "amb/beemchen-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.309,
+    "pan": -0.2
+   }
+  ],
+  "fx": {
+   "src": "amb/beemchen-fx.mp3",
+   "cuts": {
+    "clink": [
+     [
+      0.28,
+      1.24
+     ],
+     [
+      1.78,
+      1.24
+     ],
+     [
+      3.28,
+      1.24
+     ],
+     [
+      4.78,
+      1.24
+     ],
+     [
+      6.28,
+      1.24
+     ]
+    ],
+    "train": [
+     [
+      7.78,
+      4.54
+     ],
+     [
+      12.58,
+      4.54
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "clink",
+    8,
+    18,
+    4,
+    0.167
+   ],
+   [
+    "train",
+    14,
+    30,
+    8,
+    0.155
+   ]
+  ]
+ },
+ "findel": {
+  "note": "the apron at night: engines idling, a jet passing, a loader backing up",
+  "beds": [
+   {
+    "src": "amb/findel-bed1.mp3",
+    "loop": 33,
+    "xf": 2,
+    "g": 0.38
+   }
+  ],
+  "fx": {
+   "src": "amb/findel-fx.mp3",
+   "cuts": {
+    "jet": [
+     [
+      0.28,
+      9.04
+     ]
+    ],
+    "reverse": [
+     [
+      9.58,
+      4.04
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "jet",
+    28,
+    55,
+    10,
+    0.222
+   ],
+   [
+    "reverse",
+    18,
+    38,
+    5,
+    0.158
+   ]
+  ]
+ },
+ "routbreck": {
+  "note": "on the bridge: wind and the town far below, a tram and its bell",
+  "beds": [
+   {
+    "src": "amb/routbreck-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.339
+   }
+  ],
+  "fx": {
+   "src": "amb/routbreck-fx.mp3",
+   "cuts": {
+    "tram": [
+     [
+      0.28,
+      7.04
+     ]
+    ],
+    "bell": [
+     [
+      7.58,
+      1.09
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "tram",
+    20,
+    42,
+    7,
+    0.198
+   ],
+   [
+    "bell",
+    13,
+    30,
+    4,
+    0.141
+   ]
+  ]
+ },
+ "mellerdall": {
+  "note": "the frozen valley: a stream under the ice, the ice cracking, an owl",
+  "beds": [
+   {
+    "src": "amb/mellerdall-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.408
+   }
+  ],
+  "fx": {
+   "src": "amb/mellerdall-fx.mp3",
+   "cuts": {
+    "ice": [
+     [
+      0.28,
+      2.24
+     ],
+     [
+      2.78,
+      2.24
+     ],
+     [
+      5.28,
+      2.24
+     ]
+    ],
+    "owl": [
+     [
+      7.78,
+      2.64
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "ice",
+    9,
+    20,
+    4,
+    0.221
+   ],
+   [
+    "owl",
+    22,
+    45,
+    10,
+    0.204
+   ]
+  ]
+ },
+ "slippers": {
+  "note": "the hall on Kleeschen morning: a robin outside the door, the house waking up, church bells far off",
+  "beds": [
+   {
+    "src": "amb/slippers-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.221,
+    "pan": 0.2
+   }
+  ],
+  "fx": {
+   "src": "amb/slippers-fx.mp3",
+   "cuts": {
+    "creak": [
+     [
+      0.28,
+      1.64
+     ],
+     [
+      2.18,
+      1.64
+     ],
+     [
+      4.08,
+      1.64
+     ],
+     [
+      5.98,
+      1.64
+     ]
+    ],
+    "jingle": [
+     [
+      7.88,
+      2.44
+     ],
+     [
+      10.58,
+      2.44
+     ]
+    ],
+    "bells": [
+     [
+      13.28,
+      16.04
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "creak",
+    9,
+    20,
+    4,
+    0.129
+   ],
+   [
+    "jingle",
+    14,
+    30,
+    7,
+    0.111
+   ],
+   [
+    "bells",
+    45,
+    80,
+    20,
+    0.111
+   ]
+  ]
+ },
+ "kinnekswiss": {
+  "note": "an ice rink outdoors: skates and voices, a cheer",
+  "beds": [
+   {
+    "src": "amb/kinnekswiss-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.219
+   },
+   {
+    "src": "amb/kinnekswiss-bed2.mp3",
+    "loop": 40,
+    "xf": 2,
+    "g": 0.109,
+    "pan": 0.3
+   }
+  ],
+  "fx": {
+   "src": "amb/kinnekswiss-fx.mp3",
+   "cuts": {
+    "skate": [
+     [
+      0.28,
+      2.24
+     ],
+     [
+      2.78,
+      2.24
+     ]
+    ],
+    "cheer": [
+     [
+      5.28,
+      5.04
+     ],
+     [
+      10.58,
+      5.04
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "skate",
+    6,
+    14,
+    2,
+    0.119
+   ],
+   [
+    "cheer",
+    18,
+    36,
+    8,
+    0.109
+   ]
+  ]
+ },
+ "viichten": {
+  "note": "a snowy road at night: wind, a raven, church bells far off",
+  "beds": [
+   {
+    "src": "amb/viichten-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.432
+   }
+  ],
+  "fx": {
+   "src": "amb/viichten-fx.mp3",
+   "cuts": {
+    "raven": [
+     [
+      0.28,
+      2.64
+     ],
+     [
+      3.18,
+      2.64
+     ]
+    ],
+    "bells": [
+     [
+      6.08,
+      18.04
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "raven",
+    14,
+    30,
+    6,
+    0.216
+   ],
+   [
+    "bells",
+    40,
+    70,
+    15,
+    0.234
+   ]
+  ]
+ },
+ "traipen": {
+  "note": "a stand at the Christmas market: sausages in the pan, glasses, the bells at midnight",
+  "beds": [
+   {
+    "src": "amb/traipen-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.17
+   }
+  ],
+  "fx": {
+   "src": "amb/traipen-fx.mp3",
+   "cuts": {
+    "clink": [
+     [
+      0.28,
+      0.94
+     ],
+     [
+      1.48,
+      0.94
+     ],
+     [
+      2.68,
+      0.94
+     ],
+     [
+      3.88,
+      0.94
+     ],
+     [
+      5.08,
+      0.94
+     ],
+     [
+      6.28,
+      0.94
+     ],
+     [
+      7.48,
+      0.94
+     ]
+    ],
+    "bells": [
+     [
+      8.68,
+      18.04
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "clink",
+    7,
+    16,
+    4,
+    0.092
+   ],
+   [
+    "bells",
+    26,
+    50,
+    8,
+    0.092
+   ]
+  ]
+ },
+ "midnight": {
+  "note": "New Year's Eve: a party, corks and glasses, fireworks over the town",
+  "beds": [
+   {
+    "src": "amb/midnight-bed1.mp3",
+    "loop": 46,
+    "xf": 2,
+    "g": 0.207
+   }
+  ],
+  "fx": {
+   "src": "amb/midnight-fx.mp3",
+   "cuts": {
+    "cork": [
+     [
+      0.28,
+      1.44
+     ],
+     [
+      1.98,
+      0.707
+     ]
+    ],
+    "glasses": [
+     [
+      2.947,
+      2.04
+     ],
+     [
+      5.247,
+      1.24
+     ],
+     [
+      6.747,
+      1.24
+     ],
+     [
+      8.247,
+      1.24
+     ]
+    ],
+    "fireworks": [
+     [
+      9.747,
+      3.04
+     ],
+     [
+      13.047,
+      3.04
+     ],
+     [
+      16.347,
+      3.54
+     ]
+    ]
+   }
+  },
+  "ev": [
+   [
+    "cork",
+    12,
+    28,
+    5,
+    0.112
+   ],
+   [
+    "glasses",
+    7,
+    16,
+    3,
+    0.112
+   ],
+   [
+    "fireworks",
+    10,
+    24,
+    7,
+    0.121
+   ]
+  ]
  }
 }
