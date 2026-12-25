@@ -50,7 +50,9 @@ between the new and the previous sound of the tables listed in `PILOT`, samples.
 
 `js/edition.js` decides which game the page plays: `<html data-edition="xmas">` (set by `gudde-rutsch.html`) or
 `?edition=xmas` (handy with the test tools: add `&edition=xmas` to a `tt.py` query; `?test=1` also opens every cup).
-- **Tables and cups:** `js/worlds/index-xmas.js` (the main game's `index.js` hands over to it). Each cup has an `opens`
+- **Tables and cups:** `js/worlds/index-xmas.js` (the main game's `index.js` hands over to it, and lists the same four cups
+  after its own nine, all open, with the winter versions renamed: Snowy Crémant, Grund on Ice, New Year's Jigsaw; Pro
+  championships and the main game's stars apply there, collecting and the opening dates only here). Each cup has an `opens`
   date; a closed cup shows "Opens 13 December". Early access: `?early=1` (`?early=0` locks again) or five quick taps
   on the title logo; it is only a check in the browser. The taps work on the development page and in the private
   preview only: the public website is built with `--public`, which leaves them out.
@@ -63,9 +65,13 @@ between the new and the previous sound of the tables listed in `PILOT`, samples.
 - **Storage:** `storeKey()` gives it its own localStorage entries (`gudde-rutsch.*`); mute and key bindings are shared.
 - **Build:** `python _dev/tools/make_gudde_rutsch.py` writes `gudde-rutsch.html` from `index.html` (run it after
   changing `index.html`); with `--dist DIR` it also assembles the standalone game (its page as `index.html`, only its
-  own tables, thumbnails and sounds), which is what the website serves at `/demos/gudde-rutsch/`.
+  own tables, models, thumbnails and sounds), which is what the website serves at `/demos/gudde-rutsch/`.
 - Shared Christmas props (Kleeschen, the Housecker, Boxemännchen, chalets, lit firs, the Gëlle Fra, snow) are in
-  `js/worlds/xmas-kit.js`. A world can borrow another's music and background with `sound: '<id>'` (the winter
+  `js/worlds/xmas-kit.js`, their Blender models in `_dev/props/xmas.py` (`models/xmas.props`, loaded with the table's own:
+  `loadProps('slippers xmas')`; then `TM.use(BL)`, and `toy(X.fir(18), …)` puts up the model). What only the winter versions need
+  is in `_dev/props/winter.py`; there `X.snowOn` lets snow lie on every model of the table underneath (`material.snow`, worked out
+  in the shader from the way a surface faces), `X.dusting` draws the snow or sugar on the ground, `X.weed` takes out plants that
+  would stand inside something new. A world can borrow another's music and background with `sound: '<id>'` (the winter
   Crémant Curves, Wantermaart Frenzy and the snowy Grund Prix wrap `moselle.js`, `fouer.js` and `grund.js`;
   `grund.js` exports `grundInfo()` with its height field, road and river fields and roofs for the snow).
 - **Performance rules (from the audit of 4 December 2026; scripts and data in the session's scratch/perf):**
@@ -286,7 +292,8 @@ Rooftop: the strokes of its neon signs, from which the world file also draws the
 Material codes (vh_lib.py, props.js): 20 glows, 21 and 22 are concrete, 24 is the view down into the atrium, 25 pebble (instance colour),
 26 stone, 27 fired clay, 28 weathered wood with its grain along X, 29 sand,
 30 gingerbread (times the instance's colour), 31 icing and sugar, 32 a sugar coat over the instance's colour,
-33 fur and wool, 34 dinosaur skin, 35 and 36 toy wood with its grain along X and upright. The relief of 30 and above is only worked out
+33 fur and wool, 34 dinosaur skin, 35 and 36 toy wood with its grain along X and upright, 37 needles, 38 bowling ball, 39 cork, 40 leather,
+41 gift wrap (for the box of xmas.py; the instance's colour also picks the pattern), 42 glowing in the instance's colour, 43 sackcloth. The relief of 30 and above is only worked out
 really close up: they cover whole streets, and per-pixel relief there costs an Intel chip about 7 ms a frame.
 The surfaces are pieces of shader in `RELIEF` and `TINT` (props.js); a material compiles only those its objects use, because all of them
 together keep Windows browsers busy for 20 seconds on the first visit. `mesh`, `place`, `many` and `dress` see to that; anything else that

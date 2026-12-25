@@ -3,6 +3,8 @@
 // returns a list of parts to merge with toy() or geoOf(); sizes are real-world centimetres (1 unit = 1 cm).
 // Once a table has loaded the Blender models (loadProps('<table> xmas') and TM.use), the same lists stand for the models of
 // _dev/props/xmas.py: toy() puts those up instead, and the X functions that build whole objects use them too.
+import { loadProps } from '../props.js';
+
 const PI = Math.PI, TAU = PI * 2;
 
 // the year the Silvester Cup rings in (it opens on 28 December 2026)
@@ -124,7 +126,7 @@ export function xmasTools(TM) {
   }
   // fairy lights: a thin dark wire through world points [[x, y, z], ...] with a bulb every `spacing`; returns
   // { wire, bulbs } where bulbs is an InstancedMesh with emissive colours (twinkle it with twinkle(time))
-  function fairyLights(K, pts, spacing = 2.4, colors = [0xffd27a, 0xff6a4a, 0x7ad0ff, 0x9dff7a, 0xffa8e0]) {
+  function fairyLights(K, pts, spacing = 2.4, colors = [0xffd27a, 0xff6a4a, 0x7ad0ff, 0x9dff7a, 0xffa8e0], size = 0.42) {
     const list = [], segs = [];
     let carry = 0;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -134,8 +136,8 @@ export function xmasTools(TM) {
       carry = (carry + L) % spacing;
     }
     const wire = segs.length ? TM.toy(segs, K.std({ vertexColors: true, roughness: 0.8 }), 0, 0, 0, 0, { cast: false }) : null;
-    const mat = K.std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.6, roughness: 0.3, vertexColors: false });
-    const bulbs = K.instances(new T.SphereGeometry(0.42, 8, 6), mat, list, { colors: true, cast: false });
+    const neat = !!has('star'), mat = neat ? new T.MeshBasicMaterial({ color: new T.Color(1.9, 1.9, 1.9) }) : K.std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.6, roughness: 0.3, vertexColors: false }); // (with the models: bulbs that shine in their own colour)
+    const bulbs = K.instances(new T.SphereGeometry(size, 8, 6), mat, list, { colors: true, cast: false });
     const base = list.map((b) => new T.Color(b.color));
     const tmp = new T.Color();
     return {
@@ -187,7 +189,7 @@ export function xmasTools(TM) {
   function firLights(K, x, z, h = 18, n = 46, colors = [0xffd27a, 0xff6a4a, 0x7ad0ff, 0xffe9a8]) {
     const pts = [];
     for (let i = 0; i <= n; i++) { const t = i / n, y = (3.5 + 13.5 * t) * (h / 18), rr = (7.2 - 5.6 * t) * (h / 18), a = t * 15; pts.push([x + Math.cos(a) * rr, y, z + Math.sin(a) * rr]); }
-    const L = fairyLights(K, pts, 0.9 * (h / 18), colors);
+    const L = has('star') ? fairyLights(K, pts, 1.7 * (h / 18), colors, 0.36 * Math.sqrt(h / 18)) : fairyLights(K, pts, 0.9 * (h / 18), colors);
     if (L.wire) L.wire.visible = false;
     const BL = has('star'), star = BL ? BL.place('star', x, h * 1.07, z, { scale: h / 18 }) : K.mesh(new T.OctahedronGeometry(1.5 * (h / 18)), K.std({ color: 0xffe07a, emissive: 0xffc23a, emissiveIntensity: 2.2, roughness: 0.3 }), x, h * 1.06, z, { cast: false });
     if (BL) star.castShadow = false;
@@ -204,13 +206,51 @@ export function xmasTools(TM) {
       P(G.tor(1.25 * k, 0.2 * k, TAU, 14), gold, 0, 29.9 * k, 0, { rx: PI / 2 }),
     ], model('gellefra', k));
   }
+  // thin patches of blown snow or sugar with ragged, grainy edges, all in one draw call; list: { x, y, z, ry, s }
+  function dustPatches(K, list, size = 2.1) {
+    const n = 128, c = K.TX.makeCanvas(n, n), g = c.getContext('2d'), img = g.createImageData(n, n), rr = K.rng(91), f = fbm(rr);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n * 2 - 1, v = (j + 0.5) / n * 2 - 1, d = Math.hypot(u, v) + 0.9 * (f(u * 3 + 9, v * 3 + 9) - 0.5), k = (j * n + i) * 4;
+      const a = Math.min(1, Math.max(0, (0.72 - d) / 0.42)), grain = rr();
+      img.data[k] = 246; img.data[k + 1] = 249; img.data[k + 2] = 255; img.data[k + 3] = 255 * Math.min(1, a * a * (0.55 + 0.6 * grain) + (a > 0.02 && grain > 0.93 ? 0.35 : 0));
+    }
+    g.putImageData(img, 0, 0);
+    const m = K.instances(new T.PlaneGeometry(size * 2, size * 2).rotateX(-PI / 2), K.std({ map: K.TX.toTexture(c, { wrap: false }), transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), list, { cast: false });
+    m.renderOrder = 1;
+    return m;
+  }
+  // smooth noise 0..1 of the plane, three octaves
+  function fbm(rr) {
+    const t = new Float32Array(4096).map(() => rr());
+    const one = (u, v) => { const i = Math.floor(u), j = Math.floor(v); let a = u - i, b = v - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); const at = (p, q) => t[((q & 63) << 6) | (p & 63)]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; };
+    return (x, z) => 0.55 * one(x, z) + 0.3 * one(x * 2.3 + 5, z * 2.3 + 11) + 0.15 * one(x * 5.1 + 23, z * 5.1 + 3);
+  }
+  // a dusting of snow or sugar over a whole flat table, blown into drifts, thinning out towards the road: box = [x0, x1, z0, z1];
+  // edge: distances from the road's edge between which it sets in; road: how much lies on the road itself; cover(x, z): 0..1, where it may lie at all
+  function dusting(K, [x0, x1, z0, z1], { y = 0.05, amount = 0.85, edge = [0.3, 3.5], road = 0.06, cover = null, scale = 0.05, px = 4, seed = 77 } = {}) {
+    const w = x1 - x0, d = z1 - z0, nx = Math.ceil(w / 1.5) + 1, nz = Math.ceil(d / 1.5) + 1, far = new Float32Array(nx * nz), may = new Float32Array(nx * nz).fill(1), tr = K.track;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * 1.5, z = z0 + j * 1.5, q = tr.distTo(x, z); far[j * nx + i] = q.dist - tr.w[q.i] / 2; if (cover) may[j * nx + i] = cover(x, z); }
+    const bil = (g, x, z) => { const u = (x - x0) / 1.5, v = (z - z0) / 1.5, i = Math.min(nx - 2, Math.floor(u)), j = Math.min(nz - 2, Math.floor(v)), a = u - i, b = v - j, k = j * nx + i; return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + nx] * (1 - a) + g[k + nx + 1] * a) * b; };
+    const cw = Math.round(w * px), ch = Math.round(d * px), c = K.TX.makeCanvas(cw, ch), g = c.getContext('2d'), img = g.createImageData(cw, ch), rr = K.rng(seed), f = fbm(rr), step = (a, b, q) => { const t = Math.min(1, Math.max(0, (q - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+      const x = x0 + (i + 0.5) / px, z = z0 + (j + 0.5) / px, m = bil(may, x, z), k = (j * cw + i) * 4, grain = rr();
+      let a = 0;
+      if (m > 0) { const n = f(x * scale + 20, z * scale + 20); a = (road + (1 - road) * step(edge[0], edge[1], bil(far, x, z) + 5 * (n - 0.5))) * m * amount * (0.22 + 0.78 * step(0.36, 0.60, n)) * (0.72 + 0.45 * grain); if (grain > 0.985) a = Math.max(a, 0.7 * m * amount * step(0.15, 0.4, n)); }
+      img.data[k] = 244; img.data[k + 1] = 248; img.data[k + 2] = 255; img.data[k + 3] = 255 * Math.min(1, a);
+    }
+    g.putImageData(img, 0, 0);
+    const mesh = K.mesh(new T.PlaneGeometry(w, d), K.std({ map: K.TX.toTexture(c, { wrap: false }), transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), (x0 + x1) / 2, y, (z0 + z1) / 2, { rx: -PI / 2, cast: false });
+    mesh.renderOrder = 1;
+    return mesh;
+  }
   // snow lying about a table: flat flakes and soft heaps as two instanced meshes, off the road and where `ok(x, z)` allows
-  function snowfall(K, box, { flakes = 500, heaps = 110, ok = null, y = 0.05, color = 0xfbfdff, margin = 2.4 } = {}) {
+  function snowfall(K, box, { flakes = 500, heaps = 110, ok = null, y = 0.05, color = 0xfbfdff, margin = 2.4, swept = null } = {}) { // swept(x, z): no snow drawn there (the models only)
     const r = K.r, fl = [], hp = [], mat = K.std({ color, roughness: 0.95 });
     for (let i = 0; i < flakes * 3 && fl.length < flakes; i++) { const x = r.range(box[0], box[1]), z = r.range(box[2], box[3]); if (K.offRoad(x, z, margin) && (!ok || ok(x, z))) fl.push({ x, y, z, ry: r() * 6, s: r.range(0.5, 1.4) }); }
     for (let i = 0; i < heaps * 4 && hp.length < heaps; i++) { const x = r.range(box[0], box[1]), z = r.range(box[2], box[3]); if (K.offRoad(x, z, margin + 1) && (!ok || ok(x, z))) hp.push({ x, y: y - 0.03, z, s: r.range(0.7, 2.0), sy: r.range(0.25, 0.45), ry: r() * 6 }); }
-    K.instances(new T.CircleGeometry(0.9, 7).rotateX(-PI / 2), mat, fl, { cast: false });
     const BL = color === 0xfbfdff && has('heap1');
+    if (BL && swept) for (const l of [fl, hp]) l.splice(0, l.length, ...l.filter((o) => !swept(o.x, o.z)));
+    if (BL) dustPatches(K, fl); else K.instances(new T.CircleGeometry(0.9, 7).rotateX(-PI / 2), mat, fl, { cast: false });
     if (BL) for (let k = 0; k < 3; k++) { const part = hp.filter((_, i) => i % 3 === k); if (part.length) BL.many(`heap${k + 1}`, part.map((o) => ({ ...o, sy: o.sy / o.s })), { cast: false, cell: 0 }); }
     else K.instances(new T.SphereGeometry(1, 14, 6, 0, PI * 2, 0, PI / 2), mat, hp, { cast: false });
   }
@@ -272,6 +312,25 @@ export function xmasTools(TM) {
     TM.toy([P(G.cyl(0.2, 0.2, 9, 6), 0xd8dee6, -8, 4, 0.4), P(G.cyl(0.2, 0.2, 9, 6), 0xd8dee6, 8, 4, 0.4), P(G.cyl(2.2, 2.6, 0.8, 12), 0x2a2a30, -8, 0.4, 0.4), P(G.cyl(2.2, 2.6, 0.8, 12), 0x2a2a30, 8, 0.4, 0.4)], K.plastic(0xffffff, 0.4, { vertexColors: true }), x, 0, z);
     K.box(x, z + 0.4, 11, 2.4, 0, 14); K.contact(x, z, 13, 4, 0.4);
   };
+  // snow lying on the Blender models of the table underneath (winter versions): amount 0..1 on whatever faces up.
+  // Moving parts hang in groups of their own and stay clear; but: names of models of the base table that stay clear too
+  const snowOn = async (K, amount, base, but = []) => {
+    const worn = new Map(), B = await loadProps(base, K.group), clear = new Set(but.filter((n) => B && B.has(n)).map((n) => B.mesh(n).geometry));
+    K.group.traverse((m) => {
+      if (!m.isMesh || !m.material.codes || m.parent !== K.group || clear.has(m.geometry)) return;
+      if (!worn.has(m.material)) { const c = m.material.clone(); c.glow = m.material.glow; c.snow = amount; worn.set(m.material, c); }
+      m.material = worn.get(m.material);
+    });
+  };
+  // take out the plants of the base table (models `names`) that stand where a winter version puts something: spots = [[x, z, radius], ...]
+  const weed = async (K, spots, base, names) => {
+    const B = await loadProps(base, K.group), geos = new Set(names.filter((n) => B && B.has(n)).map((n) => B.mesh(n).geometry)), none = new T.Matrix4().makeScale(0, 0, 0);
+    K.group.traverse((m) => {
+      if (!m.isInstancedMesh || !geos.has(m.geometry)) return;
+      const a = m.instanceMatrix.array;
+      for (let i = 0; i < m.count; i++) if (spots.some(([x, z, rad]) => Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z) < rad)) m.setMatrixAt(i, none);
+    });
+  };
   const freeSpot = (K, list, rad = 6) => list.find(([x, z]) => clear(K, x, z, rad)) || null;
-  return { as, model, tinted, has, presents, kleeschen, housecker, boxemann, clementine, walnut, chocKleeschen, present, flag, fairyLights, candle, chalet, fir, firLights, gelleFra, snowfall, clear, freeSpot, fireworks, yearSign };
+  return { as, model, tinted, has, presents, kleeschen, housecker, boxemann, clementine, walnut, chocKleeschen, present, flag, fairyLights, candle, chalet, fir, firLights, gelleFra, snowfall, snowOn, weed, dusting, dustPatches, clear, freeSpot, fireworks, yearSign };
 }

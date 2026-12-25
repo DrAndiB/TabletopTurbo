@@ -152,7 +152,7 @@ function lacquered(geo) {
 }
 
 export class PropMaterial extends CarMaterial {
-  constructor() { super(); this.glow = { uGlow: { value: 1 } }; this.codes = new Set(); } // glow: brightness of the glowing parts
+  constructor() { super(); this.glow = { uGlow: { value: 1 } }; this.codes = new Set(); this.snow = 0; } // glow: brightness of the glowing parts; snow: how much of it lies on whatever faces up (0 none, 1 all covered), for the winter tables
 
   // call it for every geometry that gets this material: takes note of its surfaces
   wear(geo) {
@@ -163,12 +163,12 @@ export class PropMaterial extends CarMaterial {
     return geo;
   }
 
-  copy(src) { super.copy(src); this.codes = new Set(src.codes); return this; }
+  copy(src) { super.copy(src); this.codes = new Set(src.codes); this.snow = src.snow; return this; }
 
-  customProgramCacheKey() { return `prop-vertex-surface ${this.clearcoat ? '' : 'matte '}${[...this.codes].sort()}`; }
+  customProgramCacheKey() { return `prop-vertex-surface ${this.clearcoat ? '' : 'matte '}${this.snow ? 'snow ' : ''}${[...this.codes].sort()}`; }
 
   onBeforeCompile(s) {
-    super.onBeforeCompile(s); Object.assign(s.uniforms, this.glow);
+    super.onBeforeCompile(s); Object.assign(s.uniforms, this.glow); if (this.snow) s.uniforms.uSnow = { value: this.snow };
     const { codes } = this, pick = (list) => list.map(([ks, src]) => [ks.filter((k) => codes.has(k)), src]).filter(([ks]) => ks.length).map(([ks, src]) => `if (${ks.map((k) => `kind == ${k}`).join(' || ')}) ${src}`).join('\n          else ');
     const shy = [...codes].some((k) => k >= 30 && k !== 41 && k !== 42), strength = shy ? 'bumps' : 'nearby'; // relief of 30 to 32 only really close up: it covers whole streets, and from race height it is not seen but costs 7 ms on an Intel chip
     const bumpy = [...codes].filter((k) => RELIEF.some(([ks]) => ks.includes(k)));
@@ -212,5 +212,17 @@ export class PropMaterial extends CarMaterial {
         diffuseColor.rgb = own`)
       .replace(/if \(paintCode > 2\.5\)[^;]*;/, 'totalEmissiveRadiance += gleam * uGlow;');
     if (!this.clearcoat) s.fragmentShader = s.fragmentShader.replace('material.clearcoat = clamp(vMat.z, 0.0, 1.0);', '').replace(/clearcoatSpecularIndirect \*= occ;[^;]*;/, '');
+    if (this.snow) {
+      s.fragmentShader = s.fragmentShader.replace('uniform float uGlow;', 'uniform float uGlow; uniform float uSnow; float white = 0.0;')
+        .replace('diffuseColor.rgb = own', `{ // snow: where the surface faces up and nothing stands over it, in patches that follow the object, so that it does not swim on things that move
+            float up = (gl_FrontFacing ? 1.0 : -1.0) * dot(normalize(vNormal), mat3(viewMatrix) * vec3(0.0, 1.0, 0.0)), lie = 0.62 * vnoise(vObj * 0.55 + 7.0) + 0.38 * vnoise(vObj * 2.1);
+            white = kind == 20 || kind == 42 || kind == 24 ? 0.0 : smoothstep(0.34, 0.70, up) * smoothstep(0.98 - uSnow, 1.22 - uSnow, lie + 0.22) * smoothstep(0.12, 0.45, vMat.w) * smoothstep(0.05, 0.12, vMat.x); // (melts on what is wet)
+            own = mix(own, vec3(0.90, 0.93, 0.98) * (0.95 + 0.08 * vnoise(vObj * 5.0)), white);
+          }
+          diffuseColor.rgb = own`)
+        .replace('float roughnessFactor = clamp(vMat.x, 0.0, 1.0);', 'float roughnessFactor = mix(clamp(vMat.x, 0.0, 1.0), 0.85, white);')
+        .replace('float metalnessFactor = clamp(vMat.y, 0.0, 1.0);', 'float metalnessFactor = clamp(vMat.y, 0.0, 1.0) * (1.0 - white);')
+        .replace('material.clearcoat = clamp(vMat.z, 0.0, 1.0);', 'material.clearcoat = clamp(vMat.z, 0.0, 1.0) * (1.0 - white);');
+    }
   }
 }

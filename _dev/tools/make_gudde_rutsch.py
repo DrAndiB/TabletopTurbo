@@ -4,7 +4,7 @@
                                                       change to index.html)
   python _dev/tools/make_gudde_rutsch.py --dist DIR   also assembles the standalone game in DIR: its page as
                                                       index.html, only its own tables (js/worlds/index-xmas.js
-                                                      becomes js/worlds/index.js), thumbnails and sound files
+                                                      becomes js/worlds/index.js), models, thumbnails and sound files
   ... --dist DIR --public                             the same for the public website: without the five taps on
                                                       the logo that open every cup early
 """
@@ -76,6 +76,13 @@ if '--dist' in sys.argv:
         elif f.startswith('js/worlds/') and os.path.basename(f) in need and f != 'js/worlds/index-xmas.js': copy(f)
         elif f.startswith('img/') and (os.path.basename(f)[:-4] in tables or f == 'img/og-xmas.jpg'): copy(f)
     copy('js/worlds/index-xmas.js', 'js/worlds/index.js')
+    # models: the objects of its tables (loadProps('<table> xmas')) and the vehicles they are raced in
+    srcs = {f: open(os.path.join(W, f), encoding='utf-8').read() for f in need}
+    models = {f'{n}.props' for t in srcs.values() for m in re.findall(r"loadProps\('([\w -]+)'", t) for n in m.split()}
+    models |= {f'{v}.car' for t in srcs.values() for v in re.findall(r"^  vehicle: '(\w+)'", t, re.M)}
+    for m in sorted(models):
+        if os.path.exists(os.path.join(root, 'models', m)): copy('models/' + m)
+        else: print('no model file', m)
     # recordings: only those of the tables whose sound a Christmas table borrows (`sound: '<id>'`)
     for t in tables:
         m = re.search(r"sound: '([\w-]+)'", open(os.path.join(W, t + '.js'), encoding='utf-8').read())

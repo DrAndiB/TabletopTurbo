@@ -3,6 +3,7 @@
 // on the ground and in the air, market chalets with lit counters, the golden lady on her obelisk, a tall fir in gold
 // lights and smaller lit trees. The track, the bumper cars, the rides and the sound are the original's.
 import base from './fouer.js';
+import { loadProps } from '../props.js';
 import { tmTools } from './timemachine-kit.js';
 import { xmasTools } from './xmas-kit.js';
 
@@ -24,8 +25,12 @@ export default {
     await base.build(K, settings);
     const TM = tmTools(K), X = xmasTools(TM);
     const { toy } = TM;
-    A = { lights: [] };
+    const BL = K.simpleProps ? null : await loadProps('winter xmas', K.group); // objects made in Blender
+    TM.use(BL);
     const b = base.bounds;
+    const rink = (x, z) => ((x - 32) / 33.5) ** 2 + ((z - 68) / 22.5) ** 2 < 1; // the bumper-car rink is swept
+    if (BL) { await X.snowOn(K, 0.62, 'fouer', ['duck', 'tuft0', 'tuft1', 'flossstick']); X.dusting(K, [b.minX, b.maxX, b.minZ, b.maxZ], { y: 0.07, amount: 0.95, edge: [0.6, 3], road: 0.03, cover: (x, z) => (rink(x, z) ? 0 : 1) }); }
+    A = { lights: [] };
     const lit = K.std({ color: 0xffffff, roughness: 0.6, vertexColors: true, emissive: 0xffc070, emissiveIntensity: 0.55 });
     const matte = K.std({ color: 0xffffff, roughness: 0.9, vertexColors: true });
     // the Gëlle Fra, as near the big wheel as there is room
@@ -56,7 +61,7 @@ export default {
       K.box(x, z, 7.5, 5, 0, 12); K.contact(x, z, 10, 7.5, 0.4);
       k++;
     }
-    X.snowfall(K, [b.minX + 4, b.maxX - 4, b.minZ + 4, b.maxZ - 4], { flakes: 520, heaps: 130, margin: 2.6 });
+    X.snowfall(K, [b.minX + 4, b.maxX - 4, b.minZ + 4, b.maxZ - 4], { flakes: 520, heaps: 130, margin: 2.6, swept: rink });
     TM.flat(-112, base.bounds.maxZ - 7, 42, 8, (g, w, h) => {
       g.fillStyle = '#14233a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd84a'; g.lineWidth = h * 0.07; g.strokeRect(h * 0.1, h * 0.1, w - h * 0.2, h * 0.8);
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.round(h * 0.58)}px "Lilita One", sans-serif`; g.fillText('WANTERMAART · LËTZEBUERG', w / 2, h * 0.55, w * 0.92);

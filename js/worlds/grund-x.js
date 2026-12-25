@@ -4,6 +4,8 @@
 // of the three bridges and strung across the Rives de Clausen, a lit fir in the Neimënster cloister and more on the
 // squares, snowmen, and three patches of black ice on the setts. Track, road-train and railcar are the original's.
 import base, { grundInfo } from './grund.js';
+import { loadProps } from '../props.js';
+import { pour, joined } from '../liquids.js';
 import { tmTools, ss } from './timemachine-kit.js';
 import { xmasTools } from './xmas-kit.js';
 
@@ -36,6 +38,9 @@ export default {
     const { G, P, toy } = TM;
     const I = grundInfo(), b = base.bounds, W = base.track.width, S = I.S;
     const gy = I.gy, roadD = I.roadD, inRiver = I.inRiver;
+    const BL = K.simpleProps ? null : await loadProps('winter xmas', K.group); // objects made in Blender
+    TM.use(BL);
+    if (BL) await X.snowOn(K, 0.85, 'grund', ['gluebrush']);
     A = { lights: [] };
     const paint = K.plastic(0xffffff, 0.45, { vertexColors: true });
     const matte = K.std({ color: 0xffffff, roughness: 0.9, vertexColors: true });
@@ -55,7 +60,7 @@ export default {
       const PL = I.PL, rim = (x, z) => Math.min(Math.abs(x - PL.x0), Math.abs(x - PL.x1), Math.abs(z - PL.z0)) < 2.2 && x > PL.x0 - 3 && x < PL.x1 + 3 && z > PL.z0 - 3;
       for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
         const x = b.minX + (i + 0.5) / PX, z = b.minZ + (j + 0.5) / PX;
-        let a = ss(1.6, 3.4, roadD(x, z));
+        let a = BL ? ss(0.1, 1.5, roadD(x, z) + 1.6 * (nz(x, z, 0.21) - 0.5)) : ss(1.6, 3.4, roadD(x, z));
         if (a > 0 && (inRiver(x, z, 2.4) || climb(x, z) || rim(x, z))) a = 0;
         if (a > 0) {
           const h = gy(x, z), sl = Math.hypot(gy(x + 1, z) - h, gy(x, z + 1) - h);
@@ -84,7 +89,7 @@ export default {
           parts.push(xf(geo, { x: h.x, y: h.base, z: h.z, ry: h.ry }));
         }
       }
-      if (parts.length) K.mesh(K.BufferGeometryUtils.mergeGeometries(parts), snowMat, 0, 0, 0);
+      if (parts.length && !BL) K.mesh(K.BufferGeometryUtils.mergeGeometries(parts), snowMat, 0, 0, 0);
     }
 
     // a spot on open, level ground: off the road and the river, clear of everything solid
@@ -92,7 +97,8 @@ export default {
 
     // ---------------- lit firs: one in the Neimënster cloister, more on open ground ----------------
     {
-      const firAt = (x, z, h, n) => {
+      const lit = [], firAt = (x, z, h, n) => {
+        lit.push([x, z, h * 0.42 + 1.8]);
         const y = Math.max(0, gy(x, z));
         toy(X.fir(h), matte, x, y, z);
         const L = X.firLights(K, x, z, h, n, [0xffd27a, 0xffe9a8, 0xffb84a, 0xff6a4a]);
@@ -106,6 +112,7 @@ export default {
         if (n >= 6 || !open(x, z, 4.2)) continue;
         firAt(x, z, h || 8, 26); n++;
       }
+      if (BL) await X.weed(K, lit, 'grund', ['far1', 'far2', 'tree1', 'tree2', 'tree3']);
     }
 
     // ---------------- fairy lights: along the parapets of the three bridges, and strung across the Rives ----------------
@@ -115,13 +122,14 @@ export default {
         for (let t = -10.5; t <= 10.5; t += 3) { const p = track.place(sb + t, side * (W / 2 + 0.9)); pts.push([p.x, 2.0 - 0.25 * Math.cos((t / 10.5) * PI * 3.5), p.z]); }
         A.lights.push(X.fairyLights(K, pts, 1.7));
       }
-      const a = Math.min(S.rivesA, S.rivesB), e = Math.max(S.rivesA, S.rivesB);
+      const poles = [], a = Math.min(S.rivesA, S.rivesB), e = Math.max(S.rivesA, S.rivesB);
       for (let s = a + 6, k = 0; s < e - 14; s += 13, k++) {
         const p0 = track.place(s, -(W / 2 + 2.4)), p1 = track.place(s + 9, W / 2 + 2.4), pts = [];
         for (let i = 0; i <= 6; i++) { const f = i / 6; pts.push([p0.x + (p1.x - p0.x) * f, 7.4 - 1.5 * 4 * f * (1 - f), p0.z + (p1.z - p0.z) * f]); }
         A.lights.push(X.fairyLights(K, pts, 1.9, k % 2 ? [0xffd27a, 0xffe9a8] : [0xffd27a, 0xff6a4a, 0x7ad0ff, 0x9dff7a]));
-        for (const p of [p0, p1]) toy([P(G.cyl(0.14, 0.18, 7.4, 6), 0x2a3a30, 0, 3.7, 0)], matte, p.x, 0, p.z);
+        for (const p of [p0, p1]) if (BL) poles.push({ x: p.x, z: p.z }); else toy([P(G.cyl(0.14, 0.18, 7.4, 6), 0x2a3a30, 0, 3.7, 0)], matte, p.x, 0, p.z);
       }
+      if (BL) BL.many('lightpole', poles, { cell: 0 });
     }
 
     // ---------------- black ice on the setts (slick) ----------------
@@ -129,6 +137,7 @@ export default {
       const p = track.place(s, lat);
       const sp = K.spill(p.x, p.z, rad, K.phys({ color: 0x9fc4de, roughness: 0.05, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.6 }), { lump: 0.5, stretch: 1.7, angle: ang - p.angle, thick: 0.05, y: 0.1 });
       K.surface('slick', { poly: sp.poly });
+      if (BL) { sp.mesh.removeFromParent(); pour(K, [{ poly: joined([sp.poly], p.x, p.z, 90, 0), x: p.x, z: p.z, y: 0.09, h: 0.14, near: true }], 'water', { look: 'melt', envMapIntensity: 1.2 }); }
     }
 
     // ---------------- snowmen, and a sledge left on the plateau ----------------
@@ -139,7 +148,8 @@ export default {
       let n = 0;
       for (const [x, z] of [[46, 88], [-118, 96], [-30, 44], [136, 92], [-84, -86], [70, 46], [0, 96], [-140, 10]]) {
         if (n >= 4 || !open(x, z, 2)) continue;
-        toy(snowman(r.range(0.8, 1.1)), paint, x, Math.max(0, gy(x, z)), z, r.range(-0.5, 0.5));
+        const k = r.range(0.8, 1.1);
+        toy(BL ? X.as([], X.model('snowman', k * 0.78)) : snowman(k), paint, x, Math.max(0, gy(x, z)), z, r.range(-0.5, 0.5) + (BL ? PI / 2 : 0));
         K.circle(x, z, 1.2, gy(x, z) + 4); K.contact(x, z, 1.8, 1.8, 0.35); n++;
       }
     }

@@ -1967,6 +1967,7 @@ export default {
         for (let u = sd.b; u >= sd.a - 0.01; u -= 1) { const [x, z] = sd.at(clamp(u, sd.a + 1.2, sd.b - 1.2)); sh.lineTo(u, edgeTop(clamp(x, BOUNDS.minX + 0.3, BOUNDS.maxX - 0.3), clamp(z, BOUNDS.minZ + 0.3, BOUNDS.maxZ - 0.3)) + 0.05); }
         sh.closePath();
         const g = new T.ExtrudeGeometry(sh, { depth: 1.2, bevelEnabled: false });
+        for (let i = 0, n = g.attributes.normal; i < n.count; i++) if (!(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) > 0.5)) n.setXYZ(i, 0, 1, 0); // slivers without a normal made invalid pixels
         sd.place(g);
         const m = new T.Mesh(g, fasciaMat); m.receiveShadow = true; m.castShadow = true; K.group.add(m);
       }
