@@ -1,6 +1,8 @@
 // Shared props for the Christmas edition (christmas.html): Kleeschen and the Housecker, Boxemännchen, clementines and
 // walnuts, foil chocolates, presents, fairy lights. Built from the Time Machine kit's painted parts (tmTools), so each
 // returns a list of parts to merge with toy() or geoOf(); sizes are real-world centimetres (1 unit = 1 cm).
+// Once a table has loaded the Blender models (loadProps('<table> xmas') and TM.use), the same lists stand for the models of
+// _dev/props/xmas.py: toy() puts those up instead, and the X functions that build whole objects use them too.
 const PI = Math.PI, TAU = PI * 2;
 
 // the year the Silvester Cup rings in (it opens on 28 December 2026)
@@ -16,6 +18,11 @@ export function bang(game, spot, vol = 0.22) {
 
 export function xmasTools(TM) {
   const { G, P, T } = TM;
+  // parts of the simple version, together with how to make the model: build(BL) -> object standing at the origin
+  const as = (parts, build) => Object.assign(parts, { build });
+  const model = (name, s = 1, sy = s, sz = s) => (BL) => { const m = BL.mesh(name); m.scale.set(s, sy, sz); return m; };
+  const tinted = (name, color, s = 1, sy = s, sz = s) => (BL) => { const m = BL.one(name, color, BL.thin); m.scale.set(s, sy, sz); return m; };
+  const has = (name) => { const BL = TM.models(); return BL && BL.has(name) ? BL : null; };
 
   // Kleeschen (Saint Nicholas): red cope over a white alb, white beard, a red mitre with gold bands and a gold
   // crosier in his left hand. Stands at the origin facing +x, about h tall.
@@ -40,7 +47,7 @@ export function xmasTools(TM) {
       parts.push(P(G.cyl(0.11 * k, 0.11 * k, 6.2 * k, 6), c.gold, 0.6 * k, 3.0 * k, -1.08 * k));
       parts.push(P(G.tor(0.55 * k, 0.12 * k, PI * 1.5, 12), c.gold, 0.6 * k, 6.4 * k, -1.08 * k + 0.55 * k, { ry: PI / 2 }));
     }
-    return parts;
+    return as(parts, model('kleeschen', k));
   }
   // the Housecker: Kleeschen's dark companion, a brown hooded robe and a bundle of twigs (for naughty children)
   function housecker(h = 6) {
@@ -52,7 +59,7 @@ export function xmasTools(TM) {
     parts.push(P(G.cyl(0.95 * k, 0.95 * k, 0.25 * k, 12), 0x1d140e, 0, 2.6 * k, 0));
     for (let i = 0; i < 7; i++) parts.push(P(G.cyl(0.05 * k, 0.08 * k, 4.6 * k, 4), 0x5b4026, 0.9 * k, 3.0 * k, (0.75 + (i - 3) * 0.08) * k, { rz: -0.35 + (i % 3) * 0.12, rx: (i - 3) * 0.05 }));
     parts.push(P(G.cyl(0.24 * k, 0.24 * k, 0.3 * k, 8), 0x8a6a3a, 0.62 * k, 2.3 * k, 0.75 * k, { rz: -0.35 }));
-    return parts;
+    return as(parts, model('housecker', k));
   }
   // a Boxemännchen: the glazed brioche man of Saint Nicholas' Day, lying on its back, head towards +x, ~len long
   function boxemann(len = 15, { raisins = true, sugar = true, glaze = XCOL.brioche } = {}) {
@@ -69,39 +76,51 @@ export function xmasTools(TM) {
       for (const x of [2.2, 0.6, -1.0]) parts.push(P(G.sph(0.34 * k, 6), XCOL.raisin, x * k, 2.45 * k, 0));
     }
     if (sugar) for (let i = 0; i < 9; i++) parts.push(P(G.ico(0.22 * k), XCOL.pearl, (-2 + Math.cos(i * 2.3) * 3.2) * k, 2.35 * k, Math.sin(i * 1.7) * 1.6 * k));
-    return parts;
+    return as(parts, model('boxemann', k));
   }
   // a clementine with a stalk and a leaf (r ~ 2.8)
   function clementine(r = 2.8) {
-    return [P(G.sph(r, 14), 0xf28a1c, 0, r * 0.94, 0, { sy: 0.88 }), P(G.cyl(0.18, 0.22, 0.5, 5), 0x4a5a22, 0, r * 1.8, 0), P(G.sph(0.9, 6), 0x2f7a32, 0.7, r * 1.8, 0, { sy: 0.18, sz: 0.5, ry: 0.4 })];
+    return as([P(G.sph(r, 14), 0xf28a1c, 0, r * 0.94, 0, { sy: 0.88 }), P(G.cyl(0.18, 0.22, 0.5, 5), 0x4a5a22, 0, r * 1.8, 0), P(G.sph(0.9, 6), 0x2f7a32, 0.7, r * 1.8, 0, { sy: 0.18, sz: 0.5, ry: 0.4 })], model('clementine', r / 2.8));
   }
   // a walnut (r ~ 1.6): two lumpy halves and a seam
   function walnut(r = 1.6) {
-    return [P(G.ico(r), 0xa8814e, 0, r * 0.9, 0, { sx: 1.1, sy: 0.92 }), P(G.tor(r * 0.95, r * 0.12, TAU, 14), 0x7a5a32, 0, r * 0.9, 0, { rx: PI / 2 })];
+    return as([P(G.ico(r), 0xa8814e, 0, r * 0.9, 0, { sx: 1.1, sy: 0.92 }), P(G.tor(r * 0.95, r * 0.12, TAU, 14), 0x7a5a32, 0, r * 0.9, 0, { rx: PI / 2 })], model('walnut', r / 1.6));
   }
   // a chocolate Kleeschen wrapped in red and gold foil (h tall, standing)
   function chocKleeschen(h = 8) {
     const k = h / 8;
-    return [
+    return as([
       P(G.cyl(1.4 * k, 1.9 * k, 4.6 * k, 12), 0xc0182c, 0, 2.3 * k, 0), P(G.cyl(1.92 * k, 1.92 * k, 0.4 * k, 12), 0xe8b93a, 0, 0.2 * k, 0),
       P(G.sph(1.25 * k, 12), 0xf2d6b8, 0, 5.3 * k, 0), P(G.cone(1.2 * k, 2.0 * k, 10), 0xf7f2ea, 0.4 * k, 4.6 * k, 0, { rz: PI, sx: 0.8 }),
       P(G.cone(1.15 * k, 2.6 * k, 4), 0xc0182c, 0, 7.0 * k, 0, { ry: PI / 4, sz: 0.65 }), P(G.cyl(1.17 * k, 1.17 * k, 0.32 * k, 12), 0xe8b93a, 0, 6.05 * k, 0),
       P(G.box(0.14 * k, 2.2 * k, 0.2 * k), 0xe8b93a, 1.05 * k, 2.6 * k, 0),
-    ];
+    ], model('chocsanta', k));
   }
   // a wrapped present: box w x h x d, ribbon cross and bow on top
   function present(w, h, d, color, ribbon = 0xe8b93a) {
     const rw = Math.min(w, d) * 0.12;
-    return [
+    return as([
       P(G.rbox(w, h, d, Math.min(0.5, h * 0.08)), color, 0, h / 2, 0),
       P(G.box(w + 0.08, h + 0.08, rw), ribbon, 0, h / 2, 0), P(G.box(rw, h + 0.08, d + 0.08), ribbon, 0, h / 2, 0),
       P(G.tor(rw * 1.6, rw * 0.45, TAU, 10), ribbon, -rw * 1.4, h + rw * 0.9, 0, { ry: 0.3, rx: 0.4 }), P(G.tor(rw * 1.6, rw * 0.45, TAU, 10), ribbon, rw * 1.4, h + rw * 0.9, 0, { ry: -0.3, rx: -0.4 }),
-    ];
+    ], (BL) => {
+      const g = new T.Group(), b = tinted('bow', ribbon, Math.min(w, d) / 5)(BL);
+      b.position.y = h;
+      return g.add(tinted('gift', color, w / 5, h / 4, d / 5)(BL), tinted('ribbon', ribbon, w / 5, h / 4, d / 5)(BL), b);
+    });
+  }
+  // many presents that stay where they are, as instances: list of { x, y, z, ry, w, h, d, color, ribbon }. Only the models: check has('gift') first
+  function presents(list) {
+    const BL = has('gift'), box = (p) => ({ x: p.x, y: p.y, z: p.z, ry: p.ry, sx: p.w / 5, sy: p.h / 4, sz: p.d / 5 });
+    if (!BL || !list.length) return;
+    BL.many('gift', list.map((p) => ({ ...box(p), color: p.color })));
+    BL.many('ribbon', list.map((p) => ({ ...box(p), color: p.ribbon ?? 0xe8b93a })), { cast: false });
+    BL.many('bow', list.map((p) => ({ x: p.x, y: (p.y || 0) + p.h, z: p.z, ry: (p.ry || 0) + 0.3, s: Math.min(p.w, p.d) / 5, color: p.ribbon ?? 0xe8b93a })), { cast: false, mat: BL.thin });
   }
   // a little Luxembourg flag on a stick (red, white, light blue), ~h tall, facing the camera
   function flag(h = 7) {
     const k = h / 7;
-    return [P(G.cyl(0.1 * k, 0.1 * k, h, 5), 0xd9c9a8, 0, h / 2, 0), P(G.box(2.8 * k, 0.6 * k, 0.06), LUX.red, 1.45 * k, h - 0.3 * k, 0), P(G.box(2.8 * k, 0.6 * k, 0.06), LUX.white, 1.45 * k, h - 0.9 * k, 0), P(G.box(2.8 * k, 0.6 * k, 0.06), LUX.blue, 1.45 * k, h - 1.5 * k, 0)];
+    return as([P(G.cyl(0.1 * k, 0.1 * k, h, 5), 0xd9c9a8, 0, h / 2, 0), P(G.box(2.8 * k, 0.6 * k, 0.06), LUX.red, 1.45 * k, h - 0.3 * k, 0), P(G.box(2.8 * k, 0.6 * k, 0.06), LUX.white, 1.45 * k, h - 0.9 * k, 0), P(G.box(2.8 * k, 0.6 * k, 0.06), LUX.blue, 1.45 * k, h - 1.5 * k, 0)], model('flag', k));
   }
   // fairy lights: a thin dark wire through world points [[x, y, z], ...] with a bulb every `spacing`; returns
   // { wire, bulbs } where bulbs is an InstancedMesh with emissive colours (twinkle it with twinkle(time))
@@ -132,14 +151,16 @@ export function xmasTools(TM) {
   }
   // a candle: wax column, wick, flame (the flame mesh is returned separately so it can flicker)
   function candle(K, x, z, h = 9, r = 1.4, wax = 0xf2e6c8) {
-    const body = TM.toy([P(G.cyl(r, r, h, 14), wax, 0, h / 2, 0), P(G.cyl(0.06, 0.06, 0.6, 4), 0x222222, 0, h + 0.3, 0)], K.std({ vertexColors: true, roughness: 0.6 }), x, 0, z);
-    const flame = K.mesh(new T.SphereGeometry(0.42, 10, 8), K.std({ color: 0xffc46a, emissive: 0xffa53a, emissiveIntensity: 2.4, roughness: 1 }), x, h + 0.95, z, { cast: false });
+    const body = TM.toy(as([P(G.cyl(r, r, h, 14), wax, 0, h / 2, 0), P(G.cyl(0.06, 0.06, 0.6, 4), 0x222222, 0, h + 0.3, 0)], tinted('candle', wax, r / 1.4, h / 9)), K.std({ vertexColors: true, roughness: 0.6 }), x, 0, z);
+    const BL = has('flame'), flame = BL ? new T.Group().add(BL.mesh('flame')) : K.mesh(new T.SphereGeometry(0.42, 10, 8), K.std({ color: 0xffc46a, emissive: 0xffa53a, emissiveIntensity: 2.4, roughness: 1 }), x, h + 0.95, z, { cast: false });
+    if (BL) { const m = flame.children[0]; m.castShadow = false; m.scale.set(1.15, 0.62, 1.15); flame.position.set(x, h + (h / 9) * 0.35 + 0.45, z); K.group.add(flame); } // (the tables stretch it 1.9 times and make it flicker)
     flame.scale.set(1, 1.9, 1);
     K.circle(x, z, r + 0.2, h);
     K.contact(x, z, r * 1.8, r * 1.8, 0.35);
     return { body, flame };
   }
   // a Christmas-market chalet: timber hut w x d with a snowy gable roof, a counter and a warm lit window (front = +z)
+  let stalls = 0;
   function chalet(w = 16, d = 11, h = 8, sign = 0xc8283a) {
     const rl = d * 0.62, parts = [
       P(G.box(w, h, d), 0x8a5a32, 0, h / 2, 0), P(G.box(w + 0.3, 0.5, d + 0.3), 0x6a4020, 0, h * 0.45, 0),
@@ -151,7 +172,7 @@ export function xmasTools(TM) {
       parts.push(P(G.box(w + 2.2, 0.8, rl * 0.92), 0xf6fbff, 0, h + rl * 0.26 + 0.55, sd * rl * 0.42, { rx: sd * 0.56 }));
     }
     parts.push(P(G.box(w + 2.3, 1.2, 1.6), 0xf6fbff, 0, h + rl * 0.52 + 0.4, 0));
-    return parts;
+    return as(parts, tinted(`chalet${(stalls++ % 3) + 1}`, sign, w / 15, h / 8, d / 10)); // three kinds, taking turns: mulled wine, gingerbread, toys
   }
   // a fir tree with snow on its tiers (h tall); bulbs: list of local bulb positions for fairy lights (see firLights)
   function fir(h = 18, snow = true) {
@@ -160,7 +181,7 @@ export function xmasTools(TM) {
       parts.push(P(G.cone(r0 * k, hh * k, 12), 0x1f6a3a, 0, y * k, 0));
       if (snow) parts.push(P(G.cone(r0 * k * 0.72, hh * k * 0.5, 12), 0xf4f9ff, 0, (y + hh * 0.3) * k, 0));
     });
-    return parts;
+    return as(parts, (BL) => { const m = BL.mesh(snow ? 'fir' : 'firgreen', BL.thin); m.scale.setScalar(k); return m; });
   }
   // bulbs spiralling round a fir at (x, z): an InstancedMesh with twinkle(time), like fairyLights
   function firLights(K, x, z, h = 18, n = 46, colors = [0xffd27a, 0xff6a4a, 0x7ad0ff, 0xffe9a8]) {
@@ -168,19 +189,20 @@ export function xmasTools(TM) {
     for (let i = 0; i <= n; i++) { const t = i / n, y = (3.5 + 13.5 * t) * (h / 18), rr = (7.2 - 5.6 * t) * (h / 18), a = t * 15; pts.push([x + Math.cos(a) * rr, y, z + Math.sin(a) * rr]); }
     const L = fairyLights(K, pts, 0.9 * (h / 18), colors);
     if (L.wire) L.wire.visible = false;
-    const star = K.mesh(new T.OctahedronGeometry(1.5 * (h / 18)), K.std({ color: 0xffe07a, emissive: 0xffc23a, emissiveIntensity: 2.2, roughness: 0.3 }), x, h * 1.06, z, { cast: false });
+    const BL = has('star'), star = BL ? BL.place('star', x, h * 1.07, z, { scale: h / 18 }) : K.mesh(new T.OctahedronGeometry(1.5 * (h / 18)), K.std({ color: 0xffe07a, emissive: 0xffc23a, emissiveIntensity: 2.2, roughness: 0.3 }), x, h * 1.06, z, { cast: false });
+    if (BL) star.castShadow = false;
     return { ...L, star };
   }
   // the Gëlle Fra: the golden lady with her wreath on a tall stone obelisk (about h tall)
   function gelleFra(h = 30) {
     const k = h / 30, st = 0xcfc4b0, gold = 0xe8b93a;
-    return [
+    return as([
       P(G.box(9 * k, 1.2 * k, 9 * k), 0xb8ad9a, 0, 0.6 * k, 0), P(G.box(7 * k, 1.2 * k, 7 * k), st, 0, 1.8 * k, 0), P(G.box(5 * k, 4 * k, 5 * k), st, 0, 4.4 * k, 0),
       P(G.cyl(1.3 * k, 2.2 * k, 18 * k, 4), st, 0, 15.4 * k, 0, { ry: PI / 4 }), P(G.box(3 * k, 0.8 * k, 3 * k), st, 0, 24.6 * k, 0),
       P(G.cyl(0.5 * k, 1.1 * k, 3.4 * k, 10), gold, 0, 26.7 * k, 0), P(G.sph(0.62 * k, 8), gold, 0, 28.9 * k, 0),
       P(G.cap(0.24 * k, 2 * k, 6), gold, 0.9 * k, 28.4 * k, 0, { rz: -0.9 }), P(G.cap(0.24 * k, 2 * k, 6), gold, -0.9 * k, 28.4 * k, 0, { rz: 0.9 }),
       P(G.tor(1.25 * k, 0.2 * k, TAU, 14), gold, 0, 29.9 * k, 0, { rx: PI / 2 }),
-    ];
+    ], model('gellefra', k));
   }
   // snow lying about a table: flat flakes and soft heaps as two instanced meshes, off the road and where `ok(x, z)` allows
   function snowfall(K, box, { flakes = 500, heaps = 110, ok = null, y = 0.05, color = 0xfbfdff, margin = 2.4 } = {}) {
@@ -188,7 +210,9 @@ export function xmasTools(TM) {
     for (let i = 0; i < flakes * 3 && fl.length < flakes; i++) { const x = r.range(box[0], box[1]), z = r.range(box[2], box[3]); if (K.offRoad(x, z, margin) && (!ok || ok(x, z))) fl.push({ x, y, z, ry: r() * 6, s: r.range(0.5, 1.4) }); }
     for (let i = 0; i < heaps * 4 && hp.length < heaps; i++) { const x = r.range(box[0], box[1]), z = r.range(box[2], box[3]); if (K.offRoad(x, z, margin + 1) && (!ok || ok(x, z))) hp.push({ x, y: y - 0.03, z, s: r.range(0.7, 2.0), sy: r.range(0.25, 0.45), ry: r() * 6 }); }
     K.instances(new T.CircleGeometry(0.9, 7).rotateX(-PI / 2), mat, fl, { cast: false });
-    K.instances(new T.SphereGeometry(1, 14, 6, 0, PI * 2, 0, PI / 2), mat, hp, { cast: false });
+    const BL = color === 0xfbfdff && has('heap1');
+    if (BL) for (let k = 0; k < 3; k++) { const part = hp.filter((_, i) => i % 3 === k); if (part.length) BL.many(`heap${k + 1}`, part.map((o) => ({ ...o, sy: o.sy / o.s })), { cast: false, cell: 0 }); }
+    else K.instances(new T.SphereGeometry(1, 14, 6, 0, PI * 2, 0, PI / 2), mat, hp, { cast: false });
   }
   // is a disc of radius rad at (x, z) clear of the road and of everything solid? first clear spot of a list, or null
   function clear(K, x, z, rad = 6) {
@@ -237,6 +261,8 @@ export function xmasTools(TM) {
   };
   // the new year in gold foil on two sticks, facing the front of the table (26 wide, solid)
   const yearSign = (K, x, z, text = NEW_YEAR) => {
+    const BL = text === '2027' && has('yearsign'); // foil balloons
+    if (BL) { BL.place('yearsign', x, 0, z); K.box(x, z + 0.4, 11, 2.4, 0, 14); K.contact(x, z, 13, 4, 0.4); return; }
     const T = K.THREE, c = K.TX.makeCanvas(512, 200), g = c.getContext('2d');
     g.font = '190px "Lilita One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     g.strokeStyle = '#7a5a12'; g.lineWidth = 16; g.strokeText(text, 256, 108);
@@ -247,5 +273,5 @@ export function xmasTools(TM) {
     K.box(x, z + 0.4, 11, 2.4, 0, 14); K.contact(x, z, 13, 4, 0.4);
   };
   const freeSpot = (K, list, rad = 6) => list.find(([x, z]) => clear(K, x, z, rad)) || null;
-  return { kleeschen, housecker, boxemann, clementine, walnut, chocKleeschen, present, flag, fairyLights, candle, chalet, fir, firLights, gelleFra, snowfall, clear, freeSpot, fireworks, yearSign };
+  return { as, model, tinted, has, presents, kleeschen, housecker, boxemann, clementine, walnut, chocKleeschen, present, flag, fairyLights, candle, chalet, fir, firLights, gelleFra, snowfall, clear, freeSpot, fireworks, yearSign };
 }

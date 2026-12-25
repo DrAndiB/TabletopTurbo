@@ -9,6 +9,11 @@ const LOOKS = {
   jam: { rim: 0x9c0a14, deep: 0x4c030c, clear: 1, solid: 1, wave: 0.15, size: 3.6, depth: 3.2, rough: 0.12, soak: 0x4a0508, dark: 0.55, shade: 0.3 },
   // rain puddle and mud on a dirt path; sky: clouds mirrored in it, more strongly than real water would from above
   water: { rim: 0x6a4f34, deep: 0x40352a, clear: 0.25, solid: 0.90, wave: 0.02, size: 6, depth: 2.6, rough: 0.04, soak: 0x2e1f12, dark: 0.62, shade: 0.05, wide: 2.0, sky: 0.62 },
+  // looks only, for the Christmas tables: snow melted indoors, slush, egg wash, apple sauce
+  melt: { rim: 0xc4d6de, deep: 0x7f9aa8, clear: 0.12, solid: 0.42, wave: 0.03, size: 5, depth: 2.4, rough: 0.02, soak: 0x5a4632, dark: 0.30, shade: 0.06, wide: 1.8 },
+  slush: { rim: 0xe6eef6, deep: 0x8fa6ba, clear: 0.80, solid: 0.94, wave: 0.12, size: 2.6, depth: 2.6, rough: 0.12, soak: 0x4a5a6a, dark: 0.35, shade: 0.22, wide: 1.6 },
+  egg: { rim: 0xf4c44a, deep: 0xe08a12, clear: 0.55, solid: 0.88, wave: 0.12, size: 4.2, depth: 2.8, rough: 0.05, soak: 0x9a7430, dark: 0.34, shade: 0.12 },
+  applesauce: { rim: 0xf2d488, deep: 0xd9a848, clear: 0.95, solid: 1, wave: 0.22, size: 2.6, depth: 2.4, rough: 0.16, soak: 0x9a7a40, dark: 0.36, shade: 0.28 },
   lake: { rim: 0x86c4b4, deep: 0x0d4552, clear: 0.30, solid: 0.94, wave: 0.02, size: 7, depth: 8.5, rough: 0.04, soak: 0x2c3a22, dark: 0.40, shade: 0.06, wide: 1.6, sky: 0.34 }, // mountain lake: pale green shallows, dark in the middle
   mud: { rim: 0x5c3a1c, deep: 0x3e220c, clear: 0.80, solid: 1, wave: 0.10, size: 2.7, depth: 1.8, rough: 0.30, soak: 0x3a2716, dark: 0.55, shade: 0.35, wide: 1.8 },
   cocoa: { rim: 0x7a4326, deep: 0x32150a, clear: 1, solid: 1, wave: 0.12, size: 4.2, depth: 2.6, rough: 0.10, soak: 0x3a1c10, dark: 0.50, shade: 0.25 },

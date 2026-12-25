@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.bundle.js';
 import { storeKey } from './edition.js';
 import { tmTools } from './worlds/timemachine-kit.js';
 import { xmasTools } from './worlds/xmas-kit.js';
+import { loadProps } from './props.js';
 
 export const COLLECT_N = 12;
 const KEY = storeKey('tabletop-turbo.collect.v1');
@@ -77,6 +78,14 @@ export class Collect {
     this.glow.frustumCulled = false; this.glow.renderOrder = 2;
     for (let i = 0; i < COLLECT_N; i++) { this.mesh.setColorAt(i, _c.set(0xffffff)); }
     kit.group.add(this.mesh, this.glow);
+    // the figure made in Blender, once it is there: same material, its colours as a plain colour attribute
+    if (!kit.simpleProps) loadProps('xmas').then((BL) => {
+      if (!BL || !BL.has('boxegold') || this.mesh.material !== mat) return;
+      const src = BL.mesh('boxegold').geometry, g = new THREE.BufferGeometry(), a = src.attributes.aCol, rgb = new Float32Array(a.count * 3);
+      for (let i = 0; i < a.count; i++) { _c.setRGB(a.getX(i), a.getY(i), a.getZ(i), THREE.SRGBColorSpace); rgb.set([_c.r, _c.g, _c.b], i * 3); }
+      g.setAttribute('position', src.attributes.position); g.setAttribute('normal', src.attributes.normal); g.setAttribute('color', new THREE.BufferAttribute(rgb, 3)); g.setIndex(src.index);
+      this.mesh.geometry = g; geo.dispose();
+    });
     this.reset();
   }
 

@@ -35,7 +35,7 @@ import dino from './dino.js';
 import castle from './castle.js';
 import pirate from './pirate.js';
 import robot from './robot.js';
-// Gudde Rutsch!, the Christmas racer (gudde-rutsch.html), has its own registry
+// Gudde Rutsch!, the Christmas racer (gudde-rutsch.html), has its own registry; its four cups are the last ones here
 import { XMAS } from '../edition.js';
 import * as X from './index-xmas.js';
 
@@ -58,7 +58,11 @@ const MAIN_CUPS = [
   { id: 'egypt', name: 'Pharaoh Cup', level: 3, color: '#d9a21b', blurb: 'Sand, the Nile and a pharaoh\'s tomb', worlds: ['giza', 'nile', 'tomb', 'valley'] },
   // four toy sets from four ages, easy to expert: dinosaurs, a knights' castle, a pirate cove, a tin-robot city
   { id: 'time', name: 'Time Machine Cup', level: 3, color: '#12b5a0', blurb: 'Dinosaurs, knights, pirates and robots', worlds: ['dino', 'castle', 'pirate', 'robot'] },
+  // Luxembourg in December, from Saint Nicholas' Day to New Year's Eve (Gudde Rutsch! opens these by date)
+  ...X.DEFS.map(({ opens, ...cup }) => cup),
 ];
+// four of those tables are winter versions of tables of the Grand Duchy Cup: here, next to them, under names of their own
+if (!XMAS) for (const [id, name] of [['moselle-x', 'Snowy Crémant'], ['grund-x', 'Grund on Ice'], ['oldtown-x', 'New Year\'s Jigsaw']]) X.TABLES.find((w) => w.id === id).name = name;
 
 export const CUPS = XMAS ? X.CUPS : MAIN_CUPS;
 
@@ -73,6 +77,7 @@ const ALL = [
   sushi, vinyl, stage, volcano,
   giza, nile, tomb, valley,
   dino, castle, pirate, robot,
+  ...X.TABLES,
 ];
 // Worlds still under construction can be listed here: they stay out of the menu but load with ?world=<id>.
 const IN_PROGRESS = new Set([]);

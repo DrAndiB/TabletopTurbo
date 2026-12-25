@@ -437,6 +437,7 @@ html:not(.in-app) .app-only { display: none !important; }
 .star-total { float: right; font-family: var(--body); font-size: 14px; font-weight: 800; background: var(--ink); color: var(--yellow); border-radius: 999px; padding: 2px 10px; }
 /* Pro championships */
 .pro-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -4px 0 12px; }
+.pro-row[hidden] { display: none; }
 .pro-row .seg button.locked { opacity: .55; cursor: not-allowed; }
 .pro-row .seg button[data-pro="1"].on { background: var(--red); color: #fff; }
 .pro-note { font-size: 13px; color: var(--ink-2); flex: 1 1 14em; line-height: 1.3; }

@@ -38,7 +38,7 @@ export function tmTools(K) {
   // Objects made in Blender (js/props.js): after use(BL), whatever is built with { model: 'name' } comes from there;
   // several names: variants taking turns, a function (o, i): the name for this one. thin: leaves, seen from both sides; plain: only the main part casts a shadow
   let BL = null;
-  const use = (models) => { BL = models; }, rel = (a, s = 1) => (a == null ? undefined : a / s);
+  const use = (models) => { BL = models; }, models = () => BL, rel = (a, s = 1) => (a == null ? undefined : a / s);
   const waiting = [];
   function instances(geo, mat, list, { model, thin, plain, cell, room, ...opts } = {}) {
     if (!BL || !model) return K.instances(geo, mat, list, opts);
@@ -87,7 +87,7 @@ export function tmTools(K) {
   }
   // a toy: its parts merged into one mesh at (x, y, z), turned to heading `angle` (local +x points along it)
   function toy(parts, mat, x = 0, y = 0, z = 0, angle = 0, opts = {}) {
-    const m = BL && opts.model ? new T.Group().add(BL.mesh(opts.model)) : new T.Mesh(geoOf(parts), mat);
+    const m = BL && opts.model ? new T.Group().add(BL.mesh(opts.model)) : BL && parts.build ? new T.Group().add(parts.build(BL)) : new T.Mesh(geoOf(parts), mat); // (build: xmas-kit.js)
     m.position.set(x, y, z); m.rotation.y = -angle;
     if (opts.scale) m.scale.setScalar(opts.scale);
     return K.add(m, opts);
@@ -284,7 +284,7 @@ export function tmTools(K) {
     return K.mesh(new T.PlaneGeometry(w, d), top, x, y, z, { rx: -PI / 2, rz: -ang, cast: false });
   }
   const sAt = (x, z) => track.nearest(x, z).s;
-  return { T, G, P, geoOf, use, instances, settle, toy, wedge, table, road, cutRibbon, groundCanvas, groundUV, signBoard, bunting, decal, flat, startLine, edges, scatter, sAt, PI, TAU };
+  return { T, G, P, geoOf, use, models, instances, settle, toy, wedge, table, road, cutRibbon, groundCanvas, groundUV, signBoard, bunting, decal, flat, startLine, edges, scatter, sAt, PI, TAU };
 }
 
 // shove every car within R of (x, z) outwards and spin it (a stomp, a cannonball, a punch)

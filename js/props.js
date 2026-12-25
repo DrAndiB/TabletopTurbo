@@ -8,9 +8,10 @@ const cache = new Map(); // table -> promise of { head, geo }
 
 // Resolves to { mesh(name), place(name, x, y, z, opts) }, or to null if the file can't be had: the table then builds its simple versions.
 export async function loadProps(table, group = null) {
-  if (!cache.has(table)) cache.set(table, loadMeshes(`${table}.props`));
+  const files = table.split(' '); // several names: one set out of several files
+  for (const f of files) if (!cache.has(f)) cache.set(f, loadMeshes(`${f}.props`));
   let model;
-  try { model = await cache.get(table); } catch (e) { cache.delete(table); console.warn(`objects of ${table} not loaded, using the simple ones`, e); return null; }
+  try { const sets = await Promise.all(files.map((f) => cache.get(f))); model = sets.length === 1 ? sets[0] : { head: sets[0].head, geo: Object.assign({}, ...sets.map((m) => m.geo)) }; } catch (e) { for (const f of files) cache.delete(f); console.warn(`objects of ${table} not loaded, using the simple ones`, e); return null; }
   const mat = new PropMaterial(), thin = new PropMaterial(); thin.side = THREE.DoubleSide;
   const matte = new PropMaterial(); matte.clearcoat = 0; matte.glow = mat.glow; // for objects without any lacquer: looks the same and costs a good part less per pixel
   const fit = (own, geo) => (own === mat && !lacquered(geo) ? matte : own);
@@ -34,6 +35,9 @@ export async function loadProps(table, group = null) {
       }
       return out;
     },
+    has: (name) => name in model.geo,
+    // a single one in a colour of its own, for things that move
+    one(name, color = 0xffffff, wish = mat) { const own = fit(wish, model.geo[name]), m = new THREE.InstancedMesh(own.wear(model.geo[name]), own, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.setColorAt(0, new THREE.Color(color)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); return m; },
     mesh(name, wish = mat) { const own = fit(wish, model.geo[name]), m = new THREE.Mesh(own.wear(model.geo[name]), own); m.castShadow = m.receiveShadow = true; return m; },
     place(name, x, y, z, { ry = 0, scale = 1, plain = false, mat: own = mat } = {}) { const m = this.mesh(name, own); if (plain) firstCasts(m); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(scale); this.group.add(m); return m; },
     // a mesh built here, in one of the surfaces of PropMaterial. color: sRGB hex; code: see below
@@ -52,7 +56,8 @@ export async function loadProps(table, group = null) {
 // 24 glass over a lit atrium, 25 pebble in the instance's colour, 26 stone, 27 fired clay, 28 weathered wood along X, 29 sand,
 // 30 gingerbread, times the instance's colour, 31 icing and sugar, 32 the same with the instance's colour underneath,
 // 33 fur and wool, 34 dinosaur skin, 35 toy wood along X, 36 toy wood upright, 37 needles (times the instance's colour),
-// 38 marbled urethane of a bowling ball in the instance's colour, 39 cork, 40 leather.
+// 38 marbled urethane of a bowling ball in the instance's colour, 39 cork, 40 leather, 41 gift wrap in the instance's colour (made for
+// the box 5 x 4 x 5 of xmas.py; the colour also picks the pattern), 42 glowing in the instance's colour (aMat.x: strength / 4), 43 sackcloth.
 // The surfaces, as pieces of shader: [[codes], relief height at p] and [[codes], change of the colour `own`]. A material only gets those
 // that its objects use: all of them together take Windows browsers 20 seconds to compile.
 const RELIEF = [
@@ -68,11 +73,23 @@ const RELIEF = [
   [[31, 32], `h = (kind == 32 ? 0.030 : 0.012) * vnoise(p * 11.0) + 0.020 * vnoise(p * 2.3);`],
   [[33], `h = 0.050 * vnoise(p * vec3(6.0, 3.0, 6.0)) + 0.030 * vnoise(p * 13.0);`],
   [[34], `h = 0.030 * smoothstep(0.20, 0.55, pits(p * 1.5)) * -1.0 + 0.010 * vnoise(p * 7.0);`],
+  [[43], `h = 0.030 * (sin((p.x + p.z) * 13.0) * sin((p.x - p.z) * 2.0 + p.y * 13.0)) + 0.02 * vnoise(p * 3.0);`],
   [[40], `h = -0.030 * smoothstep(0.34, 0.62, pits(p * 2.4)) + 0.008 * vnoise(p * 9.0);`],
   [[21, 22], `h = 0.018 * vnoise(p * 5.0) - 0.014 * smoothstep(0.26, 0.10, pits(p * 1.3));`],
 ];
 const TINT = [
-  [[20], `{ gleam = own * vMat.x * 4.0; own *= 0.05; }`],
+  [[20, 42], `{ gleam = own * vMat.x * 4.0; own *= 0.05; }`],
+  [[41], `{ vec2 q = abs(vObj.x) > 2.47 ? vObj.zy : abs(vObj.z) > 2.47 ? vObj.xy : vObj.xz; float w = max(0.04, px), t = 0.0; vec3 k = vec3(0.92, 0.88, 0.80);
+            #ifdef USE_COLOR
+              int kindOf = int(fract(dot(vColor.rgb, vec3(7.13, 3.37, 5.71))) * 4.0);
+            #else
+              int kindOf = 0;
+            #endif
+            if (kindOf == 0) { vec2 g = q * 1.15; g.x += 0.5 * mod(floor(g.y), 2.0); vec2 f = fract(g) - 0.5; t = smoothstep(0.22 + w, 0.22 - w, length(f)); }
+            else if (kindOf == 1) { float d = abs(fract((q.x + q.y) * 0.62) - 0.5); t = max(smoothstep(0.17 + w, 0.17 - w, d), 0.8 * smoothstep(0.05 + w * 0.7, 0.05 - w * 0.7, abs(d - 0.30))); }
+            else if (kindOf == 2) { vec2 g = q * 0.85; g.x += 0.5 * mod(floor(g.y), 2.0); vec2 f = fract(g) - 0.5; float a = atan(f.x, f.y), r = length(f); t = smoothstep(w, -w, r - 0.20 - 0.11 * cos(a * 5.0)); k = vec3(0.90, 0.68, 0.26); }
+            else { vec2 g = q * 0.80; g.x += 0.5 * mod(floor(g.y), 2.0); vec2 f = fract(g) - 0.5; float r = length(f), a = abs(mod(atan(f.x, f.y), 1.0472) - 0.5236), arm = r * sin(0.5236 - a); t = smoothstep(0.045 + w * 0.7, 0.045 - w * 0.7, min(abs(arm), abs(length(vec2(r - 0.26, arm)) - 0.07))) * step(r, 0.40); }
+            own = mix(own, k, t * (kindOf == 2 ? 0.95 : 0.80)); }`],
   [[24], `{ gleam = arcade(vObj, normalize(vWp - cameraPosition)); own *= 0.05; }`],
   [[25], `own *= 0.80 + 0.30 * vnoise(vWp * 1.7) + 0.22 * nearby * (vnoise(vWp * 7.0) - 0.5);`],
   [[26], `own *= 0.84 + 0.30 * vnoise(vWp * 0.9) + nearby * (0.30 * (vnoise(vWp * 6.0) - 0.5) - 0.16 * smoothstep(0.30, 0.12, pits(vWp * 1.9)));`],
@@ -87,6 +104,7 @@ const TINT = [
   [[33], `{ float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
             own *= 0.80 + 0.34 * vnoise(vObj * vec3(1.7, 1.0, 1.7)) + nearby * 0.46 * (vnoise(vObj * vec3(7.0, 3.5, 7.0)) - 0.5) + 0.55 * rim * rim; }`], // light caught in the hairs at the outline
   [[34], `own *= 0.92 + 0.14 * vnoise(vObj * 0.9) - 0.16 * nearby * smoothstep(0.34, 0.60, pits(vObj * 1.5));`],
+  [[43], `own *= (0.80 + 0.34 * vnoise(vObj * 0.6)) * (1.0 + nearby * 0.34 * sin((vObj.x + vObj.z) * 13.0) * sin((vObj.x - vObj.z) * 2.0 + vObj.y * 13.0)) * (0.90 + 0.20 * vnoise(vObj * vec3(0.7, 9.0, 0.7)));`],
   [[40], `own *= (0.84 + 0.30 * vnoise(vObj * 0.35)) * (1.0 - 0.30 * nearby * smoothstep(0.36, 0.62, pits(vObj * 2.4)));`],
   [[35], `own *= 0.88 + 0.20 * vnoise(vObj * vec3(0.22, 2.6, 2.6)) + nearby * 0.18 * (vnoise(vObj * vec3(0.9, 13.0, 13.0)) - 0.5);`],
   [[38], `{ float w = vnoise(vObj * 0.23), a = vnoise(vObj * vec3(0.17, 0.30, 0.17) + 3.4 * w + 5.0), s = 0.5 + 0.5 * sin(26.0 * a + 5.0 * w); s *= s;
@@ -152,7 +170,7 @@ export class PropMaterial extends CarMaterial {
   onBeforeCompile(s) {
     super.onBeforeCompile(s); Object.assign(s.uniforms, this.glow);
     const { codes } = this, pick = (list) => list.map(([ks, src]) => [ks.filter((k) => codes.has(k)), src]).filter(([ks]) => ks.length).map(([ks, src]) => `if (${ks.map((k) => `kind == ${k}`).join(' || ')}) ${src}`).join('\n          else ');
-    const shy = [...codes].some((k) => k >= 30), strength = shy ? 'bumps' : 'nearby'; // relief of 30 to 32 only really close up: it covers whole streets, and from race height it is not seen but costs 7 ms on an Intel chip
+    const shy = [...codes].some((k) => k >= 30 && k !== 41 && k !== 42), strength = shy ? 'bumps' : 'nearby'; // relief of 30 to 32 only really close up: it covers whole streets, and from race height it is not seen but costs 7 ms on an Intel chip
     const bumpy = [...codes].filter((k) => RELIEF.some(([ks]) => ks.includes(k)));
     s.vertexShader = s.vertexShader.replace('attribute vec4 aCol;', 'attribute vec4 aCol; varying vec3 vObj; varying vec3 vWp;').replace('vCol = aCol;', `vCol = aCol; vObj = position;
       #ifdef USE_INSTANCING
@@ -186,7 +204,7 @@ export class PropMaterial extends CarMaterial {
         }`)
       .replace('diffuseColor.rgb = own', `
         #ifdef USE_COLOR
-          if (kind == 1 || kind == 21 || kind == 25 || kind == 30 || kind == 32 || kind == 37 || kind == 38) own *= vColor.rgb;
+          if (kind == 1 || kind == 21 || kind == 25 || kind == 30 || kind == 32 || kind == 37 || kind == 38 || kind >= 41) own *= vColor.rgb;
         #endif
         if (kind >= 10) {
           ${pick(TINT)}

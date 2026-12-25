@@ -7,6 +7,8 @@
 // (slick) and through a spilled paper bag of sweets (sticky). Clementines, walnuts and gold chocolate coins roll about.
 import { tmTools, fired, mod, ss, cueOK } from './timemachine-kit.js';
 import { xmasTools, XCOL, LUX } from './xmas-kit.js';
+import { loadProps } from '../props.js';
+import { pour, joined } from '../liquids.js';
 
 const TRACK = [
   [-110, 86], [-40, 90], [30, 88], [86, 80], [128, 60], [152, 28], [154, -8], [140, -42], [112, -70], [72, -88], [34, -90],
@@ -65,6 +67,10 @@ export default {
     const { G, P, toy, geoOf, wedge, startLine, edges, scatter, sAt } = TM;
     const X = xmasTools(TM);
     A = { prevT: null, prevU: null, tram: null, lights: null, sig: [] };
+    // objects from Blender (_dev/props/slippers.py, xmas.py); without them the simple versions below
+    const BL = K.simpleProps ? null : await loadProps('slippers xmas', K.group);
+    TM.use(BL);
+    const m1 = (name, color) => (B) => (color == null ? B.mesh(name, B.thin) : B.one(name, color, B.thin)); // one model, seen from both sides
     const paint = K.plastic(0xffffff, 0.45, { vertexColors: true });
     const matte = K.std({ color: 0xffffff, roughness: 0.85, vertexColors: true });
     const foil = K.std({ color: 0xffffff, roughness: 0.22, metalness: 0.85, vertexColors: true });
@@ -84,19 +90,27 @@ export default {
     for (const sx of [-1, 1]) K.mesh(new T.BoxGeometry(1.4, 6, 240), skirt, sx * 179.4, 3, -6, { cast: false });
     // the front door (oak, two panels, a brass letter slot) with a draught of snow blown in under it
     {
-      const dx = 50, dw = 92, door = K.std({ color: 0x7a4a26, roughness: 0.55 }), frame = K.std({ color: 0xf2ece2, roughness: 0.6 });
-      K.mesh(new T.BoxGeometry(dw, 70, 3), door, dx, 35, WALL_Z + 0.6);
-      for (const [px, pz] of [[dx - 22, 40], [dx + 22, 40]]) K.mesh(new T.BoxGeometry(36, 40, 1), K.std({ color: 0x6a3e1e, roughness: 0.6 }), px, pz, WALL_Z + 2.4);
-      K.mesh(new T.BoxGeometry(34, 2.2, 1.2), K.metal(0xd8b25a, 0.3), dx, 64, WALL_Z + 2.6);
-      for (const sx of [-1, 1]) K.mesh(new T.BoxGeometry(5, 70, 4.4), frame, dx + sx * (dw / 2 + 2.5), 35, WALL_Z + 1);
-      K.mesh(new T.BoxGeometry(dw + 10, 1.2, 6), K.metal(0xb8a272, 0.4), dx, 0.6, WALL_Z + 2.2);
+      const dx = 50, dw = 92;
+      if (BL) BL.place('door', dx, 0, WALL_Z, { mat: BL.thin });
+      const door = K.std({ color: 0x7a4a26, roughness: 0.55 }), frame = K.std({ color: 0xf2ece2, roughness: 0.6 });
+      if (!BL) {
+        K.mesh(new T.BoxGeometry(dw, 70, 3), door, dx, 35, WALL_Z + 0.6);
+        for (const [px, pz] of [[dx - 22, 40], [dx + 22, 40]]) K.mesh(new T.BoxGeometry(36, 40, 1), K.std({ color: 0x6a3e1e, roughness: 0.6 }), px, pz, WALL_Z + 2.4);
+        K.mesh(new T.BoxGeometry(34, 2.2, 1.2), K.metal(0xd8b25a, 0.3), dx, 64, WALL_Z + 2.6);
+        for (const sx of [-1, 1]) K.mesh(new T.BoxGeometry(5, 70, 4.4), frame, dx + sx * (dw / 2 + 2.5), 35, WALL_Z + 1);
+        K.mesh(new T.BoxGeometry(dw + 10, 1.2, 6), K.metal(0xb8a272, 0.4), dx, 0.6, WALL_Z + 2.2);
+      }
       // a little snow blown under the door, melting at the edges
       const sn = K.std({ color: 0xf6fbff, roughness: 0.75 });
-      for (let i = 0; i < 26; i++) K.mesh(new T.SphereGeometry(r.range(0.6, 1.6), 8, 6), sn, dx + r.range(-40, 40), 0.15, WALL_Z + 6 + r.range(0, 4), { cast: false, scale: 1 }).scale.y = 0.35;
+      const blown = [];
+      for (let i = 0; i < 26; i++) blown.push({ s: r.range(0.6, 1.6), x: dx + r.range(-40, 40), y: 0, z: WALL_Z + 6 + r.range(0, 4), sy: 0.4, ry: i });
+      if (BL) for (const k of [0, 1, 2]) BL.many(`heap${k + 1}`, blown.filter((_, i) => i % 3 === k).map((o) => ({ ...o, s: o.s * 1.5 })), { cast: false });
+      else for (const o of blown) K.mesh(new T.SphereGeometry(o.s, 8, 6), sn, o.x, 0.15, o.z, { cast: false, scale: 1 }).scale.y = 0.35;
       K.box(dx, WALL_Z + 1, dw / 2 + 6, 3, 0, 70);
     }
     // radiator on the north wall, west of the door
-    toy([...Array(16)].map((_, i) => P(G.rbox(3.2, 44, 7, 1.2), 0xf4f1ea, -100 + i * 4.2, 30, WALL_Z + 5)).concat([P(G.cyl(0.8, 0.8, 70, 8), 0xe8e4dc, -100 + 31.5, 7, WALL_Z + 5, { rz: PI / 2 })]), K.std({ vertexColors: true, roughness: 0.35, metalness: 0.2 }));
+    if (BL) BL.place('radiator', -68.5, 0, WALL_Z + 5);
+    else toy([...Array(16)].map((_, i) => P(G.rbox(3.2, 44, 7, 1.2), 0xf4f1ea, -100 + i * 4.2, 30, WALL_Z + 5)).concat([P(G.cyl(0.8, 0.8, 70, 8), 0xe8e4dc, -100 + 31.5, 7, WALL_Z + 5, { rz: PI / 2 })]), K.std({ vertexColors: true, roughness: 0.35, metalness: 0.2 }));
     K.box(-68, WALL_Z + 5, 36, 4.5, 0, 50);
 
     // ---------------- the road: drawing paper taped down with red and white tape ----------------
@@ -134,16 +148,22 @@ export default {
     // ---------------- winter boots on a tray by the door, dripping melted snow onto the parquet (slick) ----------------
     {
       const bx = 116, bz = -100;
-      K.mesh(new T.BoxGeometry(44, 1.4, 22), K.std({ color: 0x2c2c30, roughness: 0.6 }), bx, 0.7, bz);
+      if (BL) BL.place('tray', bx, 0, bz);
+      else K.mesh(new T.BoxGeometry(44, 1.4, 22), K.std({ color: 0x2c2c30, roughness: 0.6 }), bx, 0.7, bz);
       K.box(bx, bz, 22, 11, 0, 1.6);
       const boot = (col, cuff) => [P(G.rbox(8.5, 3, 24, 1.4), 0x232326, 0, 1.5, 4), P(G.rbox(8.6, 26, 10, 3), col, 0, 15, -2), P(G.rbox(8, 6, 14, 3), col, 0, 5, 5), P(G.cyl(5.2, 5.2, 5, 14), cuff, 0, 27, -2, { sz: 0.9 }), P(G.sph(2.6, 8), 0xf7f7f7, 0, 23, -1, { sy: 0.3 })];
       for (const [x, z, a, c1, c2] of [[bx - 15, bz + 1, 0.1, 0x2f5f8f, 0xe9e2d4], [bx - 4, bz - 1, -0.06, 0x2f5f8f, 0xe9e2d4], [bx + 8, bz + 2, 0.2, 0xb8323a, 0xf2ede4], [bx + 18, bz, 0.05, 0xb8323a, 0xf2ede4]]) {
-        toy(boot(c1, c2), matte, x, 1.4, z, PI / 2 + a, { scale: 0.62 });
+        if (BL) toy(X.as([], m1('boot', c1)), null, x, 0.5, z, a);
+        else toy(boot(c1, c2), matte, x, 1.4, z, PI / 2 + a, { scale: 0.62 });
       }
       // the meltwater: a glossy puddle reaching into the outside lane of the road
       const w = K.spill(102, -80, 9.5, K.liquid(0xcfe6f6, { transparent: true, opacity: 0.55, roughness: 0.02 }), { lump: 0.4, stretch: 1.5, angle: -0.5, thick: 0.08 });
-      K.surface('slick', { poly: w.poly });
-      for (let i = 0; i < 10; i++) K.mesh(new T.SphereGeometry(r.range(0.5, 1.1), 8, 6), K.std({ color: 0xf2f8ff, roughness: 0.6 }), 96 + r.range(-8, 14), 0.2, -82 + r.range(-6, 5), { cast: false }).scale.y = 0.4;
+      K.surface('slick', { poly: w.poly, liquid: 'water' });
+      if (BL) { w.mesh.removeFromParent(); pour(K, [{ poly: joined([w.poly], 102, -80, 90, 0), x: 102, z: -80, y: 0.09, h: 0.28, near: true }], 'water', { look: 'melt', envMapIntensity: 1.2 }); }
+      const slush = [];
+      for (let i = 0; i < 10; i++) slush.push({ s: r.range(0.5, 1.1), x: 96 + r.range(-8, 14), y: 0, z: -82 + r.range(-6, 5), sy: 0.5, ry: i });
+      if (BL) BL.many('heap2', slush.map((o) => ({ ...o, s: o.s * 1.4 })), { cast: false });
+      else for (const o of slush) K.mesh(new T.SphereGeometry(o.s, 8, 6), K.std({ color: 0xf2f8ff, roughness: 0.6 }), o.x, 0.2, o.z, { cast: false }).scale.y = 0.4;
     }
 
     // ---------------- the children's slippers, filled by Kleeschen ----------------
@@ -159,7 +179,7 @@ export default {
     const fill = (x, z, a, kind) => {
       // what Kleeschen left in the slipper's opening (local -z end)
       const ca = Math.cos(a), sa = Math.sin(a), at = (lx, lz) => [x + lx * ca - lz * sa, z + lx * sa + lz * ca];
-      const [ox, oz] = at(0, -5.4);
+      const [ox, oz] = at(0, -5);
       if (kind === 'mann') toy(X.boxemann(13), glazed, ox, 4.2, oz, a + 1.1, { scale: 1 }).rotation.z = 0.9;
       else if (kind === 'clem') { toy(X.clementine(2.6), glazed, ox + 0.6, 3.2, oz); toy(X.chocKleeschen(9), foil, ox - 1.8, 2.8, oz + 0.8, 0.2); }
       else { toy(X.present(5.5, 4.5, 5.5, 0x2a7a4a, 0xf2d24a), paint, ox, 3.0, oz, a + 0.3); toy(X.walnut(1.5), matte, ox + 2.6, 4.2, oz - 1); }
@@ -168,41 +188,49 @@ export default {
       [-42, -70, 0.25, 0xc8283a, 0xf6f2ea, 0xf6f2ea, 'mann'], [-24, -73, -0.1, 0xc8283a, 0xf6f2ea, 0xf6f2ea, 'clem'],
       [86, -22, 1.3, 0x3a6fb8, 0xf2d24a, null, 'present'], [92, -6, 1.6, 0x3a6fb8, 0xf2d24a, null, 'clem'],
     ]) {
-      toy(slipper(c1, c2, pom), matte, x, 0, z, a + PI / 2);
-      fill(x, z, a + PI / 2, kind);
+      // the pair lies toe to heel: a little smaller and pulled apart, so that no toe stands in the next slipper
+      const out = kind === 'mann' || kind === 'present' ? -1.9 : 1.9, vx = x + Math.cos(a) * out, vz = z + Math.sin(a) * out;
+      toy(BL ? X.as([], m1(pom ? 'slipper1' : 'slipper2')) : slipper(c1, c2, pom), matte, vx, 0, vz, a + PI / 2, { scale: 0.92 });
+      fill(vx, vz, a + PI / 2, kind);
       K.capsule(x - Math.cos(a) * 7, z - Math.sin(a) * 7, x + Math.cos(a) * 7, z + Math.sin(a) * 7, 5, 6);
-      K.contact(x, z, 13, 6.5, 0.38, a);
+      K.contact(vx, vz, 12, 6, 0.38, a);
     }
 
     // ---------------- Kleeschen's jute sack, spilling presents (infield, east of the middle) ----------------
     {
       const sx = 28, sz = 22;
       const jute = TX.mottledTextures({ size: 256, a: 0xb8955e, b: 0x8f6e3e, seed: 12, period: 40, bump: 3 });
-      const sack = K.mesh(K.lathe([[0, 0], [15, 0], [17, 6], [16.5, 14], [12, 20], [7, 23], [7.6, 25], [9.5, 27], [8, 28.5], [0, 28]], 28), K.std({ map: jute.map, normalMap: jute.normalMap, roughness: 1 }), sx, 0, sz);
-      sack.scale.set(1, 0.9, 0.86); sack.rotation.z = 0.12;
-      toy([P(G.tor(7.4, 0.6, PI * 2, 18), 0xc8283a, 0, 23.2, 0, { rx: PI / 2 })], paint, sx + 2.5, 0, sz);
+      if (BL) BL.place('sack', sx, 0, sz, { mat: BL.thin });
+      const sack = BL ? null : K.mesh(K.lathe([[0, 0], [15, 0], [17, 6], [16.5, 14], [12, 20], [7, 23], [7.6, 25], [9.5, 27], [8, 28.5], [0, 28]], 28), K.std({ map: jute.map, normalMap: jute.normalMap, roughness: 1 }), sx, 0, sz);
+      if (sack) { sack.scale.set(1, 0.9, 0.86); sack.rotation.z = 0.12; }
+      if (!BL) toy([P(G.tor(7.4, 0.6, PI * 2, 18), 0xc8283a, 0, 23.2, 0, { rx: PI / 2 })], paint, sx + 2.5, 0, sz);
       K.circle(sx, sz, 15, 24); K.contact(sx, sz, 19, 17, 0.45);
       // presents tumbled out of it
       const pres = [[sx - 22, sz + 8, 0.3, 9, 7, 8, 0x2a7a4a, 0xf2d24a], [sx - 14, sz + 18, -0.4, 7, 5, 7, 0x3a6fb8, 0xf6f2ea], [sx + 20, sz + 12, 0.6, 8, 9, 8, 0xc8283a, 0xe8b93a], [sx - 6, sz - 19, 0.1, 10, 6, 7, 0xf2d24a, 0xc8283a], [sx + 18, sz - 14, -0.2, 6, 6, 6, 0x7a4ab8, 0xf6f2ea]];
-      for (const [x, z, a, w, h, d, c1, c2] of pres) { toy(X.present(w, h, d, c1, c2), paint, x, 0, z, a); K.box(x, z, w / 2, d / 2, a, h); K.contact(x, z, w * 0.62, d * 0.62, 0.35, a); }
+      X.presents(pres.map(([x, z, a, w, h, d, color, ribbon]) => ({ x, z, ry: -a, w, h, d, color, ribbon })));
+      for (const [x, z, a, w, h, d, c1, c2] of pres) { if (!BL) toy(X.present(w, h, d, c1, c2), paint, x, 0, z, a); K.box(x, z, w / 2, d / 2, a, h); K.contact(x, z, w * 0.62, d * 0.62, 0.35, a); }
       // a toy drum and a teddy
-      toy([P(G.cyl(4, 4, 5, 18), 0xd8323a, 0, 2.5, 0), P(G.cyl(4.1, 4.1, 0.5, 18), 0xf2e6c8, 0, 5.1, 0), P(G.cyl(4.1, 4.1, 0.5, 18), 0xe8b93a, 0, 0.25, 0), ...[0, 1, 2, 3, 4, 5].map((i) => P(G.cyl(0.12, 0.12, 5.6, 4), 0xf2e6c8, Math.cos(i * 1.05) * 4, 2.5, Math.sin(i * 1.05) * 4, { rz: i % 2 ? 0.7 : -0.7, ry: i * 1.05 }))], paint, sx + 30, 0, sz - 2);
+      toy([P(G.cyl(4, 4, 5, 18), 0xd8323a, 0, 2.5, 0), P(G.cyl(4.1, 4.1, 0.5, 18), 0xf2e6c8, 0, 5.1, 0), P(G.cyl(4.1, 4.1, 0.5, 18), 0xe8b93a, 0, 0.25, 0), ...[0, 1, 2, 3, 4, 5].map((i) => P(G.cyl(0.12, 0.12, 5.6, 4), 0xf2e6c8, Math.cos(i * 1.05) * 4, 2.5, Math.sin(i * 1.05) * 4, { rz: i % 2 ? 0.7 : -0.7, ry: i * 1.05 }))], paint, sx + 30, 0, sz - 2, 0, { model: 'drum' });
       K.circle(sx + 30, sz - 2, 4.3, 5.5); K.contact(sx + 30, sz - 2, 5, 5, 0.35);
       const bear = 0xb07a45;
-      toy([P(G.sph(5, 12), bear, 0, 5, 0, { sy: 1.1 }), P(G.sph(3.6, 12), bear, 0, 11.5, 0), P(G.sph(1.4, 8), bear, -2.4, 14.4, 0), P(G.sph(1.4, 8), bear, 2.4, 14.4, 0), P(G.sph(1.5, 8), 0xe0b88a, 0, 11, 3.1), P(G.sph(0.35, 6), 0x1a1a1a, -1.2, 12.4, 3.1), P(G.sph(0.35, 6), 0x1a1a1a, 1.2, 12.4, 3.1), P(G.cap(1.6, 3, 8), bear, -5.2, 6.4, 1.5, { rz: 0.9 }), P(G.cap(1.6, 3, 8), bear, 5.2, 6.4, 1.5, { rz: -0.9 }), P(G.cap(1.8, 2.6, 8), bear, -2.6, 1.8, 3.4, { rx: 1.3 }), P(G.cap(1.8, 2.6, 8), bear, 2.6, 1.8, 3.4, { rx: 1.3 }), P(G.tor(3.3, 0.5, PI * 2, 14), 0xc8283a, 0, 9.2, 0, { rx: PI / 2 })], matte, sx - 30, 0, sz - 8, 0.4);
+      toy(BL ? X.as([], m1('teddy')) : [P(G.sph(5, 12), bear, 0, 5, 0, { sy: 1.1 }), P(G.sph(3.6, 12), bear, 0, 11.5, 0), P(G.sph(1.4, 8), bear, -2.4, 14.4, 0), P(G.sph(1.4, 8), bear, 2.4, 14.4, 0), P(G.sph(1.5, 8), 0xe0b88a, 0, 11, 3.1), P(G.sph(0.35, 6), 0x1a1a1a, -1.2, 12.4, 3.1), P(G.sph(0.35, 6), 0x1a1a1a, 1.2, 12.4, 3.1), P(G.cap(1.6, 3, 8), bear, -5.2, 6.4, 1.5, { rz: 0.9 }), P(G.cap(1.6, 3, 8), bear, 5.2, 6.4, 1.5, { rz: -0.9 }), P(G.cap(1.8, 2.6, 8), bear, -2.6, 1.8, 3.4, { rx: 1.3 }), P(G.cap(1.8, 2.6, 8), bear, 2.6, 1.8, 3.4, { rx: 1.3 }), P(G.tor(3.3, 0.5, PI * 2, 14), 0xc8283a, 0, 9.2, 0, { rx: PI / 2 })], matte, sx - 30, 0, sz - 8, 0.4);
       K.circle(sx - 30, sz - 8, 5.6, 14); K.contact(sx - 30, sz - 8, 7, 6, 0.4);
     }
 
     // ---------------- a plate of Boxemännchen (west infield) and the letter to Kleeschen (east infield) ----------------
     {
       const px = -88, pz = 36;
-      K.mesh(K.lathe([[0, 0.2], [13, 0.2], [15, 1.4], [15.4, 1.6], [14.8, 1.7], [12.8, 0.7], [0, 0.6]], 40), K.ceramic(0xf7f4ee), px, 0, pz);
-      toy([P(G.tor(14, 0.25, PI * 2, 40), 0xc8283a, 0, 1.6, 0, { rx: PI / 2 })], paint, px, 0, pz);
+      if (BL) BL.place('plate', px, 0.1, pz);
+      else K.mesh(K.lathe([[0, 0.2], [13, 0.2], [15, 1.4], [15.4, 1.6], [14.8, 1.7], [12.8, 0.7], [0, 0.6]], 40), K.ceramic(0xf7f4ee), px, 0, pz);
+      if (!BL) toy([P(G.tor(14, 0.25, PI * 2, 40), 0xc8283a, 0, 1.6, 0, { rx: PI / 2 })], paint, px, 0, pz);
       toy(X.boxemann(15), glazed, px - 2, 0.7, pz - 3.5, 0.3);
       toy(X.boxemann(15), glazed, px + 3, 0.7, pz + 4.5, -0.15);
       K.circle(px, pz, 15.4, 1.8); K.contact(px, pz, 17, 17, 0.35);
       // clementine peel beside it
-      for (let i = 0; i < 6; i++) K.mesh(new T.SphereGeometry(1.4, 8, 6, 0, PI * 2, 0, PI / 3), K.std({ color: 0xf08a1c, roughness: 0.7, side: T.DoubleSide }), px + 20 + r.range(-3, 3), 0.3, pz - 10 + r.range(-3, 3), { rx: r.range(-0.4, 0.4) + PI, ry: r() * 6 });
+      const peel = [];
+      for (let i = 0; i < 6; i++) peel.push({ x: px + 20 + r.range(-3, 3), y: 0.15, z: pz - 10 + r.range(-3, 3), rx: r.range(-0.4, 0.4) + PI, ry: r() * 6 });
+      if (BL) { BL.many('peel1', peel.slice(0, 1), { mat: BL.thin }); BL.many('peel2', peel.slice(2), { mat: BL.thin }); } // (the whole peel in one piece, and four bits)
+      else for (const o of peel) K.mesh(new T.SphereGeometry(1.4, 8, 6, 0, PI * 2, 0, PI / 3), K.std({ color: 0xf08a1c, roughness: 0.7, side: T.DoubleSide }), o.x, 0.3, o.z, { rx: o.rx, ry: o.ry });
     }
     TM.flat(60, 36, 30, 21, (g, w, h) => {
       g.fillStyle = '#fbf8ef'; g.fillRect(0, 0, w, h);
@@ -224,7 +252,7 @@ export default {
         if (!K.offRoad(x, z, 3)) continue;
         cr.push({ x, y: 0.55, z, ry: -a, rz: PI / 2, color: c }); K.capsule(x - Math.cos(a) * 4.5, z - Math.sin(a) * 4.5, x + Math.cos(a) * 4.5, z + Math.sin(a) * 4.5, 0.55, 1.1);
       }
-      K.instances(G.cyl(0.55, 0.55, 9, 8), K.plastic(0xffffff, 0.5), cr, { colors: true });
+      TM.instances(G.cyl(0.55, 0.55, 9, 8), K.plastic(0xffffff, 0.5), cr, { colors: true, model: 'crayon', cell: 0 });
     }
 
     // ---------------- the Tiitchen: a paper bag of sweets tipped over on the east bend (sticky) ----------------
@@ -234,21 +262,25 @@ export default {
       g.fillStyle = '#fbf6ec'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#c8283a';
       for (let i = 0; i < 8; i++) g.fillRect(i * 32, 0, 16, 256);
       g.fillStyle = '#fbf6ec'; g.fillRect(40, 80, 176, 96); g.fillStyle = '#c8283a'; g.textAlign = 'center'; g.font = '44px "Lilita One", sans-serif'; g.fillText('TIITCHEN', 128, 142, 160);
-      const bag = K.mesh(new T.CylinderGeometry(6, 7, 16, 4, 1, true), K.std({ map: TX.toTexture(c, { wrap: false }), roughness: 0.85, side: T.DoubleSide }), bx, 5.2, bz, { rz: PI / 2 - 0.15, ry: 0.5 });
+      if (BL) BL.place('bag', bx, 0, bz, { ry: 0.5, mat: BL.thin });
+      const bag = BL ? null : K.mesh(new T.CylinderGeometry(6, 7, 16, 4, 1, true), K.std({ map: TX.toTexture(c, { wrap: false }), roughness: 0.85, side: T.DoubleSide }), bx, 5.2, bz, { rz: PI / 2 - 0.15, ry: 0.5 });
       void bag; K.capsule(bx - 7, bz - 4, bx + 7, bz + 4, 5.5, 10); K.contact(bx, bz, 10, 7, 0.35, 0.5);
       const sp = K.spill(p.x - 1.5, p.z, 4.6, K.liquid(0xd8326a, { roughness: 0.15 }), { lump: 0.45, stretch: 1.7, angle: PI / 2 - 0.1, thick: 0.1 });
-      K.surface('sticky', { poly: sp.poly });
+      K.surface('sticky', { poly: sp.poly, liquid: 'syrup' });
+      if (BL) { sp.mesh.removeFromParent(); pour(K, [{ poly: joined([sp.poly], p.x - 1.5, p.z, 90, 0), x: p.x - 1.5, z: p.z, y: 0.09, h: 0.4, near: true }], 'syrup', { envMapIntensity: 1.2 }); }
       const sweets = [];
       for (let i = 0; i < 46; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 13; sweets.push({ x: p.x - 6 + Math.cos(a) * d, y: 0.5, z: p.z + Math.sin(a) * d * 0.7, ry: r() * 6, s: r.range(0.8, 1.3), color: r.pick([0xe8443a, 0xf2d24a, 0x4ab84a, 0x3a8fe0, 0xf28ac8, 0xffffff]) }); }
-      K.instances(new T.CapsuleGeometry(0.55, 0.9, 3, 6).rotateZ(PI / 2), K.plastic(0xffffff, 0.15), sweets, { colors: true, cast: false });
+      TM.instances(new T.CapsuleGeometry(0.55, 0.9, 3, 6).rotateZ(PI / 2), K.plastic(0xffffff, 0.15), sweets, { colors: true, cast: false, model: 'candy1 candy2', cell: 0 });
       // two lollipops
-      for (const [dx, dz, a, col] of [[3, -4, 0.4, 0xe8443a], [-4, 6, 1.9, 0x3a8fe0]]) toy([P(G.cyl(2, 2, 0.8, 16), col, 0, 0.4, 0), P(G.cyl(0.25, 0.25, 9, 5), 0xf6f2ea, 5.5, 0.4, 0, { rz: PI / 2 })], K.plastic(0xffffff, 0.1, { vertexColors: true }), p.x + dx, 0, p.z + dz, a);
+      for (const [dx, dz, a, col] of [[3, -4, 0.4, 0xe8443a], [-4, 6, 1.9, 0x3a8fe0]]) toy(BL ? X.as([], m1('lolly', col)) : [P(G.cyl(2, 2, 0.8, 16), col, 0, 0.4, 0), P(G.cyl(0.25, 0.25, 9, 5), 0xf6f2ea, 5.5, 0.4, 0, { rz: PI / 2 })], K.plastic(0xffffff, 0.1, { vertexColors: true }), p.x + dx, 0, p.z + dz, a);
     }
 
     // ---------------- the picture-book jump on the south straight ----------------
     {
       const s = sAt(62, 88), len = 9, h = 2.4, p = track.at(s);
       K.ramp(p.x, p.z, p.angle, len, W + 2, h, 0);
+      if (BL) BL.place('book', p.x, 0, p.z, { ry: -p.angle });
+      else {
       const cov = TX.makeCanvas(512, 256), g = cov.getContext('2d');
       g.fillStyle = '#2c4a8a'; g.fillRect(0, 0, 512, 256);
       g.fillStyle = '#f2d24a'; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc((i * 97) % 512, (i * 53) % 256, 2 + (i % 3), 0, 7); g.fill(); }
@@ -262,24 +294,30 @@ export default {
       // the book's pages show at the high end
       const q = track.place(s + len / 2 + 0.3, 0);
       K.mesh(new T.BoxGeometry(0.6, h, W + 1.4), K.std({ color: 0xf2ead8, roughness: 0.9 }), q.x, h / 2, q.z, { ry: -p.angle });
+      }
     }
 
     // ---------------- the tin tram and its wooden rail across the south straight ----------------
     {
       const beech = K.std({ color: 0xdcb57e, roughness: 0.7 });
-      K.mesh(new T.BoxGeometry(8, 0.5, TRAM.zS - TRAM.zN + 24), beech, TRAM.x, 0.25, (TRAM.zN + TRAM.zS) / 2, { cast: false });
-      for (const dx of [-1.7, 1.7]) K.mesh(new T.BoxGeometry(1, 0.2, TRAM.zS - TRAM.zN + 24), K.std({ color: 0xa8814e, roughness: 0.8 }), TRAM.x + dx, 0.52, (TRAM.zN + TRAM.zS) / 2, { cast: false });
+      if (BL) BL.place('rail', TRAM.x, 0, (TRAM.zN + TRAM.zS) / 2, { ry: PI / 2 });
+      else K.mesh(new T.BoxGeometry(8, 0.5, TRAM.zS - TRAM.zN + 24), beech, TRAM.x, 0.25, (TRAM.zN + TRAM.zS) / 2, { cast: false });
+      if (!BL) for (const dx of [-1.7, 1.7]) K.mesh(new T.BoxGeometry(1, 0.2, TRAM.zS - TRAM.zN + 24), K.std({ color: 0xa8814e, roughness: 0.8 }), TRAM.x + dx, 0.52, (TRAM.zN + TRAM.zS) / 2, { cast: false });
       // buffers at both ends
-      for (const z of [TRAM.zN - 11, TRAM.zS + 11]) toy([P(G.rbox(8, 3, 2, 0.6), 0xc8283a, 0, 1.5, 0)], paint, TRAM.x, 0, z);
+      for (const z of [TRAM.zN - 11, TRAM.zS + 11]) toy([P(G.rbox(8, 3, 2, 0.6), 0xc8283a, 0, 1.5, 0)], paint, TRAM.x, 0, z, 0, { model: 'buffer' });
       // signals: a post with a red lamp each side of the road (they blink while the tram is about to cross)
       for (const [dx, z] of [[-9, 74], [9, 104]]) {
-        toy([P(G.cyl(0.35, 0.45, 9, 6), 0xf2ede4, 0, 4.5, 0), P(G.rbox(2.4, 3.6, 1.4, 0.4), 0x1d1d1d, 0, 9.4, 0), P(G.box(3.4, 0.5, 0.5), 0xf2ede4, 0, 6.2, 0, { rz: 0.6 }), P(G.box(3.4, 0.5, 0.5), 0xf2ede4, 0, 6.2, 0, { rz: -0.6 })], paint, TRAM.x + dx, 0, z);
+        toy([P(G.cyl(0.35, 0.45, 9, 6), 0xf2ede4, 0, 4.5, 0), P(G.rbox(2.4, 3.6, 1.4, 0.4), 0x1d1d1d, 0, 9.4, 0), P(G.box(3.4, 0.5, 0.5), 0xf2ede4, 0, 6.2, 0, { rz: 0.6 }), P(G.box(3.4, 0.5, 0.5), 0xf2ede4, 0, 6.2, 0, { rz: -0.6 })], paint, TRAM.x + dx, 0, z, 0, { model: 'signal' });
         const lamp = K.mesh(new T.SphereGeometry(0.75, 10, 8), K.std({ color: 0x5a1010, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: 0.4 }), TRAM.x + dx, 10.1, z + 0.6, { cast: false });
         A.sig.push(lamp); K.circle(TRAM.x + dx, z, 0.8, 10);
       }
       // the tram: red and cream tin body, a pantograph, Kleeschen waving from the back platform
       const tram = new T.Group();
-      tram.add(new T.Mesh(geoOf([
+      if (BL) {
+        const k = BL.mesh('key'), who = X.kleeschen(4.4).build(BL);
+        k.position.set(2.62, 2.6, 1.6); k.scale.setScalar(0.75); who.position.set(0, 1.5, 4.2); who.rotation.y = -PI / 2;
+        tram.add(BL.mesh('tram'), k, who); A.key = k;
+      } else tram.add(new T.Mesh(geoOf([
         P(G.rbox(5.4, 4.6, 12.4, 0.9), 0xc8283a, 0, 3.4, 0), P(G.rbox(5.5, 1.6, 12.5, 0.6), 0xf2e6c8, 0, 4.6, 0),
         P(G.rbox(5.0, 0.7, 12.0, 0.3), 0x2c2c30, 0, 1.0, 0), P(G.rbox(5.2, 0.6, 12.2, 0.3), 0xf2e6c8, 0, 6.0, 0),
         P(G.box(1.2, 0.3, 4.4), 0x3a3a3a, 0, 6.5, 0), P(G.box(0.2, 2.6, 0.2), 0x3a3a3a, 0, 7.8, -1.2, { rx: 0.6 }), P(G.box(0.2, 2.6, 0.2), 0x3a3a3a, 0, 7.8, 1.2, { rx: -0.6 }), P(G.box(3.2, 0.25, 0.4), 0x3a3a3a, 0, 9, 0),
@@ -288,7 +326,7 @@ export default {
         P(G.sph(0.45, 6), 0xfff2b0, 0, 3.4, -6.25), P(G.sph(0.45, 6), 0xfff2b0, 0, 3.4, 6.25),
         P(G.box(3.4, 1.2, 0.3), 0x1d1d1d, 0, 5.3, -6.26),
       ]), paint));
-      const k = new T.Mesh(geoOf(X.kleeschen(4.6)), paint); k.position.set(0, 6.3, 4.4); k.rotation.y = -PI / 2; tram.add(k);
+      if (!BL) { const k = new T.Mesh(geoOf(X.kleeschen(4.6)), paint); k.position.set(0, 6.3, 4.4); k.rotation.y = -PI / 2; tram.add(k); }
       K.add(tram);
       const sh = K.contact(TRAM.x, TRAM.zN, 4, 8, 0.4);
       A.tram = { g: tram, sh };
@@ -300,7 +338,10 @@ export default {
 
     // ---------------- things to push: clementines, walnuts, gold chocolate coins ----------------
     {
-      const sph = (r0, parts, extra = {}) => { const gg = geoOf(parts); gg.translate(0, -r0, 0); return new T.Mesh(gg, extra.mat || glazed); };
+      const sph = (r0, parts, extra = {}) => {
+        if (BL) { const g = new T.Group(), m = parts.build(BL); m.position.y = -r0 * 0.9; return g.add(m); } // (turns about its middle)
+        const gg = geoOf(parts); gg.translate(0, -r0, 0); return new T.Mesh(gg, extra.mat || glazed);
+      };
       for (const [x, z] of [[-128, -52], [-146, -20], [-120, -86], [-98, -60], [130, -54], [44, 68]]) {
         const m = K.add(sph(2.8, X.clementine(2.8)));
         K.physics.addDynamic({ x, z, r: 2.8, m: 0.9, h: 5.6, mesh: m, friction: 4, baseY: 2.8 });
@@ -314,25 +355,32 @@ export default {
       cg.fillStyle = '#b8862a'; cg.textAlign = 'center'; cg.textBaseline = 'middle'; cg.font = '64px "Lilita One", sans-serif'; cg.fillText('€', 64, 68);
       const coinMat = [K.metal(0xe8b93a, 0.25), K.metal(0xe8b93a, 0.25, { map: TX.toTexture(coinTex, { wrap: false }) }), K.metal(0xe8b93a, 0.25)];
       for (const [x, z] of [[-96, 78], [-84, 96], [104, 70], [120, 76], [158, -20], [24, -98], [-6, -60], [-150, 16], [-140, 52]]) {
-        const m = K.add(new T.Mesh(new T.CylinderGeometry(1.5, 1.5, 0.35, 18), coinMat));
+        const m = K.add(BL ? new T.Group().add(X.model('coin', 0.88)(BL)) : new T.Mesh(new T.CylinderGeometry(1.5, 1.5, 0.35, 18), coinMat));
+        if (BL) m.children[0].position.y = -0.18;
         K.physics.addDynamic({ x, z, r: 1.5, m: 0.25, h: 0.6, mesh: m, slide: true, friction: 18, baseY: 0.2 });
       }
     }
 
     // ---------------- scatter: sweet wrappers, nut shells, pine needles from the wreath, a toy car ----------------
-    scatter(new T.PlaneGeometry(1.6, 1.1), K.std({ color: 0xffffff, roughness: 0.3, metalness: 0.6, side: T.DoubleSide }), 70, [-170, 170, -108, 112], 2, (x, z) => ({ x, y: 0.06, z, rx: -PI / 2, rz: r() * 6, color: r.pick([0xe8443a, 0xe8b93a, 0x3a8fe0, 0x4ab84a, 0xd8d8d8]) }), { cast: false });
-    scatter(G.sph(0.7, 6), plain, 40, [-170, 170, -108, 112], 1.5, (x, z) => ({ x, y: 0.2, z, s: r.range(0.6, 1.2), sy: 0.35, ry: r() * 6, color: r.pick([0x7a5a32, 0xa8814e, 0x5a4026]) }), { cast: false });
+    scatter(new T.PlaneGeometry(1.6, 1.1), K.std({ color: 0xffffff, roughness: 0.3, metalness: 0.6, side: T.DoubleSide }), 70, [-170, 170, -108, 112], 2, (x, z) => ({ x, y: 0.06, z, rx: -PI / 2, rz: r() * 6, color: r.pick([0xe8443a, 0xe8b93a, 0x3a8fe0, 0x4ab84a, 0xd8d8d8]) }), { cast: false, model: 'foilbit', thin: true, cell: 0, room: [0.8, 1.6] });
+    scatter(G.sph(0.7, 6), plain, 40, [-170, 170, -108, 112], 1.5, (x, z) => ({ x, y: 0.2, z, s: r.range(0.6, 1.2), sy: 0.35, ry: r() * 6, color: r.pick([0x7a5a32, 0xa8814e, 0x5a4026]) }), { cast: false, model: () => 'shell', cell: 0, room: [1.2, 2] });
     // an Advent wreath on a low stool in the north-west corner, its first candle lit
     {
       const wx = -150, wz = -98;
-      toy([P(G.cyl(16, 16, 1.6, 24), 0x8a5a32, 0, 16, 0), ...[0, 1, 2].map((i) => P(G.cyl(1.2, 1.2, 16, 8), 0x7a4a26, Math.cos(i * 2.1) * 11, 8, Math.sin(i * 2.1) * 11))], matte, wx, 0, wz);
+      if (BL) { BL.place('stool', wx, 0, wz); BL.place('wreath', wx, 16.75, wz, { ry: 0.4, mat: BL.thin }); }
+      else toy([P(G.cyl(16, 16, 1.6, 24), 0x8a5a32, 0, 16, 0), ...[0, 1, 2].map((i) => P(G.cyl(1.2, 1.2, 16, 8), 0x7a4a26, Math.cos(i * 2.1) * 11, 8, Math.sin(i * 2.1) * 11))], matte, wx, 0, wz);
       K.circle(wx, wz, 16, 18); K.contact(wx, wz, 18, 18, 0.35);
       const ring = [];
       for (let i = 0; i < 60; i++) { const a = (i / 60) * PI * 2; ring.push({ x: wx + Math.cos(a) * 10, y: 18.6 + r.range(-0.4, 0.6), z: wz + Math.sin(a) * 10, ry: r() * 6, rx: r.range(-0.6, 0.6), s: r.range(0.8, 1.2) }); }
-      K.instances(new T.ConeGeometry(1.4, 4, 5).rotateZ(PI / 2), K.std({ color: 0x2e6a34, roughness: 0.8 }), ring);
+      if (!BL) K.instances(new T.ConeGeometry(1.4, 4, 5).rotateZ(PI / 2), K.std({ color: 0x2e6a34, roughness: 0.8 }), ring);
       A.flames = [];
       [0, 1, 2, 3].forEach((i) => {
         const a = i * PI / 2 + 0.4, cx = wx + Math.cos(a) * 10, cz = wz + Math.sin(a) * 10;
+        if (BL) {
+          // the candles stand on the wreath already, 11 to 7.1 high; the first one burns
+          if (i === 0) { const f = new T.Group().add(BL.mesh('flame')); f.children[0].castShadow = false; f.children[0].scale.set(1.3, 0.75, 1.3); f.position.set(wx + Math.cos(0.4) * 10.5, 16.75 + 13.2 + 0.75, wz - Math.sin(0.4) * 10.5); K.group.add(f); A.flames.push(f); }
+          return;
+        }
         toy([P(G.cyl(1.3, 1.3, 7, 12), 0xc8283a, 0, 3.5, 0), P(G.cyl(0.05, 0.05, 0.5, 4), 0x222222, 0, 7.2, 0)], K.std({ vertexColors: true, roughness: 0.6 }), cx, 18, cz);
         if (i === 0) { const f = K.mesh(new T.SphereGeometry(0.42, 10, 8), K.std({ color: 0xffc46a, emissive: 0xffa53a, emissiveIntensity: 2.4 }), cx, 26, cz, { cast: false }); f.scale.set(1, 1.9, 1); A.flames.push(f); }
       });
@@ -341,6 +389,7 @@ export default {
     A.lights = X.fairyLights(K, [[-175, 4, WALL_Z + 2], [-2, 4, WALL_Z + 2], [-2, 40, WALL_Z + 3], [102, 40, WALL_Z + 3], [102, 4, WALL_Z + 2], [175, 4, WALL_Z + 2]], 3.2);
     // a Luxembourg flag stuck in the sack
     toy(X.flag(14), paint, 34, 20, 18);
+    TM.settle();
     void LUX; void XCOL; void edges;
   },
 
@@ -363,6 +412,7 @@ export default {
     A.tram.g.position.set(TRAM.x, 0.55 + Math.abs(Math.sin(time * 9)) * (z !== TRAM.zN && z !== TRAM.zS ? 0.12 : 0), z);
     A.tram.g.rotation.y = 0;
     A.tram.sh.position.set(TRAM.x, 0.035, z);
+    if (A.key) A.key.rotation.x = z * 0.55; // the wind-up key turns while the tram runs
     const warn = (u > 3.6 && u < 8.4) || (u > 15.6 && u < 20.4);
     const on = warn && Math.floor(time * 3) % 2 === 0;
     A.sig.forEach((m, i) => { m.material.emissiveIntensity = warn ? ((on ? i : i + 1) % 2 ? 2.2 : 0.2) : 0; });

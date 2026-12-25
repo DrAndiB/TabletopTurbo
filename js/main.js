@@ -245,7 +245,8 @@ function menuGroups() {
 function medalOf(trophies, cupId) { return trophies[cupId] ? MEDALS[trophies[cupId].place] : null; }
 // Pro championships: a cup's Pro version opens once the cup is won (gold); its trophies are kept as '<cup>:pro'
 const proKey = (cupId) => `${cupId}:pro`;
-const proUnlocked = (cupId, trophies = loadTrophies()) => !!(trophies[cupId] && trophies[cupId].place === 1);
+const proUnlocked = (cupId, trophies = loadTrophies()) => !XMAS && !!( // (Gudde Rutsch! has no Pro version)
+  trophies[cupId] && trophies[cupId].place === 1);
 function humanCount() { return settings.slots.filter((s) => s.type !== 'off' && s.type !== 'cpu').length; }
 // the Pro version is on for this championship: chosen, unlocked, and one human driver
 const proOn = (cupId = settings.cup) => settings.mode === 'champ' && settings.pro && proUnlocked(cupId) && humanCount() === 1;
@@ -314,7 +315,7 @@ function renderLobby() {
   const cl = $('#cup-list');
   cl.innerHTML = '';
   cl.hidden = !champMode;
-  $('#pro-row').hidden = !champMode;
+  $('#pro-row').hidden = !champMode || XMAS;
   if (champMode) {
     for (const cup of [...CUPS, GRAND_TOUR]) {
       const count = cup === GRAND_TOUR ? WORLDS.length : cupWorlds(cup).length;
