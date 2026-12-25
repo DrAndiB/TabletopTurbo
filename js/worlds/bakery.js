@@ -7,6 +7,8 @@
 // left leg. Trays of baked brioche men, the mixing bowl, a stand mixer, the scales and the recipe card fill the bench.
 import { tmTools, mod, ss, cueOK } from './timemachine-kit.js';
 import { xmasTools, XCOL } from './xmas-kit.js';
+import { loadProps } from '../props.js';
+import { pour, joined } from '../liquids.js';
 
 const TRACK = [
   [-136, -36], [-100, -40], [-64, -46], [-52, -62], [-54, -86], [-34, -104], [0, -108], [34, -104], [54, -86],
@@ -26,6 +28,9 @@ function pinZ(t) {
   return PIN.zS - d * ss(0, 1, (u - 14.5) / 8.5);
 }
 
+// the egg wash running from the lip of the tipped bowl to the puddle on the road (looks only, off the road): points beside the puddle's middle
+const EGGRUN = [[4, -2.6], [9, -2.2], [12.6, -2.8], [14.4, -1], [14.4, 2.6], [12, 4], [8, 3], [4, 3.4]];
+
 let A = null;
 
 export default {
@@ -42,6 +47,7 @@ export default {
   offroad: { kind: 'slow', margin: 1.5 },
   skidColor: 0x6a4a2a,
   dustColor: 0xf4efe4,
+  wetColors: { butter: 0xeec04a }, // tracks that wheels carry out of the egg wash
   dust: {
     normal: { color: 0xf6f2ea, size: 0.9, life: 0.5, up: 1.4, grav: 3, alpha: 0.25, grow: 2.2, rate: 0.5 },
     slow: { color: 0xfbf9f4, size: 1.1, life: 0.6, up: 2.4, grav: 4, alpha: 0.6, grow: 2.6, rate: 1.4 },
@@ -64,6 +70,10 @@ export default {
     const { G, P, toy, geoOf, wedge, table, startLine, edges, scatter, sAt } = TM;
     const X = xmasTools(TM);
     A = { pin: null, prevU: null, haz: [] };
+    // objects from Blender (_dev/props/bakery.py, xmas.py); without them the simple versions below
+    const BL = K.simpleProps ? null : await loadProps('bakery xmas', K.group);
+    TM.use(BL);
+    const own = (name, color) => X.as([], (B) => (color == null ? B.mesh(name, B.thin) : B.one(name, color, B.thin))); // one model, seen from both sides
     const paint = K.plastic(0xffffff, 0.45, { vertexColors: true });
     const matte = K.std({ color: 0xffffff, roughness: 0.85, vertexColors: true });
     const plain = K.std({ color: 0xffffff, roughness: 0.85 });
@@ -91,21 +101,25 @@ export default {
       { const s0 = track.nearest(110, -38).s, a = track.place(s0, 12), b = track.place(s0, -12); side = Math.hypot(a.x, a.z + 20) < Math.hypot(b.x, b.z + 20) ? 1 : -1; }
       for (let s = 0; s < L; s += 2.5) { const q = track.place(s, side * (W / 2 + 2.2)); if (track.distTo(q.x, q.z).dist >= W / 2 + 1.9) pts.push([q.x, q.z]); }
       A.dough = pts;
-      const doughTx = TX.mottledTextures({ size: 512, a: 0xf0cf86, b: 0xe2b96a, seed: 31, period: 18, bump: 1.4 });
+      if (BL) BL.place('dough', 0, 0, 0, { mat: BL.thin });
+      const doughTx = BL ? {} : TX.mottledTextures({ size: 512, a: 0xf0cf86, b: 0xe2b96a, seed: 31, period: 18, bump: 1.4 });
       for (const t of Object.values(doughTx)) if (t && t.isTexture) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(0.3, 0.3); }
-      K.flatShape(pts, K.phys({ map: doughTx.map, normalMap: doughTx.normalMap, normalScale: new T.Vector2(0.7, 0.7), roughness: 0.62, clearcoat: 0.15, sheen: 0.4, sheenColor: 0xfff2d8 }), -1.0, { extrude: 1.2, bevel: 0.6, receive: true, cast: true });
+      if (!BL) K.flatShape(pts, K.phys({ map: doughTx.map, normalMap: doughTx.normalMap, normalScale: new T.Vector2(0.7, 0.7), roughness: 0.62, clearcoat: 0.15, sheen: 0.4, sheenColor: 0xfff2d8 }), -1.0, { extrude: 1.2, bevel: 0.6, receive: true, cast: true });
       K.surface('sticky', { poly: pts });
       // its face and buttons: raisin eyes, a smile cut into the dough, chocolate buttons, pearl sugar
-      toy([P(G.sph(4.2, 12), XCOL.raisin, -14, 1.1, -82, { sy: 0.5 }), P(G.sph(4.2, 12), XCOL.raisin, 14, 1.1, -82, { sy: 0.5 })], glazed);
+      if (BL) BL.many('bigraisin', [{ x: -14, y: 2.1, z: -82, ry: 0.4 }, { x: 14, y: 2.1, z: -82, ry: 2.5 }], { cell: 0 });
+      else toy([P(G.sph(4.2, 12), XCOL.raisin, -14, 1.1, -82, { sy: 0.5 }), P(G.sph(4.2, 12), XCOL.raisin, 14, 1.1, -82, { sy: 0.5 })], glazed);
       const smile = [];
       for (let i = 0; i <= 12; i++) { const a = PI * 0.2 + (i / 12) * PI * 0.6; smile.push({ x: Math.cos(a) * 20, y: 0.75, z: -88 + Math.sin(a) * 14, ry: -a, s: 1 }); }
-      K.instances(new T.BoxGeometry(3.4, 0.4, 1.2), K.std({ color: 0xc9a46a, roughness: 0.8 }), smile, { cast: false });
-      for (const z of [-20, 4, 28]) toy([P(G.cyl(5, 5.6, 2.4, 18), 0x4a2a18, 0, 1.6, 0), P(G.sph(2.4, 10), 0x5a341e, 0, 2.8, 0, { sy: 0.5 })], glazed, 0, 0, z);
+      if (!BL) K.instances(new T.BoxGeometry(3.4, 0.4, 1.2), K.std({ color: 0xc9a46a, roughness: 0.8 }), smile, { cast: false });
+      if (BL) BL.many('button', [-20, 4, 28].map((z, i) => ({ x: 0, y: 0.72, z, ry: i * 0.5 })), { cell: 0 });
+      else for (const z of [-20, 4, 28]) toy([P(G.cyl(5, 5.6, 2.4, 18), 0x4a2a18, 0, 1.6, 0), P(G.sph(2.4, 10), 0x5a341e, 0, 2.8, 0, { sy: 0.5 })], glazed, 0, 0, z);
       // the nose pinch and a flour handprint
-      toy([P(G.sph(2.6, 10), 0xeed6a6, 0, 0.9, 0, { sy: 0.5 })], matte, 0, 0, -73);
+      if (!BL) toy([P(G.sph(2.6, 10), 0xeed6a6, 0, 0.9, 0, { sy: 0.5 })], matte, 0, 0, -73);
       const sug = [];
       for (let i = 0; i < 160; i++) { const x = r.range(-150, 150), z = r.range(-100, 100); if (K.offRoad(x, z, 3) && pointIn(pts, x, z)) sug.push({ x, y: 0.7, z, ry: r() * 6, rx: r() * 3, s: r.range(0.6, 1.2), color: 0xfbf7ee }); }
-      K.instances(G.ico(0.55), plain, sug, { colors: true, cast: false });
+      if (BL) TM.instances(null, null, sug.map((o) => ({ ...o, y: 1.02 })), { model: 'nib2', cast: false, cell: 160 });
+      else K.instances(G.ico(0.55), plain, sug, { colors: true, cast: false });
     }
 
     // ---------------- the road: a strip of baking paper with pearl sugar along its edges ----------------
@@ -115,7 +129,9 @@ export default {
       K.ribbon({ mat: K.std({ map: pa.map, normalMap: pa.normalMap, normalScale: new T.Vector2(0.35, 0.35), roughness: 0.55 }), y: 0.06, vScale: 12 });
       // the paper's folded edges
       for (const sd of [-1, 1]) K.ribbon({ mat: K.std({ color: 0xc9b48a, roughness: 0.6 }), width: 0.6, y: 0.075, vScale: 8, offset: sd * (W / 2 - 0.3) });
-      edges(G.ico(0.62), plain, 1.5, 0.65, (p) => ({ x: p.x + r.range(-0.3, 0.3), y: 0.35, z: p.z + r.range(-0.3, 0.3), ry: r() * 6, rx: r() * 3, s: r.range(0.75, 1.25), color: r() < 0.9 ? 0xfbf8f0 : 0xf2e6c8 }), { cast: false });
+      // no sugar where the egg bowl lies (the numbers are drawn all the same)
+      const eggAt = track.place(sAt(70, 62), W / 2 - 3.5), underBowl = (q) => BL && Math.abs(q.x - eggAt.x - 17) < 8 && Math.abs(q.z - eggAt.z - 2) < 9.5;
+      edges(G.ico(0.62), plain, 1.5, 0.65, (p) => ({ x: p.x + r.range(-0.3, 0.3), y: underBowl(p) ? -3 : 0.35, z: p.z + r.range(-0.3, 0.3), ry: r() * 6, rx: r() * 3, s: r.range(0.75, 1.25), color: r() < 0.9 ? 0xfbf8f0 : 0xf2e6c8 }), { cast: false, model: 'nib1', cell: 130 });
       startLine(START, 0.09, '#5a341e', '#f6ead2');
     }
 
@@ -123,15 +139,16 @@ export default {
     {
       const grp = new T.Group();
       const wood = K.std({ color: 0xd9b07a, roughness: 0.55 });
-      const roll = new T.Mesh(new T.CylinderGeometry(PIN.r, PIN.r, PIN.len, 24).rotateZ(PI / 2), wood);
+      const roll = BL ? BL.mesh('pin') : new T.Mesh(new T.CylinderGeometry(PIN.r, PIN.r, PIN.len, 24).rotateZ(PI / 2), wood);
       roll.castShadow = true; grp.add(roll);
-      for (const sx of [-1, 1]) {
+      if (BL) for (const sx of [-1, 1]) { const hnd = BL.mesh('pinhandle'); hnd.position.x = sx * (PIN.len / 2); hnd.rotation.y = sx < 0 ? PI : 0; grp.add(hnd); }
+      else for (const sx of [-1, 1]) {
         const hnd = new T.Mesh(geoOf([P(G.cyl(1.0, 1.0, 2.2, 10), 0xc89a62, 0, 0, 0, { rz: PI / 2 }), P(G.cyl(1.3, 1.1, 9, 12), 0xb88a52, sx * 5.4, 0, 0, { rz: PI / 2 }), P(G.sph(1.3, 10), 0xb88a52, sx * 9.9, 0, 0)]), K.std({ vertexColors: true, roughness: 0.5 }));
         hnd.position.x = sx * (PIN.len / 2 + 1.1); hnd.castShadow = true; grp.add(hnd);
       }
       // a dusting of flour stuck to the pin
       const fl = new T.Mesh(new T.CylinderGeometry(PIN.r + 0.04, PIN.r + 0.04, PIN.len * 0.9, 24, 1, true).rotateZ(PI / 2), K.std({ color: 0xffffff, transparent: true, opacity: 0.35, roughness: 1, depthWrite: false }));
-      grp.add(fl);
+      if (!BL) grp.add(fl);
       K.add(grp);
       const sh = K.contact(PIN.x, PIN.zN, PIN.len / 2 + 10, PIN.r * 1.4, 0.38);
       A.pin = { grp, roll, fl, sh };
@@ -150,82 +167,100 @@ export default {
     {
       const s = sAt(70, 62), p = track.place(s, W / 2 - 3.5);
       const sp = K.spill(p.x + 1, p.z, 5.6, K.liquid(0xf2b52a, { roughness: 0.04, transparent: true, opacity: 0.9 }), { lump: 0.4, stretch: 1.7, angle: PI / 2 - 0.2, thick: 0.1 });
-      K.surface('slick', { poly: sp.poly });
+      K.surface('slick', { poly: sp.poly, liquid: 'butter' });
+      if (BL) { sp.mesh.removeFromParent(); pour(K, [{ poly: joined([sp.poly, EGGRUN.map(([u, v]) => [p.x + u, p.z + v])], p.x + 1, p.z, 90, 2.2), x: p.x + 1, z: p.z, y: 0.09, h: 0.4, near: true }], 'butter', { look: 'egg', envMapIntensity: 1.2 }); }
       const bx = p.x + 18, bz = p.z + 2;
-      const bowl = K.mesh(K.lathe([[0, 0.2], [6, 0.2], [8.2, 3.2], [8.6, 4.6], [8.2, 4.7], [7.6, 3.6], [5.6, 1], [0, 1]], 36), K.ceramic(0x3a6fb8), bx, 4.4, bz);
+      const bowl = BL ? BL.place('eggbowl', bx, 4.4, bz, { mat: BL.thin }) : K.mesh(K.lathe([[0, 0.2], [6, 0.2], [8.2, 3.2], [8.6, 4.6], [8.2, 4.7], [7.6, 3.6], [5.6, 1], [0, 1]], 36), K.ceramic(0x3a6fb8), bx, 4.4, bz);
       bowl.rotation.z = 1.25; bowl.rotation.y = 0.2;
       K.circle(bx, bz, 6, 9); K.contact(bx, bz, 8, 6, 0.4);
-      toy([P(G.cyl(0.6, 0.7, 14, 8), 0xc89a62, 0, 0, 0, { rz: PI / 2 }), P(G.box(3.6, 1.2, 3.2), 0xd9b07a, 8, 0, 0), P(G.box(3.2, 0.8, 3.0), 0xf2d27a, 11, 0, 0)], matte, p.x + 12, 1, p.z - 9, 0.6);
+      if (BL) { BL.place('brush', p.x + 17, 0, p.z - 13, { ry: -0.35, mat: BL.thin }); BL.place('eggshell1', p.x + 21, 0, p.z + 15.5, { mat: BL.thin }); BL.place('eggshell2', p.x + 27, 0, p.z + 13, { ry: 2, mat: BL.thin }); }
+      else toy([P(G.cyl(0.6, 0.7, 14, 8), 0xc89a62, 0, 0, 0, { rz: PI / 2 }), P(G.box(3.6, 1.2, 3.2), 0xd9b07a, 8, 0, 0), P(G.box(3.2, 0.8, 3.0), 0xf2d27a, 11, 0, 0)], matte, p.x + 12, 1, p.z - 9, 0.6);
     }
 
     // ---------------- the flour sack by the head, its flour drifting across the road (slow) ----------------
     {
       const fx = 92, fz = -100;
-      const jute = TX.mottledTextures({ size: 256, a: 0xe8dcc4, b: 0xcbb994, seed: 14, period: 30, bump: 2 });
+      if (BL) BL.place('floursack', fx, 0, fz, { ry: 0.35, mat: BL.thin });
+      const jute = BL ? {} : TX.mottledTextures({ size: 256, a: 0xe8dcc4, b: 0xcbb994, seed: 14, period: 30, bump: 2 });
       const lab = TX.makeCanvas(256, 128), lg = lab.getContext('2d');
       lg.fillStyle = 'rgba(0,0,0,0)'; lg.clearRect(0, 0, 256, 128); lg.fillStyle = '#7a2a1a'; lg.textAlign = 'center'; lg.font = '40px "Lilita One", sans-serif'; lg.fillText('MIEL', 128, 54); lg.font = '22px "Rubik", sans-serif'; lg.fillText('Type 550 · 25 kg', 128, 92);
-      const sack = K.mesh(new T.CapsuleGeometry(13, 22, 6, 20).rotateZ(PI / 2), K.std({ map: jute.map, normalMap: jute.normalMap, roughness: 1 }), fx, 9, fz, { ry: 0.35 });
-      sack.scale.set(1, 0.7, 1);
-      K.mesh(new T.PlaneGeometry(22, 11), K.std({ map: TX.toTexture(lab, { wrap: false }), transparent: true, roughness: 1, depthWrite: false }), fx - 2, 17.6, fz + 2, { rx: -1.2, ry: 0.35, cast: false });
+      const sack = BL ? null : K.mesh(new T.CapsuleGeometry(13, 22, 6, 20).rotateZ(PI / 2), K.std({ map: jute.map, normalMap: jute.normalMap, roughness: 1 }), fx, 9, fz, { ry: 0.35 });
+      if (sack) sack.scale.set(1, 0.7, 1);
+      if (!BL) K.mesh(new T.PlaneGeometry(22, 11), K.std({ map: TX.toTexture(lab, { wrap: false }), transparent: true, roughness: 1, depthWrite: false }), fx - 2, 17.6, fz + 2, { rx: -1.2, ry: 0.35, cast: false });
       K.capsule(fx - 22 * Math.cos(0.35), fz + 22 * Math.sin(0.35), fx + 22 * Math.cos(0.35), fz - 22 * Math.sin(0.35), 12, 18); K.contact(fx, fz, 26, 14, 0.4, -0.35);
       // the drift: soft white heaps from the torn corner to the road and across it
       const s = sAt(48, -92), p = track.place(s, 0);
       const drift = K.spill(p.x + 4, p.z - 2, 10, K.std({ color: 0xfdfbf6, roughness: 1 }), { lump: 0.5, stretch: 1.4, angle: -0.6, thick: 0.35, y: 0.3 });
       K.surface('slow', { poly: drift.poly });
+      if (BL) {
+        // loose flour, without a soaked edge
+        drift.mesh.removeFromParent();
+        const n = K.group.children.length;
+        pour(K, [{ poly: drift.poly, x: p.x + 4, z: p.z - 2, y: 0.1, h: 0.42, near: true }], 'wax', { look: 'milk', color: 0xfff3de, roughness: 1, clearcoat: 0.01, clearcoatRoughness: 1, envMapIntensity: 0.4 });
+        K.group.children[n].removeFromParent();
+      }
       const heaps = [];
       for (let i = 0; i < 30; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 9; heaps.push({ x: p.x + 8 + Math.cos(a) * d * 1.4, y: 0.1, z: p.z - 4 + Math.sin(a) * d, s: r.range(1, 2.4), sy: r.range(0.2, 0.45) }); }
-      K.instances(new T.SphereGeometry(1, 10, 6, 0, PI * 2, 0, PI / 2), K.std({ color: 0xfefcf8, roughness: 1 }), heaps, { cast: false });
+      TM.instances(new T.SphereGeometry(1, 10, 6, 0, PI * 2, 0, PI / 2), K.std({ color: 0xfefcf8, roughness: 1 }), BL ? heaps.map((o) => ({ ...o, sy: o.sy * 1.8 })) : heaps, { cast: false, model: 'flour2 flour3', cell: 0 });
       // a scoop lying in it
-      toy([P(G.cyl(3, 2.6, 6, 16), 0xb8bcc4, 0, 0, 0, { rz: PI / 2 }), P(G.cyl(0.8, 0.8, 7, 8), 0x2c2c30, -6.4, 0, 0, { rz: PI / 2 })], K.metal(0xffffff, 0.3, { vertexColors: true }), fx - 22, 3, fz + 14, 0.8);
+      if (BL) BL.place('scoop', fx - 14, 0, fz + 24, { ry: 2.7, mat: BL.thin });
+      else toy([P(G.cyl(3, 2.6, 6, 16), 0xb8bcc4, 0, 0, 0, { rz: PI / 2 }), P(G.cyl(0.8, 0.8, 7, 8), 0x2c2c30, -6.4, 0, 0, { rz: PI / 2 })], K.metal(0xffffff, 0.3, { vertexColors: true }), fx - 22, 3, fz + 14, 0.8);
     }
 
     // ---------------- the jump on the left leg: a bench scraper on a folded tea towel ----------------
     {
       const s = sAt(-72, 86), len = 8, h = 2.1, p = track.at(s);
       K.ramp(p.x, p.z, p.angle, len, W + 1.5, h, 0);
+      if (BL) BL.place('scraper', p.x, 0.02, p.z, { ry: -p.angle });
       const tc = TX.makeCanvas(256, 256), g = tc.getContext('2d');
       g.fillStyle = '#f6f2ea'; g.fillRect(0, 0, 256, 256); g.fillStyle = 'rgba(200,40,58,0.85)';
       for (let i = 0; i < 256; i += 32) { g.fillRect(i, 0, 12, 256); g.fillRect(0, i, 256, 12); }
-      const towel = K.mesh(wedge(len, h - 0.3, 3, W + 6), K.std({ map: TX.toTexture(tc, { repeat: [0.12, 0.12] }), roughness: 1 }), p.x, 0.02, p.z);
-      towel.rotation.y = -p.angle;
+      const towel = BL ? null : K.mesh(wedge(len, h - 0.3, 3, W + 6), K.std({ map: TX.toTexture(tc, { repeat: [0.12, 0.12] }), roughness: 1 }), p.x, 0.02, p.z);
+      if (towel) towel.rotation.y = -p.angle;
       const ls = Math.hypot(len, h), sg = new T.PlaneGeometry(ls, W + 1.5).rotateX(-PI / 2).rotateZ(Math.atan2(h, len));
-      const sc = K.mesh(sg, K.metal(0xd4d8de, 0.25), p.x, h / 2 + 0.06, p.z); sc.rotation.y = -p.angle;
+      if (!BL) K.mesh(sg, K.metal(0xd4d8de, 0.25), p.x, h / 2 + 0.06, p.z).rotation.y = -p.angle;
       const hq = track.place(s - len / 2 - 1.2, 0);
-      toy([P(G.rbox(2.4, 1.6, W + 1.5, 0.7), 0x2c2c30, 0, 0.8, 0)], paint, hq.x, 0, hq.z, p.angle);
+      if (!BL) toy([P(G.rbox(2.4, 1.6, W + 1.5, 0.7), 0x2c2c30, 0, 0.8, 0)], paint, hq.x, 0, hq.z, p.angle);
     }
 
     // ---------------- trays of baked Boxemännchen (south-east and south-west corners) ----------------
+    const men = [];
     const tray = (cx, cz, a, n) => {
       const w = 46, d = 32, ca = Math.cos(a), sa = Math.sin(a);
-      toy([P(G.box(w, 0.4, d), 0x5a5a60, 0, 0.2, 0), P(G.box(w, 1.4, 0.6), 0x6a6a70, 0, 0.7, d / 2), P(G.box(w, 1.4, 0.6), 0x6a6a70, 0, 0.7, -d / 2), P(G.box(0.6, 1.4, d), 0x6a6a70, w / 2, 0.7, 0), P(G.box(0.6, 1.4, d), 0x6a6a70, -w / 2, 0.7, 0)], K.metal(0xffffff, 0.45, { vertexColors: true }), cx, 0, cz, a);
-      K.mesh(new T.PlaneGeometry(w - 2, d - 2), K.std({ color: 0xe9dcbe, roughness: 0.8 }), cx, 0.45, cz, { rx: -PI / 2, rz: -a, cast: false });
+      if (BL) BL.place('tray', cx, 0, cz, { ry: -a, mat: BL.thin });
+      else toy([P(G.box(w, 0.4, d), 0x5a5a60, 0, 0.2, 0), P(G.box(w, 1.4, 0.6), 0x6a6a70, 0, 0.7, d / 2), P(G.box(w, 1.4, 0.6), 0x6a6a70, 0, 0.7, -d / 2), P(G.box(0.6, 1.4, d), 0x6a6a70, w / 2, 0.7, 0), P(G.box(0.6, 1.4, d), 0x6a6a70, -w / 2, 0.7, 0)], K.metal(0xffffff, 0.45, { vertexColors: true }), cx, 0, cz, a);
+      if (!BL) K.mesh(new T.PlaneGeometry(w - 2, d - 2), K.std({ color: 0xe9dcbe, roughness: 0.8 }), cx, 0.45, cz, { rx: -PI / 2, rz: -a, cast: false });
       for (let i = 0; i < n; i++) {
         const lx = -w / 2 + 8 + (i % 3) * 15, lz = i < 3 ? -7 : 8, x = cx + lx * ca - lz * sa, z = cz + lx * sa + lz * ca;
-        toy(X.boxemann(13), glazed, x, 0.4, z, a + PI / 2 + r.range(-0.15, 0.15));
+        const turn = a - PI / 2 + r.range(-0.15, 0.15);
+        if (BL) men.push({ x, y: 0.42, z, ry: -turn, s: 13 / 15 });
+        else toy(X.boxemann(13), glazed, x, 0.4, z, turn);
       }
       K.box(cx, cz, w / 2, d / 2, a, 4); K.contact(cx, cz, w / 2 + 2, d / 2 + 2, 0.35, a);
     };
     tray(140, 86, 0.08, 6); tray(130, 46, -0.05, 5);
     tray(-138, 84, -0.1, 6);
+    if (BL) BL.many('boxemann', men, { cell: 190 });
 
     // ---------------- the mixing bowl and the stand mixer (north-west), the scales and the recipe card ----------------
     {
       const mx = -100, mz = -90;
-      K.mesh(K.lathe([[0, 0], [11, 0], [16, 5], [19, 12], [19.6, 15], [18.8, 15.2], [18.2, 12], [15, 5.6], [10, 1], [0, 1]], 40), K.metal(0xd8dce2, 0.2), mx, 0, mz);
-      K.mesh(new T.SphereGeometry(15, 24, 12, 0, PI * 2, 0, PI / 2.6), K.phys({ color: 0xf2dfb4, roughness: 0.6, sheen: 0.4 }), mx, 4.5, mz, { scale: 1 }).scale.y = 0.55;
+      if (BL) { BL.place('mixbowl', mx, 0, mz, { mat: BL.thin }); BL.place('mixer', -150, 0, -104, { mat: BL.thin }); BL.place('scales', 150, 0, -80, { mat: BL.thin }); }
+      if (!BL) K.mesh(K.lathe([[0, 0], [11, 0], [16, 5], [19, 12], [19.6, 15], [18.8, 15.2], [18.2, 12], [15, 5.6], [10, 1], [0, 1]], 40), K.metal(0xd8dce2, 0.2), mx, 0, mz);
+      if (!BL) K.mesh(new T.SphereGeometry(15, 24, 12, 0, PI * 2, 0, PI / 2.6), K.phys({ color: 0xf2dfb4, roughness: 0.6, sheen: 0.4 }), mx, 4.5, mz, { scale: 1 }).scale.y = 0.55;
       K.circle(mx, mz, 19, 15); K.contact(mx, mz, 21, 21, 0.4);
-      toy([P(G.cyl(0.8, 0.8, 30, 8), 0xc89a62, 0, 0, 0, { rz: PI / 2 }), P(G.sph(2.6, 10), 0xc89a62, 16, 0, 0, { sy: 0.4 })], matte, mx + 10, 17, mz + 2, 0.5).rotation.z = 0.5;
+      if (!BL) toy([P(G.cyl(0.8, 0.8, 30, 8), 0xc89a62, 0, 0, 0, { rz: PI / 2 }), P(G.sph(2.6, 10), 0xc89a62, 16, 0, 0, { sy: 0.4 })], matte, mx + 10, 17, mz + 2, 0.5).rotation.z = 0.5;
       // stand mixer at the north edge
       const sx = -150, sz = -104;
-      toy([P(G.rbox(22, 6, 30, 3), 0xc8283a, 0, 3, 0), P(G.rbox(10, 34, 10, 4), 0xc8283a, 0, 20, -10), P(G.rbox(14, 10, 32, 5), 0xc8283a, 0, 40, 2), P(G.cyl(9, 7, 14, 24), 0xd8dce2, 0, 13, 5), P(G.cyl(0.8, 0.8, 6, 8), 0xd8dce2, 0, 31, 6), P(G.box(1.4, 1.4, 4), 0xf2f2f2, 6, 44, -8)], K.plastic(0xffffff, 0.25, { vertexColors: true }), sx, 0, sz);
+      if (!BL) toy([P(G.rbox(22, 6, 30, 3), 0xc8283a, 0, 3, 0), P(G.rbox(10, 34, 10, 4), 0xc8283a, 0, 20, -10), P(G.rbox(14, 10, 32, 5), 0xc8283a, 0, 40, 2), P(G.cyl(9, 7, 14, 24), 0xd8dce2, 0, 13, 5), P(G.cyl(0.8, 0.8, 6, 8), 0xd8dce2, 0, 31, 6), P(G.box(1.4, 1.4, 4), 0xf2f2f2, 6, 44, -8)], K.plastic(0xffffff, 0.25, { vertexColors: true }), sx, 0, sz);
       K.box(sx, sz, 11, 15, 0, 46); K.contact(sx, sz, 14, 17, 0.4);
       // kitchen scales with a lump of dough on the pan
       const kx = 150, kz = -80;
-      toy([P(G.rbox(22, 4, 18, 2), 0xf2efe8, 0, 2, 0), P(G.cyl(9, 8, 1.2, 28), 0xd8dce2, 0, 4.6, 0), P(G.box(9, 0.3, 4), 0x2c3a2c, 0, 4.1, 8.6)], K.plastic(0xffffff, 0.3, { vertexColors: true }), kx, 0, kz);
-      K.mesh(new T.SphereGeometry(7, 20, 12), K.phys({ color: 0xf2dfb4, roughness: 0.6, sheen: 0.4 }), kx, 6.2, kz, { scale: 1 }).scale.y = 0.55;
+      if (!BL) toy([P(G.rbox(22, 4, 18, 2), 0xf2efe8, 0, 2, 0), P(G.cyl(9, 8, 1.2, 28), 0xd8dce2, 0, 4.6, 0), P(G.box(9, 0.3, 4), 0x2c3a2c, 0, 4.1, 8.6)], K.plastic(0xffffff, 0.3, { vertexColors: true }), kx, 0, kz);
+      if (!BL) K.mesh(new T.SphereGeometry(7, 20, 12), K.phys({ color: 0xf2dfb4, roughness: 0.6, sheen: 0.4 }), kx, 6.2, kz, { scale: 1 }).scale.y = 0.55;
       K.box(kx, kz, 11, 9, 0, 9); K.contact(kx, kz, 13, 11, 0.35);
       const dg = TX.makeCanvas(128, 48), dgg = dg.getContext('2d'); dgg.fillStyle = '#2c3a2c'; dgg.fillRect(0, 0, 128, 48); dgg.fillStyle = '#9cf09c'; dgg.font = '34px monospace'; dgg.textAlign = 'center'; dgg.fillText('0550 g', 64, 36, 120);
-      K.mesh(new T.PlaneGeometry(8.6, 3.4), K.std({ map: TX.toTexture(dg, { wrap: false }), emissive: 0x9cf09c, emissiveIntensity: 0.4, emissiveMap: TX.toTexture(dg, { wrap: false }) }), kx, 4.28, kz + 8.7, { rx: -PI / 2, cast: false });
+      if (!BL) K.mesh(new T.PlaneGeometry(8.6, 3.4), K.std({ map: TX.toTexture(dg, { wrap: false }), emissive: 0x9cf09c, emissiveIntensity: 0.4, emissiveMap: TX.toTexture(dg, { wrap: false }) }), kx, 4.28, kz + 8.7, { rx: -PI / 2, cast: false });
       // the recipe card
       TM.flat(-120, 40, 28, 20, (g, w, h) => {
         g.fillStyle = '#fbf6e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8283a'; g.fillRect(0, 0, w, h * 0.06);
@@ -234,14 +269,15 @@ export default {
         ['500 g Miel', '250 ml Mëllech', '80 g Botter, 60 g Zocker', '1 Ee, 20 g Hief, e Kniff Salz', 'Rosinnen fir d\'Aen'].forEach((l, i) => g.fillText(l, w * 0.08, h * (0.38 + i * 0.12), w * 0.86));
       }, { y: 0.05, ang: 0.18, px: 512 });
       // cookie cutters, a whisk, raisins in a little bowl
-      toy([P(G.tor(5, 0.35, PI * 2, 5), 0xc8cdd4, 0, 0.4, 0, { rx: PI / 2 })], K.metal(0xffffff, 0.3, { vertexColors: true }), -168, 0, 46);
-      toy([P(G.tor(4, 0.35, PI * 2, 24), 0xc8cdd4, 0, 0.4, 0, { rx: PI / 2 })], K.metal(0xffffff, 0.3, { vertexColors: true }), -102, 0, 64);
-      K.mesh(K.lathe([[0, 0], [4, 0], [5.6, 3], [5.8, 3.2], [5.4, 3.2], [3.8, 0.6], [0, 0.6]], 24), K.ceramic(0xf6f2ea), 170, 0, -62);
-      toy([...Array(14)].map((_, i) => P(G.sph(0.7, 6), XCOL.raisin, Math.cos(i * 2.4) * (i % 4) * 0.9, 1.6 + (i % 3) * 0.3, Math.sin(i * 2.4) * (i % 4) * 0.9, { sy: 0.6 })), matte, 170, 0, -62);
+      if (BL) { BL.place('cutstar', -168, 0, 46, { mat: BL.thin }); BL.place('cutman', -102, 0, 64, { ry: 0.7, mat: BL.thin }); BL.place('raisinbowl', 170, 0, -62, { mat: BL.thin }); BL.place('bags', 0, 0, 116, { mat: BL.thin }); }
+      if (!BL) toy([P(G.tor(5, 0.35, PI * 2, 5), 0xc8cdd4, 0, 0.4, 0, { rx: PI / 2 })], K.metal(0xffffff, 0.3, { vertexColors: true }), -168, 0, 46);
+      if (!BL) toy([P(G.tor(4, 0.35, PI * 2, 24), 0xc8cdd4, 0, 0.4, 0, { rx: PI / 2 })], K.metal(0xffffff, 0.3, { vertexColors: true }), -102, 0, 64);
+      if (!BL) K.mesh(K.lathe([[0, 0], [4, 0], [5.6, 3], [5.8, 3.2], [5.4, 3.2], [3.8, 0.6], [0, 0.6]], 24), K.ceramic(0xf6f2ea), 170, 0, -62);
+      if (!BL) toy([...Array(14)].map((_, i) => P(G.sph(0.7, 6), XCOL.raisin, Math.cos(i * 2.4) * (i % 4) * 0.9, 1.6 + (i % 3) * 0.3, Math.sin(i * 2.4) * (i % 4) * 0.9, { sy: 0.6 })), matte, 170, 0, -62);
       K.circle(170, -62, 5.8, 3.2);
       // a stack of paper bags for the shop
       const bag = TX.makeCanvas(256, 128), bg = bag.getContext('2d'); bg.fillStyle = '#e8d8b8'; bg.fillRect(0, 0, 256, 128); bg.fillStyle = '#c8283a'; bg.textAlign = 'center'; bg.font = '34px "Lilita One", sans-serif'; bg.fillText('Bäckerei', 128, 56); bg.font = '22px "Rubik", sans-serif'; bg.fillText('frësch all Moien', 128, 96);
-      K.mesh(new T.BoxGeometry(30, 2.4, 16), [K.std({ color: 0xe0cfa8 }), K.std({ color: 0xe0cfa8 }), K.std({ map: TX.toTexture(bag, { wrap: false }), roughness: 0.9 }), K.std({ color: 0xe0cfa8 }), K.std({ color: 0xe0cfa8 }), K.std({ color: 0xe0cfa8 })], 0, 1.2, 116);
+      if (!BL) K.mesh(new T.BoxGeometry(30, 2.4, 16), [K.std({ color: 0xe0cfa8 }), K.std({ color: 0xe0cfa8 }), K.std({ map: TX.toTexture(bag, { wrap: false }), roughness: 0.9 }), K.std({ color: 0xe0cfa8 }), K.std({ color: 0xe0cfa8 }), K.std({ color: 0xe0cfa8 })], 0, 1.2, 116);
       K.box(0, 116, 15, 8, 0, 2.6);
     }
 
@@ -249,18 +285,18 @@ export default {
     {
       const sph = (r0, parts) => { const gg = geoOf(parts); gg.translate(0, -r0, 0); return new T.Mesh(gg, glazed); };
       for (const [x, z] of [[150, -26], [160, 0], [108, 14], [60, 100], [-56, 112], [-150, -2], [-120, -42], [-60, -60], [30, -110], [-12, -108]]) {
-        const m = K.add(sph(1.1, [P(G.sph(1.1, 8), XCOL.raisin, 0, 1.1, 0, { sx: 1.3, sy: 0.8 })]));
+        const m = BL ? K.add(new T.Group().add(BL.mesh('raisin'))) : K.add(sph(1.1, [P(G.sph(1.1, 8), XCOL.raisin, 0, 1.1, 0, { sx: 1.3, sy: 0.8 })]));
         K.physics.addDynamic({ x, z, r: 1.1, m: 0.25, h: 1.8, mesh: m, friction: 9, baseY: 1.1 });
       }
       for (const [x, z] of [[84, 30], [86, 112], [-88, 30], [-96, -18], [-20, 84], [20, 84]]) {
-        const m = K.add(sph(1.6, [P(G.sph(1.6, 10), 0x9a6a3a, 0, 1.6, 0), P(G.sph(0.9, 6), 0xd8c09a, 0, 2.6, 0, { sy: 0.4 })]));
+        const m = BL ? K.add(new T.Group().add(BL.mesh('hazel'))) : K.add(sph(1.6, [P(G.sph(1.6, 10), 0x9a6a3a, 0, 1.6, 0), P(G.sph(0.9, 6), 0xd8c09a, 0, 2.6, 0, { sy: 0.4 })]));
         K.physics.addDynamic({ x, z, r: 1.6, m: 0.4, h: 3.2, mesh: m, friction: 6, baseY: 1.6 });
       }
       toy(X.chocKleeschen(14), K.std({ color: 0xffffff, roughness: 0.22, metalness: 0.85, vertexColors: true }), 170, 0, 30, 0.3);
       K.circle(170, 30, 3, 14);
     }
     // flour dust on everything: fine white specks scattered over the bench
-    scatter(G.sph(0.3, 5), K.std({ color: 0xffffff, roughness: 1 }), 90, [-182, 182, -128, 128], 0.6, (x, z) => ({ x, y: 0.03, z, s: r.range(0.5, 1.1), sy: 0.2 }), { cast: false });
+    scatter(G.sph(0.3, 5), K.std({ color: 0xffffff, roughness: 1 }), 90, [-182, 182, -128, 128], 0.6, (x, z) => ({ x, y: 0.03, z, s: r.range(0.5, 1.1), sy: 0.2 }), { cast: false, model: 'flour1', cell: 190 });
   },
 
   aiHazards() { return A ? A.haz : null; },
