@@ -19,6 +19,7 @@ function table(id, set) {
     const physics = new PhysicsWorld(track, { bounds: def.bounds, fallOffEdges: true, floorY: def.floorY ?? -70, offroad: null, gravity: 1 });
     const kit = makeKit({ scene: new THREE.Scene(), track, physics, quality: QUALITY.medium, seed: def.seed ?? 7 });
     kit.simpleProps = set === 'old'; await def.build(kit, {}); def.animate?.(SHOWN_AT[id] ?? 0, 0, { state: 'show', cars: [], onScreen: () => false, sound: {}, camX: 0, camZ: 0, R: { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), sun: {}, hemi: {} } });
+    for (const d of physics.dynamics) d.mesh?.position.set(d.x, d.baseY ?? d.r, d.z); // things to push: where the game puts them
     kit.group.updateMatrixWorld(true); return { kit, track };
   })());
   return tables.get(key);
@@ -433,7 +434,7 @@ export const ASSETS = [
 ['cork', 'Crémant cork', 12, [60, 58], 1.8, 1.45, .55],
 ['sparkler', 'Sparkler', 40, [40, 84], 8, 1.45, .4],
 ['pig', 'Lucky pig', 24, [-103, -40], 4, 1.3, .5],
-['horseshoe', 'Horseshoe', 20, [-60, -50], 0, 1.45, .75],
+['horseshoe', 'Horseshoe', 26, [-60, -50], 0, 1.45, 1.25],
 ['yearsign', 'The new year in foil', 36, [-41, 6], 6, 1.75, .45],
 ['greeting', 'Prosit Neijoer', 84, [-40, 108], 0, 1.5, .9],
 ['candle', 'Candle', 34, [60, 104], 7, 1.45, .4]].map((a) => whole('midnight', 'Stroke of Midnight', ...a)),
@@ -458,7 +459,7 @@ export const ASSETS = [
 ['chair', 'Chairlift', 52, [6, 6], 17, 1.45, .4],
 ['station', 'Lift station', 44, [-142, 62], 6, 1.45, .45],
 ['door1', 'Door in the road', 36, [10, 92], 1, 1.45, .6],
-['window1', 'Opened doors with chocolate', 50, [-66, -74], 1, 1.45, .6],
+['window1', 'Opened doors with chocolate', 40, [58, 51], 1, 1.45, .7],
 ['houses1', 'Town houses', 44, [-60, 58], 6, 1.45, .4],
 ['houses3', 'Half-timbered houses', 44, [30, 56], 6, 1.45, .4],
 ['kicker', 'Snow ramp', 40, [-160, 4], 2, 1.45, .5],
@@ -494,7 +495,7 @@ export const ASSETS = [
 ['resurfacer', 'Ice resurfacer', 28, [75, -74], 3, 1.45, .5],
 ['slush', 'Slush on the ice', 40, [84, -68], 1, 1.45, .6],
 ['skater2', 'Skaters on the ring', 40, [115, 13], 3, 1.45, .5],
-['penguin', 'Penguin skating aid', 22, [0, 90], 2, 1.45, .45],
+['penguin', 'Penguin skating aid', 22, (kit) => { const d = kit.physics.dynamics.find((q) => q.x < 20 && q.x > -20); return [d.x, d.z]; }, 2, 1.45, .45],
 ['skatebench', 'Bench with rental skates', 26, [-128, 90], 3, 1.45, .5],
 ['parksign', 'Sign of the winter park', 50, [-6, 108], 1, 1.45, .7],
 ['chalet', 'Market chalet', 46, [-96, -112], 5, 1.45, .4],
