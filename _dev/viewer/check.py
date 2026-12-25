@@ -21,10 +21,11 @@ with sync_playwright() as p:
         for row in ('#groups', '#assets'):  # every button must be reachable by finger: swipe the row to its end and tap the last one
             pg.evaluate('(q) => { document.querySelector(q).scrollLeft = 0; }', row); q = pg.locator(row).bounding_box(); cdp = cx.new_cdp_session(pg)
             y = q['y'] + q['height'] / 2; touch = lambda kind, *pts: cdp.send('Input.dispatchTouchEvent', dict(type=kind, touchPoints=[dict(x=x, y=y) for x in pts]))
-            for _ in range(10):
+            for _ in range(60):
                 touch('touchStart', q['x'] + q['width'] * .8)
                 for k in range(1, 11): touch('touchMove', q['x'] + q['width'] * (.8 - .06 * k)); pg.wait_for_timeout(16)
                 touch('touchEnd'); pg.wait_for_timeout(250)
+                if pg.evaluate('(q) => { const r = document.querySelector(q); return r.scrollLeft + r.clientWidth >= r.scrollWidth - 1; }', row): break
             last = pg.locator(row + ' button').last; z = last.bounding_box(); ok = z['x'] >= 0 and z['x'] + z['width'] <= w + 1; print(name, row, 'last button', last.inner_text(), 'reachable' if ok else 'NOT REACHABLE')
             if ok: pg.touchscreen.tap(z['x'] + z['width'] / 2, z['y'] + z['height'] / 2); pg.wait_for_timeout(300); pg.wait_for_function("document.querySelector('#busy').hidden", timeout=60000); pg.wait_for_timeout(300); pg.screenshot(path=str(out / f'{name}--{row[1:]}.png'))
         pg.tap('[data-mode=slide]'); pg.wait_for_timeout(300); pg.screenshot(path=str(out / f'{name}--slide.png'))
