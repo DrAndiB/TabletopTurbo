@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_b
 from vh_lib import *
 import cars_a, importlib
 mods = [cars_a] + [importlib.import_module(m) for m in ('cars_b', 'cars_c') if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), m + '.py'))]
-a = sys.argv[sys.argv.index('--') + 1:]; work = a[0]; ALL = ['sports', 'rally', 'drifter', 'suv', 'formula', 'truck', 'monster', 'buggy', 'rover', 'boat', 'hover', 'bumper', 'snowmobile']
+a = sys.argv[sys.argv.index('--') + 1:]; work = a[0]; ALL = ['sports', 'rally', 'drifter', 'suv', 'formula', 'truck', 'monster', 'buggy', 'rover', 'boat', 'hover', 'bumper', 'snowmobile', 'bob']
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'models'); os.makedirs(OUT, exist_ok=True); os.makedirs(work, exist_ok=True)
 for t in (a[1].split(',') if len(a) > 1 else ALL):
     fn = next((getattr(m, t) for m in mods if hasattr(m, t)), None)

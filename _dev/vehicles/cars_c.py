@@ -1,4 +1,4 @@
-"""Mars rover, speedboat, hovercraft, bumper car, snowmobile."""
+"""Mars rover, speedboat, hovercraft, bumper car, snowmobile, bobsleigh."""
 from cars_b import *
 
 
@@ -150,3 +150,40 @@ def snowmobile():
     k = [solid(ski, sk, 'dark', 700), rbox((-.05, -.088, 0), (1.1, .02, .03), .006, 'steel'), rbox((0, .10, 0), (.42, .16, .07), .03, 'black', 2), disc(.035, .13, 'chrome', 8, 'z', (0, .12, 0)), tube([(0, .12, 0), (0, .40, 0)], .038, 'steel', 7), tube([(1.12, .20, -.08), (1.30, .36, -.05), (1.02, .30, 0), (1.30, .36, .05), (1.12, .20, .08)], .016, 'black', 5)]
     nodes = [dict(m='ski', p=[1.25, .10, s * .80], steer=.45, flip=bool(s < 0)) for s in (-1, 1)]
     return dict(body=b, meshes=dict(ski=k), wheels=[], nodes=nodes, decals=[((-2.0, 1.2, 0), .22, (0, -1, 0), (1, 0, 0))], decal_on=[p for p in b if p.mat == 'black'])
+
+
+# ------------------------------------------------------------------ bobsleigh
+def bob():
+    """Two-man bob: bullet cowl, open cockpit and tail, fairings over the runners, pilot and brakeman."""
+    f = Field((-2.44, 2.62), (.16, 1.42), (-.84, .84)); az = np.abs(f.Z)
+    hull = f.plan(mirrored([(2.50, .20, .20), (2.05, .47, .5), (1.1, .62, .9), (-.4, .69, .9), (-2.26, .60, .16)])); prof = f.side([(2.50, .56, .16), (2.42, .74, .25), (1.70, 1.10, .7), (.98, 1.25, .30), (.66, 1.27, .08), (.44, 1.12, .20), (-.10, 1.00, .5), (-1.60, .99, .4), (-2.24, 1.06, .10), (-2.34, .72, .12), (-2.16, .36, .10), (1.95, .33, .25), (2.36, .42, .15)], y=f.Y + .20 * f.Z ** 2)
+    d = smax(prof, hull, .26); d = smax(d, .30 - f.Y + .0 * f.X, .10)
+    # fairings on the flanks, over the runners
+    for x0, x1 in ((.86, 2.02), (-2.18, -.92)): w = f.plan([(x1, .40, .05), (x1 - .34, .76, .20), (x0 + .20, .78, .16), (x0, .50, .05)], z=az); d = smin(d, smax(smax(w, f.side([(x1 + .1, .40), (x1 - .15, .56, .1), (x0, .60, .06), (x0, .34, .04), (x1, .34, .03)]), .07), -(az - .3), .02), .07)
+    # open cockpit and tail, with a gap ring where the front cowl meets the rear body
+    cock = smax(f.plan(mirrored([(.60, .30, .28), (.28, .49, .30), (-1.0, .55, .8), (-2.7, .50, .02)])), .50 - f.Y, .10); d = smax(d, -cock, .06); d = f.seam(d, f.X - .30 + .10 * f.Y, .012, .03)
+    d, inner = two_tone(d, np.maximum(cock - .040, f.Y - .93), .03)
+    d, low = two_tone(d, f.side([(-2.6, .1), (-2.6, .52), (-.9, .50, .3), (.5, .44, .3), (1.6, .56, .3), (2.7, .60), (2.7, .1)])); d, fl = two_tone(d, np.maximum(f.side([(-2.30, .90, .01), (-1.9, .90, .1), (-.2, .86, .6), (1.05, .98, .5), (2.28, .82, .02), (1.2, .84, .5), (-.1, .73, .6), (-1.9, .78, .1), (-2.30, .78, .01)]), .30 - az))
+    d, st = two_tone(d, np.maximum(np.maximum(np.abs(az - .105) - .042, .74 - f.X), .60 - f.Y))
+    b = [solid(f, d, 'body', 9000), solid(f, low, 'dark', 2400), solid(f, inner, 'black', 800), solid(f, fl, 'white', 1300), solid(f, st, 'white', 420)] + both(rbox((-2.185, .475, .635), (.05, .085, .17), .02, 'tail'), rbox((-2.325, .80, .565), (.04, .26, .055), .015, 'tail'))
+    # windscreen lip, padded cockpit rim, floor, seat pads, tail frame
+    g = Field((.30, .86), (1.06, 1.52), (-.52, .52)); arc = g.X + .85 * g.Z ** 2 + .9 * (g.Y - 1.2); b.append(solid(g, np.maximum(np.maximum(np.abs(arc - .64) - .018, 1.12 - g.Y), smax(np.abs(g.Z) - .43, g.Y - 1.45 + .7 * g.Z ** 2, .10)), 'glass', 420))
+    rim = [(-2.20, 1.075, .515), (-1.6, 1.01, .545), (-.6, 1.01, .545), (.05, 1.06, .50), (.36, 1.15, .36)]; b += both(tube(rim, .040, 'rubber', 7, round_=.1))
+    b += [rbox((-.86, .52, 0), (2.5, .05, .92), .02, 'dark'), rbox((-.52, .78, 0), (.10, .50, .70), .05, 'leather', 2, rot('z', .22)), rbox((-1.62, .80, 0), (.10, .52, .70), .05, 'leather', 2, rot('z', .22)), rbox((-2.20, .56, 0), (.12, .12, .96), .03, 'steel')]
+    # push bars: upright pair at the tail with grips and a cross bar, one retracted grip on each flank
+    b += both(tube([(-2.18, .62, .50), (-2.26, 1.02, .50), (-2.42, 1.44, .50), (-2.30, 1.50, .50)], .040, 'chrome', 8, round_=.10), tube([(-2.27, 1.06, .50), (-2.405, 1.41, .50)], .062, 'rubber', 8), tube([(.44, .92, .655), (.42, .99, .80), (.10, .99, .81), (.06, .90, .69)], .030, 'chrome', 6, round_=.06), tube([(.36, .99, .803), (.16, .99, .808)], .046, 'rubber', 7))
+    b += [tube([(-2.245, .92, -.50), (-2.245, .92, .50)], .032, 'chrome', 7)]
+    # brake: claw under the tail with its lever between the brakeman's feet, axles
+    b += [rbox((-2.06, .24, 0), (.30, .16, .60), .03, 'steel')] + [rbox((-2.12 + .0 * z, .13, z), (.05, .13, .05), .012, 'steel', M=rot('z', .35)) for z in np.linspace(-.24, .24, 5)]
+    b += [tube([(x, .30, -.62), (x, .30, .62)], .055, 'steel', 8) for x in (1.40, -1.35)] + both(*[lathe([(-.05, .05), (-.05, .10), (.05, .10), (.06, .06), (.06, 0)], 'gold', 10, 'z', (x, .30, .64)) for x in (1.40, -1.35)])
+    # crew: the pilot low behind the cowl, the brakeman tucked in behind, hands on the rails
+    b += driver((-.16, .60, 0), 1.10, 'body', (.42, .42, .20), -.26, 1.06) + driver((-1.26, .64, 0), 1.10, 'body', (.42, .42, .44), -.20, 1.06)
+    b += both(tube([(-.30, .62, .16), (.30, .66, .20), (.62, .60, .18)], [.115, .105, .09], 'body', 7), tube([(-1.38, .64, .22), (-.76, .70, .40), (-.40, .62, .40)], [.115, .105, .09], 'body', 7, round_=.1))
+    b += [rbox((x, 1.13, 0), (.02, .26, .34), .008, 'white', M=rot('z', -.24)) for x in (-1.352,)] + [ball((2.44, .60, 0), .085, 'chrome', 10, 6, (.5, 1, 1))]
+    # runner: round steel bar with an upturned tip, held in a shoe on two bolts
+    q = Field((-.86, 1.22), (-.08, .40), (-.13, .13), .010); lift = .30 * np.clip((q.X - .60) / .55, 0, 1.2) ** 2 + .10 * np.clip((-.66 - q.X) / .14, 0, 1.3) ** 2; bar = smax(np.sqrt((q.Y - lift) ** 2 + q.Z ** 2) - .048, np.abs(q.X - .17) - .95, .03)
+    shoe = smax(q.side([(.62, .02, .02), (.40, .17, .1), (.16, .25, .06), (-.16, .25, .06), (-.48, .17, .1), (-.66, .02, .02)]), np.abs(q.Z) - .062 + .05 * q.Y, .03)
+    r = [solid(q, bar, 'chrome', 560, longest=0), solid(q, shoe, 'dark', 300), rbox((0, .25, 0), (.24, .12, .16), .03, 'black', 2)] + [disc(.032, .15, 'chrome', 8, 'z', (x, .13, 0)) for x in (-.26, .26)]
+    b += [p.moved(M, (-1.35, .06, s * .62)) for s, M in ((1, np.eye(3)), (-1, MZ)) for p in r]
+    nodes = [dict(m='runner', p=[1.40, .06, s * .62], steer=.3, flip=bool(s < 0)) for s in (-1, 1)]
+    return dict(body=b, meshes=dict(runner=r), wheels=[], nodes=nodes, decals=[((1.42, 1.30, 0), .33, (0, -1, 0), (1, 0, 0))] + [((-.42, .66, s), .17, (0, 0, -s), (0, 1, 0)) for s in (-1, 1)], decal_on=b[:2] + b[3:5])

@@ -4,7 +4,7 @@ import pathlib, sys
 from PIL import Image, ImageDraw, ImageFont
 out, title, src, views, types = sys.argv[1:6]; src = pathlib.Path(src); W, G = 900, 12
 NAMES = dict(sports='Sports car', rally='Rally car', drifter='Drifter', formula='Formula car', truck='Pickup truck', suv='SUV', monster='Monster truck', buggy='Buggy',
-             rover='Mars rover', boat='Boat', hover='Hovercraft', bumper='Bumper car', snowmobile='Snowmobile')
+             rover='Mars rover', boat='Boat', hover='Hovercraft', bumper='Bumper car', snowmobile='Snowmobile', bob='Bobsleigh')
 font = lambda n, b=True: ImageFont.truetype('segoeuib.ttf' if b else 'segoeui.ttf', n)
 def load(t, s, v):
     im = Image.open(src / (f'game-{t}-{s}.png' if v == 'game' else f'{t}-{s}-{v}.png')).convert('RGB'); return im.resize((W, round(im.height * W / im.width)), Image.LANCZOS)

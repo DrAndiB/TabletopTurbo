@@ -4,7 +4,7 @@ Checks page errors and that all cars end up in the same place; prints draw calls
 import argparse, json, pathlib
 from playwright.sync_api import sync_playwright
 from compare import serve
-TABLES = dict(sports='breakfast', rally='workshop', drifter='rooftop', formula='desk', truck='garden', suv='boardroom', monster='toybox', buggy='giza', rover='mars', boat='pirate', hover='vinyl', bumper='fouer', snowmobile='gingerbread')
+TABLES = dict(sports='breakfast', rally='workshop', drifter='rooftop', formula='desk', truck='garden', suv='boardroom', monster='toybox', buggy='giza', rover='mars', boat='pirate', hover='vinyl', bumper='fouer', snowmobile='gingerbread', bob='mellerdall')
 TIME = """async () => { const g = __tt.game, R = g.R, gl = R.renderer.getContext(), px = new Uint8Array(4); const one = () => { R.composer.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
   for (let i = 0; i < 20; i++) one(); const t = []; for (let i = 0; i < 90; i++) { const a = performance.now(); one(); t.push(performance.now() - a); } t.sort((a, b) => a - b); return +t[45].toFixed(2); }"""
 ap = argparse.ArgumentParser(); ap.add_argument('out'); ap.add_argument('--gpu', default='nvidia'); ap.add_argument('--only'); ap.add_argument('--size', default='1280x720'); ap.add_argument('--quality', default='high'); ap.add_argument('--shots', action='store_true'); ap.add_argument('--sim', default='5'); ap.add_argument('--sets', default='old,new', help='old,old is the control'); a = ap.parse_args()

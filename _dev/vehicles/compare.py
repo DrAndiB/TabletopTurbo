@@ -3,7 +3,7 @@ Writes <type>-<set>-<view>.png and prints meshes, triangles and size of each veh
 import argparse, functools, http.server, json, pathlib, threading
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-ALL = 'sports,rally,drifter,formula,truck,suv,monster,buggy,rover,boat,hover,bumper,snowmobile'
+ALL = 'sports,rally,drifter,formula,truck,suv,monster,buggy,rover,boat,hover,bumper,snowmobile,bob'
 
 class H(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.js': 'text/javascript'}
