@@ -433,6 +433,7 @@ function renderLobby() {
   const warn = $('#kbd-warn');
   const keyPlayers = settings.slots.filter((s) => s.type === 'keys').length;
   warn.hidden = keyPlayers < 3 || mode === 'tt';
+  fitNames();
 }
 function activeCount() { return settings.slots.filter((s) => s.type !== 'off').length; }
 
@@ -897,6 +898,24 @@ function pollPads() {
 window.addEventListener('gamepadconnected', () => { if (screen === 'lobby') renderLobby(); $('#pad-hint').hidden = false; });
 
 window.addEventListener('resize', () => { R.resize(); game.updateParticleScale(); });
+// Names in the boxes of the lobby: a word that is wider than its box (narrow phones, a large system font) makes the
+// whole row's type smaller, never the box wider. Measured when the lists are drawn, shown or resized, and with the font.
+function fitNames() {
+  const rows = [...document.querySelectorAll('#world-list .cup-row, #cup-list')].filter((r) => r.clientWidth);
+  for (const r of rows) r.style.removeProperty('--fit');
+  const fit = rows.map((r) => {
+    let k = 1;
+    for (const n of r.querySelectorAll('.wname, .cup-name')) {
+      const card = n.parentElement, inner = (e) => { const c = getComputedStyle(e); return e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); };
+      const box = Math.min(card.clientWidth - 8, inner(card), n.matches('.wname') ? inner(n) : Infinity), q = document.createRange(); q.selectNodeContents(n.firstChild); // (a tile's name also holds the best time)
+      for (const l of q.getClientRects()) if (l.width * k > box) k = box / l.width;
+    }
+    return Math.max(0.5, k);
+  });
+  rows.forEach((r, i) => { if (fit[i] < 1) r.style.setProperty('--fit', (fit[i] * 0.99).toFixed(3)); });
+}
+{ let w = 0; new ResizeObserver(() => { const n = $('#world-list').clientWidth; if (n !== w) { w = n; fitNames(); } }).observe($('#world-list')); }
+document.fonts?.ready.then(fitNames);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && screen === 'none') togglePause();
   // silence the music and engines while the tab or app is in the background
