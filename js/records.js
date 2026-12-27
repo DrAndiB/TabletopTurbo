@@ -118,7 +118,7 @@ export function decodeGhost(g) {
 // localStorage entry { <worldId>: level }. Version 2 (1.9): level 0 is a Hard driver's pace (in version 1 it was a
 // Normal driver's), so the old levels are not carried over.
 const PACE_KEY = storeKey('tabletop-turbo.pace.v2');
-function paces() {
+export function paces() {
   try { const r = JSON.parse(localStorage.getItem(PACE_KEY) || 'null'); return r && typeof r === 'object' ? r : {}; } catch (e) { return {}; }
 }
 export function loadPace(worldId) {

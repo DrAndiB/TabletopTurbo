@@ -1,5 +1,12 @@
 # Tabletop Turbo: roadmap and idea bank
 
+## After 1.9.1 (27 December 2026): settings apart, a game log
+
+Andreas: the settings are a bit too much on the main screen; he likes the game log of Tabletop Trials and Towers; "the
+balance in Pro feels great now" (so `PRO` stays as it is until a log says otherwise).
+- Settings screen for sound, mini map, screen, graphics, frame rate, keys and the log; also from the pause menu.
+- Game log (`js/log.js`, `RULES` 1). How it reads: `_dev/README.md`.
+
 ## After 1.9.1 (December 2026): comebacks in Pro
 
 Phone test (24 December 2026): a lost lead in Pro still could not be won back. Two causes were left: a pack tows itself

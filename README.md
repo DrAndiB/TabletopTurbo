@@ -72,7 +72,7 @@ solo drivers.
 | Yellow | I | K | J L |
 | Green | Numpad 8 | Numpad 5 | Numpad 4 6 |
 
-Keys can be changed in the menu ("Keys…"). "Easy keys" gives a driver automatic gas, so they only steer
+Keys can be changed under Settings (from the title, the lobby or the pause menu). "Easy keys" gives a driver automatic gas, so they only steer
 with two keys, which helps when three or four people share one keyboard. Gamepads work without setup
 (press A in the lobby to take a seat). On a phone, one player can race with touch controls: automatic gas,
 hold the left or right half of the screen to steer, and press one of the red BRAKE buttons (above the
@@ -121,6 +121,7 @@ js/ambience.js      synthesised backgrounds (same fallback) and cue sounds (trai
                     crocodiles, stone doors, sandstorm)
 audio/              engine loops, music and background recordings (sources in audio/CREDITS.md)
 js/hud.js, js/fx.js, js/records.js (best laps, ghosts, trophies), js/util.js
+js/log.js           the game log: a line per race, kept on the device until the player copies or sends it (Settings)
 js/carmodels.js     loads the vehicle models in models/ (made in Blender by _dev/vehicles)
 js/worlds/*.js      one file per world; js/worlds/index.js holds the cups and the menu order
 img/                menu thumbnails and social preview images

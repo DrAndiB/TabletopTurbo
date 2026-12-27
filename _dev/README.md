@@ -42,6 +42,24 @@ between the new and the previous sound of the tables listed in `PILOT`, samples.
   slowly (or Auto had to cut resolution), a dismissible note on the next menu screen explains how to set the
   browser to High performance. Once dismissed it doesn't come back.
 
+## Settings and the game log
+
+The lobby holds only what belongs to the next race (table or cup, drivers, mode, laps or points, rivals, catch-up; the
+catch-up row is hidden where it has no effect: time trial, Pro, Matched). Everything about the device and taste is on the
+Settings screen (`#screen-settings`), opened from the title, the lobby and the pause menu.
+
+`js/log.js` keeps one entry per race with a human driver, written when the race is over, given up or restarted (400 kept,
+the latest 100 in a copy). The player sends it with Settings, Game log, Copy or Send. `game.log` is a `RaceLog` during such
+a race; `game.js` tells it what happens (`this.log?.…`) and nothing in the game reads from it, so it cannot change the
+driving. **Raise `RULES` in `log.js` with every change to rivals, cars or tables that matters for results**: the summary per
+table counts only races under the current number. A line reads:
+
+    27.12 18:04 Breakfast Rush | Crumb Cup 1/4 PRO +5.0, 3 laps, try 2 | 2nd of 4 in 1:14.32, -0.84 s | laps 25.10 P4 -1.9,
+    24.60 P3 -1.2, 24.62 P2 -0.8 | touch, fell at 41%, 4 walls, 3 cars, turbo start | others 1:13.48 1:14.90 1:16.02 | 58 fps, …
+
+(level of the rivals, `>` the level afterwards; lap time, place and seconds ahead or behind at the line; where on the lap a
+car was put back, in percent.)
+
 ## Android app
 
 `app/` holds the Android app (Capacitor), built on GitHub by `.github/workflows/android.yml`. See `app/README.md`.
@@ -145,7 +163,7 @@ that flips between this sound and the one before December 2026.
   locked to the balance wheel (`sync`).
 
 - `js/audio.js`: the `Sound` object. It owns the buses: master (the corner mute button) is fed by effects
-  (engines, one-shots, cues and ambience; lobby setting "Effects") and by music (setting "Music"). Music runs
+  (engines, one-shots, cues and ambience; setting "Effects") and by music (setting "Music"). Music runs
   through a duck that dips it by up to 3 dB under loud engines, and through a small mono reverb. This file also
   holds the engine and skid voice for each vehicle type (`VEH`, `SKID`), the crash and landing sounds, the jingles,
   `cue()` and the race lifecycle. Muted, or with the app in the background, the AudioContext is suspended, so
@@ -165,11 +183,11 @@ How `game.js` drives it:
 | every frame | `frame(game)`, then `updateEngine(...)` per car. These only set AudioParam targets and never create nodes. |
 | GO | `raceGo(game)`: music and ambience start. Head-to-head rounds keep them going. |
 | "Final lap!" | `finalLapReached()`: the piece adds its `layer: 'final'` parts and plays about 4 % faster |
-| pause / resume | `setPaused(on)` |
+| pause / resume | `setPaused(on)`; music or effects switched on in the pause (Settings) start with the resume |
 | `endMatch` | `raceEnd()`: fades out |
 | physics events | `bump(strength, pan, 'car' or 'bounce')`, `land(strength, pan)`, `crunch()`. These follow the vehicle type, and `spec.carBounce` gives the rubbery bumper-car boing. |
 
-The menu theme plays on the title and lobby screens (`startMusic`/`stopMusic` from `showScreen`).
+The menu theme plays on the title and lobby screens, and on Settings and Keys when opened from there (`startMusic`/`stopMusic` from `showScreen`).
 
 **A new world** gets its sound in three places:
 1. Add a piece under the world's id in `PIECES` (`music.js`). Give it a key, `bpm`, `meter`, chord charts for two

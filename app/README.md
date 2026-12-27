@@ -12,10 +12,12 @@ The Android app is the web game from the repository root, packed into a native a
 
 - Full screen: system bars hidden (a swipe from the edge shows them briefly), screen kept on, drawing extends into
   the camera cutout (`MainActivity.java`).
-- Screen orientation: the lobby setting "Screen: Landscape / Portrait / Auto" (shown only in the app). The game calls
+- Screen orientation: the setting "Screen: Landscape / Portrait / Auto" (shown only in the app). The game calls
   the app's own plugin (`OrientationPlugin.java`, through `Capacitor.nativePromise`), which saves the choice so the
   next start opens in it. Landscape by default; Auto follows the phone and its rotation lock. On Android 16, tablets
   and unfolded foldables ignore the lock and always rotate freely (a system rule for large screens).
+- Game log (Settings): Copy and Send go through the app's own plugin (`TextSharePlugin.java`), to the clipboard or to the
+  app picked from Android's share sheet. Nothing leaves the phone otherwise.
 - Back button: pauses while racing and goes one step back in the menus; on the title screen the app goes to the
   background (`window.__ttBack` in `js/main.js`).
 - In the app the game hides its fullscreen button and the link back to the website (`.in-app` in `css/game.css`).
@@ -51,5 +53,5 @@ npx cap open android  # opens Android Studio; Run ▶ installs on a connected ph
    repository secrets. The build script already reads `TT_UPLOAD_KEYSTORE`, `TT_UPLOAD_STORE_PASSWORD`,
    `TT_UPLOAD_KEY_ALIAS` and `TT_UPLOAD_KEY_PASSWORD`; the workflow then needs a `bundleRelease` step for the `.aab`.
 3. Store listing: the 512 px icon is in `app/store/`; also needed are a 1024×500 feature graphic, screenshots,
-   a privacy policy URL (the game collects nothing: settings and best laps stay on the device), the content rating
+   a privacy policy URL (the game collects nothing: settings, best laps and the game log stay on the device unless the player sends the log), the content rating
    questionnaire and the target age group (a children's audience brings Google's Families policy into play).

@@ -8,7 +8,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-// Screen orientation chosen in the game's lobby ("Screen: Landscape / Portrait / Auto"). The choice is kept in
+// Screen orientation chosen in the game's settings ("Screen: Landscape / Portrait / Auto"). The choice is kept in
 // the app's preferences, so MainActivity starts in it straight away next time (no rotation at launch).
 @CapacitorPlugin(name = "Orientation")
 public class OrientationPlugin extends Plugin {

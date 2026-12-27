@@ -9,7 +9,8 @@ import { Hud } from './hud.js';
 import { WORLDS, CUPS, SHOW_WORLD, worldById, cupById, cupWorlds } from './worlds/index.js';
 import { PLAYER_COLORS } from './util.js';
 import { simpleCars, setSimpleCars } from './carmodels.js';
-import { formatTime, loadBest, loadTrophies, awardTrophy, MEDALS, loadStars } from './records.js';
+import { formatTime, loadBest, loadTrophies, awardTrophy, MEDALS, loadStars, paces } from './records.js';
+import { RaceLog, addRace, addFinal, addError, logText, logCount, clearLog } from './log.js';
 import { XMAS, EARLY, EARLY_TAP, setEarly, storeKey } from './edition.js';
 import { setupCopy } from './copy-edit.js';
 import { COLLECT_N, BOXE_SVG, loadCollected, collectedCount } from './collect.js';
@@ -157,6 +158,7 @@ let screen = 'title';
 let loadedWorld = null;
 let lastT = performance.now();
 let warming = false; // shaders are being built before a race: the loop waits
+let settingsFrom = 'title'; // the screen Settings was opened from: title, lobby or pause
 let champ = null; // championship in progress: {cup, ids, index, drivers, totals, wins, names, last, award}
 
 function showScreen(name) {
@@ -164,7 +166,8 @@ function showScreen(name) {
   if (name !== 'none' && perf.shouldHint()) showGpuHint();
   for (const el of document.querySelectorAll('.screen')) el.classList.toggle('active', el.id === 'screen-' + name);
   document.body.dataset.screen = name;
-  if (name === 'title' || name === 'lobby') sound.startMusic(); else sound.stopMusic();
+  // (Settings and Keys keep the music of the menu they were opened from; opened from the pause menu there is none)
+  if (name === 'title' || name === 'lobby' || ((name === 'settings' || name === 'controls') && settingsFrom !== 'pause')) sound.startMusic(); else sound.stopMusic();
 }
 
 // Build every shader and upload every texture before the first frame of a race (or the title
@@ -419,21 +422,22 @@ function renderLobby() {
     };
     pl.appendChild(card);
   });
-  // options
-  for (const el of document.querySelectorAll('[data-opt]')) {
-    const k = el.dataset.opt, v = el.dataset.val;
-    el.classList.toggle('on', String(settings[k]) === v);
-  }
+  renderOptions();
   $('[data-mode-help]').textContent = MODE_HELP[mode] || '';
   $('#opt-points').hidden = mode !== 'h2h';
   $('#opt-laps').hidden = mode !== 'race' && mode !== 'champ';
-  // (Pro championships set their own rivals and have no catch-up)
-  $('#opt-catchup').hidden = mode === 'tt' || proOn();
+  // (Pro championships set their own rivals; neither they nor Matched drivers have catch-up, see Game.startMatch)
+  const matched = settings.skill === 'auto' && humanCount() === 1 && (mode === 'race' || champMode);
+  $('#opt-catchup').hidden = mode === 'tt' || proOn() || matched;
   $('#opt-skill').hidden = mode === 'tt' || proOn();
   const warn = $('#kbd-warn');
   const keyPlayers = settings.slots.filter((s) => s.type === 'keys').length;
   warn.hidden = keyPlayers < 3 || mode === 'tt';
   fitNames();
+}
+// the buttons of the lobby's rules and of the Settings screen
+function renderOptions() {
+  for (const el of document.querySelectorAll('[data-opt]')) el.classList.toggle('on', String(settings[el.dataset.opt]) === el.dataset.val);
 }
 function activeCount() { return settings.slots.filter((s) => s.type !== 'off').length; }
 
@@ -456,7 +460,9 @@ for (const el of document.querySelectorAll('[data-opt]')) {
     if (k === 'orient') applyOrientation(v);
     if (k === 'music') sound.setMusic(v !== 'off');
     if (k === 'sfx') sound.setEffects(v !== 'off');
-    saveSettings(); renderLobby();
+    if (k === 'minimap' && settingsFrom === 'pause') hud.minimap?.show(minimapWanted());
+    saveSettings();
+    if (screen === 'lobby') renderLobby(); else renderOptions();
   });
 }
 
@@ -478,6 +484,90 @@ function applyQuality(q) {
   perf.setAuto(q === 'auto');
   game.updateParticleScale();
 }
+
+// ---------- settings screen ----------
+function openSettings(from) {
+  settingsFrom = from;
+  sound.click();
+  renderOptions(); renderLog();
+  showScreen('settings');
+}
+function closeSettings() {
+  sound.click();
+  showScreen(settingsFrom);
+  if (settingsFrom === 'lobby') renderLobby();
+}
+
+// ---------- the game log (js/log.js) ----------
+// one entry per race with a human driver, written when it is over or given up
+let lastRun = { key: '', n: 0 };
+function openLog() {
+  if (!game.humanCount()) { game.log = null; return; }
+  const mode = champ ? 'champ' : game.mode, key = [game.def.id, mode, champ && champ.cup, game.pro].join();
+  lastRun = { key, n: lastRun.key === key ? lastRun.n + 1 : 1 };
+  game.log = new RaceLog(game, { mode, nth: lastRun.n, ...(champ ? { cup: champ.cup, nr: champ.index + 1, races: champ.ids.length } : {}) });
+}
+function fileLog(end, standings) {
+  const L = game.log;
+  if (!L) return;
+  game.log = null;
+  // (a slip in the bookkeeping must never keep the player from the results)
+  try { addRace(L.entry(end, standings)); } catch (e) { addError(`log: ${e.message}`); }
+}
+// the end of a championship, or where it was given up
+function fileFinal(rows) {
+  const human = new Set(champ.drivers.filter((d) => d.type !== 'cpu').map((d) => d.color)), i = rows.findIndex((r) => human.has(r.color));
+  if (i >= 0) addFinal({ cup: champ.cup, pro: champ.pro, place: i + 1, pts: rows[i].total, best: rows[0].total, after: champ.done, of: champ.ids.length });
+}
+function theLog() {
+  const pads = R.gpu ? `, ${R.gpu}` : '', trophies = loadTrophies(), T1 = Object.entries(trophies).map(([id, t]) => `${cupInfo(id.replace(/:pro$/, '')).name}${id.endsWith(':pro') ? ' Pro' : ''} ${MEDALS[t.place]}`);
+  return logText({
+    title: XMAS ? 'GUDDE RUTSCH' : 'TABLETOP TURBO',
+    names: { table: (id) => (WORLDS.find((w) => w.id === id) || { name: id }).name, cup: (id) => cupInfo(id).name },
+    tables: WORLDS.map((w) => w.id), levels: paces(),
+    device: `${IN_APP ? 'app' : 'web'} ${innerWidth}x${innerHeight} at ${devicePixelRatio.toFixed(2)}, ${R.qualityName}${settings.quality === 'auto' ? ' (auto)' : ''}, ${Math.round(1000 / perf.refreshMs)} Hz${settings.fps === 'max' ? ', no frame cap' : ''}${pads}`,
+    won: `stars ${starTotal()}${XMAS ? '' : `, Pro ${starTotal(true)}`} of ${WORLDS.length * 3}, trophies: ${T1.join(', ') || 'none'}`,
+  });
+}
+const CAN_SEND = IN_APP || !!navigator.share;
+let logSayT = 0, logSure = false;
+function renderLog(said = '') {
+  const n = logCount();
+  clearTimeout(logSayT); logSure = false;
+  $('#log-n').textContent = said || (n ? `${n} race${n === 1 ? '' : 's'} so far, kept on this device until you send ${n === 1 ? 'it' : 'them'}` : 'every race you drive, kept on this device');
+  $('#log-clear').textContent = 'Clear';
+  $('#log-send').hidden = !CAN_SEND;
+  for (const b of document.querySelectorAll('#log-buttons button')) b.disabled = !n;
+  if (said) logSayT = setTimeout(renderLog, 4000);
+}
+// the app's own plugin first (TextSharePlugin.java): Android's web view does not always allow the clipboard
+const nativeText = (what, text) => window.Capacitor.nativePromise('TextShare', what, { text });
+async function copyLog() {
+  const text = theLog();
+  let ok = false;
+  if (IN_APP) try { await nativeText('copy', text); ok = true; } catch (e) { /* the web way then */ }
+  if (!ok) try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* the old way then */ }
+  if (!ok) {
+    const a = document.createElement('textarea');
+    a.value = text; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select();
+    try { ok = document.execCommand('copy'); } catch (e) { /* no luck */ }
+    a.remove();
+  }
+  renderLog(ok ? 'Copied. Now paste it into a message' : 'This browser does not allow copying');
+}
+async function sendLog() {
+  const text = theLog();
+  try { if (IN_APP) await nativeText('share', text); else await navigator.share({ title: `${XMAS ? 'Gudde Rutsch' : 'Tabletop Turbo'} log`, text }); } catch (e) { if (e?.name !== 'AbortError') copyLog(); }
+}
+$('#log-copy').onclick = () => { sound.click(); copyLog(); };
+$('#log-send').onclick = () => { sound.click(); sendLog(); };
+$('#log-clear').onclick = (e) => {
+  sound.click();
+  if (logSure) { clearLog(); renderLog(); return; }
+  renderLog('Tap again to delete the whole log'); logSure = true; e.currentTarget.textContent = 'Sure?';
+};
+window.addEventListener('error', (e) => addError(`${e.message} ${String(e.filename || '').split('/').pop()}:${e.lineno}`));
+window.addEventListener('unhandledrejection', (e) => addError(e.reason?.message || e.reason));
 
 // ---------- controls screen ----------
 function renderControls() {
@@ -532,6 +622,7 @@ function buildDrivers() {
 }
 
 async function afterStart() {
+  openLog();
   hud.setup(game);
   const touch = game.cars.some((e) => e.driver.type === 'touch');
   $('#touch').classList.toggle('show', touch);
@@ -562,6 +653,7 @@ async function startRace() {
 
 // Pause menu "Restart": the same race again (inside a championship: the current table, scores kept).
 function restartCurrent() {
+  fileLog('restart');
   if (champ) return runChampRace();
   return startRace();
 }
@@ -574,7 +666,7 @@ function startChampionship() {
     cup, ids: champIds(cup), index: 0, drivers, pro: proOn(cup),
     totals: Object.fromEntries(drivers.map((d) => [d.color, 0])),
     wins: Object.fromEntries(drivers.map((d) => [d.color, 0])),
-    names: {}, last: [], award: undefined,
+    names: {}, last: [], award: undefined, done: 0,
   };
   return runChampRace();
 }
@@ -591,6 +683,7 @@ async function runChampRace() {
 }
 
 function scoreChampRace(standings) {
+  champ.done = champ.index + 1;
   const table = CHAMP_POINTS[standings.length] || CHAMP_POINTS[4];
   champ.last = standings.map((e, i) => {
     const pts = table[i] || 0;
@@ -651,7 +744,7 @@ function showPodium() {
   const rows = champTable();
   const champion = rows[0];
   const cup = cupInfo(champ.cup);
-  if (champ.award === undefined) champ.award = champAward(rows);
+  if (champ.award === undefined) { champ.award = champAward(rows); fileFinal(rows); }
   const a = champ.award;
   $('#podium-kicker').textContent = `${cup.name}${champ.pro ? ' Pro' : ''} final`;
   $('#podium-trophy').innerHTML = trophySvg(a && a.medal ? a.medal : 'gold', cup.color, 'trophy');
@@ -702,6 +795,7 @@ function showPodium() {
 }
 
 game.onMatchEnd = ({ winner, standings, mode }) => {
+  fileLog('done', standings);
   if (champ && mode === 'race') {
     scoreChampRace(standings);
     setTimeout(() => { if (champ && screen === 'none') showStandings(); }, 1200);
@@ -734,6 +828,8 @@ function raceDetail(e) {
 }
 
 function quitToMenu() {
+  fileLog('quit');
+  if (champ && champ.done && champ.done < champ.ids.length) fileFinal(champTable());
   champ = null;
   hud.visible(false);
   $('#touch').classList.remove('show');
@@ -746,6 +842,7 @@ function quitToMenu() {
 function togglePause() {
   if (screen === 'pause') { game.pause(false); showScreen('none'); return; }
   if (screen === 'none' && game.pause(true)) {
+    if (game.log) game.log.pauses++;
     $('#btn-restart').textContent = champ ? 'Restart this race' : game.mode === 'tt' ? 'Restart time trial' : 'Restart';
     $('#btn-quit').textContent = champ ? 'Quit championship' : 'Quit to menu';
     showScreen('pause');
@@ -768,12 +865,13 @@ if (XMAS) {
   // texts edited in the page (#edit) show at once
   COPY.onChange(() => { applyCopy(); GRAND_TOUR.name = T('tour.name'); GRAND_TOUR.blurb = T('tour.blurb'); if (screen === 'lobby') renderLobby(); });
 }
+$('#btn-settings').onclick = () => { sound.ensure(); openSettings('title'); };
+$('#btn-lobby-settings').onclick = () => openSettings('lobby');
+$('#btn-pause-settings').onclick = () => openSettings('pause');
+$('#btn-settings-back').onclick = () => closeSettings();
 $('#btn-controls').onclick = () => { sound.click(); showScreen('controls'); renderControls(); };
-$('#btn-controls-back').onclick = () => { sound.click(); input.capture = null; showScreen(prevForControls || 'title'); if (prevForControls === 'lobby') renderLobby(); };
+$('#btn-controls-back').onclick = () => { sound.click(); input.capture = null; showScreen('settings'); };
 $('#btn-controls-reset').onclick = () => { input.resetBindings(); renderControls(); };
-let prevForControls = 'title';
-$('#btn-lobby-controls').onclick = () => { sound.click(); prevForControls = 'lobby'; showScreen('controls'); renderControls(); };
-$('#btn-controls').addEventListener('click', () => { prevForControls = 'title'; });
 $('#btn-lobby-back').onclick = () => { sound.click(); showScreen('title'); };
 $('#btn-start').onclick = () => startRace();
 $('#btn-resume').onclick = () => togglePause();
@@ -819,6 +917,7 @@ input.on((type, e) => {
     if (screen === 'none' || screen === 'pause') togglePause();
     else if (screen === 'lobby' && e.code === 'Escape') showScreen('title');
     else if (screen === 'controls' && e.code === 'Escape') $('#btn-controls-back').click();
+    else if (screen === 'settings' && e.code === 'Escape') closeSettings();
     else if ((screen === 'standings' || screen === 'podium') && e.code === 'Escape') quitToMenu();
   }
   if (e.code === 'KeyF' && (screen === 'none' || screen === 'pause')) toggleFullscreen();
@@ -932,6 +1031,7 @@ window.__ttBack = () => {
   if (screen === 'none' || screen === 'pause') togglePause();
   else if (screen === 'lobby') $('#btn-lobby-back').click();
   else if (screen === 'controls') $('#btn-controls-back').click();
+  else if (screen === 'settings') closeSettings();
   else if (screen === 'results' || screen === 'podium') quitToMenu();
   return 'ok';
 };
@@ -959,7 +1059,9 @@ function frame(now) {
   lastT = now;
   pollPads();
   game.update(Math.min(0.1, evenDt(dtMs) / 1000));
-  perf.frameDone(dtMs, screen === 'none' && game.state === 'race');
+  const racing = screen === 'none' && game.state === 'race';
+  perf.frameDone(dtMs, racing);
+  if (racing) game.log?.frame(dtMs, perf.targetMs, R.renderScale);
   perf.onFrame?.();
 }
 

@@ -181,6 +181,7 @@ export class Sound {
     this.stopEngines();
     this.vtype = VEH[vtype] ? vtype : 'sports';
     this.held = false;
+    this.cars = n; // (for effects switched on again during a race: setPaused)
     if (!this.ctx || !this.fxOn) return; // audio starts only after a click or key press
     this.ensure();
     const ctx = this.ctx, V = VEH[this.vtype], K = SKID[V.skid], S = this.lib.engine(this.vtype);
@@ -371,12 +372,15 @@ export class Sound {
     if (!this.ctx || this.race || !this.raceId) return;
     const t = this.ctx.currentTime + 0.06, R = (this.race = { id: this.raceId, game });
     // (muted: built anyway; the suspended context runs nothing until it is unmuted)
-    const W = this.fxOn && this.lib.ambience(this.raceId);
     if (this.musicOn) this.startRaceMusic(R, t);
-    if (W) { R.amb = new SampledAmbience(this.lib, W, this.ambBus, mulberry((Math.random() * 1e9) >>> 0)); R.amb.start(t); }
-    else if (this.fxOn) { R.amb = new Ambience(this.fxA, this.raceId, this.ambBus); R.amb.start(t); }
+    if (this.fxOn) this.startAmbience(R, t);
     this.pump();
     this.tick();
+  }
+  startAmbience(R, t) {
+    const W = this.lib.ambience(R.id);
+    R.amb = W ? new SampledAmbience(this.lib, W, this.ambBus, mulberry((Math.random() * 1e9) >>> 0)) : new Ambience(this.fxA, R.id, this.ambBus);
+    R.amb.start(t);
   }
   startRaceMusic(R, t) {
     const M = this.lib.music(R.id), game = R.game;
@@ -422,11 +426,19 @@ export class Sound {
   setPaused(on) {
     const R = this.race;
     if (on) this.silenceEngines(); else this.held = false;
+    if (!on && this.fxOn && this.cars && !this.engines.length) this.createEngines(this.cars, this.vtype); // (switched on in the pause)
     if (!R) return;
     // frame() didn't run while paused: refresh the game-clock offset now, or a synced piece skips ahead
     if (!on && R.game && this.ctx) this.gameOff = this.ctx.currentTime - R.game.time;
     if (!on && R.swap && R.player) this.swapMusic(R); // (a player just started ignores resume)
     for (const p of [R.player, R.amb]) if (p) { if (on) p.pause(); else p.resume(); }
+    // music or effects switched on in the pause (Settings): they start with the race going on
+    if (!on && this.ctx) {
+      const t = this.ctx.currentTime + 0.1;
+      if (this.musicOn && !R.player) this.startRaceMusic(R, t);
+      if (this.fxOn && !R.amb) this.startAmbience(R, t);
+      this.pump();
+    }
   }
   pump() {
     if (!this.ctx) return;

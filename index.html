@@ -53,7 +53,7 @@
     <p class="tagline">Tiny cars, big furniture. Up to four drivers on one keyboard. Fall off the screen and you're out.</p>
     <div class="title-buttons">
       <button id="btn-play" class="btn big yellow">Play <kbd>Enter</kbd></button>
-      <button id="btn-controls" class="btn">Controls</button>
+      <button id="btn-settings" class="btn"><svg class="gear" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>Settings</button>
     </div>
     <p id="pad-hint" class="small" hidden>Gamepad found: press <b>A</b> in the next screen to take a seat.</p>
     <p class="small back"><a href="https://andreasbraun.lu/demos/">← Back to the demos on andreasbraun.lu</a></p>
@@ -66,7 +66,7 @@
     <header class="panel-head">
       <button id="btn-lobby-back" class="btn ghost small-btn">← Back</button>
       <h2>Set the table</h2>
-      <button id="btn-lobby-controls" class="btn ghost small-btn">Keys…</button>
+      <button id="btn-lobby-settings" class="btn ghost small-btn" aria-label="Settings"><svg class="gear" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span class="wide">Settings</span></button>
     </header>
 
     <div class="lobby-grid">
@@ -103,24 +103,6 @@
           <div class="opt-row" id="opt-skill"><span>Rivals</span>
             <div class="seg"><button data-opt="skill" data-val="easy">Easy</button><button data-opt="skill" data-val="normal">Normal</button><button data-opt="skill" data-val="hard">Hard</button><button data-opt="skill" data-val="auto" title="Hard drivers whose pace follows your results, so races stay close (one human driver, races and championships)">Matched</button></div>
           </div>
-          <div class="opt-row" id="opt-minimap" title="Auto: shown in races, championships and time trials with one human driver. M toggles it while racing."><span>Mini map</span>
-            <div class="seg"><button data-opt="minimap" data-val="auto">Auto</button><button data-opt="minimap" data-val="on">On</button><button data-opt="minimap" data-val="off">Off</button></div>
-          </div>
-          <div class="opt-row"><span>Graphics</span>
-            <div class="seg"><button data-opt="quality" data-val="auto">Auto</button><button data-opt="quality" data-val="low">Low</button><button data-opt="quality" data-val="medium">Medium</button><button data-opt="quality" data-val="high">High</button></div>
-          </div>
-          <div class="opt-row app-only"><span>Screen</span>
-            <div class="seg"><button data-opt="orient" data-val="landscape">Landscape</button><button data-opt="orient" data-val="portrait">Portrait</button><button data-opt="orient" data-val="auto">Auto</button></div>
-          </div>
-          <div class="opt-row" title="On 120–240 Hz screens, 60 fps renders every second (or fourth) refresh: smoother pacing, cooler laptop"><span>Frame rate</span>
-            <div class="seg"><button data-opt="fps" data-val="60">60 fps</button><button data-opt="fps" data-val="max">Max</button></div>
-          </div>
-          <div class="opt-row"><span>Music</span>
-            <div class="seg"><button data-opt="music" data-val="on">On</button><button data-opt="music" data-val="off">Off</button></div>
-          </div>
-          <div class="opt-row" title="Engines, crashes and the sounds of each table. The speaker button in the corner mutes everything."><span>Effects</span>
-            <div class="seg"><button data-opt="sfx" data-val="on">On</button><button data-opt="sfx" data-val="off">Off</button></div>
-          </div>
         </div>
       </div>
     </div>
@@ -128,6 +110,43 @@
       <span class="small">Esc or P pauses · F for fullscreen · M mini map</span>
       <button id="btn-start" class="btn big yellow">Start <kbd>Enter</kbd></button>
     </footer>
+  </div>
+</section>
+
+<!-- Settings: everything that is about the device and taste, not about the next race -->
+<section id="screen-settings" class="screen">
+  <div class="panel settings">
+    <header class="panel-head">
+      <button id="btn-settings-back" class="btn ghost small-btn">← Back</button>
+      <h2>Settings</h2>
+      <span></span>
+    </header>
+    <div class="opts set-grid">
+      <div class="opt-row"><span>Music</span>
+        <div class="seg"><button data-opt="music" data-val="on">On</button><button data-opt="music" data-val="off">Off</button></div>
+      </div>
+      <div class="opt-row"><span>Effects<small>engines, crashes, the sounds of each table</small></span>
+        <div class="seg"><button data-opt="sfx" data-val="on">On</button><button data-opt="sfx" data-val="off">Off</button></div>
+      </div>
+      <div class="opt-row" title="M toggles it while racing"><span>Mini map<small>Auto: when one person drives</small></span>
+        <div class="seg"><button data-opt="minimap" data-val="auto">Auto</button><button data-opt="minimap" data-val="on">On</button><button data-opt="minimap" data-val="off">Off</button></div>
+      </div>
+      <div class="opt-row app-only wraps"><span>Screen</span>
+        <div class="seg"><button data-opt="orient" data-val="landscape">Landscape</button><button data-opt="orient" data-val="portrait">Portrait</button><button data-opt="orient" data-val="auto">Auto</button></div>
+      </div>
+      <div class="opt-row wraps"><span>Graphics</span>
+        <div class="seg"><button data-opt="quality" data-val="auto">Auto</button><button data-opt="quality" data-val="low">Low</button><button data-opt="quality" data-val="medium">Medium</button><button data-opt="quality" data-val="high">High</button></div>
+      </div>
+      <div class="opt-row" title="On 120–240 Hz screens, 60 fps renders every second (or fourth) refresh: smoother pacing, cooler laptop"><span>Frame rate<small>60 stays cooler</small></span>
+        <div class="seg"><button data-opt="fps" data-val="60">60 fps</button><button data-opt="fps" data-val="max">Max</button></div>
+      </div>
+      <div class="opt-row"><span>Keys<small>for keyboard drivers</small></span>
+        <div class="seg"><button id="btn-controls">Change…</button></div>
+      </div>
+      <div class="opt-row"><span>Game log<small id="log-n"></small></span>
+        <div class="seg" id="log-buttons"><button id="log-copy">Copy</button><button id="log-send">Send</button><button id="log-clear">Clear</button></div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -151,6 +170,7 @@
     <div class="stack">
       <button id="btn-resume" class="btn big yellow">Resume</button>
       <button id="btn-restart" class="btn">Restart</button>
+      <button id="btn-pause-settings" class="btn">Settings</button>
       <button id="btn-quit" class="btn">Quit to menu</button>
     </div>
   </div>

@@ -96,6 +96,7 @@ export class Game {
     this.tmpV = new THREE.Vector3();
     this.camX = 0; this.camZ = 0; this.camW = 90; this.camLead = 0;
     this.onMatchEnd = null;
+    this.log = null; // a RaceLog (js/log.js) while a race is being logged: it listens, nothing here depends on it
     this.debug = { freeze: false };
     this.catchup = 'mild';
     this.cpuTopMax = Infinity;
@@ -475,11 +476,11 @@ export class Game {
         const limit = w / 2 + (this.def.offCourse ?? 14);
         if (Math.abs(n.lateral) < w / 2 + 1 && !c.airborne) e.lastGoodS = n.s;
         if (Math.abs(n.lateral) > limit) e.offT += dt; else e.offT = Math.max(0, e.offT - dt * 2);
-        if (e.offT > 1.6 && racing) { this.particles.emit(c.x, c.y + 1, c.z, { color: 0xffffff, n: 14, size: 2.2, life: 0.6, spread: 8, up: 4, grav: 0, grow: 2.5, alpha: 0.7 }); this.respawn(e); }
+        if (e.offT > 1.6 && racing) { this.particles.emit(c.x, c.y + 1, c.z, { color: 0xffffff, n: 14, size: 2.2, life: 0.6, spread: 8, up: 4, grav: 0, grow: 2.5, alpha: 0.7 }); this.log?.lost(e, 'off'); this.respawn(e); }
         c.groundY = c.y;
       } else if (c.state === 'falling') {
         e.respawnT += dt;
-        if (e.respawnT > (c.fallKind === 'hole' ? 0.9 : 1.25)) this.respawn(e);
+        if (e.respawnT > (c.fallKind === 'hole' ? 0.9 : 1.25)) { this.log?.lost(e, 'fall'); this.respawn(e); }
       }
     }
     this.updateStuck(dt);
@@ -626,6 +627,7 @@ export class Game {
   giveTurbo(e) {
     const c = e.car;
     c.turbo = TURBO.dur; c.bog = 0; e.launch = 'turbo';
+    this.log?.launch(e, 'turbo');
     this.exhaust(c, 1, 8);
     if (e.human) {
       this.sound.turbo(this.panOf(c.x, c.z));
@@ -637,6 +639,7 @@ export class Game {
   giveBog(e) {
     const c = e.car;
     c.bog = TURBO.bogDur; c.turbo = 0; e.launch = 'bog';
+    this.log?.launch(e, 'bog');
     if (e.human) {
       this.sound.bog(this.panOf(c.x, c.z));
       this.hud.flash(this.humanCount() > 1 ? `${e.name}: Too early!` : 'Too early!', e.color.hex);
@@ -693,6 +696,7 @@ export class Game {
     if (this.mode !== 'race') return;
     const lapTime = this.raceTime - e.lapStart;
     if (e.lap > 0 && lapTime < e.bestLap) e.bestLap = lapTime;
+    if (e.lap > 0 && !e.finished) this.log?.lap(e, lapTime);
     e.lapStart = this.raceTime;
     if (e.lap >= this.laps && !e.finished) {
       e.finished = true; e.finishTime = this.raceTime;
@@ -719,6 +723,7 @@ export class Game {
 
   caughtCutting(e, forward = true) {
     e.cuts = (e.cuts || 0) + 1;
+    this.log?.lost(e, 'cut');
     if (e.human && forward) this.hud.flash(this.humanCount?.() > 1 ? `${e.name}: no shortcuts!` : 'No shortcuts!', e.color.hex);
     this.particles.emit(e.car.x, e.car.y + 1, e.car.z, { color: 0xffffff, n: 14, size: 2.2, life: 0.6, spread: 8, up: 4, grav: 0, grow: 2.5, alpha: 0.7 });
     this.respawn(e);
@@ -765,6 +770,7 @@ export class Game {
       e.stuckT += dt;
       if (e.stuckT >= STUCK.time) {
         this.stuckResets++; e.stuckResets = (e.stuckResets || 0) + 1;
+        this.log?.lost(e, 'stuck');
         this.particles.emit(e.car.x, e.car.y + 1, e.car.z, { color: 0xffffff, n: 14, size: 2.2, life: 0.6, spread: 8, up: 4, grav: 0, grow: 2.5, alpha: 0.7 });
         this.respawn(e);
       } else if (e.human && e.stuckT >= STUCK.hint) {
@@ -781,6 +787,7 @@ export class Game {
   }
 
   handleEvent(ev) {
+    this.log?.event(ev);
     const S = this.sound;
     const pan = ev.car ? this.panOf(ev.car.x, ev.car.z) : (ev.x != null ? this.panOf(ev.x, ev.z) : 0);
     const onScreen = ev.car ? this.onScreen(ev.car.x, ev.car.y, ev.car.z, 0.2) : true;
@@ -921,6 +928,7 @@ export class Game {
       this.state = 'roundEnd';
       this.roundEndT = 2.6;
       this.roundWinner = w;
+      this.log?.round(w);
       if (w) {
         w.points++;
         this.sound.roundWin();
@@ -966,6 +974,7 @@ export class Game {
         if (e.finished || e.car.state !== 'drive') continue;
         if (!this.onScreen(e.car.x, e.car.y, e.car.z, 0.02)) {
           const lead = this.leader(humans.filter((h) => !h.finished)) || e;
+          this.log?.lost(e, 'behind');
           e.lastGoodS = lead.trackS - 10;
           e.progress = lead.progress - 10; // respawn() keeps the lap count consistent with this
           this.respawn(e);
@@ -1071,6 +1080,7 @@ export class Game {
     if (e.lap >= 1 && T.recording && e.midSeen) {
       const lapTime = now - e.lapStart;
       T.lastLap = lapTime; T.laps++;
+      this.log?.lap(e, lapTime);
       const prev = T.best;
       if (prev == null || lapTime < prev) {
         T.best = lapTime;
@@ -1178,6 +1188,7 @@ export class Game {
     const humans = this.cars.filter((e) => e.human && !e.finished);
     const list = this.finishWatch ? this.finishWatchList() : humans.length ? humans : this.cars.filter((e) => e.human);
     const focus = list.length ? list : [this.leader(this.cars)];
+    if (!focus[0]) return { x: tr.x[0], z: tr.z[0], w: baseW }; // (the next table of a cup is still loading: no cars yet)
     if (focus.length === 1 && focus[0] && focus[0].human && !this.finishWatch && !this.noSoloCam) return this.soloFocus(focus[0], baseW, asp);
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, sx = 0, sz = 0;
     for (const e of focus) {
