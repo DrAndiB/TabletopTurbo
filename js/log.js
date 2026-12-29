@@ -9,7 +9,7 @@ import { storeKey } from './edition.js';
 import { formatTime } from './records.js';
 
 const KEY = storeKey('tabletop-turbo.log.v1');
-export const RULES = 1;
+export const RULES = 2;                  // 2: rivals find their way past more hazards (December 2026)
 const KEEP = 400, SHOWN = 100;           // entries kept, entries in a copy
 const HIT = 15, HIT_GAP = 0.6;           // a knock counts from this strength on, once per so many seconds
 
@@ -21,6 +21,7 @@ export class RaceLog {
     this.level = game.paced ? game.paceLevel : null; // the rivals' level before the race
     this.me = new Map();     // per human driver: what happened to them
     this.cross = new Map();  // per car: race time at the end of each lap
+    this.tenths = new Map(); // per car: race time at every tenth of a lap, from the first time over the line
     this.rounds = '';        // head-to-head: who won each round
     this.pauses = 0; this.frames = 0; this.ms = 0; this.slow = 0; this.scale = 1;
   }
@@ -60,6 +61,30 @@ export class RaceLog {
     m.laps.push(lapTime);
     m.places.push(1 + g.cars.filter((o) => o !== e && (o.finished || o.progress > e.progress)).length);
   }
+  // where a car is, every physics step of a race
+  at(e) {
+    const g = this.game, k = Math.floor((e.progress / g.track.length) * 10);
+    if (k < 0 || k > g.laps * 10 || g.mode !== 'race') return;
+    let t = this.tenths.get(e);
+    if (!t) this.tenths.set(e, t = []);
+    for (let j = k; j >= 0 && t[j] == null; j--) t[j] = g.raceTime; // (put back on the road: only the first time counts)
+  }
+  // seconds a lap won (+) or lost (-) on the average rival in each tenth of the lap
+  sectors(e) {
+    const mean = (cars) => {
+      const sum = Array(10).fill(0), n = Array(10).fill(0);
+      for (const o of cars) { const t = this.tenths.get(o) || []; for (let j = 0; j + 1 < t.length; j++) { sum[j % 10] += t[j + 1] - t[j]; n[j % 10]++; } }
+      return sum.map((s, i) => (n[i] ? s / n[i] : null));
+    };
+    const mine = mean([e]), theirs = mean(this.game.cars.filter((o) => !o.human));
+    return mine.some((s, i) => s == null || theirs[i] == null) ? null : mine.map((s, i) => round(theirs[i] - s));
+  }
+  // about when a car still on the road would have finished: as far behind e (home already) as it is now
+  finishOf(o, e) {
+    const t = this.tenths.get(e), x = (o.progress / this.game.track.length) * 10, i = Math.floor(x);
+    if (!t || !e.finished || i < 0 || t[i + 1] == null) return null;
+    return e.finishTime + this.game.raceTime - (t[i] + (x - i) * (t[i + 1] - t[i]));
+  }
   round(w) { this.rounds += w ? (w.human ? w.name[0] : 'c') : '-'; }
   frame(ms, target, scale) {
     if (ms > 250) return;
@@ -76,6 +101,12 @@ export class RaceLog {
   // the entry for this race. end: 'done', 'quit' or 'restart'; standings only when done
   entry(end, standings) {
     const g = this.game, race = g.mode === 'race', out = { id: g.def.id, ...this.info, end, sec: Math.round(g.raceTime) };
+    const humans = g.cars.filter((e) => e.human);
+    if (race && !standings && humans.length && humans.every((e) => e.finished)) {
+      // left with everyone home who matters: a race like any other
+      standings = [...g.finishOrder, ...g.cars.filter((e) => !e.finished).sort((a, b) => b.progress - a.progress)];
+      out.end = 'done'; out.left = true;
+    }
     out.kind = g.pro ? 'pro' : g.matched ? 'matched' : g.mode === 'tt' ? '' : g.skillSetting === 'auto' ? 'normal' : g.skillSetting;
     if (g.catchup !== 'off' && g.mode !== 'tt') out.catchup = g.catchup;
     if (race) out.of = g.laps; else if (g.mode === 'h2h') out.of = g.pointsToWin;
@@ -88,12 +119,21 @@ export class RaceLog {
       if (i >= 0) d.place = i + 1;
       if (race) {
         if (e.finished) d.t = round(e.finishTime);
+        const tenths = this.sectors(e);
+        if (tenths) d.tenths = tenths;
         d.laps = m.laps.map((t, k) => { const gap = this.gapAt(e, k + 1); return [round(t), m.places[k], gap == null ? null : round(gap)]; });
       } else if (g.mode === 'tt') d.laps = m.laps.map((t) => [round(t)]);
       else d.points = e.points;
       return d;
     });
-    if (race && standings) out.others = standings.filter((e) => !e.human).map((e) => (e.finished ? round(e.finishTime) : `+${(e.gapLaps ?? 0).toFixed(1)} lap`));
+    if (race && standings) {
+      const home = humans.find((e) => e.finished);
+      out.others = standings.filter((e) => !e.human).map((e) => {
+        if (e.finished) return round(e.finishTime);
+        const t = home && this.finishOf(e, home); // the wait at the end was skipped
+        return t ? { about: round(t) } : `+${Math.max(0, g.laps - e.progress / g.track.length).toFixed(1)} lap`;
+      });
+    }
     if (this.rounds) out.rounds = this.rounds;
     if (this.pauses) out.pauses = this.pauses;
     if (this.frames > 60) out.fps = [Math.round((this.frames * 1000) / this.ms), this.slow, Math.round(this.scale * 100)];
@@ -145,10 +185,14 @@ const WHY = { fall: 'fell', off: 'off the road', cut: 'shortcut', stuck: 'stuck'
 
 function driver(g, d) {
   const out = [];
-  const gap = () => { const o = (g.others || []).filter((t) => typeof t === 'number'); return d.t != null && o.length ? `, ${plus(Math.min(...o) - d.t, 2)} s` : ''; };
+  const gap = () => {
+    const sec = (t) => (typeof t === 'number' ? t : t.about), o = (g.others || []).filter((t) => sec(t) != null).sort((a, b) => sec(a) - sec(b))[0];
+    return d.t != null && o != null ? `, ${typeof o === 'number' ? '' : '~'}${plus(sec(o) - d.t, 2)} s` : '';
+  };
   if (d.place) out.push(`${g.me.length > 1 ? d.name + ' ' : ''}${nth(d.place)} of ${g.cars}${d.t != null ? ` in ${formatTime(d.t)}${gap()}` : ''}${d.points != null ? `, ${many(d.points, 'point')}` : ''}`);
   else if (g.me.length > 1) out.push(d.name);
   if (d.laps && d.laps.length) out.push(`laps ${d.laps.map(([t, p, k]) => `${t.toFixed(2)}${p ? ` P${p}` : ''}${k == null ? '' : ` ${plus(k)}`}`).join(', ')}`);
+  if (d.tenths) out.push(`tenths ${d.tenths.map((t) => plus(t, 2)).join(' ')}`);
   const what = Object.entries(d.lost).map(([w, at]) => `${WHY[w] || w} at ${at.join(' ')}%`);
   if (d.walls) what.push(many(d.walls, 'wall'));
   if (d.cars) what.push(many(d.cars, 'car'));
@@ -168,7 +212,8 @@ function line(g, names) {
   out.push(`${g.mode === 'champ' ? `${names.cup(g.cup)} ${g.nr}/${g.races}` : MODE[g.mode] || g.mode}${g.kind ? ` ${g.kind === 'pro' ? 'PRO' : g.kind}` : ''}${g.lv ? ` ${plus(g.lv[0])}${g.lv[1] !== g.lv[0] ? ` > ${plus(g.lv[1])}` : ''}` : ''}${g.mode === 'h2h' ? `, to ${g.of}` : g.of ? `, ${many(g.of, 'lap')}` : ''}${g.catchup ? `, catch-up ${g.catchup}` : ''}${g.nth > 1 ? `, try ${g.nth}` : ''}`);
   if (g.end !== 'done') out.push(`${g.end === 'restart' ? 'RESTARTED' : g.mode === 'tt' ? 'ended' : 'GIVEN UP'} after ${g.sec} s`);
   for (const d of g.me) out.push(driver(g, d));
-  if (g.others && g.others.length) out.push(`others ${g.others.map((t) => (typeof t === 'number' ? formatTime(t) : t)).join(' ')}`);
+  if (g.others && g.others.length) out.push(`others ${g.others.map((t) => (typeof t === 'number' ? formatTime(t) : t.about ? `~${formatTime(t.about)}` : t)).join(' ')}`);
+  if (g.left) out.push('left right after the finish');
   if (g.rounds) out.push(`rounds ${g.rounds}`);
   if (g.pauses) out.push(many(g.pauses, 'pause'));
   if (g.fps) out.push(`${g.fps[0]} fps${g.fps[1] ? `, ${many(g.fps[1], 'slow frame')}` : ''}, ${g.q}${g.fps[2] < 100 ? ` at ${g.fps[2]} %` : ''}`);
@@ -197,6 +242,6 @@ export function logText({ title, names, tables, device, won, levels }) {
     const kinds = [...new Set(G.map((g) => (g.mode === 'h2h' ? 'head-to-head ' : '') + g.kind))];
     out.push(`${names.table(id)}: ${kinds.map((k) => `${k} ${tally(G.filter((g) => (g.mode === 'h2h' ? 'head-to-head ' : '') + g.kind === k))}`).join('; ')}`);
   }
-  out.push('', 'laps: time, place, seconds ahead (+) or behind (-) at the line; places on the lap in percent; a number after the rivals is their level; rounds: c = computer', ...L.slice(-SHOWN).map((g) => line(g, names)));
+  out.push('', 'laps: time, place, seconds ahead (+) or behind (-) at the line; tenths: seconds a lap won (+) or lost (-) on the average rival in each tenth of the lap; places on the lap in percent; ~ worked out, the wait at the end was skipped; a number after the rivals is their level; rounds: c = computer', ...L.slice(-SHOWN).map((g) => line(g, names)));
   return out.join('\n');
 }

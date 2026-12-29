@@ -31,9 +31,11 @@ between the new and the previous sound of the tables listed in `PILOT`, samples.
 - **Quality presets** (`QUALITY` in `render.js`): High is two-pass tilt-shift, 4096 shadows, pixel ratio up to 2.
   Medium uses a one-pass disk blur for the tilt-shift, 2048 shadows, pixel ratio up to 1.35. Low has no
   tilt-shift, 1024 shadows, pixel ratio 1, no MSAA. Worlds read `K.quality.tilt === false` to thin out props on Low.
-- **Auto** starts on Medium (or Low, if this device needed it within the last week) and, while racing, lowers the
-  render scale to 60 % in steps when frames take too long, then drops to Low. It probes back up with growing pauses
-  between attempts. Picking Auto in the menu again re-tests the device. Fixed presets never change by themselves.
+- **Auto** starts on Medium (or on what suited this device within the last day) and, while racing, lowers the render
+  scale to 60 % in steps when frames take too long, then drops one preset. It probes back up with growing pauses
+  between attempts. Between two races (`perf.nextTier()`, behind the loading card) it goes to High after a race that
+  Medium drew at full resolution with under 1 % slow frames, and back to Medium, for a day, when High had to go below
+  85 % resolution. Picking Auto in the menu again re-tests the device. Fixed presets never change by themselves.
 - **Frame cap** (menu "Frame rate", default 60 fps): on 120–240 Hz screens the loop renders every 2nd, 3rd or 4th
   refresh, so pacing stays even. "Max" renders every refresh. Physics always runs at a fixed 120 Hz step.
 - **Overlay** (F3 or `?debug=1`): fps, frame time, refresh rate and cap, render size and scale, preset,
@@ -55,10 +57,11 @@ driving. **Raise `RULES` in `log.js` with every change to rivals, cars or tables
 table counts only races under the current number. A line reads:
 
     27.12 18:04 Breakfast Rush | Crumb Cup 1/4 PRO +5.0, 3 laps, try 2 | 2nd of 4 in 1:14.32, -0.84 s | laps 25.10 P4 -1.9,
-    24.60 P3 -1.2, 24.62 P2 -0.8 | touch, fell at 41%, 4 walls, 3 cars, turbo start | others 1:13.48 1:14.90 1:16.02 | 58 fps, …
+    24.60 P3 -1.2, 24.62 P2 -0.8 | tenths +0.03 -0.41 … (ten numbers) | touch, fell at 41%, 4 walls, 3 cars, turbo start | others 1:13.48 1:14.90 1:16.02 | 58 fps, …
 
-(level of the rivals, `>` the level afterwards; lap time, place and seconds ahead or behind at the line; where on the lap a
-car was put back, in percent.)
+(level of the rivals, `>` the level afterwards; lap time, place and seconds ahead or behind at the line; seconds a lap won or
+lost on the average rival in each tenth of the lap; where on the lap a car was put back, in percent. `~`: worked out from
+how far the others still had to go when the wait at the end was skipped. A race left after the finish line counts.)
 
 ## Android app
 
@@ -78,7 +81,11 @@ car was put back, in percent.)
   gives the in-page editor at `#edit`. Table and cup names in the world files are fallbacks.
 - **Collecting:** `js/collect.js` places twelve Boxemännercher along each table and saves what was found.
 - **Hazard warnings:** a world's `aiHazards()` entries with `warn: 'name'` are announced to a solo driver about
-  2.6 s ahead (`Game.warnHazards`).
+  2.6 s ahead (`Game.warnHazards`; `early`: another number of seconds, `warnBusy`: warn for longer than rivals wait).
+- **Rivals and hazards:** the same entries steer the computer drivers (`Game.aiDodge`). `busy(t)` with `lo`/`hi`: pass on
+  the free side or wait. `hit(t, u, lat)` with `run` and `lanes` (and `stop`): time the run past it (`Game.aiTiming`; the
+  rolling pin, the skaters). `side`: the better side past a puddle. `ai: false`: only a warning for people.
+- **Shortcuts:** `Game.warnCuts` looks `CUT.warn` s ahead along the car's path and warns before it would be put back.
 - **Snow:** `snow: true` on a world shows the falling-snow overlay during races.
 - **Storage:** `storeKey()` gives it its own localStorage entries (`gudde-rutsch.*`); mute and key bindings are shared.
 - **Build:** `python _dev/tools/make_gudde_rutsch.py` writes `gudde-rutsch.html` from `index.html` (run it after

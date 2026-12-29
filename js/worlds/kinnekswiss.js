@@ -220,8 +220,14 @@ export default {
       K.mesh(new T.RingGeometry(SK.R - 1.3, SK.R + 1.3, 64), K.phys({ color: rink ? 0xffffff : 0xc4e0f2, map: rink, roughness: 0.15, clearcoat: 1 }), SK.x, 0.04, SK.z, { rx: -PI / 2, cast: false });
       for (const z of [8, -20]) {
         const s = sAt(143, z), p = track.at(s);
-        A.haz.push({ s, lo: -W / 2, hi: W / 2, warn: 'Skaters crossing', busy: (t) => { for (let k = 0; k < SK.n; k++) { const [x, zz] = skPos(k, t); if (Math.hypot(x - p.x, zz - p.z) < W / 2 + 3) return true; } return false; } });
+        A.haz.push({ ai: false, s, lo: -W / 2, hi: W / 2, warn: 'Skaters crossing', busy: (t) => { for (let k = 0; k < SK.n; k++) { const [x, zz] = skPos(k, t); if (Math.hypot(x - p.x, zz - p.z) < W / 2 + 3) return true; } return false; } });
       }
+      // computer drivers find their way between them (Game.aiTiming): would a car u units past z = 22, lat across, touch one?
+      const s0 = sAt(142, 22), run = 62;
+      A.haz.push({
+        s: s0, run, lo: 0, hi: 0, busy: () => false, step: 2.5, pace: 0.8, lanes: [-5.5, -2.75, 0, 2.75, 5.5],
+        hit: (t, u, lat) => { const q = track.place(s0 + u, lat); for (let k = 0; k < SK.n; k++) { const [x, z] = skPos(k, t); if (Math.hypot(x - q.x, z - q.z) < 4) return true; } return false; },
+      });
     }
 
     // ---------------- the ice resurfacer on its rounds ----------------

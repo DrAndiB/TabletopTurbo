@@ -44,6 +44,7 @@ export default {
   fallOffEdges: true,
   floorY: -76,
   offCourse: 16,
+  aiDriftWidth: 14.5, // soft dough on the inside, not an edge: Pro drivers may slide here
   offroad: { kind: 'slow', margin: 1.5 },
   skidColor: 0x6a4a2a,
   dustColor: 0xf4efe4,
@@ -153,13 +154,16 @@ export default {
       const sh = K.contact(PIN.x, PIN.zN, PIN.len / 2 + 10, PIN.r * 1.4, 0.38);
       A.pin = { grp, roll, fl, sh };
       K.mover({ type: 'capsule', r: PIN.r, h: PIN.r * 2.2 }, (t) => { const z = pinZ(t); return { x1: PIN.x - PIN.len / 2 - 10, z1: z, x2: PIN.x + PIN.len / 2 + 10, z2: z }; });
-      // the pin sweeps a whole stretch of each arm road at once: computer drivers wait at the start of the stretch
-      // (east-bound above the arm, west-bound below it) while it will be on the road in the next 3.4 s
+      // the pin sweeps a whole stretch of each arm road at once. busy: it will be on the road in the next 3.4 s (the
+      // warning). Computer drivers time their run past it from the start of the stretch (east-bound above the arm,
+      // west-bound below it): hit, see Game.aiTiming
       const x0 = PIN.x - PIN.len / 2 - 14, x1 = PIN.x + PIN.len / 2 + 14;
       for (const [ex, zr] of [[x0, -40], [x1, 7]]) {
         const s = sAt(ex, zr), rz = track.at(sAt(PIN.x, zr)).z;
         const on = (t) => Math.abs(pinZ(t) - rz) < W / 2 + PIN.r + 2;
-        A.haz.push({ s, lo: -W / 2, hi: W / 2, warn: 'Rolling pin', busy: (t) => { for (let k = 0; k <= 3.4; k += 0.4) if (on(t + k)) return true; return false; } });
+        const run = x1 - x0 + 2, zs = []; // the road's middle every 4 units along the stretch
+        for (let u = 0; u <= run + 4; u += 4) { const q = track.at(s + u); zs.push(Math.abs(q.x - PIN.x) < PIN.len / 2 + 16 ? q.z : 1e9); }
+        A.haz.push({ run, stop: 8, lanes: [-5.4, 0, 5.4], hit: (t, u, lat) => Math.abs(pinZ(t) - zs[Math.round(u / 4)] - (zr < 0 ? lat : -lat)) < PIN.r + 2.2, s, lo: -W / 2, hi: W / 2, warn: 'Rolling pin', busy: (t) => { for (let k = 0; k <= 3.4; k += 0.4) if (on(t + k)) return true; return false; } });
       }
     }
 
@@ -176,6 +180,9 @@ export default {
       if (BL) { BL.place('brush', p.x + 17, 0, p.z - 13, { ry: -0.35, mat: BL.thin }); BL.place('eggshell1', p.x + 21, 0, p.z + 15.5, { mat: BL.thin }); BL.place('eggshell2', p.x + 27, 0, p.z + 13, { ry: 2, mat: BL.thin }); }
       else toy([P(G.cyl(0.6, 0.7, 14, 8), 0xc89a62, 0, 0, 0, { rz: PI / 2 }), P(G.box(3.6, 1.2, 3.2), 0xd9b07a, 8, 0, 0), P(G.box(3.2, 0.8, 3.0), 0xf2d27a, 11, 0, 0)], matte, p.x + 12, 1, p.z - 9, 0.6);
     }
+
+    // computer drivers keep to the short way through the flour and to the dry side of the egg
+    for (const [x, z, run, side] of [[34, -104, 38, 5], [66, 52, 22, -5.2]]) A.haz.push({ s: sAt(x, z), run, side, lo: 0, hi: 0, busy: () => false });
 
     // ---------------- the flour sack by the head, its flour drifting across the road (slow) ----------------
     {

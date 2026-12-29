@@ -85,6 +85,7 @@ export const DRIFT = {
   boost: [0.55, 1.05],   // turbo seconds at each level when the slide ends
 };
 
+const MOVER_JUMP = 5; // units in one physics step: further than anything on a table really moves
 const DM = [0, 0]; // driftMove's result (reused: no allocation per physics step)
 
 // Knock a car loose after a velocity change (dvx, dvz). Returns the stun applied (seconds).
@@ -196,7 +197,10 @@ export class PhysicsWorld {
       const s = c.moverFn(t);
       const fresh = c.lastT == null || Math.abs(t - c.lastT) > 0.25; // first update or a jump in time: no velocity
       c.lastT = t;
-      const d = fresh ? Infinity : dt;
+      // one that is put somewhere else in a single step (parked off the table until its turn) has no velocity either:
+      // it would shoot a car it lands on right out of the world
+      const x0 = c.type === 'capsule' ? c.x1 : c.x, z0 = c.type === 'capsule' ? c.z1 : c.z;
+      const d = fresh || Math.hypot((s.x1 ?? s.x ?? x0) - x0, (s.z1 ?? s.z ?? z0) - z0) > MOVER_JUMP ? Infinity : dt;
       if (c.type === 'capsule') {
         const a = [c.x1, c.z1], b = [c.x2, c.z2];
         Object.assign(c, s);

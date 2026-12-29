@@ -199,6 +199,17 @@ async function ensureWorld(id) {
   // the card stays up until warmUp() has built the shaders
 }
 
+// Graphics on Auto: the preset for the next race, from how the last one ran
+async function nextQuality() {
+  const q = perf.nextTier();
+  if (!q) return;
+  $('#loading').classList.add('show');
+  await new Promise((r) => setTimeout(r, 30));
+  R.setRenderScale(1);
+  R.setQuality(q);
+  game.updateParticleScale();
+}
+
 // ---------- lobby ----------
 const TYPE_ORDER = ['keys', 'simple', 'cpu', 'off'];
 // on touch screens (and in the app) Touch is part of the cycle too, first, for one seat at a time
@@ -646,6 +657,7 @@ async function startRace() {
   if (settings.mode === 'champ') return startChampionship();
   champ = null;
   showScreen('none');
+  await nextQuality();
   await ensureWorld(settings.world);
   game.startMatch({ drivers: buildDrivers(), mode: settings.mode, pointsToWin: settings.points, laps: settings.laps, skill: settings.skill, catchup: settings.catchup });
   await afterStart();
@@ -676,6 +688,7 @@ async function runChampRace() {
   sound.ensure();
   showScreen('none');
   const id = champ.ids[champ.index];
+  await nextQuality();
   await ensureWorld(id);
   game.startMatch({ drivers: champ.drivers, mode: 'race', laps: settings.laps, skill: settings.skill, catchup: settings.catchup, pro: champ.pro });
   await afterStart();

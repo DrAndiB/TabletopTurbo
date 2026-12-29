@@ -164,6 +164,8 @@ export class AIDriver {
     let vTarget = Math.min(sp.maxSpeed * sk.speed * (opts.speedMul ?? 1), vCurve);
     if (opts.vCap != null) vTarget = Math.min(vTarget, opts.vCap);
     if (Math.abs(diff) > 0.9) vTarget = Math.min(vTarget, 14);
+    // waiting at a hazard's line (Game.aiTiming): stand still instead of creeping over it
+    if (opts.hold) { car.steer = clamp(steer, -1, 1); car.throttle = 0; car.brake = speed > 1 ? 1 : 0; this.stuckT = 0; return; }
     if (car.surface === 'slick') vTarget = Math.min(vTarget, 22);
 
     car.steer = clamp(steer, -1, 1);
@@ -220,8 +222,8 @@ export class AIDriver {
     let turn = 0, near = 0;
     for (let x = 4; x <= 34; x += 2) { const k = tr.curv[tr.idx(s + x)] * 2; turn += k; if (x <= 12) near += k; }
     if (Math.abs(turn) < 0.75 || Math.abs(near) < 0.12 || Math.sign(near) !== Math.sign(turn)) return false;
-    // cars that only drift in Pro (spec.proDrift): only where the road is wide enough to slide without going over
-    if (sp.proDrift) { for (let x = 0; x <= 34; x += 4) if (tr.w[tr.idx(s + x)] < 15.5) return false; }
+    // cars that only drift in Pro (spec.proDrift): only where the road is wide enough to slide without going over (a world may say how wide: def.aiDriftWidth)
+    if (sp.proDrift) { for (let x = 0; x <= 34; x += 4) if (tr.w[tr.idx(s + x)] < (this.driftWidth ?? 15.5)) return false; }
     if (car.brakePrev > 0.3) { car.brake = 0; car.throttle = 0.6; car.steer = Math.sign(turn); return true; } // let go first
     this.driftCool = 1.2;
     if (this.r() > this.skill.drift * (this.driftMul ?? 1)) return false; // a world may make its computer drivers slide less (def.aiDrift)

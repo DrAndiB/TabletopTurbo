@@ -18,10 +18,12 @@ const W = 15, PI = Math.PI, TAU = PI * 2, START = 40;
 const TB = { w: 372, d: 258 };
 // the four doors in the road: [x, z] to find the spot, the side of the road they cover (-1 left, 1 right), their number
 const DOORS = [[10, 96, 1, 6], [-10, 21, -1, 13], [20, -36, 1, 20], [-30, -101, -1, 24]];
-const DOOR = { period: 10, warn: 1.4, open: 2.3, hw: 6.5 };
+// warn: seconds before it opens that the computer drivers keep clear; show: that it shakes and glows and people are told
+const DOOR = { period: 10, warn: 1.4, show: 2.5, open: 2.3, hw: 6.5 };
 const doorU = (i, t) => mod(t - 2 - i * (DOOR.period / DOORS.length), DOOR.period);
 const doorOpen = (u) => u < DOOR.open;
 const doorWarn = (u) => u > DOOR.period - DOOR.warn;
+const doorShow = (u) => u > DOOR.period - DOOR.show;
 // the chairlift: from the valley station (south-west) to the castle hill (north-east)
 const LIFT = { x0: -150, z0: 62, x1: 150, z1: -70, y: 24, n: 5, period: 40, chairs: 12, r: 3.3, round: 84 }; // chairs, r, round: number, half the width and time of the lift that goes round (models)
 
@@ -126,7 +128,7 @@ export default {
         const hole = K.trapdoor(p.x, p.z, DOOR.hw, hd, p.angle, false);
         const pivot = new T.Group(), hinge = track.place(s, lat + side * hd), south = Math.cos(p.angle) < 0 ? PI : 0; // (the number reads from the camera's side)
         pivot.position.set(hinge.x, 0.09, hinge.z); pivot.rotation.y = -p.angle; K.group.add(pivot);
-        A.haz.push({ s, lo: Math.min(lat - hd, lat + hd), hi: Math.max(lat - hd, lat + hd), warn: `Door ${num} opens`, busy: (t) => { const u = doorU(i, t); return doorOpen(u) || doorWarn(u); } });
+        A.haz.push({ s, lo: Math.min(lat - hd, lat + hd), hi: Math.max(lat - hd, lat + hd), early: 3.4, warn: `Door ${num} opens: keep ${side < 0 ? 'right' : 'left'}!`, busy: (t) => { const u = doorU(i, t); return doorOpen(u) || doorWarn(u); }, warnBusy: (t) => { const u = doorU(i, t); return doorOpen(u) || doorShow(u); } });
         if (BL) {
           const ry = south - p.angle, pit = BL.place(`pit${i + 1}`, p.x, 0.075, p.z, { ry }), glow = BL.place('doorglow', p.x, 0.085, p.z, { ry }), flap = BL.mesh(`door${i + 1}`);
           pit.visible = glow.visible = false; pit.castShadow = glow.castShadow = false;
@@ -277,7 +279,7 @@ export default {
       A.prev[i] = u;
       D.hole.open = open;
       if (pu != null && cueOK(game)) {
-        if (pu < DOOR.period - DOOR.warn && u >= DOOR.period - DOOR.warn) game.sound.cue('tick', { x: D.x, z: D.z, game });
+        if (pu < DOOR.period - DOOR.show && u >= DOOR.period - DOOR.show) game.sound.cue('tick', { x: D.x, z: D.z, game });
         if (pu > u) game.sound.cue('clank', { x: D.x, z: D.z, game, vol: 0.7 });
       }
       if (doorOpen(u) || doorWarn(u)) for (const e of game.cars) { const d = (((D.s - e.trackS) % game.track.length) + game.track.length) % game.track.length; if (d < 26 && d > 0) e.holdT = 0.25; }
@@ -287,7 +289,7 @@ export default {
   animate(time) {
     if (!A || !A.doors.length) return;
     A.doors.forEach((D, i) => {
-      const u = doorU(i, time), warn = doorWarn(u);
+      const u = doorU(i, time), warn = doorShow(u);
       let a = 0;
       if (u < 0.18) a = u / 0.18; else if (u < DOOR.open - 0.3) a = 1; else if (u < DOOR.open) a = (DOOR.open - u) / 0.3;
       D.pivot.rotation.z = 0; D.pivot.rotation.x = D.side * a * 1.75 + (warn ? Math.sin(time * 40) * 0.035 : 0);

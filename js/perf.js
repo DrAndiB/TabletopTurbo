@@ -23,6 +23,7 @@ export class Perf {
     this.win = []; this.winT = 0;
     this.cool = 0; this.goodT = 0; this.minT = 0; this.lastUpAt = -1e9; this.upBlockedUntil = 0;
     this.slowT = 0; this.raceT = 0;
+    this.run = { t: 0, n: 0, slow: 0, min: 1 }; // the race so far, for nextTier()
     this.clock = 0;
     // overlay stats
     this.statFrames = 0; this.statSum = 0; this.statMax = 0; this.statT = 0;
@@ -58,12 +59,19 @@ export class Perf {
   static rememberedTier() {
     try {
       const a = JSON.parse(localStorage.getItem(AUTO_KEY) || 'null');
-      if (a && (a.tier === 'low' || a.tier === 'medium') && Date.now() - a.t < AUTO_TTL) return a.tier;
+      if (a && ['low', 'medium', 'high'].includes(a.tier) && Date.now() - a.t < AUTO_TTL) return a.tier;
     } catch (e) { /* ignore */ }
     return 'medium';
   }
-  static rememberTier(tier) {
-    try { localStorage.setItem(AUTO_KEY, JSON.stringify({ tier, t: Date.now() })); } catch (e) { /* ignore */ }
+  // noHigh: High turned out to be too much; leave it alone for a day
+  static rememberTier(tier, noHigh = false) {
+    try {
+      const was = JSON.parse(localStorage.getItem(AUTO_KEY) || 'null');
+      localStorage.setItem(AUTO_KEY, JSON.stringify({ tier, t: Date.now(), noHigh: noHigh ? Date.now() : (was && was.noHigh) || 0 }));
+    } catch (e) { /* ignore */ }
+  }
+  static highBlocked() {
+    try { const a = JSON.parse(localStorage.getItem(AUTO_KEY) || 'null'); return !!(a && a.noHigh && Date.now() - a.noHigh < AUTO_TTL); } catch (e) { return true; }
   }
   static forgetTier() { try { localStorage.removeItem(AUTO_KEY); } catch (e) { /* ignore */ } }
 
@@ -71,6 +79,20 @@ export class Perf {
     this.auto = on;
     this.resetWindow();
     if (!on && this.R.renderScale !== 1) { this.R.setRenderScale(1); this.onScaleChange(); }
+  }
+
+  // Auto between two races (behind the loading card, where rebuilding the picture doesn't show): High after a race
+  // that Medium drew at full resolution with hardly a slow frame; back to Medium when High had to cut its resolution.
+  // Returns the preset to change to, or null.
+  nextTier() {
+    const r = this.run, q = this.R.qualityName;
+    this.run = { t: 0, n: 0, slow: 0, min: 1 };
+    if (!this.auto) return null;
+    if (q === 'high' && r.min < 0.85) { Perf.rememberTier('medium', true); return 'medium'; }
+    if (r.t < 20) return null; // too short to tell
+    if (q === 'high') Perf.rememberTier('high');
+    else if (q === 'medium' && r.min === 1 && r.slow < r.n * 0.01 && !Perf.highBlocked()) { Perf.rememberTier('high'); return 'high'; }
+    return null;
   }
 
   resetWindow() { this.win = []; this.winT = 0; this.goodT = 0; this.minT = 0; this.cool = 1.0; this.slowT = 0; this.raceT = 0; }
@@ -88,6 +110,9 @@ export class Perf {
     if (dtMs > 250) return;
     this.raceT += dtMs / 1000;
     if (this.raceT < 1.5) return; // let the race settle after the countdown starts
+    const run = this.run;
+    run.t += dtMs / 1000; run.n++; run.min = Math.min(run.min, this.R.renderScale);
+    if (dtMs > this.targetMs * 1.5) run.slow++;
     this.win.push(dtMs); this.winT += dtMs;
     while (this.winT > 1000 && this.win.length > 1) this.winT -= this.win.shift();
     if (this.winT < 600) return;
@@ -115,9 +140,11 @@ export class Perf {
         this.minT += 1.5; this.cool = 1.5;
         // already at the lowest render scale and still slow: one quality step down
         if (this.minT >= 4.5 && this.R.qualityName !== 'low') {
-          Perf.rememberTier('low');
-          this.onTierChange('low');
+          const high = this.R.qualityName === 'high', to = high ? 'medium' : 'low';
+          Perf.rememberTier(to, high);
+          this.onTierChange(to);
           this.R.setRenderScale(0.85);
+          this.run.min = 1; // (nextTier() judges the new preset)
           this.onScaleChange();
           this.minT = 0; this.cool = 2; this.win = []; this.winT = 0;
         }

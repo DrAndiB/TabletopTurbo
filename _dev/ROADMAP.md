@@ -1,5 +1,32 @@
 # Tabletop Turbo: roadmap and idea bank
 
+## After 1.9.1 (29 December 2026): what the first log showed
+
+Andreas's first pasted log (`RULES` 1, races of 29 December): Pro is close on most tables, but on a few the rivals were
+held up by the table itself; put back for a shortcut without a warning; Viichten's doors caught him; Auto graphics stayed
+on Medium on a phone with room to spare. `PRO` and the shortcut rule itself (`CUT`) are unchanged.
+- **Rivals plan their way past what moves** (`Game.aiTiming`, hazards with `hit`, `run`, `lanes`): they pick a lane or a
+  pace, and wait at the line only if nothing else works. Pro +2, average lap before and after, and the winner's time:
+
+  | Table | Lap before | Lap after | Winner before | Winner after | Andreas |
+  |---|---|---|---|---|---|
+  | Boxemännchen Bakery (rolling pin, flour and egg) | 29.2 s | 24.9 s | 85 to 88 s | 72 to 75 s | 71.5 s |
+  | Kinnekswiss on Ice (skaters) | 25.0 s | 23.7 s | 74 to 76.5 s | 69.5 to 72 s | 69.4 s |
+  | Sushi Express (plates at the merge) | 26.6 s | 25.1 s | | | |
+  | Gingerbread Village (cocoa) | 21.75 s | 21.05 s | | | |
+
+  Toy Box Mayhem (railway, slime) and Watchmaker's Bench were tried too: no gain, left as they were. On the other 48
+  tables a race runs exactly as before (52 tables, Pro and Matched, compared to the last digit).
+- **Warnings**: "Shortcut! Back to the road" 0.2 to 0.6 s before the put-back (path and nose both have to lead over the
+  limit, otherwise it cries wolf in every hairpin); Viichten's door 13 is announced about 3 s ahead, with the safe side.
+- **Black screen at the Mëllerdall Icefall**: the ice block is put on the run in a single step, the physics took that for
+  a speed of a million units a second and shot any car it touched off the map, with the camera behind it. An obstacle
+  that jumps (`MOVER_JUMP`) now has no speed. Seven tables have such obstacles.
+- **Auto graphics up to High**: after 20 s at full resolution on Medium with under 1 % slow frames the next race runs on
+  High; back to Medium for a day if High has to cut its resolution below 85 %.
+- **Log** (`RULES` 2): where on the lap time is won or lost (tenths), worked-out gaps when the wait at the end is
+  skipped, and leaving after the finish counts as finished.
+
 ## After 1.9.1 (27 December 2026): settings apart, a game log
 
 Andreas: the settings are a bit too much on the main screen; he likes the game log of Tabletop Trials and Towers; "the

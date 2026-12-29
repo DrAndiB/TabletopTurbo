@@ -1296,7 +1296,7 @@ export default {
           const ahead = wrap(o.trackS - e.trackS, Lr), om = wrap(o.trackS - A.sAM + 20, Lr);
           if (ahead > 0 && ahead < 22 && om < 40) busy = true;
         }
-        if ((!cs || cs.f < 0.05) && (busy || plateComing(ln.u, time + tEnter, 30, 9))) { e.holdT = 0.25; if (ai) guardStop(e, c, dEnter - 6); }
+        if ((!cs || cs.f < 0.05) && (busy || plateComing(ln.u, time + tEnter, 14, 8))) { e.holdT = 0.25; if (ai) guardStop(e, c, dEnter - 6); }
       }
       if (!ai) continue;
       // pinned nose-first against a plate (too slow to steer away while the slats carry both): turn off it

@@ -134,6 +134,7 @@ export default {
 
   // called when the table is left: drop what build() kept, so the whole scene can be freed
   unload() { A = null; },
+  aiHazards() { return A ? A.haz : null; },
 
   async build(K) {
     const { THREE: T, TX, r, track } = K;
@@ -141,7 +142,7 @@ export default {
     // models from Blender; without them (or with ?props=old) the simple shapes below are built
     const BL = K.simpleProps ? null : await loadProps('gingerbread', K.group);
     const V2 = (a, b = a) => new T.Vector2(a, b);
-    A = { t0: 0, synced: false, bell: [0, 0], flick: [] };
+    A = { t0: 0, synced: false, bell: [0, 0], flick: [], haz: [] };
     const keep = [];
     const L = track.length;
 
@@ -1147,6 +1148,7 @@ export default {
         if (BL) { K.group.remove(q.mesh); q.mesh.geometry.dispose(); pools.push({ poly: q.poly, x, z, y: Math.max(0.1, ...q.poly.map(([a, b]) => snowY(lerp(x, a, 0.8), lerp(z, b, 0.8)) - 0.05)), h: 0.26 }); }
         return q;
       };
+      A.haz.push({ s: track.nearest(p.x, p.z).s - 14, run: 24, side: -5.4, lo: 0, hi: 0, busy: () => false }); // computer drivers pass the cocoa on its dry side
       const spill = spillCocoa(p.x, p.z, 6.8, cocoa, { lump: 0.42, stretch: 1.4, angle: p.angle + 0.4, y: 0.17, thick: 0.18 });
       K.surface('sticky', BL ? { poly: spill.poly, liquid: 'cocoa' } : { poly: spill.poly });
       // the stream from the mouth of the mug to the road
