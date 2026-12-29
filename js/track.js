@@ -20,13 +20,14 @@ function catmull(p0, p1, p2, p3, t, alpha = 0.5) {
 }
 
 export class Track {
-  // points: [[x,z,(width)], ...] closed loop, driving direction = order of points
+  // points: [[x,z,(width),(floor)], ...] closed loop, driving direction = order of points. floor (only on tables with
+  // two of them): 0 or 1 from this point to the next, 2 where the road changes floors (a ramp, a hole to drop through)
   constructor(points, { width = 14, spacing = 0.5 } = {}) {
     this.baseWidth = width;
     const n = points.length;
     // dense polyline
     const dense = [];
-    const denseW = [];
+    const denseW = [], floors = points.some((p) => p[3] != null), denseL = [];
     for (let i = 0; i < n; i++) {
       const p0 = points[(i - 1 + n) % n], p1 = points[i], p2 = points[(i + 1) % n], p3 = points[(i + 2) % n];
       const w1 = p1[2] ?? width, w2 = p2[2] ?? width;
@@ -36,6 +37,7 @@ export class Track {
         dense.push(catmull(p0, p1, p2, p3, t));
         const ts = t * t * (3 - 2 * t);
         denseW.push(lerp(w1, w2, ts));
+        if (floors) denseL.push(p1[3] ?? 0);
       }
     }
     // cumulative length of dense
@@ -52,6 +54,7 @@ export class Track {
     this.x = new Float32Array(N); this.z = new Float32Array(N);
     this.tx = new Float32Array(N); this.tz = new Float32Array(N);
     this.w = new Float32Array(N); this.curv = new Float32Array(N);
+    this.lv = floors ? new Uint8Array(N) : null;
     let k = 0;
     for (let i = 0; i < N; i++) {
       const s = i * this.ds;
@@ -61,6 +64,7 @@ export class Track {
       this.x[i] = lerp(a[0], b[0], f);
       this.z[i] = lerp(a[1], b[1], f);
       this.w[i] = lerp(denseW[k], denseW[(k + 1) % dense.length], f);
+      if (floors) this.lv[i] = denseL[k];
     }
     for (let i = 0; i < N; i++) {
       const a = (i - 1 + N) % N, b = (i + 1) % N;
@@ -102,23 +106,25 @@ export class Track {
     return { x: p.x + p.nx * offset, z: p.z + p.nz * offset, angle: p.angle, tx: p.tx, tz: p.tz, nx: p.nx, nz: p.nz, w: p.w };
   }
 
-  // Nearest sample to (x,z). If hint given, searches a window around it first.
-  nearest(x, z, hint = -1, win = 120) {
+  // Nearest sample to (x,z). If hint given, searches a window around it first. level: only road on that floor.
+  nearest(x, z, hint = -1, win = 120, level = 0) {
     let best = -1, bd = Infinity;
-    const N = this.N;
+    const N = this.N, lv = this.lv;
     if (hint >= 0) {
       for (let k = -win; k <= win; k++) {
         const i = (hint + k + N) % N;
+        if (lv && lv[i] !== level && lv[i] !== 2) continue;
         const dx = this.x[i] - x, dz = this.z[i] - z;
         const d = dx * dx + dz * dz;
         if (d < bd) { bd = d; best = i; }
       }
       // if far away, fall back to a global search
-      if (Math.sqrt(bd) > this.w[best] * 1.5 + 10) hint = -1;
+      if (best < 0 || Math.sqrt(bd) > this.w[best] * 1.5 + 10) hint = -1;
     }
     if (hint < 0) {
       bd = Infinity;
       for (let i = 0; i < N; i += 2) {
+        if (lv && lv[i] !== level && lv[i] !== 2) continue;
         const dx = this.x[i] - x, dz = this.z[i] - z;
         const d = dx * dx + dz * dz;
         if (d < bd) { bd = d; best = i; }
@@ -128,7 +134,7 @@ export class Track {
     return { i: best, s: best * this.ds, dist: Math.sqrt(bd), lateral };
   }
 
-  // Distance from (x,z) to centreline (global, approximate, coarse+refine).
+  // Distance from (x,z) to centreline (global, approximate, coarse+refine). With floors: to the nearest road on any.
   distTo(x, z) {
     let best = 0, bd = Infinity;
     for (let i = 0; i < this.N; i += 4) {
@@ -136,7 +142,7 @@ export class Track {
       const d = dx * dx + dz * dz;
       if (d < bd) { bd = d; best = i; }
     }
-    return this.nearest(x, z, best, 6);
+    return this.nearest(x, z, best, 6, this.lv ? this.lv[best] : 0);
   }
 
   // Ribbon mesh following the track. u across (0 at left edge, 1 at right), v along in world units / vScale.

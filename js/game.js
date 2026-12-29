@@ -265,10 +265,11 @@ export class Game {
       }
       const p = tr.place(s0 - back, lat);
       e.car.place(p.x, p.z, p.angle);
-      e.car.y = e.car.groundY = this.physics.groundAt(p.x, p.z).g; // grid slots on a ramp or platform
+      e.car.level = e.lvl = e.lastGoodL = tr.lv && tr.lv[tr.idx(s0 - back)] === 1 ? 1 : 0;
+      e.car.y = e.car.groundY = this.physics.groundAt(p.x, p.z, e.car.level).g; // grid slots on a ramp or platform
       e.car.turbo = 0; e.car.bog = 0;
       e.out = false; e.offT = 0; e.respawnT = 0;
-      const n = tr.nearest(p.x, p.z);
+      const n = tr.nearest(p.x, p.z, -1, 120, e.car.level);
       e.trackI = n.i; e.trackS = n.s; e.lastGoodS = n.s;
       const r = this.relS(n.s);
       e.lap = Math.round((baseProg - back - r) / L);
@@ -372,7 +373,7 @@ export class Game {
       let x = c.x, z = c.z, a = dir, i = e.trackI, s = e.trackS, gain = e.cutGain;
       for (let t = dt; t <= CUT.warn + 1e-6; t += dt) {
         a += w * dt; x += Math.cos(a) * v * dt; z += Math.sin(a) * v * dt;
-        const n = tr.nearest(x, z, i);
+        const n = tr.nearest(x, z, i, 120, c.level);
         let dp = n.s - s;
         if (dp > L / 2) dp -= L; else if (dp < -L / 2) dp += L;
         if (dp > (this.def.maxShortcut ?? 45)) return true;
@@ -441,7 +442,7 @@ export class Game {
         // Matched and Pro drivers above a Hard driver's pace also corner faster (MATCH.corner, up to cornerMax)
         const ease = 1 - PRO.ease * e.away;
         const cornerMul = this.paced ? Math.min(this.pro ? PRO.cornerMax : MATCH.cornerMax, 1 + Math.max(0, e.cu - 1) * MATCH.corner) : 1;
-        e.ai.update(dt, allCars, { speedMul: Math.min(e.cu, this.cpuTopMax) * ease * this.boostTop(c), paceMul: e.cu, cornerMul: cornerMul * ease, ...this.aiDodge(e) });
+        e.ai.update(dt, allCars, { speedMul: Math.min(e.cu, this.cpuTopMax) * ease * this.boostTop(c), paceMul: e.cu, cornerMul: cornerMul * ease, paceLine: this.def.paceLine, ...this.aiDodge(e) });
       } else {
         const ctl = this.input.read(e.driver);
         c.throttle = ctl.throttle; c.brake = ctl.brake; c.steer = ctl.steer;
@@ -470,8 +471,9 @@ export class Game {
       // humans get the catch-up bonus as more top speed and pull; CPU ease-off lives in the AI's pace
       const cu = e.human ? e.cu : Math.min(this.cpuTopMax, Math.max(1, e.cu));
       // (Pro's ease-off far ahead is on the car itself: a driver over its pace only lifts, which holds top speed)
-      const top = this.boostTop(c) * cu * (1 - PRO.ease * e.away);
-      const acc = this.boostAcc(c) * (1 + (cu - 1) * 1.5);
+      let top = this.boostTop(c) * cu * (1 - PRO.ease * e.away);
+      let acc = this.boostAcc(c) * (1 + (cu - 1) * 1.5);
+      if (P.paceAt) { const k = P.paceAt(c); top *= k; acc *= 0.4 + 0.6 * k; }
       P.stepCar(c, dt, { lateral: e.lateral, trackW: this.track.w[e.trackI], speedMul: top, accelMul: acc });
       if (c.turbo > 0) c.turbo = Math.max(0, c.turbo - dt);
       if (c.bog > 0) {
@@ -494,7 +496,13 @@ export class Game {
       if (e.out) continue;
       const c = e.car;
       if (c.state === 'drive') {
-        const n = tr.nearest(c.x, c.z, e.trackI);
+        const n = tr.nearest(c.x, c.z, e.trackI, 120, c.level);
+        // dropped to the floor below through a gap in the upper one: it drives on from there, further round the lap or
+        // further back, still on the same lap
+        if (tr.lv && c.level !== e.lvl) {
+          e.lvl = c.level;
+          if (Math.abs(n.s - e.trackS) > 30) this.moveOn(e, n);
+        }
         // no extreme shortcuts: the nearest road point may only move on a little at a time. A big forward jump
         // means the car crossed the infield to a later part of the lap: put it back where it left the road.
         let skip = n.s - e.trackS;
@@ -514,7 +522,7 @@ export class Game {
         if (this.offRoadGain(e, n.lateral, w, e.progress - prog0, dt) && (racing || this.state === 'countdown')) { this.caughtCutting(e, true); continue; }
         if (this.state === 'race') this.log?.at(e);
         const limit = w / 2 + (this.def.offCourse ?? 14);
-        if (Math.abs(n.lateral) < w / 2 + 1 && !c.airborne) e.lastGoodS = n.s;
+        if (Math.abs(n.lateral) < w / 2 + 1 && !c.airborne) { e.lastGoodS = n.s; e.lastGoodL = c.level; }
         if (Math.abs(n.lateral) > limit) e.offT += dt; else e.offT = Math.max(0, e.offT - dt * 2);
         if (e.offT > 1.6 && racing) { this.particles.emit(c.x, c.y + 1, c.z, { color: 0xffffff, n: 14, size: 2.2, life: 0.6, spread: 8, up: 4, grav: 0, grow: 2.5, alpha: 0.7 }); this.log?.lost(e, 'off'); this.respawn(e); }
         c.groundY = c.y;
@@ -805,6 +813,16 @@ export class Game {
     return true;
   }
 
+  // On another stretch of the lap in one go, as the table means it (the lower floor of The Big Cheese).
+  moveOn(e, n) {
+    const L = this.track.length, was = e.progress;
+    e.trackI = n.i; e.trackS = n.s; e.car.trackS = n.s; e.lateral = n.lateral;
+    e.progress = e.lap * L + this.relS(n.s);
+    e.cutGain = 0; e.cutX = e.car.x; e.cutZ = e.car.z; e.offT = 0;
+    this.clearStuck(e);
+    e.moved = e.progress - was;
+  }
+
   caughtCutting(e, forward = true) {
     e.cuts = (e.cuts || 0) + 1; e.cutWarnT = 0;
     this.log?.lost(e, 'cut');
@@ -824,10 +842,11 @@ export class Game {
     }
     const p = tr.place(s, lat);
     c.place(p.x, p.z, p.angle);
-    c.y = c.groundY = this.physics.groundAt(p.x, p.z).g; // respawning on a viaduct, bridge or platform
+    c.level = e.lvl = e.lastGoodL ?? 0;
+    c.y = c.groundY = this.physics.groundAt(p.x, p.z, c.level).g; // respawning on a viaduct, bridge or platform
     c.ghost = 1.2;
     e.offT = 0; e.respawnT = 0;
-    const n = tr.nearest(p.x, p.z, e.trackI);
+    const n = tr.nearest(p.x, p.z, e.trackI, 120, c.level);
     // keep the lap count: pick the lap that puts the car nearest to its progress before the respawn
     const r = this.relS(n.s), L = tr.length;
     e.lap = Math.round((e.progress - r) / L);

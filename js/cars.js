@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.bundle.js';
 import { RoundedBoxGeometry, BufferGeometryUtils } from '../vendor/three.bundle.js';
 import { blobShadowTexture, makeCanvas, toTexture } from './textures.js';
 import { carModel, CarMaterial } from './carmodels.js';
+import { TOYS, buildToy, moveToy, isToyMat } from './toycars.js';
 
 export { loadCarModel } from './carmodels.js';
 
@@ -507,7 +508,7 @@ function buildBumper(add, tilt, body, dark, M, colorDef, num, wheels) {
 }
 
 // Ground shadow size per vehicle type [length, width] (default 6.2 x 3.9).
-const BLOB = { hover: [5.4, 3.4], bumper: [5.2, 3.6], boat: [5.6, 3.0], monster: [6.6, 4.8], suv: [6.4, 4.0], drifter: [6.4, 4.2], buggy: [6.0, 4.2], bob: [6.6, 3.2] };
+const BLOB = { hover: [5.4, 3.4], bumper: [5.2, 3.6], boat: [5.6, 3.0], monster: [6.6, 4.8], suv: [6.4, 4.0], drifter: [6.4, 4.2], buggy: [6.0, 4.2], bob: [6.6, 3.2], mower: [6.4, 4.4], magnet: [6.0, 4.2], duck: [6.0, 4.0], mouse: [6.0, 3.4] };
 
 function blobShadow(type, M) {
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), M.shadow.clone());
@@ -551,6 +552,7 @@ function buildFromModel({ head, geo }, type, colorDef, num) {
     Object.assign(extra, { pole, poleLean: head.poleLean, spark });
   }
   const fans = nodes.fan || null;
+  if (TOYS.has(type)) Object.assign(extra, { nodes, toy: type });
   return { root, tilt, wheels, shadow: blobShadow(type, M), body, boat: type === 'boat', hover: type === 'hover', monster: type === 'monster', buggy: type === 'buggy', fans, fan: fans ? fans[0] : null, ...extra };
 }
 
@@ -559,6 +561,7 @@ export function buildCar(type, colorDef, num, simple = false) {
   const model = !simple && carModel(type);
   if (model) return buildFromModel(model, type, colorDef, num);
   const M = mats();
+  if (TOYS.has(type)) return buildToy(type, colorDef, num, { mats: M, bodyMat, makeWheel, merge: mergeByMaterial, decal: numberDecal, shadow: blobShadow(type, M) });
   const body = bodyMat(colorDef.body);
   const dark = bodyMat(colorDef.dark);
   const root = new THREE.Group(); // positioned & yawed
@@ -1119,7 +1122,7 @@ export function disposeCar(model) {
     if (o.geometry && !o.geometry.userData.keep && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
     const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
     for (const m of ms) {
-      if (keepMat.has(m) || seen.has(m)) continue;
+      if (keepMat.has(m) || seen.has(m) || isToyMat(m)) continue;
       seen.add(m);
       for (const k of ['map', 'alphaMap', 'emissiveMap', 'normalMap', 'roughnessMap']) {
         const t = m[k];
@@ -1144,7 +1147,7 @@ export function syncCar(model, car, t) {
     pitch = Math.atan(car.groundSlope) * along;
   }
   tilt.rotation.set(lean, 0, pitch);
-  if (model.boat && car.state === 'drive') {
+  if ((model.boat || car.spec.boat) && car.state === 'drive') {
     const sp = Math.abs(car.fwdSpeed);
     const ph = t * 5.2 + car.index * 1.7;
     tilt.rotation.x = Math.max(-0.22, Math.min(0.22, car.w * sp * 0.0022)) + Math.sin(ph) * 0.035; // bank into the turn
@@ -1183,6 +1186,7 @@ export function syncCar(model, car, t) {
     tilt.position.y = Math.sin(t * 11 + car.index * 2.1) * 0.06 * sp;
     tilt.rotation.x *= 1.8; // soft suspension: more body roll
   }
+  if (model.toy) moveToy(model, car, t);
   for (const wh of wheels) {
     if (!wh.noSpin) wh.spinner.rotation.z = -car.wheelSpin * (0.5 / wh.r);
     if (wh.front) wh.pivot.rotation.y = -car.steerVis * (wh.gain ?? 0.45);

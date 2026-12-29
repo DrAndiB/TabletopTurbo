@@ -35,6 +35,7 @@ import dino from './dino.js';
 import castle from './castle.js';
 import pirate from './pirate.js';
 import robot from './robot.js';
+import longgrass from './longgrass.js';
 // Gudde Rutsch!, the Christmas racer (gudde-rutsch.html), has its own registry; its four cups are the last ones here
 import { XMAS } from '../edition.js';
 import * as X from './index-xmas.js';
@@ -77,10 +78,11 @@ const ALL = [
   sushi, vinyl, stage, volcano,
   giza, nile, tomb, valley,
   dino, castle, pirate, robot,
+  longgrass,
   ...X.TABLES,
 ];
 // Worlds still under construction can be listed here: they stay out of the menu but load with ?world=<id>.
-const IN_PROGRESS = new Set([]);
+const IN_PROGRESS = new Set(['longgrass', 'fridge', 'duck', 'cheese']);
 export const WORLDS = XMAS ? X.WORLDS : ALL.filter((w) => !IN_PROGRESS.has(w.id));
 // a table to show behind the menus even when no cup is open yet
 export const SHOW_WORLD = XMAS ? X.SHOW_WORLD : WORLDS[0];

@@ -28,6 +28,15 @@ export const VEHICLES = {
   bob: { maxSpeed: 48, accel: 64, brake: 105, reverseMax: 14, turnRate: 3.35, latGrip: 134, drag: 0.22, rolling: 5, len: 4.7, wid: 1.9, r: 1.1, axle: 1.15, mass: 1.0, offroadGrip: 1.0, drift: true },
   // dune buggy: light and rear-engined, quick off the line, sure-footed in sand, a little loose on the road
   buggy: { maxSpeed: 46, accel: 68, brake: 115, reverseMax: 17, turnRate: 3.4, latGrip: 132, drag: 0.22, rolling: 5, len: 4.2, wid: 2.4, r: 1.16, axle: 1.02, mass: 0.95, offroadGrip: 1.0 },
+  // --- Topsy-Turvy Cup ---
+  // ride-on mower: sturdy and planted, at home in long grass (which slows it: PhysicsWorld.paceAt)
+  mower: { maxSpeed: 47, accel: 62, brake: 110, reverseMax: 15, turnRate: 3.35, latGrip: 140, drag: 0.2, rolling: 7, len: 4.4, wid: 2.7, r: 1.28, axle: 1.02, mass: 1.25, offroadGrip: 1.0 },
+  // horseshoe magnet on wheels: strong pull, clings to its line
+  magnet: { maxSpeed: 47, accel: 74, brake: 130, reverseMax: 18, turnRate: 3.45, latGrip: 155, drag: 0.22, rolling: 6, len: 4.2, wid: 2.6, r: 1.25, axle: 1.0, mass: 1.15 },
+  // rubber duck with wheels: light and a little loose; the world file gives it paddles in the water and wings in the air
+  duck: { maxSpeed: 46, accel: 64, brake: 110, reverseMax: 16, turnRate: 3.4, latGrip: 128, drag: 0.22, rolling: 6, len: 4.2, wid: 2.4, r: 1.2, axle: 1.0, mass: 0.9 },
+  // clockwork mouse: light, quick off the line, turns on the spot
+  mouse: { maxSpeed: 46, accel: 78, brake: 120, reverseMax: 17, turnRate: 3.75, latGrip: 150, drag: 0.22, rolling: 7, len: 4.3, wid: 2.1, r: 1.1, axle: 1.05, mass: 0.85 },
   rally: { maxSpeed: 46, accel: 66, brake: 120, reverseMax: 17, turnRate: 3.4, latGrip: 140, drag: 0.22, rolling: 6, len: 4.3, wid: 2.25, r: 1.14, axle: 1.05, mass: 1.05 },
 };
 
@@ -127,6 +136,8 @@ export class Car {
     this.bog = 0; // seconds of bogged-down launch left (gas held too early)
     this.drift = null; // drift cars: the slide in progress {dir, t, charge, level, outT, idleT}
     this.brakePrev = 0;
+    this.level = 0; // tables with floors one above the other (PhysicsWorld.levels): the floor it is on
+    this.lift = 0; // gliding: rising air under the wings (set by the world's tick)
   }
   get speed() { return Math.hypot(this.vx, this.vz); }
   get fwdSpeed() { return this.vx * Math.cos(this.angle) + this.vz * Math.sin(this.angle); }
@@ -141,6 +152,7 @@ export class Car {
     this.stun = 0; this.draft = 0;
     this.spinner = null; this.oily = 0; this.wasSlick = false;
     this.drift = null; this.brakePrev = 0;
+    this.level = 0; this.lift = 0;
   }
 }
 
@@ -163,10 +175,20 @@ export class PhysicsWorld {
     // {type, car, x, z, strength, mat}: mat = what was hit, from `mat` on a collider, mover, ramp or pushable object
     // ('ceramic', 'glass', 'metal', 'soft', 'sugar'...; samples.js HITS). Sound only: it never changes the driving.
     this.events = [];
+    // Floors one above the other (The Big Cheese): [{}, { y, thick, solid(x, z) }], the second one `thick` units of
+    // slab with its top at y, wherever solid() says so. What is added while curLevel is set belongs to that floor
+    // only. A ramp on the lower floor that reaches the slab's edge at its height leads up; where there is no slab a
+    // car drops to the floor below and drives on there. null: one floor, as on every other table.
+    this.levels = null; this.curLevel = null;
+    // A steady pull across the table (Fridge Door, an upright one): { x, z } units/s2 on the engine and brakes, and
+    // `slip` units/s by which the tyres creep that way.
+    this.pull = null;
+    this.paceAt = null; // (car) -> share of top speed and engine the ground allows (Long Grass: mown or not), or null
   }
 
   addCollider(c) {
     c.h = c.h ?? 50;
+    if (this.curLevel != null) c.level = this.curLevel;
     this.computeBB(c);
     this.colliders.push(c);
     return c;
@@ -234,12 +256,14 @@ export class PhysicsWorld {
       for (const [x, z] of s.poly) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); }
       s.bb = [a, b, c, d];
     } else s.bb = [s.x - s.r, s.z - s.r, s.x + s.r, s.z + s.r];
+    if (this.curLevel != null) s.level = this.curLevel;
     this.surfaces.push(s);
     return s;
   }
   // Hole: circle {x, z, r} or rectangle {x, z, hw, hd, angle}. Set `open = false` to close it (trapdoors).
   addHole(h) {
     if (h.hw != null) { h.cos = Math.cos(h.angle || 0); h.sin = Math.sin(h.angle || 0); h.r = h.r ?? Math.hypot(h.hw, h.hd); }
+    if (this.curLevel != null) h.level = this.curLevel;
     this.holes.push(h);
     return h;
   }
@@ -318,20 +342,22 @@ export class PhysicsWorld {
   // Ramp: rises from 0 at its start to `height` at its end along `angle`. Rect centred at x,z.
   addRamp(r) {
     r.cos = Math.cos(r.angle); r.sin = Math.sin(r.angle);
+    if (this.curLevel != null) r.level = this.curLevel;
     this.ramps.push(r);
     return r;
   }
   // Flat raised area you can drive on (e.g. a book). Its sides block cars lower than its top.
   addPlatform(p) {
     p.cos = Math.cos(p.angle || 0); p.sin = Math.sin(p.angle || 0);
+    if (this.curLevel != null) p.level = this.curLevel;
     this.platforms.push(p);
     return p;
   }
 
-  surfaceAt(x, z, carTrackLateral = 0, w = 14) {
+  surfaceAt(x, z, carTrackLateral = 0, w = 14, level = 0) {
     for (let i = this.surfaces.length - 1; i >= 0; i--) {
       const s = this.surfaces[i];
-      if (x < s.bb[0] || x > s.bb[2] || z < s.bb[1] || z > s.bb[3]) continue;
+      if (x < s.bb[0] || x > s.bb[2] || z < s.bb[1] || z > s.bb[3] || (s.level != null && s.level !== level)) continue;
       if (s.poly ? pointInPoly(x, z, s.poly) : (x - s.x) ** 2 + (z - s.z) ** 2 < s.r * s.r) return s.kind;
     }
     if (this.offroad && Math.abs(carTrackLateral) > w / 2 + (this.offroad.margin ?? 1)) return this.offroad.kind;
@@ -345,9 +371,11 @@ export class PhysicsWorld {
   }
 
   // Ground height under (x,z) and ramp slope information.
-  groundAt(x, z) {
+  groundAt(x, z, level = 0) {
     let g = 0, ramp = null, slope = 0;
+    if (level) { const U = this.levels[level]; if (U.solid(x, z)) g = U.y; else level = 0; } // (over a gap in it: the floor below)
     for (const r of this.ramps) {
+      if (r.level != null && r.level !== level) continue;
       const dx = x - r.x, dz = z - r.z;
       const a = dx * r.cos + dz * r.sin, b = -dx * r.sin + dz * r.cos;
       if (Math.abs(a) <= r.len / 2 && Math.abs(b) <= r.wid / 2) {
@@ -356,6 +384,7 @@ export class PhysicsWorld {
       }
     }
     for (const p of this.platforms) {
+      if (p.level != null && p.level !== level) continue;
       const dx = x - p.x, dz = z - p.z;
       const a = dx * p.cos + dz * p.sin, b = -dx * p.sin + dz * p.cos;
       if (Math.abs(a) <= p.hw && Math.abs(b) <= p.hd && p.h > g) { g = p.h; ramp = null; slope = 0; }
@@ -371,6 +400,38 @@ export class PhysicsWorld {
     if (!b) return true;
     if (b.poly) return pointInPoly(x, z, b.poly);
     return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+  }
+
+  // Floors one above the other: up at the head of a ramp, down where the slab has a gap. A car that has sunk a unit
+  // into a gap is past saving (a quick one skips a small hole): it stops at the far wall of the gap and lands below.
+  changeLevel(car, dt) {
+    const U = this.levels[1];
+    if (car.level === 1) {
+      if (car.y >= U.y - 1 || U.solid(car.x, car.z)) return;
+      car.level = 0; car.dropT = 0;
+      this.events.push({ type: 'drop', car });
+      return;
+    }
+    const solid = U.solid(car.x, car.z);
+    if (car.dropT != null) {
+      car.dropT += dt;
+      if (car.y < U.y - (U.thick ?? 3) || !car.airborne) car.dropT = null;
+      else if (solid) { car.x -= car.vx * dt; car.z -= car.vz * dt; car.vx *= -0.15; car.vz *= -0.15; }
+    } else if (solid && car.y > U.y - 1) { car.level = 1; }
+    else if (solid && car.y > U.y - (U.thick ?? 3) - 1.4 && car.airborne) { car.y = U.y - (U.thick ?? 3) - 1.4; car.vy = Math.min(0, car.vy); } // (the ceiling)
+  }
+
+  // Wings (spec.glide: the rubber duck off the windowsill): in the air it steers in wide curves, keeps its speed and
+  // sinks slowly, faster in a turn. Returns [vLong, vLat]; the sinking is in glideSink().
+  glide(car, vLong, vLat, dt, mul) {
+    const G = car.spec.glide;
+    let v = Math.hypot(vLong, vLat);
+    v += (G.speed * mul - v) * (1 - Math.exp(-G.ease * dt));
+    vLat *= Math.exp(-G.grip * dt);
+    car.w += (car.steer * G.turn - car.w) * (1 - Math.exp(-6 * dt));
+    car.slip = 0;
+    DM[0] = Math.sqrt(Math.max(0, v * v - vLat * vLat)); DM[1] = vLat;
+    return DM;
   }
 
   // ---- collision primitives: return {nx, nz, pen} pushing the circle out, or null
@@ -487,6 +548,7 @@ export class PhysicsWorld {
       car.fallT += dt;
       car.vy -= this.gravity * dt;
       car.y += car.vy * dt;
+      if (this.pull && this.pull.fall && car.fallKind === 'edge') { car.fallVX += this.pull.x * this.pull.fall * dt; car.fallVZ += this.pull.z * this.pull.fall * dt; }
       car.x += car.fallVX * dt; car.z += car.fallVZ * dt;
       car.fallVX *= Math.exp(-0.6 * dt); car.fallVZ *= Math.exp(-0.6 * dt);
       car.tumble += dt * (car.fallKind === 'hole' ? 2 : 7);
@@ -500,12 +562,13 @@ export class PhysicsWorld {
     const stunK = car.stun > 0 ? Math.min(1, car.stun / CRASH.fade) : 0;
     if (car.stun > 0) car.stun = Math.max(0, car.stun - dt);
 
+    if (this.pull && !car.airborne) { car.vx += this.pull.x * dt; car.vz += this.pull.z * dt; }
     const c = Math.cos(car.angle), s = Math.sin(car.angle);
     let vLong = car.vx * c + car.vz * s;
     let vLat = -car.vx * s + car.vz * c;
 
     const lateral = ctx?.lateral ?? 0, tw = ctx?.trackW ?? 14;
-    const kind = car.airborne ? 'normal' : this.surfaceAt(car.x, car.z, lateral, tw);
+    const kind = car.airborne ? 'normal' : this.surfaceAt(car.x, car.z, lateral, tw, car.level);
     car.surface = kind;
     // slick patches: a twitch on the way in, a wandering tail while on it, oily tyres for a moment after
     const onSlick = kind === 'slick' && !car.airborne;
@@ -571,6 +634,8 @@ export class PhysicsWorld {
       const before = vLat;
       vLat = Math.abs(vLat) <= maxLat ? 0 : vLat - Math.sign(vLat) * maxLat;
       car.slip = Math.abs(before);
+    } else if (sp.glide) {
+      [vLong, vLat] = this.glide(car, vLong, vLat, dt, ctx?.speedMul ?? 1);
     } else {
       car.w *= Math.exp(-1.5 * dt);
       car.slip = 0;
@@ -582,11 +647,13 @@ export class PhysicsWorld {
     car.angle = wrapAngle(car.angle + car.w * dt);
     car.x += car.vx * dt;
     car.z += car.vz * dt;
+    if (this.pull && !car.airborne) { const k = this.pull.slip * Math.min(1, Math.abs(vLong) / 12) * dt, q = Math.hypot(this.pull.x, this.pull.z); car.x += k * this.pull.x / q; car.z += k * this.pull.z / q; }
+    if (this.levels) this.changeLevel(car, dt);
     car.wheelSpin += vLong * dt / 0.55;
     car.steerVis += (car.steer - car.steerVis) * (1 - Math.exp(-12 * dt));
 
     // vertical: ramps, platforms, drops
-    const gr = this.groundAt(car.x, car.z);
+    const gr = this.groundAt(car.x, car.z, car.level);
     if (sp.clearance) {
       // big wheels: ride up onto low obstacles instead of bumping into them
       for (const c of this.colliders) {
@@ -596,7 +663,8 @@ export class PhysicsWorld {
       }
     }
     if (car.airborne) {
-      car.vy -= this.gravity * dt;
+      if (sp.glide) car.vy += (car.lift - sp.glide.sink * (1 + sp.glide.bank * Math.abs(car.steer)) - car.vy) * (1 - Math.exp(-sp.glide.settle * dt));
+      else car.vy -= this.gravity * dt;
       car.y += car.vy * dt;
       if (car.y <= gr.g) {
         const impact = -car.vy;
@@ -629,6 +697,7 @@ export class PhysicsWorld {
     // falling off the table or into a hole
     if (!car.airborne || car.y < 0.5) {
       for (const h of this.holes) {
+        if (h.level != null && h.level !== car.level) continue;
         if (this.inHole(h, car.x, car.z, 0.4)) { this.startFall(car, 'hole', h); return; }
       }
     }
@@ -668,7 +737,7 @@ export class PhysicsWorld {
     const add = (j, mat) => { total += j; if (j > top) { top = j; car.hitMat = mat || null; } };
     const sp = car.spec, cols = this.colliders, n = cols.length, r = sp.r, clr = sp.clearance || 0;
     if (!this.cH || this.cH.length !== n) this.refreshColliderCache();
-    const BB = this.cBB, H = this.cH;
+    const BB = this.cBB, H = this.cH, floors = this.levels;
     for (let pass = 0; pass < 2; pass++) {
       const circ = car.circles();
       for (let k = 0; k < 2; k++) {
@@ -678,6 +747,7 @@ export class PhysicsWorld {
           const o = i * 4;
           if (px + r < BB[o] || px - r > BB[o + 2] || pz + r < BB[o + 1] || pz - r > BB[o + 3]) continue;
           const c = cols[i];
+          if (floors && c.level != null && c.level !== car.level) continue;
           if (clr && c.h <= clr && !c.solid) continue; // monster trucks drive over it
           const hit = this.circleVsCollider(px, pz, r, c);
           if (!hit) continue;
@@ -688,14 +758,14 @@ export class PhysicsWorld {
         }
         for (const sp of this.spinners) {
           if (sp.h < 0.9 || car.y >= sp.h - 0.4) continue;
-          if (this.groundAt(px, pz).g >= sp.h - 0.6) continue;
+          if (this.groundAt(px, pz, car.level).g >= sp.h - 0.6) continue;
           const hit = this.circleVsCollider(px, pz, r, { type: 'circle', x: sp.x, z: sp.z, r: sp.r });
           if (hit) add(this.resolveCarHit(car, hit, px, pz, 0.3), sp.mat);
         }
         for (const p of this.platforms) {
-          if (car.y >= p.h - 0.4) continue;
+          if (car.y >= p.h - 0.4 || (p.level != null && p.level !== car.level)) continue;
           // driving up a ramp onto the platform is allowed: only block when not on a ramp leading up
-          const gr = this.groundAt(px, pz);
+          const gr = this.groundAt(px, pz, car.level);
           if (gr.g >= p.h - 0.6) continue;
           const b = this.platformAsBox(p);
           const hit = this.circleVsCollider(px, pz, r, b);

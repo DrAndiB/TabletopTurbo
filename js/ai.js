@@ -42,26 +42,49 @@ export class AIDriver {
     return clamp(k * 70 + wave * half, -half, half);
   }
 
-  blocked(x, z, rad) {
-    const P = this.physics, cols = P.colliders, n = cols.length;
+  // lv: the floor to look on, where a table has two (Track.lv: 0, 1, or 2 where the road changes floors)
+  blocked(x, z, rad, lv) {
+    const P = this.physics, cols = P.colliders, n = cols.length, floors = P.levels, over = this.car.airborne && this.car.spec.glide ? this.car.y - 2 : 0;
     if (!P.cH || P.cH.length !== n) P.refreshColliderCache();
     const BB = P.cBB, H = P.cH; // boxes and heights as flat arrays (physics.js refreshColliderCache)
     for (let i = 0; i < n; i++) {
-      if (H[i] < 1.2) continue;
+      if (H[i] < 1.2 || H[i] < over) continue;
       const o = i * 4;
       if (x + rad < BB[o] || x - rad > BB[o + 2] || z + rad < BB[o + 1] || z - rad > BB[o + 3]) continue;
+      if (floors && cols[i].level != null && lv !== 2 && cols[i].level !== lv) continue;
       if (P.circleVsCollider(x, z, rad, cols[i])) return true;
     }
+    if (floors && lv === 1) { const f = floors[1].solid, q = rad + 0.4; if (!f(x, z) || !f(x + q, z) || !f(x - q, z) || !f(x, z + q) || !f(x, z - q)) return true; } // a gap in the upper floor
     for (const d of P.dynamics) {
       if (d.state === 'live' && (x - d.x) ** 2 + (z - d.z) ** 2 < (rad + d.r) ** 2) return true;
     }
-    for (const h of P.holes) if (h.open !== false && (h.hw != null ? P.inHole({ ...h, hw: h.hw + rad, hd: h.hd + rad }, x, z) : (x - h.x) ** 2 + (z - h.z) ** 2 < (rad + h.r) ** 2)) return true;
+    for (const h of P.holes) if (h.open !== false && (h.level == null || h.level === lv) && (h.hw != null ? P.inHole({ ...h, hw: h.hw + rad, hd: h.hd + rad }, x, z) : (x - h.x) ** 2 + (z - h.z) ** 2 < (rad + h.r) ** 2)) return true;
     return false;
   }
 
-  hazard(x, z) {
-    const k = this.physics.surfaceAt(x, z, 0, 99);
+  hazard(x, z, lv) {
+    const k = this.physics.surfaceAt(x, z, 0, 99, lv === 1 ? 1 : 0);
     return k === 'slick' || k === 'sticky' || k === 'water';
+  }
+
+  // Ground that is quicker in places (Long Grass: mown strips). pace(x, z) -> share of top speed: the lane with the most
+  // of it over the next stretch, unless it lies too far from the racing line. Decided a few times a second.
+  quickLane(s, look, off, dt, pace) {
+    const tr = this.track;
+    this.laneT = (this.laneT ?? 0) - dt;
+    if (this.laneT <= 0) {
+      this.laneT = 0.22;
+      const half = tr.w[tr.idx(s + look)] / 2 - this.car.spec.r - 0.6;
+      let best = -Infinity, pick = 0;
+      for (let l = -half; l <= half + 1e-6; l += half / 4) {
+        let q = 0;
+        for (const d of [look * 0.7, look, look * 1.5, look * 2.1]) { const p = tr.place(s + d, l); q += pace(p.x, p.z); }
+        q -= Math.abs(l - off) * 0.035 + Math.abs(l - (this.lane ?? off)) * 0.012;
+        if (q > best) { best = q; pick = l; }
+      }
+      this.lane = pick;
+    }
+    return this.lane;
   }
 
   update(dt, cars, opts = {}) {
@@ -79,18 +102,19 @@ export class AIDriver {
 
     const look = 6 + speed * 0.28;
     let off = this.lineOffset(s + look);
+    if (opts.paceLine) off = this.quickLane(s, look, off, dt, opts.paceLine);
     // obstacle / hazard probing along the line ahead
     const half = tr.w[tr.idx(s + look)] / 2 - car.spec.r - 0.6;
     let shift = 0;
     for (let d = 5; d <= 22; d += 4.5) {
       const base = this.lineOffset(s + d) + this.avoid;
-      const p = tr.place(s + d, base);
-      if (this.blocked(p.x, p.z, car.spec.r + 0.8) || this.hazard(p.x, p.z)) {
+      const p = tr.place(s + d, base), lv = tr.lv ? tr.lv[tr.idx(s + d)] : undefined;
+      if (this.blocked(p.x, p.z, car.spec.r + 0.8, lv) || this.hazard(p.x, p.z, lv)) {
         // pick the clearer side
         let best = null;
         for (const o of [3.5, -3.5, 6.5, -6.5, 9.5, -9.5]) {
           const q = tr.place(s + d, clamp(base + o, -half - 2, half + 2));
-          if (!this.blocked(q.x, q.z, car.spec.r + 1.0) && !this.hazard(q.x, q.z)) { best = o; break; }
+          if (!this.blocked(q.x, q.z, car.spec.r + 1.0, lv) && !this.hazard(q.x, q.z, lv)) { best = o; break; }
         }
         if (best !== null) { shift = best; break; }
       }

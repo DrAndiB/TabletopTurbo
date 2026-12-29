@@ -132,6 +132,9 @@ export function makeKit({ scene, track, physics, quality, seed = 7 }) {
     // moving collider: shape {type:'circle'|'box'|'capsule', r|hw,hd, h}, fn(t) -> {x,z,angle} or {x1,z1,x2,z2}
     mover(shape, fn) { return physics.addMover({ h: 50, ...shape }, fn); },
 
+    // everything fn() adds to the physics belongs to this floor only (PhysicsWorld.levels)
+    onFloor(level, fn) { const was = physics.curLevel; physics.curLevel = level; try { return fn(); } finally { physics.curLevel = was; } },
+
     // Is a point clear of the road (for decoration placement)?
     offRoad(x, z, margin = 2) {
       const n = track.distTo(x, z);
