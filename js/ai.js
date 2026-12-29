@@ -186,6 +186,7 @@ export class AIDriver {
     const pace = Math.min(1, opts.paceMul ?? 1);
     const vCurve = kmax > 1e-4 ? pace * (opts.cornerMul ?? 1) * Math.min(Math.sqrt((sp.latGrip * 0.82 * sk.corner) / kmax), (sp.turnRate * 0.78 * sk.corner) / kmax) : 999;
     let vTarget = Math.min(sp.maxSpeed * sk.speed * (opts.speedMul ?? 1), vCurve);
+    if (this.physics.pull) vTarget = Math.min(vTarget, pace * this.pullSpeed(s, speed, sp, sk));
     if (opts.vCap != null) vTarget = Math.min(vTarget, opts.vCap);
     if (Math.abs(diff) > 0.9) vTarget = Math.min(vTarget, 14);
     // waiting at a hazard's line (Game.aiTiming): stand still instead of creeping over it
@@ -199,6 +200,21 @@ export class AIDriver {
 
     // stuck detection
     this.stuckCheck(dt, speed, diff);
+  }
+
+  // On an upright table (PhysicsWorld.pull): the pull helps or hurts the tyres in a corner, and braking on the way down
+  // takes longer, so look further ahead and work back from the slowest corner.
+  pullSpeed(s, speed, sp, sk) {
+    const tr = this.track, g = this.physics.pull;
+    let v = 999;
+    for (let d = 0; d <= 16 + speed * 1.5; d += 3) {
+      const i = tr.idx(s + d), k = tr.curv[i], a = Math.abs(k);
+      if (a < 0.004) continue;
+      const inward = (-tr.tz[i] * g.x + tr.tx[i] * g.z) * Math.sign(k), down = tr.tx[i] * g.x + tr.tz[i] * g.z;
+      const c = Math.min(Math.sqrt(Math.max(20, sp.latGrip * 0.8 * sk.corner + inward * 1.3) / a), (sp.turnRate * 0.76 * sk.corner) / a);
+      v = Math.min(v, Math.sqrt(c * c + 2 * Math.max(15, sp.brake * 0.5 - Math.max(0, down) * 1.3) * Math.max(0, d - 5)));
+    }
+    return v;
   }
 
   stuckCheck(dt, speed, diff) {

@@ -163,6 +163,7 @@ export class Game {
     if (this.collect) this.collect.clear();
     if (this.snow) { this.snow.dispose(); this.snow = null; }
     if (this.kit) this.kit.dispose();
+    this.R.roll = 0;
     if (this.def && this.def.unload) this.def.unload(); // the world drops its own references (see kit.dispose)
     this.kit = null; this.world = null;
   }

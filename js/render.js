@@ -316,6 +316,7 @@ export class GameRenderer {
     const el = this.elevation;
     this.camera.position.set(tx, ty + d * Math.sin(el), tz + d * Math.cos(el));
     this.camera.lookAt(this.target);
+    if (this.roll) this.camera.rotateZ(this.roll); // (set by a world: the open door of Fridge Door)
     this.camera.updateMatrixWorld();
     // keep the shadow frustum centred on what we see, snapped to texels to avoid shimmer
     const span = Math.max(this.shadowSpan, width * 1.6);

@@ -181,7 +181,7 @@ export class PhysicsWorld {
     // car drops to the floor below and drives on there. null: one floor, as on every other table.
     this.levels = null; this.curLevel = null;
     // A steady pull across the table (Fridge Door, an upright one): { x, z } units/s2 on the engine and brakes, and
-    // `slip` units/s by which the tyres creep that way.
+    // `slip` units/s by which the tyres creep that way, times at(x, z) if given.
     this.pull = null;
     this.paceAt = null; // (car) -> share of top speed and engine the ground allows (Long Grass: mown or not), or null
   }
@@ -647,7 +647,7 @@ export class PhysicsWorld {
     car.angle = wrapAngle(car.angle + car.w * dt);
     car.x += car.vx * dt;
     car.z += car.vz * dt;
-    if (this.pull && !car.airborne) { const k = this.pull.slip * Math.min(1, Math.abs(vLong) / 12) * dt, q = Math.hypot(this.pull.x, this.pull.z); car.x += k * this.pull.x / q; car.z += k * this.pull.z / q; }
+    if (this.pull && !car.airborne) { const k = this.pull.slip * (this.pull.at ? this.pull.at(car.x, car.z) : 1) * Math.min(1, Math.abs(vLong) / 12) * dt, q = Math.hypot(this.pull.x, this.pull.z); car.x += k * this.pull.x / q; car.z += k * this.pull.z / q; }
     if (this.levels) this.changeLevel(car, dt);
     car.wheelSpin += vLong * dt / 0.55;
     car.steerVis += (car.steer - car.steerVis) * (1 - Math.exp(-12 * dt));
