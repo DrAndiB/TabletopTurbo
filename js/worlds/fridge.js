@@ -93,7 +93,7 @@ export default {
     for (const x of Object.values(tape)) if (x && x.isTexture) { x.wrapS = x.wrapT = T.RepeatWrapping; x.repeat.set(1.5, 1); }
     const roadMat = K.std({ map: tape.map, roughness: 0.62, normalMap: tape.normalMap, normalScale: new T.Vector2(0.3, 0.3) });
     // the tape stops at the crack: cut off sharply in the shader
-    const cutAtGap = (m) => { const mat = m.material; mat.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZ = position.z;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vZ;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (abs(vZ - ${zg.toFixed(1)}) < ${(GAP.h + 0.1).toFixed(1)}) discard;`); }; mat.customProgramCacheKey = () => 'fridge-gap'; return m; };
+    const cutAtGap = (m) => TM.cutAway(m, `abs(p.y - ${zg.toFixed(1)}) < ${(GAP.h + 0.1).toFixed(1)}`, 'fridge-gap');
     cutAtGap(K.ribbon({ mat: roadMat, y: 0.12, vScale: 12 }));
     for (const sd of [-1, 1]) cutAtGap(K.ribbon({ mat: K.std({ color: 0xf2c230, roughness: 0.5 }), width: 0.7, offset: sd * (W / 2 - 0.5), y: 0.15 }));
     {

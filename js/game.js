@@ -298,7 +298,15 @@ export class Game {
   snapCamera() {
     const f = this.cameraFocus();
     this.camX = f.x; this.camZ = f.z; this.camW = f.w; this.camLead = 0;
-    this.R.placeCamera(this.camX, this.camZ, this.camW);
+    this.camY = this.def.camLift ? this.camHeight() : 0;
+    this.R.placeCamera(this.camX, this.camZ, this.camW, this.camY);
+  }
+
+  // tables with real heights (def.camLift: share of it): the view rises with the cars it follows
+  camHeight() {
+    const list = this.cars.filter((e) => !e.out && (this.mode === 'h2h' || e.human) && e.car.state !== 'falling');
+    if (!list.length) return this.camY || 0;
+    return (this.def.camLift * list.reduce((a, e) => a + Math.max(0, e.car.y), 0)) / list.length;
   }
 
   // ---------- per-frame ----------
@@ -526,7 +534,7 @@ export class Game {
         if (Math.abs(n.lateral) < w / 2 + 1 && !c.airborne) { e.lastGoodS = n.s; e.lastGoodL = c.level; }
         if (Math.abs(n.lateral) > limit) e.offT += dt; else e.offT = Math.max(0, e.offT - dt * 2);
         if (e.offT > 1.6 && racing) { this.particles.emit(c.x, c.y + 1, c.z, { color: 0xffffff, n: 14, size: 2.2, life: 0.6, spread: 8, up: 4, grav: 0, grow: 2.5, alpha: 0.7 }); this.log?.lost(e, 'off'); this.respawn(e); }
-        c.groundY = c.y;
+        c.groundY = c.spec.glide && c.airborne ? this.physics.groundAt(c.x, c.z, c.level).g : c.y; // (a flying duck's shadow stays below)
       } else if (c.state === 'falling') {
         e.respawnT += dt;
         if (e.respawnT > (c.fallKind === 'hole' ? 0.9 : 1.25)) { this.log?.lost(e, 'fall'); this.respawn(e); }
@@ -1351,7 +1359,8 @@ export class Game {
     this.camX = damp(this.camX, f.x + this.camLead + (ff ? f.solo.vx * ff : 0), rate, dt);
     this.camZ = damp(this.camZ, f.z + (ff ? f.solo.vz * ff : 0), rate, dt);
     this.camW = damp(this.camW, f.w, 2, dt);
-    this.R.placeCamera(this.camX, this.camZ, this.camW);
+    this.camY = this.def.camLift ? damp(this.camY || 0, this.camHeight(), 2.4, dt) : 0;
+    this.R.placeCamera(this.camX, this.camZ, this.camW, this.camY);
   }
 
   // ---------- visuals & audio ----------

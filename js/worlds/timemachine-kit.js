@@ -136,6 +136,16 @@ export function tmTools(K) {
     g.setIndex(keep); mesh.geometry = g;
     return mesh;
   }
+  // The same with a clean edge: the shader leaves out every point p (world x, z) for which the GLSL condition holds.
+  function cutAway(mesh, cond, key) {
+    const mat = mesh.material;
+    mat.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCut = position.xz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCut;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nvec2 p = vCut;\nif (${cond}) discard;`);
+    };
+    mat.customProgramCacheKey = () => key;
+    return mesh;
+  }
   // chequered strip across the road at arc length s
   function startLine(s, y = 0.07, dark = '#1b1b1b', light = '#f7f4ec') {
     const c = TX.makeCanvas(256, 64), g = c.getContext('2d');
@@ -284,7 +294,7 @@ export function tmTools(K) {
     return K.mesh(new T.PlaneGeometry(w, d), top, x, y, z, { rx: -PI / 2, rz: -ang, cast: false });
   }
   const sAt = (x, z) => track.nearest(x, z).s;
-  return { T, G, P, geoOf, use, models, instances, settle, toy, wedge, table, road, cutRibbon, groundCanvas, groundUV, signBoard, bunting, decal, flat, startLine, edges, scatter, sAt, PI, TAU };
+  return { T, G, P, geoOf, use, models, instances, settle, toy, wedge, table, road, cutRibbon, cutAway, groundCanvas, groundUV, signBoard, bunting, decal, flat, startLine, edges, scatter, sAt, PI, TAU };
 }
 
 // shove every car within R of (x, z) outwards and spin it (a stomp, a cannonball, a punch)
