@@ -534,7 +534,7 @@ export class Game {
         const limit = w / 2 + (this.def.offCourse ?? 14);
         if (Math.abs(n.lateral) < w / 2 + 1 && !c.airborne) { e.lastGoodS = n.s; e.lastGoodL = c.level; }
         if (Math.abs(n.lateral) > limit) e.offT += dt; else e.offT = Math.max(0, e.offT - dt * 2);
-        if (e.offT > 1.6 && racing) { this.particles.emit(c.x, c.y + 1, c.z, { color: 0xffffff, n: 14, size: 2.2, life: 0.6, spread: 8, up: 4, grav: 0, grow: 2.5, alpha: 0.7 }); this.log?.lost(e, 'off'); this.respawn(e); }
+        if (e.offT > (c.airborne && c.spec.glide ? 2.6 : 1.6) && racing) { /* (more time to find the way back in the air) */ this.particles.emit(c.x, c.y + 1, c.z, { color: 0xffffff, n: 14, size: 2.2, life: 0.6, spread: 8, up: 4, grav: 0, grow: 2.5, alpha: 0.7 }); this.log?.lost(e, 'off'); this.respawn(e); }
         c.groundY = c.spec.glide && c.airborne ? this.physics.groundAt(c.x, c.z, c.level).g : c.y; // (a flying duck's shadow stays below)
       } else if (c.state === 'falling') {
         e.respawnT += dt;
@@ -836,7 +836,8 @@ export class Game {
   caughtCutting(e, forward = true) {
     e.cuts = (e.cuts || 0) + 1; e.cutWarnT = 0;
     this.log?.lost(e, 'cut');
-    if (e.human && forward) this.hud.flash(this.humanCount?.() > 1 ? `${e.name}: no shortcuts!` : 'No shortcuts!', e.color.hex);
+    const air = e.car.airborne && e.car.spec.glide && this.def.lostInAir; // (flown away, not a short cut)
+    if (e.human && (forward || air)) this.hud.flash(this.humanCount?.() > 1 ? `${e.name}: ${air ? air.toLowerCase() : 'no shortcuts!'}` : air || 'No shortcuts!', e.color.hex);
     this.particles.emit(e.car.x, e.car.y + 1, e.car.z, { color: 0xffffff, n: 14, size: 2.2, life: 0.6, spread: 8, up: 4, grav: 0, grow: 2.5, alpha: 0.7 });
     this.respawn(e);
   }

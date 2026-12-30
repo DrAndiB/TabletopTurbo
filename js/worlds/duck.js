@@ -21,6 +21,9 @@ const TAP = { x: 12, z: -15, period: 5.4, warn: 1.1, reach: 19, push: 30 };
 const WINGS = { speed: 49, ease: 0.9, grip: 4, turn: 2.0, sink: 4.3, bank: 0.55, settle: 3 };
 const STEAM = [{ x: 57, z: -46, r: 9, up: 9 }, { x: 22, z: 16, r: 7, up: 6 }];
 const RINGS = [[44, -66], [47, -8], [6, 26], [-24, 34]];
+// the rainbow: the road in the air, from a runway on the sill to the landing. Height above the worktop at points after the take-off
+const BOW = { w: 17, run: 62, y: [[0, 14.5], [22, 15.4], [40, 15.2], [64, 12.8], [88, 9.8], [138, 5.6], [188, 2.2], [214, 0.5]] };
+const bowY = (d) => { const Y = BOW.y; for (let i = 1; i < Y.length; i++) if (d <= Y[i][0]) { const [a, p] = Y[i - 1], [b, q] = Y[i], k = Math.max(0, (d - a) / (b - a)); return p + (q - p) * k; } return Y[Y.length - 1][1]; };
 let A = null;
 
 // inside the sink (rounded corners), m units in from the rim
@@ -52,6 +55,7 @@ export default {
   floorY: -70,
   offCourse: 13,
   camLift: 0.75,
+  lostInAir: 'Lost the rainbow!',
   wake: { color: 0xffffff },
   dustColor: 0xeafaff,
   dust: { normal: { color: 0xe9f3f7, size: 0.5, life: 0.35, up: 2, grav: 8, alpha: 0.35, grow: 1.4, rate: 0.35 } },
@@ -224,10 +228,37 @@ export default {
 
     // ---------------- in the air: rings of soap bubbles, a chain of small ones between them ----------------
     {
-      const film = new T.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.34, roughness: 0.02, metalness: 0, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessRange: [120, 520], envMapIntensity: 1.6, depthWrite: false });
+      const film = new T.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, roughness: 0.02, metalness: 0, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessRange: [120, 520], envMapIntensity: 1.6, depthWrite: false });
       A.rings = RINGS.map(([x, z], i) => { const p = track.at(sAt(x, z)), y = 13.5 - i * 2.4, g = new T.Group(), list = []; for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; list.push(P(G.sph(1 + 0.35 * Math.sin(k * 5.1), 14), 0xffffff, 0, Math.sin(a) * 5.6, Math.cos(a) * 5.6)); } g.add(new T.Mesh(TM.geoOf(list), film)); g.position.set(p.x, y, p.z); g.rotation.y = -p.angle; K.add(g, { cast: false, receive: false }); return { g, x: p.x, z: p.z, y, last: new Map() }; });
-      const chain = []; for (let s = A.jump + 12; s < A.land; s += 9) { const p = track.at(s), k = (s - A.jump) / (A.land - A.jump); for (const sd of [-1, 1]) chain.push({ x: p.x + p.nx * sd * 10, y: 15 - 12.5 * k + Math.sin(s) * 0.8, z: p.z + p.nz * sd * 10, s: 0.7 + 0.4 * Math.abs(Math.sin(s * 3)) }); }
-      K.instances(G.sph(1, 12), film, chain, { cast: false, receive: false });
+      // balloons on both sides of the rainbow, each on its string
+      const B = [], cols = [0xff4d4d, 0xffc92e, 0x3fc46a, 0x3d8bff, 0xff6fb5];
+      for (let d = 8, k = 0; A.jump + d < A.land - 12; d += 13, k++) { const p = track.at(A.jump + d); for (const sd of [-1, 1]) B.push({ x: p.x + p.nx * sd * (BOW.w / 2 + 2.4), y: bowY(d) + 1.6 + Math.sin(k * 2.1 + sd) * 0.5, z: p.z + p.nz * sd * (BOW.w / 2 + 2.4), s: 1.7, color: cols[(k + (sd > 0 ? 2 : 0)) % 5] }); }
+      const ball = TM.geoOf([P(G.sph(1, 16), 0xffffff, 0, 0, 0, { sy: 1.18 }), P(G.cone(0.24, 0.3, 8), 0xffffff, 0, -1.28, 0), P(G.cyl(0.05, 0.05, 2.6, 5), 0xffffff, 0, -2.6, 0)]);
+      K.instances(ball, K.phys({ color: 0xffffff, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.1 }), B, { colors: true });
+      // the rainbow itself, arrows running along it the way to fly
+      const s0 = A.jump - BOW.run, pos = [], uv = [], idx = []; let n = 0;
+      for (let q = s0; q <= A.land + 4; q += 1.5, n++) {
+        const p = track.at(q), d = q - A.jump;
+        for (const u of [0, 0.25, 0.5, 0.75, 1]) { const o = (u - 0.5) * BOW.w, x = p.x + p.nx * o, z = p.z + p.nz * o; pos.push(x, d < 0 ? physics.groundAt(x, z).g + (d < -JUMP.len - 1 ? 0.16 : 0.5) : bowY(d), z); uv.push(u, q - s0); }
+        if (n) for (let k = 0; k < 4; k++) { const a = (n - 1) * 5 + k, b = n * 5 + k; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+      }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      const bow = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: T.DoubleSide }), len = (A.land + 4 - s0).toFixed(1);
+      bow.onBeforeCompile = (sh) => {
+        sh.uniforms.uT = A.uT;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB = uv;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT;\nvarying vec2 vB;\nvec3 hue(float h) { return clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }')
+          .replace('#include <opaque_fragment>', `float side = abs(vB.x - .5) * 2.;
+            vec3 col = mix(hue(vB.x * .78), vec3(1.), .12); float al = .62;
+            float ph = fract((vB.y + side * 5. - uT * 16.) / 15.), w = fwidth((vB.y + side * 5.) / 15.) * 1.2 + .004;
+            float arrow = smoothstep(0., w, ph) * (1. - smoothstep(.3, .3 + w, ph)) * (1. - smoothstep(.6, .66, side));
+            float edge = smoothstep(.9, .93, side); col = mix(col, vec3(1.), max(arrow, edge)); al = mix(al, .95, max(arrow, edge));
+            al *= smoothstep(0., 14., vB.y) * (1. - smoothstep(${len} - 12., ${len}, vB.y));
+            outgoingLight = col; diffuseColor.a = al;
+            #include <opaque_fragment>`);
+      };
+      bow.customProgramCacheKey = () => 'duck-rainbow';
+      const m = K.mesh(g, bow, 0, 0, 0, { cast: false, receive: false }); m.renderOrder = 3; m.frustumCulled = false;
     }
     TM.startLine(60, 0.12);
     void clamp; void ss; void cx; void cz;
@@ -257,6 +288,12 @@ export default {
         for (const q of STEAM) { const d = Math.hypot(c.x - q.x, c.z - q.z); if (d < q.r && c.y < 17) c.lift += q.up * (1 - (d / q.r) ** 2); }
         for (const q of A.rings) if (Math.hypot(c.x - q.x, c.z - q.z) < 5.5 && time - (q.last.get(c) ?? -9) > 2) { q.last.set(c, time); q.pop = time; c.turbo = Math.max(c.turbo, 0.75); game.handleEvent({ type: 'driftBoost', car: c, level: 1 }); }
       }
+    }
+    // the first flight: say where it goes. Whoever gets lost in the air starts again with a proper run-up
+    for (const e of game.cars) {
+      const c = e.car, rel = mod(e.trackS - A.jump + A.L / 2, A.L) - A.L / 2;
+      if (e.human && game.state === 'race' && rel > -58 && rel < -20 && !e.wingTip) { e.wingTip = true; if (game.humanCount() === 1 && !e.ai) game.hud?.flash?.('Fly along the rainbow!', '#ffd84a'); }
+      if (c.airborne && c.spec === gear(c).air) { const back = mod(e.lastGoodS - A.jump + A.L / 2, A.L) - A.L / 2; if (back > -36 && back < 16) e.lastGoodS = mod(A.jump - 36, A.L); }
     }
     // the tap drips
     if (fired(A.prevT, time, TAP.period, 0)) {
