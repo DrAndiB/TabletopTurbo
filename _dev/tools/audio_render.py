@@ -18,9 +18,9 @@ from playwright.async_api import async_playwright
 BASE = os.environ.get('TT_BASE', 'http://localhost:8123/')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', 'audio')
 SR = 44100
-VEHICLES = ['sports', 'formula', 'rally', 'truck', 'monster', 'suv', 'rover', 'boat', 'hover', 'snowmobile', 'bumper', 'drifter', 'buggy', 'bob']
+VEHICLES = ['sports', 'formula', 'rally', 'truck', 'monster', 'suv', 'rover', 'boat', 'hover', 'snowmobile', 'bumper', 'drifter', 'buggy', 'bob', 'mower', 'magnet', 'duck', 'mouse']
 WORLDS = ['breakfast', 'garden', 'gingerbread', 'toybox', 'desk', 'bathroom', 'pool', 'watertable', 'workshop', 'boardroom',
-          'mars', 'railway', 'pinball', 'chemlab', 'dollhouse', 'watchmaker', 'moselle', 'fouer', 'grund', 'oldtown', 'butter', 'pass', 'bowling', 'rooftop', 'sushi', 'vinyl', 'stage', 'volcano', 'giza', 'nile', 'tomb', 'valley', 'dino', 'castle', 'pirate', 'robot', 'slippers', 'bakery', 'himmelsland', 'kinnekswiss', 'viichten', 'barbara', 'beemchen', 'traipen', 'findel', 'routbreck', 'mellerdall', 'midnight', 'menux']
+          'mars', 'railway', 'pinball', 'chemlab', 'dollhouse', 'watchmaker', 'moselle', 'fouer', 'grund', 'oldtown', 'butter', 'pass', 'bowling', 'rooftop', 'sushi', 'vinyl', 'stage', 'volcano', 'giza', 'nile', 'tomb', 'valley', 'dino', 'castle', 'pirate', 'robot', 'longgrass', 'fridge', 'duck', 'cheese', 'slippers', 'bakery', 'himmelsland', 'kinnekswiss', 'viichten', 'barbara', 'beemchen', 'traipen', 'findel', 'routbreck', 'mellerdall', 'midnight', 'menux']
 
 JS = r"""
 async ({ kind, id, sec, sr, music, fx, synth, old, final }) => {

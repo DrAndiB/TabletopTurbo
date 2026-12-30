@@ -314,6 +314,11 @@ const AMBIENT = {
   nile: { bed: [{ n: 'brown', f: ['lowpass', 600, 0.7], g: 0.06, am: [0.23, 0.6], sweep: [0.13, 180] }, { n: 'white', f: ['bandpass', 2400, 1.2], g: 0.006, am: [0.6, 0.7] }], ev: [['splash', 6, 14, 3, 0.018], ['birds', 5, 12, 2, 0.014], ['trill', 12, 24, 7, 0.01]] },
   tomb: { bed: [{ n: 'white', f: ['bandpass', 380, 3], g: 0.035, am: [0.08, 0.8], sweep: [0.04, 160] }, { n: 'brown', f: ['lowpass', 180, 0.7], g: 0.04 }], ev: [['drip', 4, 9, 2, 0.03], ['creak', 10, 22, 6, 0.02]] },
   valley: { bed: [{ n: 'white', f: ['bandpass', 700, 0.8], g: 0.05, am: [0.09, 0.75], sweep: [0.05, 420] }, { n: 'pink', f: ['highpass', 3000, 0.6], g: 0.01, am: [0.2, 0.6] }], ev: [['birds', 12, 25, 6, 0.008]] },
+  // Topsy-Turvy Cup: a garden with a mower next door, a kitchen with a humming fridge, a kitchen with a full sink, a cheese board at a party
+  longgrass: { bed: [{ n: 'pink', f: ['bandpass', 2400, 0.6], g: 0.008, am: [0.11, 0.6] }], ev: [['birds', 2, 6, 0.5, 0.022], ['trill', 7, 16, 3, 0.012], ['bee', 7, 16, 4, 0.02], ['mower', 24, 45, 8, 0.014]] },
+  fridge: { bed: [{ hum: [50, 100, 150], g: 0.0045 }, { n: 'brown', f: ['lowpass', 350, 0.7], g: 0.018 }], ev: [['clink', 7, 16, 4, 0.024], ['creak', 14, 30, 8, 0.012], ['ding', 30, 60, 18, 0.01]] },
+  duck: { bed: [{ n: 'brown', f: ['lowpass', 650, 0.7], g: 0.028, am: [0.28, 0.6], sweep: [0.17, 200] }, { n: 'white', f: ['bandpass', 2600, 1.2], g: 0.005, am: [0.5, 0.7] }], ev: [['bubbles', 3, 8, 1, 0.025], ['birds', 6, 14, 3, 0.014], ['kettle', 30, 55, 12, 0.012], ['clink', 10, 22, 6, 0.02]] },
+  cheese: { bed: [{ n: 'pink', f: ['bandpass', 650, 0.7], g: 0.03, am: [0.29, 0.5] }, { n: 'brown', f: ['lowpass', 400, 0.7], g: 0.03 }], ev: [['glasses', 7, 16, 3, 0.022], ['clink', 6, 14, 2, 0.024], ['cheer', 30, 60, 15, 0.012]] },
   // Time Machine Cup: a jungle (birds, insects, the volcano grumbling), a castle on tournament day (birds, bells, a
   // crowd), a cove (lapping water, gulls, creaking timbers), a robot city at night (a hum, beeps, a radio)
   dino: { bed: [{ n: 'pink', f: ['bandpass', 2600, 0.6], g: 0.009, am: [0.13, 0.6] }, { n: 'brown', f: ['lowpass', 260, 0.7], g: 0.02, am: [0.07, 0.5] }], ev: [['birds', 3, 8, 1, 0.02], ['trill', 5, 12, 3, 0.014], ['bee', 9, 20, 5, 0.014], ['thunder', 35, 60, 15, 0.03]] },
@@ -471,6 +476,24 @@ export const CUES = {
     blip(A, t + 0.24, 150, 0.1, v * 0.11, pan, 'triangle');
     hitBuf(A, t + 0.24, 'clack', v * 0.18, pan, 0.72);
     hitBuf(A, t + 0.37, 'clack', v * 0.13, pan, 0.8);
+  },
+  // the fridge door: a long creak as it swings, a deep slam that rattles the bottles
+  creak(A, t, pan, v) { EV.creak(A, t, v * 0.6, Math.random, pan); EV.creak(A, t + 0.5, v * 0.48, Math.random, pan); },
+  slam(A, t, pan, v) {
+    const ctx = A.ctx, { g, nodes } = out(A, pan), o = osc(ctx, 'sine', 95), s = src(A, 'brown', true), lp = filt(ctx, 'lowpass', 500, 0.8);
+    o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.25); o.connect(g); s.connect(lp); lp.connect(g);
+    g.gain.setValueAtTime(v * 0.32, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    o.start(t); s.start(t, Math.random()); finish([o, s], [o, s, lp, ...nodes], t + 0.65);
+    for (let i = 0; i < 6; i++) blip(A, t + 0.08 + i * 0.05 + Math.random() * 0.03, 1900 + Math.random() * 1700, 0.12, v * 0.03, pan, 'triangle');
+  },
+  // a mousetrap: the spring twangs, the bar claps down
+  trap(A, t, pan, v) { hitBuf(A, t, 'clack', v * 0.4, pan, 0.9); hitBuf(A, t + 0.05, 'clack', v * 0.2, pan, 1.3); blip(A, t, 420, 0.25, v * 0.09, pan, 'sawtooth'); },
+  // a cat, somewhere behind the cheese
+  meow(A, t, pan, v) {
+    const ctx = A.ctx, { g, nodes } = out(A, pan), o = osc(ctx, 'sawtooth', 520), bp = filt(ctx, 'bandpass', 1100, 2.2), F = o.frequency;
+    F.setValueAtTime(430, t); F.linearRampToValueAtTime(690, t + 0.16); F.linearRampToValueAtTime(410, t + 0.62); bp.frequency.setValueAtTime(800, t); bp.frequency.linearRampToValueAtTime(1900, t + 0.2); bp.frequency.linearRampToValueAtTime(700, t + 0.62);
+    o.connect(bp); bp.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * 0.2, t + 0.08); g.gain.setValueAtTime(v * 0.2, t + 0.35); g.gain.linearRampToValueAtTime(0, t + 0.66);
+    o.start(t); finish([o], [o, bp, ...nodes], t + 0.7);
   },
   // a stone slab grinding in its slot for o.dur seconds: a low rumble and gritty scraping
   grind(A, t, pan, v, o = {}) {

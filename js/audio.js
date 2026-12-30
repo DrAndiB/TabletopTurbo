@@ -37,6 +37,11 @@ const VEH = {
   bob: { fan: true, base: 55, step: 4, gears: 1, spread: 0, range: 0.7, a: 'sine', b: 'sawtooth', bRatio: 2, bMix: 0.25, lp: [260, 380, 200], q: 0.8, vol: 0.6, skid: 'snow' },
   snowmobile: { cvt: true, base: 84, step: 7, a: 'square', b: 'sawtooth', bRatio: 1, bMix: 0.6, det: 12, drive: 4, am: [0.5, 0.45], lp: [1100, 3000, 700], q: 2.5, vol: 0.7, skid: 'snow' },
   drifter: { base: 100, step: 9, gears: 5, spread: 0.26, range: 0.8, a: 'sawtooth', b: 'square', bRatio: 0.5, bMix: 0.45, whine: 3, lp: [620, 1900, 700], q: 2, vib: [27, 4], vol: 0.95, crackle: true, skid: 'squeal' },
+  // Topsy-Turvy Cup: a one-cylinder mower, a humming magnet, a whirring duck, a mouse with a ratchet for a heart
+  mower: { base: 58, step: 4, gears: 1, spread: 0, range: 0.75, a: 'square', b: 'sawtooth', bRatio: 0.5, bMix: 0.8, drive: 3, am: [0.5, 0.75], clatter: 0.16, lp: [420, 1300, 500], q: 1.2, vol: 0.8, skid: 'soft' },
+  magnet: { electric: true, hum: 100, base: 130, top: 430, step: 10, a: 'triangle', b: 'sine', bRatio: 1, bMix: 1, lp: [900, 900, 300], q: 0.7, sparks: true, vol: 0.7, skid: 'rubber' },
+  duck: { electric: true, base: 210, top: 760, step: 18, a: 'triangle', b: 'sine', bRatio: 2.01, bMix: 0.3, lp: [1400, 2400, 0], q: 0.7, servo: true, vol: 0.62, skid: 'rubber' },
+  mouse: { electric: true, base: 26, top: 74, step: 2.5, a: 'sawtooth', b: 'square', bRatio: 6.02, bMix: 0.22, drive: 2, am: [1, 0.85], clatter: 0.3, lp: [900, 2600, 300], q: 1.5, vol: 1.4, skid: 'rubber' },
   bumper: { electric: true, hum: 100, base: 170, top: 520, step: 12, a: 'triangle', b: 'sine', bRatio: 1, bMix: 1, lp: [900, 900, 300], q: 0.7, sparks: true, vol: 0.66, skid: 'rubber' },
 };
 // skid layer: noise (buffer name, playback rate) through a filter; g = level at full slide, roll = level while

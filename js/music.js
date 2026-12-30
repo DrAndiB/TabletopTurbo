@@ -916,6 +916,54 @@ export const PIECES = {
       { id: 'fiddle', play: 'double', of: 'lead', inst: 'fiddle', oct: 0, gain: 0.4, pan: -0.25, layer: 'final' },
     ],
   },
+  // Topsy-Turvy Cup. The mowers: a bluegrass breakdown, picked and strummed; the fiddle joins on the final lap
+  longgrass: {
+    level: 0.78, bpm: 144, key: 'G', scale: 'major', form: 'A B A C',
+    sections: { A: ['G', 'G', 'C', 'G', 'G', 'Em', 'D', 'D'], B: ['C', 'G', 'C', 'G', 'C', 'G', 'A', 'D'], C: ['G', 'C', 'G', 'D', 'G', 'C', 'G D', 'G'] },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'twang', rh: 'reel', range: [62, 81], seed: 201, send: 0.15, gain: 1.0 },
+      { id: 'strum', play: 'comp', inst: 'uke', r: '..x...x...x.x.x.', voice: 'triad', center: 67, gain: 0.6, pan: 0.35 },
+      { id: 'bass', play: 'bass', inst: 'upright', ...B.reel, center: 40, gain: 0.75 },
+      { id: 'drums', play: 'drums', ...DR.folkrock, gain: 0.5 },
+      { id: 'fiddle', play: 'double', of: 'lead', inst: 'fiddle', oct: 0, gain: 0.4, pan: -0.25, layer: 'final' },
+    ],
+  },
+  // the fridge: a cool, creeping funk on the clavinet; brass on the final lap
+  fridge: {
+    level: 0.82, bpm: 112, key: 'E', scale: 'dorian', form: 'A B A B',
+    sections: { A: ['Em', 'Em', 'A', 'Em', 'Em', 'G', 'A', 'Em'], B: ['C', 'D', 'Em', 'Em', 'C', 'D', 'B7', 'B7'] },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'vibes', rh: 'funk', range: [59, 78], seed: 211, send: 0.25, gain: 0.9 },
+      { id: 'clav', play: 'comp', inst: 'clav', r: 'x..x..x...x..x..', voice: 'triad', center: 60, gain: 0.55, pan: 0.3 },
+      { id: 'bass', play: 'bass', inst: 'slapBass', ...B.funk, center: 36, gain: 0.7 },
+      { id: 'drums', play: 'drums', ...DR.funk, gain: 0.55 },
+      { id: 'brass', play: 'comp', inst: 'brass', r: 'x.....x.........', voice: 'triad', center: 62, gain: 0.5, pan: -0.2, layer: 'final' },
+    ],
+  },
+  // the ducks: an oboe (the duck of "Peter and the Wolf") waddles over a tuba; a glockenspiel on the final lap
+  duck: {
+    level: 1.0, bpm: 128, key: 'F', scale: 'major', form: 'A B A C',
+    sections: { A: ['F', 'C', 'F', 'F', 'Bb', 'F', 'C', 'C'], B: ['Dm', 'A', 'Dm', 'A', 'Bb', 'F', 'G', 'C'], C: ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'Bb C', 'F'] },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'oboe', rh: 'ragtime', range: [62, 81], seed: 223, send: 0.2, gain: 0.9 },
+      { id: 'pizz', play: 'comp', inst: 'pizz', r: '..x...x...x...x.', voice: 'triad', center: 65, gain: 0.7, pan: 0.35 },
+      { id: 'bass', play: 'bass', inst: 'tuba', ...B.march, center: 41, gain: 0.8 },
+      { id: 'drums', play: 'drums', ...DR.ragtime, gain: 0.5 },
+      { id: 'glock', play: 'double', of: 'lead', inst: 'glock', oct: 12, gain: 0.35, pan: -0.25, layer: 'final' },
+    ],
+  },
+  // the cheese: an Alpine polka on the accordion, off-beats on the squeezebox; a flute on the final lap
+  cheese: {
+    level: 1.12, bpm: 134, key: 'C', scale: 'major', form: 'A A B C',
+    sections: { A: ['C', 'C', 'G', 'G', 'G', 'G', 'C', 'C'], B: ['F', 'F', 'C', 'C', 'G', 'G', 'C', 'C'], C: ['Am', 'E', 'Am', 'E', 'F', 'C', 'D', 'G'] },
+    parts: [
+      { id: 'lead', play: 'melody', inst: 'accordion', rh: 'folk', range: [60, 79], seed: 227, send: 0.2, gain: 0.9 },
+      { id: 'squeeze', play: 'comp', inst: 'squeeze', r: '..x...x...x...x.', voice: 'triad', center: 62, gain: 0.55, pan: 0.3 },
+      { id: 'bass', play: 'bass', inst: 'tuba', ...B.march, center: 38, gain: 0.85 },
+      { id: 'drums', play: 'drums', ...DR.march, gain: 0.5 },
+      { id: 'flute', play: 'double', of: 'lead', inst: 'flute', oct: 12, gain: 0.4, pan: -0.25, layer: 'final' },
+    ],
+  },
   // the robots: a square-wave tune over a plucked synth arpeggio, an eighth-note bass and a four-on-the-floor beat; a
   // second arpeggio on the final lap
   robot: {

@@ -242,7 +242,7 @@ export default {
     // the trap snaps
     const u = mod(time, TRAP.period), pu = A.prevT == null ? u : mod(A.prevT, TRAP.period), T0 = TRAP.at;
     if (pu < TRAP.snap + 0.05 && u >= TRAP.snap + 0.05) {
-      if (live) P.events.push({ type: 'clack', strength: 34, x: T0.x, z: T0.z });
+      if (live) game.sound?.cue?.('trap', { x: T0.x, z: T0.z, game });
       for (const e of game.cars) {
         const c = e.car; if (c.state !== 'drive' || c.level || c.y > 2) continue;
         const dx = c.x - T0.x, dz = c.z - T0.z, a = Math.cos(T0.angle), b = Math.sin(T0.angle);
@@ -251,6 +251,7 @@ export default {
         if (live) { game.addShake?.(e.human ? 0.9 : 0.3); if (e.human) game.rumble?.(e, 0.8, 220); }
       }
     }
+    { const v = mod(time, CAT.period), w = CAT.period - CAT.out - CAT.warn; if (live && A.prevT != null && mod(A.prevT, CAT.period) < w && v >= w && game.onScreen(CAT.x, 0, CAT.zIn, 0.4)) game.sound?.cue?.('meow', { x: CAT.x, z: CAT.zIn, game }); }
     A.prevT = time;
   },
 

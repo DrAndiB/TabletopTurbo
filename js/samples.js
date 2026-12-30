@@ -37,6 +37,11 @@ export const ENGINES = {
   snowmobile: { src: 'eng/snowmobile.mp3', loop: 2.580181, f0: 124, bend: 0.75, gain: 0.487, lp: [1600, 5000, 4000] },
   rover: { src: 'eng/rover.mp3', loop: 2.61517, f0: 688, bend: 0.5, gain: 0.578, lp: [3000, 5000, 3000] }, // electric motor whine
   bumper: { src: 'eng/bumper.mp3', loop: 2.323583, f0: 285, bend: 0.6, gain: 0.533, lp: [1500, 3000, 2000] }, // electric motor hum
+  // Topsy-Turvy Cup, for now with recordings of others: the outboard as a mower, the fairground motor as a magnet, the rover's whine
+  // as a duck; the clockwork mouse is synthesised (audio.js VEH)
+  mower: { src: 'eng/boat.mp3', loop: 2.532766, f0: 92, bend: 0.7, gain: 0.44, lp: [1100, 3400, 2600] },
+  magnet: { src: 'eng/bumper.mp3', loop: 2.323583, f0: 260, bend: 0.6, gain: 0.5, lp: [1300, 2600, 2000] },
+  duck: { src: 'eng/rover.mp3', loop: 2.61517, f0: 540, bend: 0.5, gain: 0.42, lp: [2200, 4000, 2600] },
 };
 
 // the title and lobby theme (no final layer)
@@ -641,6 +646,11 @@ export const WORLDS = {
     },
     ev: [['clink', 5, 13, 3, 0.171], ['timer', 40, 70, 18, 0.114]],
   },
+  // Topsy-Turvy Cup: the hits and skids of other tables, the music still synthesised (music.js)
+  longgrass: { hits: { mat: 'soft', land: 'landSoft', skid: 'cloth' } },
+  fridge: { hits: { mat: 'metal', land: 'landStone', skid: 'smooth' } },
+  duck: { hits: { mat: 'ceramic', land: 'landStone', skid: 'smooth' } },
+  cheese: { hits: { mat: 'soft', land: 'landSoft', skid: 'cloth' } },
   castle: {
     hits: { mat: 'wood', land: 'landWood', skid: 'wood' },
     music: song('castle', 60.952381),

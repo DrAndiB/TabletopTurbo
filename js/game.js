@@ -917,7 +917,7 @@ export class Game {
       case 'land': S.land(ev.strength, pan); this.particles.emit(ev.car.x, 0.3, ev.car.z, { color: this.def.dustColor ?? 0xe8e0d0, n: 8, size: 1.4, life: 0.5, spread: 10, up: 2, grav: 4, grow: 1.6, alpha: 0.5 }); break;
       case 'jump': S.jump(); break;
       case 'fall': if (ev.kind === 'hole') S.plop(); else S.fall(); break;
-      case 'pocket': S.plop(); break;
+      case 'pocket': case 'drop': S.plop(); break;
       case 'driftLevel': {
         if (this.state === 'attract') break;
         const hum = this.cars.find((x) => x.car === ev.car)?.human;

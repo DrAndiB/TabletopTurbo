@@ -219,10 +219,10 @@ export default {
     const P = game.physics, D = door(time), open = DOOR.period - DOOR.swing;
     P.pull.x = D.x;
     const slam = fired(A.prevT, time, DOOR.period, DOOR.first + open + DOOR.swing * 0.6 - DOOR.period);
-    if (fired(A.prevT, time, DOOR.period, DOOR.first + open - DOOR.warn - DOOR.period) && game.state !== 'attract') { game.hud?.flash?.('Somebody opens the door!', '#ffd84a'); game.sound?.cue?.('creak', { x: 0, z: GAP.z, game }); }
+    if (fired(A.prevT, time, DOOR.period, DOOR.first + open - DOOR.warn - DOOR.period) && game.state !== 'attract') { game.hud?.flash?.('Somebody opens the door!', '#ffd84a'); game.sound?.cue?.('creak', { x: game.camX, z: game.camZ, game }); }
     if (slam) {
       for (const e of game.cars) { const c = e.car; if (e.out || c.state !== 'drive' || c.airborne) continue; c.vx -= DOOR.slam; c.vz += 5; c.w += (c.index % 2 ? 1 : -1) * 0.7; c.stun = Math.max(c.stun, 0.18); }
-      if (game.state !== 'attract') { P.events.push({ type: 'clack', strength: 30, x: game.camX, z: game.camZ }); game.addShake?.(1.1); }
+      if (game.state !== 'attract') { game.sound?.cue?.('slam', { game, x: game.camX, z: game.camZ }); game.addShake?.(1.1); }
     }
     for (const d of A.letters) if (d.state === 'live') {
       if (slam) { d.vz += 26 + (d.x * 7.3 % 9); d.vx -= 8; }
