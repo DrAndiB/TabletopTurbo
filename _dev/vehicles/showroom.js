@@ -29,7 +29,7 @@ window.shoot = async ({ type, set = 'old', color = 0, view = 'front', w = 900, h
   const m = (cur = buildCar(type, PLAYER_COLORS[color], color + 1, set === 'old'));
   scene.add(m.root, m.shadow);
   const boat = type === 'boat';
-  syncCar(m, { x: 0, y: boat ? 0.42 : 0, z: 0, angle: 0, w: 0, fwdSpeed: 0, speed: 0, airborne: false, vy: 0, groundSlope: 0, lastRamp: null, state: 'show', index: 0, throttle: 0, stun: 0, wheelSpin: 0.35, steerVis: steer, groundY: 0 }, 0);
+  syncCar(m, { x: 0, y: boat ? 0.42 : 0, z: 0, angle: 0, w: 0, fwdSpeed: 0, speed: 0, airborne: false, vy: 0, groundSlope: 0, lastRamp: null, state: 'show', index: 0, throttle: 0, stun: 0, wheelSpin: 0.35, steerVis: steer, groundY: 0, spec: {} }, 0);
   r.setPixelRatio(1); r.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix();
   const [az, el, d0, ty] = VIEWS[view], d = d0 * dist, up = type === 'monster' ? 0.7 : type === 'truck' || type === 'rover' ? 0.35 : 0;
   cam.position.set(Math.cos(az) * Math.cos(el) * d, ty + up + Math.sin(el) * d, Math.sin(az) * Math.cos(el) * d); cam.lookAt(0, ty + up, 0);

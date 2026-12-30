@@ -540,7 +540,8 @@ function buildFromModel({ head, geo }, type, colorDef, num) {
     pivot.position.set(...n.p);
     if (n.rot) pivot.rotation.set(...n.rot);
     if (n.flip) part.scale.z = -1;
-    pivot.add(part); tilt.add(pivot);
+    if (n.s) pivot.scale.setScalar(n.s);
+    pivot.add(part); (n.chain ? nodes[n.m].at(-1) : tilt).add(pivot); // chain: hangs on the one before it, like the links of a tail
     if (n.steer) { const turn = n.rot ? part : pivot; wheels.push({ pivot: turn, spinner: new THREE.Object3D(), front: true, r: 1, noSpin: true, gain: n.steer }); }
     (nodes[n.k || n.m] ||= []).push(pivot);
   }
@@ -552,7 +553,7 @@ function buildFromModel({ head, geo }, type, colorDef, num) {
     Object.assign(extra, { pole, poleLean: head.poleLean, spark });
   }
   const fans = nodes.fan || null;
-  if (TOYS.has(type)) Object.assign(extra, { nodes, toy: type });
+  if (TOYS.has(type)) Object.assign(extra, { nodes, toy: type, fold: head.fold });
   return { root, tilt, wheels, shadow: blobShadow(type, M), body, boat: type === 'boat', hover: type === 'hover', monster: type === 'monster', buggy: type === 'buggy', fans, fan: fans ? fans[0] : null, ...extra };
 }
 

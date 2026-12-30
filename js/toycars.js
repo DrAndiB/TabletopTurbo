@@ -121,7 +121,7 @@ export function moveToy(model, car, t) {
     const f = model.fly, flap = Math.sin(t * 7 + car.index) * 0.13 * f + (swim ? Math.sin(t * 15) * 0.05 : 0);
     for (const w of N.wing || []) {
       const s = w.userData.side ?? (w.userData.side = Math.sign(w.position.z) || 1);
-      w.rotation.set(s * ((1 - f) * 1.32 - 0.12 * f - flap), 0, 0); w.scale.setScalar(1 + 0.75 * f);
+      w.rotation.set(s * ((1 - f) * (model.fold ?? 1.32) - 0.12 * f - flap), 0, 0); w.scale.setScalar(1 + 0.75 * f);
     }
     for (const w of model.wheels) { w.y0 ??= w.pivot.position.y; w.pivot.position.y = w.y0 + 0.42 * Math.max(model.swim, f * 0.6); } // tucked up in the water and in the air
     if (!swim) model.tilt.position.y = 0;
