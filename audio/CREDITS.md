@@ -13,12 +13,21 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - Electric Motor 2 by onursamli — https://freesound.org/s/846905/ (creativecommons.org/publicdomain/zero/1.0)
 - `eng/drifter.mp3`
   - Import car revs on Chassis Dyno with Turbo.wav by editboy23 — https://freesound.org/s/496171/ (creativecommons.org/publicdomain/zero/1.0)
+- `eng/duck.mp3`
+  - ELECTRIC TOOTHBRUSH by SamuelGremaud — https://freesound.org/s/437637/ (creativecommons.org/publicdomain/zero/1.0)
 - `eng/formula.mp3`
   - R20-37-Constant Fast Car Engine.wav by craigsmith — https://freesound.org/s/481726/ (creativecommons.org/publicdomain/zero/1.0)
 - `eng/hover.mp3`
   - LCAC Air Cusion Hovercraft by qubodup — https://freesound.org/s/162251/ (creativecommons.org/publicdomain/zero/1.0)
+- `eng/magnet.mp3`
+  - ELECBuzz_Electric Hum Buzz 50Hz 02_FC_HOME_C411.wav by zazz.sound.design — https://freesound.org/s/613565/ (creativecommons.org/publicdomain/zero/1.0)
+  - Electric Motor 2 by onursamli — https://freesound.org/s/846905/ (creativecommons.org/publicdomain/zero/1.0)
 - `eng/monster.mp3`
   - V-8HotRodApproachRevUpsDrivePast-cut-DR087.wav by Ears68 — https://freesound.org/s/213977/ (creativecommons.org/publicdomain/zero/1.0)
+- `eng/mouse.mp3`
+  - Clockwork motor by robindouglasjohnson — https://freesound.org/s/698991/ (creativecommons.org/publicdomain/zero/1.0)
+- `eng/mower.mp3`
+  - Lawn garden Tractor by souchav — https://freesound.org/s/371454/ (creativecommons.org/publicdomain/zero/1.0)
 - `eng/rally.mp3`
   - auto5.wav by escortmarius — https://freesound.org/s/141459/ (creativecommons.org/publicdomain/zero/1.0)
 - `eng/rover.mp3`
@@ -86,6 +95,12 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - Horse_Whinny.wav by foxen10 — https://freesound.org/s/149024/ (creativecommons.org/publicdomain/zero/1.0)
   - horse's whinny by Kubuzz — https://freesound.org/s/347036/ (creativecommons.org/publicdomain/zero/1.0)
   - Hammering on Anvil by SamsterBirdies — https://freesound.org/s/363169/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/cheese-bed1.mp3`
+  - Posh dinner party.wav by 7by7 — https://freesound.org/s/72848/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/cheese-fx.mp3`
+  - Wine glass hits.wav by speedygonzo — https://freesound.org/s/235726/ (creativecommons.org/publicdomain/zero/1.0)
+  - Champagne Cork by KenRT — https://freesound.org/s/392624/ (creativecommons.org/publicdomain/zero/1.0)
+  - Mouse Squeaks.wav by shyguy014 — https://freesound.org/s/463789/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/chemlab-bed1.mp3`
   - lab_ambience.wav by saangosu — https://freesound.org/s/688249/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/chemlab-bed2.mp3`
@@ -105,6 +120,15 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
 - `amb/dollhouse-fx.mp3`
   - Clean Creaks.wav by Apenguin73 — https://freesound.org/s/428133/ (creativecommons.org/publicdomain/zero/1.0)
   - Distant Thunder Clap_Gentle.wav by mikala_oidua — https://freesound.org/s/347562/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/duck-bed1.mp3`
+  - Kitchen Ambience by brunoboselli — https://freesound.org/s/512511/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/duck-bed2.mp3`
+  - Water_Lapping_River.wav by ceich93 — https://freesound.org/s/318064/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/duck-fx.mp3`
+  - Toy Ducks Quacking by nebyoolae — https://freesound.org/s/348791/ (creativecommons.org/publicdomain/zero/1.0)
+  - Bubbles 001.wav by ristooooo1 — https://freesound.org/s/539823/ (creativecommons.org/publicdomain/zero/1.0)
+  - Glass Knock Ding Cutlery Fork Dinner Pack.wav by ralph.whitehead — https://freesound.org/s/565723/ (creativecommons.org/publicdomain/zero/1.0)
+  - whistling teapot.wav by keweldog — https://freesound.org/s/181718/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/findel-bed1.mp3`
   - Runway of airport with airplane.wav by BonnyOrbit — https://freesound.org/s/465440/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/findel-fx.mp3`
@@ -116,6 +140,12 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - Funfair [Binaural] atmosphere by GammaSintesi — https://freesound.org/s/702222/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/fouer-fx.mp3`
   - small crowd cheering by HowardV — https://freesound.org/s/264377/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/fridge-bed1.mp3`
+  - Fridge hum, kitchen (2012).wav by TRP — https://freesound.org/s/616830/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/fridge-fx.mp3`
+  - Glass Knock Ding Cutlery Fork Dinner Pack.wav by ralph.whitehead — https://freesound.org/s/565723/ (creativecommons.org/publicdomain/zero/1.0)
+  - Water Drips by Zwecker — https://freesound.org/s/155457/ (creativecommons.org/publicdomain/zero/1.0)
+  - Kitchen Timer by maphill — https://freesound.org/s/204103/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/garden-bed1.mp3`
   - AMB_garden_summer_afternoon_birds and wind by matucha — https://freesound.org/s/157778/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/garden-fx.mp3`
@@ -146,6 +176,13 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
   - Skating people on lake by darthbaul — https://freesound.org/s/260707/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/kinnekswiss-fx.mp3`
   - Skates on Ice.wav by Rehanjo — https://freesound.org/s/593623/ (creativecommons.org/publicdomain/zero/1.0)
+  - small crowd cheering by HowardV — https://freesound.org/s/264377/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/longgrass-bed1.mp3`
+  - SPRTField Kids playing football from distance and trees rustling, Rosenholm, Sweden by vhio — https://freesound.org/s/788479/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/longgrass-fx.mp3`
+  - Bees buzzing 1 by fthgurdy — https://freesound.org/s/528935/ (creativecommons.org/publicdomain/zero/1.0)
+  - 230701 Bumble Bee, buzzing collecting pollen, M10 ParaEM272s, Toronto 8am by TRP — https://freesound.org/s/717861/ (creativecommons.org/publicdomain/zero/1.0)
+  - Referee whistle blow, gymnasium.wav by SpliceSound — https://freesound.org/s/218318/ (creativecommons.org/publicdomain/zero/1.0)
   - small crowd cheering by HowardV — https://freesound.org/s/264377/ (creativecommons.org/publicdomain/zero/1.0)
 - `amb/mars-bed1.mp3`
   - Looping Gentle Wind Ambience on an Open Desert Plain.wav by dhallcomposer — https://freesound.org/s/697217/ (creativecommons.org/publicdomain/zero/1.0)
@@ -560,6 +597,17 @@ licence; it is given here with thanks. Edited (cut, looped, filtered, levelled) 
 - `fx/skid-wood.mp3`
   - toy car_wood floor_1.wav by ekfink — https://freesound.org/s/235493/ (creativecommons.org/publicdomain/zero/1.0)
   - rubber squeaking on wooden with some cloth noise by MeanRaccoon — https://freesound.org/s/844745/ (creativecommons.org/publicdomain/zero/1.0)
+- `fx/topsy.mp3`
+  - Fridge_Filled_Open_Close_Bottles.wav by LamaMakesMusic — https://freesound.org/s/403527/ (creativecommons.org/publicdomain/zero/1.0)
+  - Beer Fridge by producerdan — https://freesound.org/s/222763/ (creativecommons.org/publicdomain/zero/1.0)
+  - refrigerator door opening and closing.wav by sethlind — https://freesound.org/s/265024/ (creativecommons.org/publicdomain/zero/1.0)
+  - Snap Trap.wav by bsmacbride — https://freesound.org/s/108524/ (creativecommons.org/publicdomain/zero/1.0)
+  - door stopper twang.wav by XenosNS — https://freesound.org/s/344741/ (creativecommons.org/publicdomain/zero/1.0)
+  - cat meow by tuberatanka — https://freesound.org/s/110011/ (creativecommons.org/publicdomain/zero/1.0)
+  - cat meow short by skymary — https://freesound.org/s/412017/ (creativecommons.org/publicdomain/zero/1.0)
+  - catHisses1.wav by Zabuhailo — https://freesound.org/s/146963/ (creativecommons.org/publicdomain/zero/1.0)
+  - rubber duck -CsG-.wav by csaszi — https://freesound.org/s/350917/ (creativecommons.org/publicdomain/zero/1.0)
+  - Rubber-Duck_Squeezes.wav by LamaMakesMusic — https://freesound.org/s/403507/ (creativecommons.org/publicdomain/zero/1.0)
 
 # Music credits
 
@@ -568,7 +616,7 @@ All music is original, composed for Tabletop Turbo: the menu theme, the jingles 
 - Played by MuseScore 4 (https://musescore.org) with Muse Sounds (https://www.musehub.com) and its basic sound set, by
   Surge XT (https://surge-synthesizer.github.io, its own patches) and with instruments of the Versilian Community Sample
   Library (CC0 1.0, https://github.com/sgossner/VCSL):
-  the menu theme, the jingles, Opening Night, Ten-Pin Drift, Robo Rumble, Switchback Pass, Neon Rooftop, Vinyl Frenzy, Sushi Express, Butter Slide, Giza Sandpit, Nile Cruise, Pharaoh's Tomb, Sandstorm Valley, Dino Dash, Castle Siege, Pirate Cove, Eruption!, Slipper Sprint, Boxemännchen Bakery, Am Himmelsland, Kinnekswiss on Ice, Viichten Advent, Barbara's Gallery, Beemchen Circuit, Midnight Träipen, Findel Freight, Rout Bréck Rush, Mëllerdall Icefall, Stroke of Midnight.
+  the menu theme, the jingles, Opening Night, Ten-Pin Drift, Robo Rumble, Switchback Pass, Neon Rooftop, Vinyl Frenzy, Sushi Express, Butter Slide, Giza Sandpit, Nile Cruise, Pharaoh's Tomb, Sandstorm Valley, Dino Dash, Castle Siege, Pirate Cove, Eruption!, Slipper Sprint, Boxemännchen Bakery, Am Himmelsland, Kinnekswiss on Ice, Viichten Advent, Barbara's Gallery, Beemchen Circuit, Midnight Träipen, Findel Freight, Rout Bréck Rush, Mëllerdall Icefall, Stroke of Midnight, Long Grass, Fridge Door, Duck Triathlon, The Big Cheese.
 - Played by FluidSynth with the GeneralUser GS SoundFont v2.0.3 by S. Christian Collins
   (https://www.schristiancollins.com), whose licence allows its use in music production, including commercial use:
   the other tables.

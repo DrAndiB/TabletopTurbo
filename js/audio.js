@@ -9,7 +9,7 @@
 // Muted or in the background, the AudioContext is suspended: nothing runs.
 import { MusicKit, Player, compileSong, pieceFor, mulberry } from './music.js';
 import { Ambience, CUES, EV, makeNoises } from './ambience.js';
-import { SampleLib, SampledPlayer, SampledAmbience, MENU, ENGINES, PILOT, JINGLES, HITS, LIQUIDS, SKIDS, WORLDS, prefetch } from './samples.js';
+import { SampleLib, SampledPlayer, SampledAmbience, MENU, ENGINES, PILOT, JINGLES, HITS, LIQUIDS, SHOTS, SKIDS, WORLDS, prefetch } from './samples.js';
 import { XMAS } from './edition.js';
 
 const LOOKAHEAD = 0.3;
@@ -501,7 +501,9 @@ export class Sound {
         vol *= Math.max(0.25, Math.min(1, 1.2 - d));
       }
     }
-    C(this.fxA, this.ctx.currentTime + 0.01, pan, vol, o);
+    const S = this.lib.shot(this.want && this.want[0], name); // recorded for this table
+    if (S) this.playTake(SHOTS.src, S.takes, name, S.gain * vol, pan);
+    else C(this.fxA, this.ctx.currentTime + 0.01, pan, vol, o);
   }
 
   // ---------------------------------------------------------------- one-shots
@@ -540,10 +542,14 @@ export class Sound {
   // A recorded hit (samples.js HITS) on tables that have them. key: the material that was hit, 'car' or the table's
   // landing. Returns false when there is no recording for it, and the caller makes today's synthesised sound.
   strike(key, strength, pan = 0) {
-    const set = key && this.ctx && this.lib.hits(this.want && this.want[0]) && HITS.sets[key];
+    const H = key && this.ctx && this.lib.hits(this.want && this.want[0]), set = H && HITS.sets[key];
     if (!set) return false;
     if (!this.fx()) return true;
     const ctx = this.ctx, t = ctx.currentTime;
+    if (key === 'car' && H.car && strength > 12 && !(t - this.chirped < 0.45)) { // bath ducks squeak when they bump
+      const S = this.lib.shot(this.want[0], H.car);
+      if (S) { this.chirped = t; this.playTake(SHOTS.src, S.takes, H.car, S.gain * Math.min(1, 0.4 + strength / 60), pan); }
+    }
     this.strikes = this.strikes.filter((x) => x.end > t);
     // (each hit still sounding takes a little off the next one, so a pile-up doesn't add up to a roar)
     const v = set.gain * Math.pow(Math.min(1, Math.max(0.1, strength / set.full)), HITS.curve) * Math.pow(0.85, this.strikes.length);
@@ -569,6 +575,7 @@ export class Sound {
   }
   // a random take of a recording, never the same one twice running (id: which set they belong to)
   playTake(src, takes, id, level, pan) {
+    if (takes.length < 2) delete this.lastTake[id]; // (a single one has to repeat)
     let k = Math.floor(Math.random() * (takes.length - (id in this.lastTake ? 1 : 0)));
     if (id in this.lastTake && k >= this.lastTake[id]) k++;
     this.lastTake[id] = k;

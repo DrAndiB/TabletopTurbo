@@ -39,7 +39,7 @@ The files are a little louder than the others (-15 LUFS): that is the level that
 
 `robot, pass, rooftop, vinyl, sushi, butter, giza, nile, tomb, valley, dino, castle, pirate, volcano`, the menu theme and the
 jingles (`fanfare`), the twelve Christmas tables (`slippers, bakery, himmelsland, kinnekswiss, viichten, barbara, beemchen,
-traipen, findel, routbreck, mellerdall, midnight`) and the menu theme of Gudde Rutsch! (`menux`) are built on `tools/band.py`: a `Band` holds the chords and the parts, each part names its player
+traipen, findel, routbreck, mellerdall, midnight`), the Topsy-Turvy Cup (`longgrass, fridge, duck, cheese`) and the menu theme of Gudde Rutsch! (`menux`) are built on `tools/band.py`: a `Band` holds the chords and the parts, each part names its player
 (`muse:tpt`, `basic:egtr:clean`, `surge:Leads/Square`, `vcsl:Harpsichord, French|Normal`, `kit:club`) and its loudness.
 `python -E scores/robot.py` plays, mixes and prints a report: loudness every four bars, the tune against the rest, a phone
 speaker, the seam, notes out of key, notes missing. Add `--encode ../..` for the mp3s. Parts are kept in
@@ -68,6 +68,8 @@ traipen), and `kit:xmas` is a small kit with sleigh bells and triangle. The four
 - Hits and skids: `python -E tools/hit_scan.py raw/hits/ID.mp3` lists the separate hits in a recording (time, level, length,
   brightness, noise). Choose takes in `SETS` in `tools/hits.py`, then `python -E tools/hits.py ../..` writes `audio/fx/` and prints
   the numbers for `HITS` in `js/samples.js`. Match the levels with `_dev/tools/hit_levels.py`.
+- One-shots of single tables (fridge door, mousetrap, cat, squeaking ducks): `python -E tools/shots.py ../..` writes `audio/fx/topsy.mp3` and prints the
+  takes for `SHOTS` in `js/samples.js`; levels with `_dev/tools/shot_levels.py`. `tools/blend.py` lays recordings over each other before a loop is cut.
 - Driving through liquids: `python -E tools/liquids.py ../.. [name]` builds `audio/fx/liquid-<name>.mp3` from the layers in its `SETS` and
   prints the numbers for `LIQUIDS` in `js/samples.js`. Match the levels with `_dev/tools/liquid_levels.py`. The liquids come in families
   (heavy, tacky, greasy, thin, foam, water); `like(name, rate, ...)` makes a relative from one that is there. Put something above 6 kHz

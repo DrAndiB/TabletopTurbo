@@ -37,11 +37,11 @@ export const ENGINES = {
   snowmobile: { src: 'eng/snowmobile.mp3', loop: 2.580181, f0: 124, bend: 0.75, gain: 0.487, lp: [1600, 5000, 4000] },
   rover: { src: 'eng/rover.mp3', loop: 2.61517, f0: 688, bend: 0.5, gain: 0.578, lp: [3000, 5000, 3000] }, // electric motor whine
   bumper: { src: 'eng/bumper.mp3', loop: 2.323583, f0: 285, bend: 0.6, gain: 0.533, lp: [1500, 3000, 2000] }, // electric motor hum
-  // Topsy-Turvy Cup, for now with recordings of others: the outboard as a mower, the fairground motor as a magnet, the rover's whine
-  // as a duck; the clockwork mouse is synthesised (audio.js VEH)
-  mower: { src: 'eng/boat.mp3', loop: 2.532766, f0: 92, bend: 0.7, gain: 0.44, lp: [1100, 3400, 2600] },
-  magnet: { src: 'eng/bumper.mp3', loop: 2.323583, f0: 260, bend: 0.6, gain: 0.5, lp: [1300, 2600, 2000] },
-  duck: { src: 'eng/rover.mp3', loop: 2.61517, f0: 540, bend: 0.5, gain: 0.42, lp: [2200, 4000, 2600] },
+  // Topsy-Turvy Cup: a lawn tractor, a mains hum over a small motor, a bath toy's motor, a clockwork
+  mower: { src: 'eng/mower.mp3', loop: 3.022494, f0: 92, bend: 0.7, gain: 0.7, lp: [1200, 3800, 3000] },
+  magnet: { src: 'eng/magnet.mp3', loop: 2.580227, f0: 210, bend: 0.6, gain: 0.7, lp: [1300, 3200, 2400] },
+  duck: { src: 'eng/duck.mp3', loop: 2.615125, f0: 340, bend: 0.5, gain: 0.61, lp: [1800, 4200, 3000] },
+  mouse: { src: 'eng/mouse.mp3', loop: 2.992948, f0: 36, bend: 0.5, gain: 0.6, lp: [2200, 5200, 3000] },
 };
 
 // the title and lobby theme (no final layer)
@@ -85,6 +85,19 @@ export const SKIDS = {
   smooth: { src: 'fx/skid-smooth.mp3', loop: 1.66, gain: 0.66 }, // the same with more rubber and less rumble: tile, glass, plastic
   sand: { src: 'fx/skid-sand.mp3', loop: 1.45, gain: 0.39 }, // sand rubbed, small stones rolling
   cloth: { src: 'fx/skid-cloth.mp3', loop: 1.45, gain: 0.39 }, // carpet and felt
+};
+
+// Recorded one-shots that belong to single tables, one small file (_dev/sound/tools/shots.py). A table that has `shots: true` plays them
+// instead of the synthesised cue of the same name (ambience.js CUES); `hits: { car: 'squeak' }` adds one to its car-to-car bumps.
+export const SHOTS = {
+  src: 'fx/topsy.mp3',
+  sets: {
+    creak: { gain: 1.05, takes: [[0.2, 1.86]] }, // the fridge door comes open, bottles rattling
+    slam: { gain: 0.72, takes: [[2.26, 1.0], [3.46, 0.8]] },
+    trap: { gain: 0.5, takes: [[4.46, 0.512], [5.172, 0.512]] }, // a mousetrap
+    meow: { gain: 0.46, takes: [[5.884, 1.05], [7.134, 1.0], [8.334, 0.95]] }, // the last one hisses
+    squeak: { gain: 0.42, takes: [[9.484, 0.24], [9.924, 0.2], [10.324, 0.18], [10.704, 0.22], [11.124, 0.26], [11.584, 0.22], [12.004, 0.28]] }, // bath ducks
+  },
 };
 
 // Driving through a liquid, by the name a table gives its surface (`liquid: 'jam'`): a table needs nothing else, and a name that
@@ -646,11 +659,79 @@ export const WORLDS = {
     },
     ev: [['clink', 5, 13, 3, 0.171], ['timer', 40, 70, 18, 0.114]],
   },
-  // Topsy-Turvy Cup: the hits and skids of other tables, the music still synthesised (music.js)
-  longgrass: { hits: { mat: 'soft', land: 'landSoft', skid: 'cloth' } },
-  fridge: { hits: { mat: 'metal', land: 'landStone', skid: 'smooth' } },
-  duck: { hits: { mat: 'ceramic', land: 'landStone', skid: 'smooth' } },
-  cheese: { hits: { mat: 'soft', land: 'landSoft', skid: 'cloth' } },
+  longgrass: {
+    hits: { mat: 'soft', land: 'landSoft', skid: 'cloth' },
+    music: song('longgrass', 53.333333),
+    // a pitch in the garden: children playing far off, wind in the trees; bees, a whistle, a cheer
+    beds: [
+      { src: 'amb/longgrass-bed1.mp3', loop: 44, xf: 2, g: 0.24 },
+    ],
+    fx: {
+      src: 'amb/longgrass-fx.mp3',
+      cuts: {
+        bee: [[0.28, 4.54], [5.08, 4.54], [9.88, 5.04]],
+        whistle: [[15.18, 1.44]],
+        cheer: [[16.88, 3.64], [20.78, 3.64]],
+      },
+    },
+    ev: [['bee', 8, 18, 4, 0.136], ['whistle', 22, 45, 9, 0.07], ['cheer', 26, 55, 14, 0.09]],
+  },
+  fridge: {
+    hits: { mat: 'metal', land: 'landStone', skid: 'smooth' },
+    shots: true,
+    music: song('fridge', 68.571429),
+    // a quiet kitchen with the fridge humming; bottles, the egg timer, a drip
+    beds: [
+      { src: 'amb/fridge-bed1.mp3', loop: 34, xf: 2, g: 0.3 },
+    ],
+    fx: {
+      src: 'amb/fridge-fx.mp3',
+      cuts: {
+        clink: [[0.28, 0.94], [1.48, 0.94], [2.68, 0.94], [3.88, 0.94], [5.08, 0.94], [6.28, 0.94]],
+        drip: [[7.48, 0.54], [8.28, 0.54], [9.08, 0.54], [9.88, 0.54], [10.68, 0.54]],
+        timer: [[11.48, 3.54]],
+      },
+    },
+    ev: [['clink', 6, 15, 3, 0.16], ['drip', 5, 14, 6, 0.1], ['timer', 45, 80, 22, 0.1]],
+  },
+  duck: {
+    hits: { mat: 'ceramic', land: 'landStone', skid: 'smooth', car: 'squeak' },
+    shots: true,
+    music: song('duck', 60),
+    // a kitchen in use, water lapping in the sink; toy ducks, bubbles, the kettle
+    beds: [
+      { src: 'amb/duck-bed1.mp3', loop: 40, xf: 2, g: 0.26 },
+      { src: 'amb/duck-bed2.mp3', loop: 30, xf: 2, g: 0.3, near: [[-30, 0], [12, 0], [55, 0]], r: 60 },
+    ],
+    fx: {
+      src: 'amb/duck-fx.mp3',
+      cuts: {
+        quack: [[0.28, 0.6], [1.14, 0.62], [2.02, 0.64], [2.92, 0.62]],
+        bubbles: [[3.8, 2.44]],
+        clink: [[6.5, 0.94], [7.7, 0.94], [8.9, 0.94], [10.1, 0.94], [11.3, 0.94]],
+        kettle: [[12.5, 11.34]],
+      },
+    },
+    ev: [['quack', 9, 20, 5, 0.1], ['bubbles', 7, 16, 3, 0.12], ['clink', 9, 20, 6, 0.14], ['kettle', 50, 85, 24, 0.1]],
+  },
+  cheese: {
+    hits: { mat: 'soft', land: 'landSoft', skid: 'cloth' },
+    shots: true,
+    music: song('cheese', 57.313424),
+    // a dinner party around the board; glasses, a cork, and mice
+    beds: [
+      { src: 'amb/cheese-bed1.mp3', loop: 34, xf: 2, g: 0.22 },
+    ],
+    fx: {
+      src: 'amb/cheese-fx.mp3',
+      cuts: {
+        glasses: [[0.28, 1.14], [1.68, 1.14], [3.08, 1.14], [4.48, 1.14]],
+        cork: [[5.88, 0.54]],
+        mice: [[6.68, 1.44], [8.38, 1.24], [9.88, 1.24], [11.38, 1.34]],
+      },
+    },
+    ev: [['glasses', 7, 16, 3, 0.14], ['cork', 28, 60, 16, 0.12], ['mice', 10, 24, 7, 0.07]],
+  },
   castle: {
     hits: { mat: 'wood', land: 'landWood', skid: 'wood' },
     music: song('castle', 60.952381),
@@ -1102,6 +1183,7 @@ export class SampleLib {
       for (const b of W.beds || []) list.push(b.src);
       if (W.fx) list.push(W.fx.src);
       if (W.hits) list.push(HITS.src, SKIDS[W.hits.skid] && SKIDS[W.hits.skid].src);
+      if (W.shots) list.push(SHOTS.src);
     }
     // decoded music is big (50 to 60 MB a table): keep this table's, the menu theme and the engine loops, drop the rest
     const keep = new Set(list.filter(Boolean)); keep.add(MENU.src);
@@ -1124,6 +1206,8 @@ export class SampleLib {
     const W = WORLDS[world];
     return W && W.hits && !(this.old && PILOT.fx.has(world)) && this.get(HITS.src) ? W.hits : null;
   }
+  // a one-shot recorded for this table, or null
+  shot(world, name) { const W = WORLDS[world]; return W && W.shots && Object.hasOwn(SHOTS.sets, name) && this.get(SHOTS.src) ? SHOTS.sets[name] : null; }
   // Where a take really starts: mp3 decoders put up to ~50 ms of silence at the front of a file, too late for a crash.
   // The first sample near `at` that reaches 4 % of the take's peak, found once per take.
   onset(src, at) {
