@@ -451,7 +451,7 @@ export class Game {
         // Matched and Pro drivers above a Hard driver's pace also corner faster (MATCH.corner, up to cornerMax)
         const ease = 1 - PRO.ease * e.away;
         const cornerMul = this.paced ? Math.min(this.pro ? PRO.cornerMax : MATCH.cornerMax, 1 + Math.max(0, e.cu - 1) * MATCH.corner) : 1;
-        e.ai.update(dt, allCars, { speedMul: Math.min(e.cu, this.cpuTopMax) * ease * this.boostTop(c), paceMul: e.cu, cornerMul: cornerMul * ease, paceLine: this.def.paceLine, ...this.aiDodge(e) });
+        e.ai.update(dt, allCars, { speedMul: Math.min(e.cu, this.cpuTopMax) * ease * this.boostTop(c), paceMul: e.cu, cornerMul: cornerMul * ease, paceLine: this.def.paceLine, aim: this.def.aiAim?.(e), ...this.aiDodge(e) });
       } else {
         const ctl = this.input.read(e.driver);
         c.throttle = ctl.throttle; c.brake = ctl.brake; c.steer = ctl.steer;
@@ -505,7 +505,8 @@ export class Game {
       if (e.out) continue;
       const c = e.car;
       if (c.state === 'drive') {
-        const n = tr.nearest(c.x, c.z, e.trackI, 120, c.level);
+        const off = this.def.offRoadS?.(c); // off the road on purpose (the den under the short cut of The Big Cheese): the table says which point of the lap that is
+        const n = off != null ? { i: tr.idx(off), s: tr.idx(off) * tr.ds, dist: 0, lateral: 0 } : tr.nearest(c.x, c.z, e.trackI, 120, c.level);
         // dropped to the floor below through a gap in the upper one: it drives on from there, further round the lap or
         // further back, still on the same lap
         if (tr.lv && c.level !== e.lvl) {
@@ -569,7 +570,7 @@ export class Game {
     for (const h of list) {
       const d = (((h.s - e.trackS) % L) + L) % L;
       if (h.ai === false) continue; // only there to warn people
-      if (h.side != null) { if (d < 24 || L - d < h.run) { out = out || {}; out.lat = h.side; } continue; } // a puddle: the better side to pass it on
+      if (h.side != null) { if (d < 24 || L - d < h.run) { const side = typeof h.side === 'function' ? h.side(e) : h.side; if (side != null) { out = out || {}; out.lat = side; } } continue; } // a puddle: the better side to pass it on
       if (h.hit) {
         const past = d > 75 ? L - d : -d; // units past its line
         if (past < h.run) { const w = this.aiTiming(e, h, past); if (w) { out = Object.assign(out || {}, w); if (w.vCap != null) e.holdT = 0.25; } }

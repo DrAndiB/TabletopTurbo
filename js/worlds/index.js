@@ -38,6 +38,7 @@ import robot from './robot.js';
 import longgrass from './longgrass.js';
 import fridge from './fridge.js';
 import duck from './duck.js';
+import cheese from './cheese.js';
 // Gudde Rutsch!, the Christmas racer (gudde-rutsch.html), has its own registry; its four cups are the last ones here
 import { XMAS } from '../edition.js';
 import * as X from './index-xmas.js';
@@ -80,7 +81,7 @@ const ALL = [
   sushi, vinyl, stage, volcano,
   giza, nile, tomb, valley,
   dino, castle, pirate, robot,
-  longgrass, fridge, duck,
+  longgrass, fridge, duck, cheese,
   ...X.TABLES,
 ];
 // Worlds still under construction can be listed here: they stay out of the menu but load with ?world=<id>.

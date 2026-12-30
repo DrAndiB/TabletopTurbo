@@ -121,7 +121,7 @@ export class AIDriver {
     }
     // overtaking: car right ahead, slower
     for (const o of cars) {
-      if (o === car || o.state !== 'drive') continue;
+      if (o === car || o.state !== 'drive' || ((this.physics.levels || o.spec.glide || car.spec.glide) && Math.abs(o.y - car.y) > 3)) continue; // (on another floor, in the air)
       const dx = o.x - car.x, dz = o.z - car.z;
       const ahead = dx * Math.cos(car.angle) + dz * Math.sin(car.angle);
       const side = -dx * Math.sin(car.angle) + dz * Math.cos(car.angle);
@@ -153,7 +153,7 @@ export class AIDriver {
     off = clamp(off + this.avoid, -half - 1.5, half + 1.5);
     if (opts.lat != null) off = opts.lat; // the game steers it past a timed hazard (Game.aiDodge)
 
-    const tgt = tr.place(s + look, off);
+    const tgt = opts.aim || tr.place(s + look, off); // (aim: a way off the road the table knows, def.aiAim)
     const want = Math.atan2(tgt.z - car.z, tgt.x - car.x);
     let diff = wrapAngle(want - car.angle);
     let steer = clamp(diff * 2.6 - car.w * 0.12, -1, 1);
@@ -188,6 +188,7 @@ export class AIDriver {
     let vTarget = Math.min(sp.maxSpeed * sk.speed * (opts.speedMul ?? 1), vCurve);
     if (this.physics.pull) vTarget = Math.min(vTarget, pace * this.pullSpeed(s, speed, sp, sk));
     if (opts.vCap != null) vTarget = Math.min(vTarget, opts.vCap);
+    if (opts.aim) vTarget = opts.aim.v;
     if (Math.abs(diff) > 0.9) vTarget = Math.min(vTarget, 14);
     // waiting at a hazard's line (Game.aiTiming): stand still instead of creeping over it
     if (opts.hold) { car.steer = clamp(steer, -1, 1); car.throttle = 0; car.brake = speed > 1 ? 1 : 0; this.stuckT = 0; return; }
