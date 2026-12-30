@@ -5,7 +5,7 @@ up to four players on one keyboard, plus gamepads and computer drivers.
 
 **Play it:** https://andreasbraun.lu/demos/tabletop-turbo/
 
-- **52 miniature worlds in thirteen cups**, from easy to expert:
+- **56 miniature worlds in fourteen cups**, from easy to expert:
   - Crumb Cup: Breakfast Rush, Garden Grand Prix, Gingerbread Village, Toy Box Mayhem
   - Doodle Cup: Homework Hustle, Bath Time Overflow, Corner Pocket, Splash Lagoon Regatta
   - Turbo Cup: Workbench Rally, Quarterly Review, Mars Rover Run, Branch Line Bash
@@ -15,13 +15,14 @@ up to four players on one keyboard, plus gamepads and computer drivers.
   - Mayhem Cup (moving floors, the hardest): Sushi Express, Vinyl Frenzy, Opening Night, Eruption!
   - Pharaoh Cup (Egypt, easy to expert): Giza Sandpit, Nile Cruise, Pharaoh's Tomb, Sandstorm Valley
   - Time Machine Cup (four toy sets from four ages, easy to expert): Dino Dash, Castle Siege, Pirate Cove, Robo Rumble
+  - Topsy-Turvy Cup (one new idea per table, easy to expert): Long Grass, Fridge Door, Duck Triathlon, The Big Cheese
   - Kleeschen Cup (Christmas in Luxembourg, easy): Slipper Sprint, Snowy Crémant, Boxemännchen Bakery, Am Himmelsland
   - Wantermaart Cup (medium): Wantermaart Frenzy, Kinnekswiss on Ice, Viichten Advent, Barbara's Gallery
   - Chrëschtdag Cup (hard): Grund on Ice, Beemchen Circuit, Midnight Träipen, Findel Freight
   - Silvester Cup (expert, all drift): New Year's Jigsaw, Rout Bréck Rush, Mëllerdall Icefall, Stroke of Midnight
-- **Fourteen vehicle types:** sports cars, formula racers, rally cars, 4x4 trucks, Mars rovers, speedboats,
-  hovercraft, snowmobiles, monster trucks, luxury SUVs, fairground bumper cars, drift coupés, dune buggies and
-  bobsleighs, with recorded engine sounds.
+- **Eighteen vehicle types:** sports cars, formula racers, rally cars, 4x4 trucks, Mars rovers, speedboats,
+  hovercraft, snowmobiles, monster trucks, luxury SUVs, fairground bumper cars, drift coupés, dune buggies,
+  bobsleighs, ride-on mowers, fridge magnets, rubber ducks and clockwork mice, with recorded engine sounds.
 - **Drifting (Drift Cup):** at speed, tap the brake while steering to kick the tail out; hold the slide through
   the corner to charge sparks (blue, then orange) and steer out of it for a boost.
 - **Music and sound:** an original piece for every world and the menu, with a layer added on the final lap, and

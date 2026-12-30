@@ -63,7 +63,7 @@ const MAIN_CUPS = [
   // four toy sets from four ages, easy to expert: dinosaurs, a knights' castle, a pirate cove, a tin-robot city
   { id: 'time', name: 'Time Machine Cup', level: 3, color: '#12b5a0', blurb: 'Dinosaurs, knights, pirates and robots', worlds: ['dino', 'castle', 'pirate', 'robot'] },
   // the upside-down cup, easy to expert: grass to mow, an upright door, road, water and air in one lap, two floors in a cheese
-  { id: 'topsy', name: 'Topsy-Turvy Cup', level: 3, color: '#8fbf1f', blurb: 'Mow it, climb it, swim it, fly it, drop through it', worlds: ['longgrass', 'fridge', 'duck', 'cheese'] },
+  { id: 'topsy', name: 'Topsy-Turvy Cup', level: 3, color: '#8fbf1f', blurb: 'Mow, climb, swim, fly and fall', worlds: ['longgrass', 'fridge', 'duck', 'cheese'] },
   // Luxembourg in December, from Saint Nicholas' Day to New Year's Eve (Gudde Rutsch! opens these by date)
   ...X.DEFS.map(({ opens, ...cup }) => cup),
 ];
