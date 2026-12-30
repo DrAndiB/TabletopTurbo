@@ -511,7 +511,10 @@ export class Game {
         // further back, still on the same lap
         if (tr.lv && c.level !== e.lvl) {
           e.lvl = c.level;
-          if (Math.abs(n.s - e.trackS) > 30) this.moveOn(e, n);
+          if (Math.abs(n.s - e.trackS) > 30) {
+            if (this.def.mayDrop && !this.def.mayDrop(e, n.s)) { this.caughtCutting(e, true); continue; }
+            this.moveOn(e, n);
+          }
         }
         // no extreme shortcuts: the nearest road point may only move on a little at a time. A big forward jump
         // means the car crossed the infield to a later part of the lap: put it back where it left the road.
@@ -831,6 +834,7 @@ export class Game {
     e.cutGain = 0; e.cutX = e.car.x; e.cutZ = e.car.z; e.offT = 0;
     this.clearStuck(e);
     e.moved = e.progress - was;
+    if (e.moved < 0) this.log?.lost(e, 'drop');
   }
 
   caughtCutting(e, forward = true) {
@@ -965,7 +969,7 @@ export class Game {
     out.length = 0;
     if (!list) return out;
     for (const h of list) {
-      const now = h.busy(t);
+      const now = h.mark || h.busy(t); // (mark: it is always there, like a hole)
       if (!now && !h.busy(t + HAZ.soon * 0.5) && !h.busy(t + HAZ.soon)) continue;
       const p = this.track.place(h.s, (h.lo + h.hi) / 2);
       out.push({ x: p.x, z: p.z, s: h.s, k: now ? 1 : 0.6 });

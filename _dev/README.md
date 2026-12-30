@@ -60,7 +60,7 @@ table counts only races under the current number. A line reads:
     24.60 P3 -1.2, 24.62 P2 -0.8 | tenths +0.03 -0.41 … (ten numbers) | touch, fell at 41%, 4 walls, 3 cars, turbo start | others 1:13.48 1:14.90 1:16.02 | 58 fps, …
 
 (level of the rivals, `>` the level afterwards; lap time, place and seconds ahead or behind at the line; seconds a lap won or
-lost on the average rival in each tenth of the lap; where on the lap a car was put back, in percent. `~`: worked out from
+lost on the average rival in each tenth of the lap; where on the lap a car was put back, in percent (`dropped a floor`: through a hole of The Big Cheese that throws it back). `~`: worked out from
 how far the others still had to go when the wait at the end was skipped. A race left after the finish line counts.)
 
 ## Android app

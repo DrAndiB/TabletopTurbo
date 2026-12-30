@@ -1,5 +1,19 @@
 # Tabletop Turbo: roadmap and idea bank
 
+## After 1.9.1 (30 December 2026): the holes of The Big Cheese
+
+The first log with the new cup (Hard, a phone held upright): Long Grass, Fridge Door and Duck Triathlon won by 2 to 4 s; on
+The Big Cheese two races lost in the 5th and 6th tenth of the lap, where three holes throw a car back to the tunnel.
+- A fall costs 6 to 9 s (measured), and that stays: it is the expert table. But the holes were hard to make out: the white
+  road of the tunnel showed through them, and on an upright phone they come into view 1.1 to 1.2 s ahead. Now they are
+  dark inside with a black and yellow edge, "Holes! Right, left, right" is announced 3 s before the first, and the markers
+  at the screen edge point at them (`mark` on an `aiHazards()` entry: something that is always there).
+- **Loophole closed**: straight across from the start of the spiral to the big drop skipped a sixth of the lap. A table
+  can now say which drops to another floor count (`mayDrop`); 160 clumsy drives through the legal short cut all pass.
+- **Log** (`RULES` 3): `dropped a floor at 47%`.
+- Left alone: the rivals on the other three tables may be slow for a good driver, also in Pro (3 to 4 s behind the times in
+  this log). To be decided with a log of Matched or Pro races there.
+
 ## After 1.9.1 (30 December 2026): the Topsy-Turvy Cup
 
 Four tables that each race in a way the other 52 don't, each with a vehicle of its own (56 tables, 14 cups, 18 vehicles).
@@ -19,7 +33,7 @@ Tried out in a test copy first: "love the changed experience".
   (`hollow()` only looks at the walls near by; the walls are the same to the last digit).
 - Vehicles, scenery, engines, backgrounds, events and music are made like those of the other tables (`vehicles/`,
   `props/`, `sound/`). New: single recorded events such as the fridge door and the cat (`SHOTS` in `js/samples.js`).
-- The other 52 tables race exactly as before (Pro and Matched, compared to the last digit), so `RULES` stays at 2.
+- The other 52 tables race exactly as before (Pro and Matched, compared to the last digit).
 
 ## After 1.9.1 (29 December 2026): what the first log showed
 

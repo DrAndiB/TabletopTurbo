@@ -9,7 +9,7 @@ import { storeKey } from './edition.js';
 import { formatTime } from './records.js';
 
 const KEY = storeKey('tabletop-turbo.log.v1');
-export const RULES = 2;                  // 2: rivals find their way past more hazards (December 2026)
+export const RULES = 3;                  // 2: rivals find their way past more hazards, 3: The Big Cheese's holes easier to see (December 2026)
 const KEEP = 400, SHOWN = 100;           // entries kept, entries in a copy
 const HIT = 15, HIT_GAP = 0.6;           // a knock counts from this strength on, once per so many seconds
 
@@ -30,7 +30,7 @@ export class RaceLog {
     if (!m) this.me.set(e.colorIndex, m = { lost: {}, walls: 0, cars: 0, boosts: 0, turbo: 0, bog: 0, laps: [], places: [], hitAt: {} });
     return m;
   }
-  // put back on the road: why ('fall', 'off', 'cut', 'stuck', 'behind') and where on the lap, in percent
+  // put back on the road, or thrown back to a lower floor: why ('fall', 'off', 'cut', 'stuck', 'behind', 'drop') and where on the lap, in percent
   lost(e, why) {
     if (!e.human) return;
     const g = this.game, l = this.of(e).lost;
@@ -181,7 +181,7 @@ const nth = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 
 const plus = (n, d = 1) => (n < 0 ? '-' : '+') + Math.abs(n).toFixed(d);
 const many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
 const MODE = { h2h: 'head-to-head', race: 'race', tt: 'time trial', champ: 'cup' };
-const WHY = { fall: 'fell', off: 'off the road', cut: 'shortcut', stuck: 'stuck', behind: 'left behind' };
+const WHY = { fall: 'fell', off: 'off the road', cut: 'shortcut', stuck: 'stuck', behind: 'left behind', drop: 'dropped a floor' };
 
 function driver(g, d) {
   const out = [];

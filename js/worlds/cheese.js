@@ -79,7 +79,9 @@ export default {
     physics.levels = [{}, { y: UP, thick: THICK, solid }];
     A = { denS: sOn(-50, 5, 0), holes, solid, haz: [], fade: 0, uMats: [], uObjs: [], track, prevT: null, turning: new Map() };
 
-    for (const h of holes) if (h.side) A.haz.push({ s: mod(sOn(h.x, h.z, 1) - h.a - 1, track.length), side: h.side, run: h.a * 2 + 3, lo: -W2, hi: W2, busy: () => false }); // computer drivers keep clear of them
+    // computer drivers keep clear of them; the player is told about the three in a row before the first comes into view
+    for (const h of holes) if (h.side) A.haz.push({ s: mod(sOn(h.x, h.z, 1) - h.a - 1, track.length), side: h.side, run: h.a * 2 + 3, lo: -W2, hi: W2, busy: () => false, mark: h.kind === 'back' });
+    Object.assign(A.haz.find((h) => h.mark), { warn: 'Holes! Right, left, right', warnBusy: () => true, early: 3 });
 
     // ---------------- board and table cloth ----------------
     {
@@ -170,11 +172,22 @@ export default {
       // the road, left open over the holes
       const f = (n) => n.toFixed(3), cond = holes.map((h) => `(pow(abs(dot(p - vec2(${f(h.x)}, ${f(h.z)}), vec2(${f(Math.cos(h.ang))}, ${f(Math.sin(h.ang))}))) / ${f(h.a + 0.3)}, ${f(h.p)}) + pow(abs(dot(p - vec2(${f(h.x)}, ${f(h.z)}), vec2(${f(-Math.sin(h.ang))}, ${f(Math.cos(h.ang))}))) / ${f(h.b + 0.3)}, ${f(h.p)}) < 1.0)`).join(' || ');
       TM.cutAway(strip((i) => lv[i] === 1 || (lv[i] === 2 && track.x[i] > 0) || (track.x[i] < RAMP.x1 + 0.5 && track.z[i] < -60), -W2, W2, () => UP + 0.06, see(K.std({ map: deli('#d8402f'), roughness: 0.9 }))), cond, 'cheese-road');
-      // a toasted rim warns of every hole
+      // a toasted rim round the big drop, a green one round the short cut
       const pos = [], idx = [], cl = [], col = new T.Color();
-      for (const h of holes) { const a = ring(h, 0.25), b = ring(h, 1.7), n0 = pos.length / 3, c = h.kind === 'short' ? 0x2f9a4a : 0xc8641c; a.forEach((q1, i) => { pos.push(q1[0], UP + 0.09, q1[1], b[i][0], UP + 0.09, b[i][1]); for (let k = 0; k < 2; k++) { col.set(c); cl.push(col.r, col.g, col.b, k ? 0 : 0.95); } const j = n0 + i * 2, k = n0 + ((i + 1) % a.length) * 2; idx.push(j, k, j + 1, j + 1, k, k + 1); }); }
+      for (const h of holes) if (h.kind !== 'back') { const a = ring(h, 0.25), b = ring(h, 1.7), n0 = pos.length / 3, c = h.kind === 'short' ? 0x2f9a4a : 0xc8641c; a.forEach((q1, i) => { pos.push(q1[0], UP + 0.09, q1[1], b[i][0], UP + 0.09, b[i][1]); for (let k = 0; k < 2; k++) { col.set(c); cl.push(col.r, col.g, col.b, k ? 0 : 0.95); } const j = n0 + i * 2, k = n0 + ((i + 1) % a.length) * 2; idx.push(j, k, j + 1, j + 1, k, k + 1); }); }
       const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); rg.setAttribute('color', new T.Float32BufferAttribute(cl, 4)); rg.setIndex(idx); rg.computeVertexNormals();
       const rm = K.mesh(rg, see(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide, depthWrite: false })), 0, 0, 0, { cast: false }); rm.renderOrder = 1;
+      // the three that throw a car back: pitch dark inside (the white road of the tunnel below looked like the road up here) and
+      // a black and yellow edge
+      {
+        const pos = [], cl = [], tri = (l, c) => { col.set(c); for (const [x, y, z] of l) { pos.push(x, y, z); cl.push(col.r, col.g, col.b); } }, y = UP + 0.1, d = UP - THICK + 0.05;
+        for (const h of holes) if (h.kind === 'back') {
+          const a = ring(h, 0.3, 48), b = ring(h, 1.6, 48), n = a.length;
+          for (let i = 0; i < n; i++) { const j = (i + 1) % n, c = i % 4 < 2 ? 0xffc414 : 0x17120e; tri([[a[i][0], y, a[i][1]], [a[j][0], y, a[j][1]], [b[i][0], y, b[i][1]], [b[i][0], y, b[i][1]], [a[j][0], y, a[j][1]], [b[j][0], y, b[j][1]]], c); tri([[h.x, d, h.z], [a[j][0], d, a[j][1]], [a[i][0], d, a[i][1]]], 0x1a0d04); }
+        }
+        const g3 = new T.BufferGeometry(); g3.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g3.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); g3.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+        K.mesh(g3, see(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: T.DoubleSide })), 0, 0, 0, { cast: false }).renderOrder = 1;
+      }
     }
     const upMat = see(K.plastic(0xffffff, 0.45, { vertexColors: true }));
     const upProp = BL && see(BL.mat.clone()); // the models up there fade with the floor, so they have a material of their own
@@ -245,6 +258,13 @@ export default {
   },
 
   aiHazards() { return A ? A.haz : null; },
+  // through a gap in the upper floor and on from further round the lap: only by the short cut's hole, or by the big drop from the
+  // road that leads there (straight across to it from the start of the spiral would skip a sixth of the lap)
+  mayDrop(e, s) {
+    if (!A) return true;
+    const L = A.track.length, on = mod(s - e.trackS, L), h = A.holes.find((q) => q.kind === 'short');
+    return on > L / 2 || on < 60 || inHole(h, e.car.x, e.car.z, 4);
+  },
   offRoadS(c) { return A && c.level === 0 && inDen(c, c.airborne ? 5 : 1) ? A.denS : null; },
   // the way out of the den, past the trap while it is set
   aiAim(e) {
