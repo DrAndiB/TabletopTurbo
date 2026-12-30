@@ -262,7 +262,7 @@ export default {
     // the upper floor turns to glass while the car in view is under it
     let best = null, bd = Infinity;
     for (const e of game.cars) { if (e.out || (game.state !== 'attract' && !e.human && game.cars.some((o) => o.human && !o.finished && !o.out))) continue; const d = Math.hypot(e.car.x - game.camX, e.car.z - game.camZ); if (d < bd) { bd = d; best = e.car; } }
-    const under = best && best.level === 0 && best.y < UP - 3 && inSlab(best.x, best.z + 3) ? 1 : 0;
+    const under = best && best.level === 0 && best.y < UP - 3 && (inSlab(best.x, best.z + 3) || inSlab(best.x + best.vx * 0.4, best.z + best.vz * 0.4 + 3)) ? 1 : 0; // (clear before the car drives in)
     A.fade += (under - A.fade) * (1 - Math.exp(-7 * Math.min(0.1, dt || 0.016)));
     const op = 1 - 0.86 * A.fade; for (const m of A.uMats) { m.opacity = m === A.slab.material ? 1 - 0.97 * A.fade : 1 - 0.91 * A.fade; m.depthWrite = op > 0.9; }
     A.U.visible = op > 0.3;

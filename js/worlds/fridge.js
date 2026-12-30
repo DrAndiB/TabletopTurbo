@@ -38,6 +38,7 @@ export default {
   fallOffEdges: true,
   floorY: -60,
   offCourse: 12,
+  camLook: 0.74, // the straights run up and down the screen: with the full look ahead the car would touch its edge
   skidColor: 0x20242a,
   dust: { normal: { color: 0xc8d4e0, size: 0.6, life: 0.3, up: 1, grav: 0, alpha: 0.1, grow: 2, rate: 0.3 }, slick: { color: 0xbfe6ff, size: 0.7, life: 0.5, up: 4, grav: 22, alpha: 0.7, grow: 1.1, rate: 2 } },
   lighting: {

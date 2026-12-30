@@ -1327,7 +1327,7 @@ export class Game {
   // across the short side of the screen (sideways on a phone held upright, up or down when it is held flat).
   soloFocus(e, baseW, asp) {
     const tr = this.track, c = e.car, S = SOLO_CAM;
-    const look = clamp(Math.hypot(c.vx, c.vz) * S.secs, S.min, S.max);
+    const look = clamp(Math.hypot(c.vx, c.vz) * S.secs, S.min, S.max) * (this.def.camLook || 1); // (camLook: a table may look less far)
     let minX = c.x, maxX = c.x, minZ = c.z, maxZ = c.z;
     for (const k of [0.5, 1]) {
       const a = tr.at(e.trackS + look * k);
