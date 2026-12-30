@@ -99,7 +99,7 @@ export default {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vP; uniform sampler2D uLines;\n${HEAD}`).replace('#include <map_fragment>', `#include <map_fragment>
         vec4 mw = mowAt(vP); vec2 dir = mw.gb * 2.0 - 1.0; float cut = smoothstep(0.35, 0.65, mw.r);
         float stripe = 0.5 + 0.5 * dot(dir, vec2(0.45, 0.89));
-        vec3 lawn = mix(vec3(0.115, 0.27, 0.045), vec3(0.30, 0.50, 0.125), stripe) * (0.8 + 0.45 * diffuseColor.g / 0.2);
+        vec3 lawn = mix(vec3(0.070, 0.205, 0.028), vec3(0.165, 0.345, 0.055), stripe) * (0.8 + 0.45 * diffuseColor.g / 0.2);
         diffuseColor.rgb = mix(diffuseColor.rgb * 0.62, lawn, cut);
         float chalk = texture2D(uLines, vec2((vP.x - ${PITCH.x0}.0) / ${PITCH.w}.0, 1.0 - (vP.y - ${PITCH.z0}.0) / ${PITCH.d}.0)).g;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.94, 0.9), chalk * 0.92);`);
@@ -130,12 +130,12 @@ export default {
         transformed.x += wind * up * up * (1.0 - cut);
         vec3 tall = mix(vec3(0.050, 0.125, 0.018), mix(vec3(0.23, 0.42, 0.075), vec3(0.40, 0.47, 0.13), rnd * rnd), up);
         float stripe = 0.5 + 0.5 * dot(dir, vec2(0.45, 0.89));
-        vec3 lawn = mix(vec3(0.14, 0.32, 0.05), vec3(0.36, 0.58, 0.15), stripe) * (0.85 + 0.3 * rnd);
+        vec3 lawn = mix(vec3(0.090, 0.245, 0.034), vec3(0.205, 0.405, 0.072), stripe) * (0.85 + 0.3 * rnd);
         vTint = mix(tall, lawn, cut);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint;').replace('#include <color_fragment>', 'diffuseColor.rgb = vTint;').replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     };
     A.grass = [];
-    const low = K.quality && K.quality.tilt === false, CELL = 40, near = blades(low ? 4 : 6, 1.45, 0.75, 0.13), far = blades(low ? 4 : 6, 2.1, 1.1, 0.17);
+    const low = K.quality && K.quality.tilt === false, CELL = 48, near = blades(low ? 4 : 6, 1.45, 0.75, 0.13), far = blades(low ? 4 : 6, 2.1, 1.1, 0.17);
     const list = {};
     const put = (kind, x, z, s) => { const k = `${kind}|${Math.floor(x / CELL)}|${Math.floor(z / CELL)}`; (list[k] ||= []).push({ x, z, y: 0, ry: r() * 6.3, s }); };
     const stepN = low ? 1.45 : 1.12, stepF = low ? 3 : 2.3;
@@ -157,25 +157,29 @@ export default {
       for (const sd of [-1, 1]) { const q = track.place(s, sd * half); K.circle(q.x, q.z, 0.75, h); parts.push(P(G.cyl(0.6, 0.6, h, 12), 0xf8f8f4, 0, h / 2, sd * half), P(G.cyl(0.25, 0.25, back + 1, 8), 0xd8d8d4, -back / 2, h - 0.6, sd * half, { rz: PI / 2 - 0.0 })); }
       parts.push(P(G.cyl(0.6, 0.6, half * 2 + 1.2, 12), 0xf8f8f4, 0, h, 0, { rx: PI / 2 }));
       toy(parts, paint, p.x, 0, p.z, p.angle, { model: 'goal' });
-      const roof = K.mesh(new T.PlaneGeometry(back, half * 2), net(4, 13), p.x - Math.cos(p.angle) * back / 2, h - 0.5, p.z - Math.sin(p.angle) * back / 2, { cast: false, receive: false });
-      roof.rotation.order = 'YXZ'; roof.rotation.y = -p.angle; roof.rotation.x = -PI / 2;
+      if (!BL) { // (the model has its own net)
+        const roof = K.mesh(new T.PlaneGeometry(back, half * 2), net(4, 13), p.x - Math.cos(p.angle) * back / 2, h - 0.5, p.z - Math.sin(p.angle) * back / 2, { cast: false, receive: false });
+        roof.rotation.order = 'YXZ'; roof.rotation.y = -p.angle; roof.rotation.x = -PI / 2;
+      }
       void face;
     }
     const flags = [];
     A.flags = [];
     for (const [x, z] of [[-112, -92], [112, -92], [-112, 92], [112, 92], [0, -92], [0, 92]]) {
       if (!K.offRoad(x, z, 1.2)) continue;
-      flags.push(P(G.cyl(0.22, 0.28, 9, 8), 0xf6f0de, x, 4.5, z)); K.circle(x, z, 0.5, 9);
+      if (BL) BL.place('flagpole', x, 0, z); else flags.push(P(G.cyl(0.22, 0.28, 9, 8), 0xf6f0de, x, 4.5, z));
+      K.circle(x, z, 0.5, 9);
       const f = new T.Mesh(new T.PlaneGeometry(3.6, 2.4, 6, 1), K.std({ color: 0xff7a1c, side: T.DoubleSide, roughness: 0.7 })); f.geometry.translate(1.8, 0, 0); f.position.set(x, 7.8, z); K.add(f); A.flags.push(f);
     }
-    toy(flags, paint);
+    if (!BL) toy(flags, paint);
     const ballTex = (() => {
       const c = TX.makeCanvas(256, 128), g = c.getContext('2d'); g.fillStyle = '#fbfbf6'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#16181c';
       for (let k = 0; k < 4; k++) for (let i = 0; i < 6; i++) { const x = i * 43 + (k % 2) * 21, y = 16 + k * 32; g.beginPath(); for (let a = 0; a < 5; a++) g.lineTo(x + Math.cos(a * 1.257) * 11, y + Math.sin(a * 1.257) * 9); g.fill(); }
       return TX.toTexture(c, { wrap: true });
     })();
     for (const [x, z, R] of [[0, 0, 3.6], [-6, 60, 2.2], [92, -40, 2.2], [-100, 20, 2.2]]) {
-      const m = K.add(new T.Mesh(new T.SphereGeometry(R, 24, 16), K.plastic(0xffffff, 0.4, { map: ballTex })));
+      const m = K.add(BL ? new T.Group() : new T.Mesh(new T.SphereGeometry(R, 24, 16), K.plastic(0xffffff, 0.4, { map: ballTex })));
+      if (BL) { const b = BL.mesh('football'); b.scale.setScalar(R / 3.6); m.add(b); }
       K.physics.addDynamic({ x, z, r: R, m: R * 0.35, mesh: m, friction: 7, mat: 'soft' });
     }
 
@@ -183,8 +187,8 @@ export default {
     const soil = K.std({ color: 0x5a3b20, roughness: 1 });
     for (const [x, z, lat, phase] of [[20, 77, 3.2, 0.5], [100, -79, -3.4, 3.6], [-137, -34, 3.2, 6.4], [-90, 43, -2.6, 2.2]]) {
       const s = sAt(x, z), q = track.place(s, lat), g = new T.Group(); g.position.set(q.x, 0, q.z);
-      const heap = new T.Mesh(K.lathe([[0, 1.7], [0.7, 1.6], [1.5, 1.05], [2.3, 0.35], [2.9, 0]].reverse(), 14), soil); g.add(heap);
-      for (let i = 0; i < 9; i++) { const c = new T.Mesh(G.ico(r.range(0.25, 0.5)), soil), a = r() * 6.3, d = r.range(1.6, 3.2); c.position.set(Math.cos(a) * d, 0.2, Math.sin(a) * d); g.add(c); }
+      const heap = new T.Mesh(K.lathe([[0, 1.7], [0.7, 1.6], [1.5, 1.05], [2.3, 0.35], [2.9, 0]].reverse(), 14), soil); g.add(BL ? BL.mesh('heap') : heap);
+      for (let i = 0; i < 9; i++) { const c = new T.Mesh(G.ico(r.range(0.25, 0.5)), soil), a = r() * 6.3, d = r.range(1.6, 3.2); c.position.set(Math.cos(a) * d, 0.2, Math.sin(a) * d); if (!BL) g.add(c); }
       const mole = new T.Group();
       if (BL) mole.add(BL.mesh('mole'));
       else mole.add(new T.Mesh(geoOf([P(G.sph(0.95, 14), 0x2c2a30, 0, 0, 0, { sy: 1.15 }), P(G.cone(0.42, 0.9, 10), 0x2c2a30, 0, 0.15, 0.95, { rx: PI / 2 }), P(G.sph(0.24, 8), 0xf28aa0, 0, 0.15, 1.42), P(G.box(1.1, 0.34, 0.1), 0x101014, 0, 0.55, 0.86), P(G.box(0.5, 0.2, 0.9), 0xf28aa0, 1, -0.1, 0.35, { ry: 0.5 }), P(G.box(0.5, 0.2, 0.9), 0xf28aa0, -1, -0.1, 0.35, { ry: -0.5 })]), paint));
@@ -197,15 +201,47 @@ export default {
 
     // ---------------- advertising boards round the pitch, the stands ----------------
     const ads = [['TURBO COLA', '#d8322a', '#fff'], ['LAWN & ORDER', '#135e2c', '#ffe9a8'], ['GRASSHOPPER FC', '#1c4fa8', '#fff'], ['MOW MONEY BANK', '#f0bb1c', '#1a1a1a'], ['HAY FEVER? ACHOO!', '#fff', '#c0262d'], ['CUT PRICE CUTS', '#ff7a1c', '#fff']];
-    let n = 0;
-    const board = (x, z, ang) => {
-      const [t, bg, fg] = ads[n++ % ads.length], w = 24, c = TX.makeCanvas(384, 64), g = c.getContext('2d');
-      g.fillStyle = bg; g.fillRect(0, 0, 384, 64); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; let px = 44; g.font = `${px}px "Lilita One", sans-serif`; while (g.measureText(t).width > 360) g.font = `${--px}px "Lilita One", sans-serif`; g.fillText(t, 192, 35);
-      const side = K.std({ color: 0x3a3a3a }), m = new T.MeshStandardMaterial({ map: TX.toTexture(c, { wrap: false }), roughness: 0.6 });
-      K.mesh(new T.BoxGeometry(w, 4, 0.5), [side, side, side, side, m, m], x, 2, z, { ry: ang }).rotation.order = 'YXZ';
-    };
-    for (let i = -6; i <= 6; i++) board(i * 25, -99.6, 0);
-    for (let i = -3; i <= 3; i++) { board(-160.5, i * 26, PI / 2); board(160.5, i * 26, -PI / 2); }
+    // all in one mesh, their pictures in one atlas; the frames are instances
+    {
+      const R = 128, c = TX.makeCanvas(768, R * ads.length), g = c.getContext('2d'), spots = [];
+      ads.forEach(([t, bg, fg], i) => {
+        g.fillStyle = bg; g.fillRect(0, i * R, 768, R); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+        let px = 88; g.font = `${px}px "Lilita One", sans-serif`; while (g.measureText(t).width > 710) g.font = `${--px}px "Lilita One", sans-serif`;
+        g.fillText(t, 384, i * R + 70);
+      });
+      for (let i = -6; i <= 6; i++) spots.push([i * 25, -99.6, 0]);
+      for (let i = -3; i <= 3; i++) spots.push([-160.5, i * 26, PI / 2], [160.5, i * 26, -PI / 2]);
+      const pos = [], nor = [], uv = [], idx = [];
+      spots.forEach(([x, z, a], n) => {
+        const cs = Math.cos(a), sn = Math.sin(a), v0 = 1 - ((n % ads.length) + 0.97) / ads.length, v1 = 1 - ((n % ads.length) + 0.03) / ads.length;
+        for (const f of [1, -1]) { // front and back
+          const o = pos.length / 3;
+          for (const [u, y] of [[0, 0.2], [1, 0.2], [1, 4], [0, 4]]) { const w = (u - 0.5) * 24 * f; pos.push(x + cs * w + sn * 0.25 * f, y, z - sn * w + cs * 0.25 * f); nor.push(sn * f, 0, cs * f); uv.push(u, y > 1 ? v1 : v0); }
+          idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+        }
+      });
+      const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); q.setIndex(idx);
+      const tx = TX.toTexture(c, { wrap: false }); tx.anisotropy = 8;
+      K.mesh(q, new T.MeshStandardMaterial({ map: tx, roughness: 0.5 }), 0, 0, 0);
+      const list = spots.map(([x, z, ry]) => ({ x, y: 0, z, ry }));
+      if (BL) BL.many('hoarding', list, { cell: 160 });
+      else K.instances(G.box(24.4, 0.3, 0.6), K.std({ color: 0x8a8f94, roughness: 0.5 }), list.map((o) => ({ ...o, y: 4.1 })));
+    }
+    if (BL) {
+      // toy stands full of peg people, floodlights at the corners, and what lies about on the table beside the pitch
+      BL.many('stand', [[-100, -113.5, 0], [-34, -114, 0], [34, -113.5, 0], [100, -114, 0], [-70, 114, PI], [70, 114, PI]].map(([x, z, ry]) => ({ x, y: 0, z, ry })), { cell: 0 });
+      BL.many('flood', [[-177, -117, 0.7], [177, -117, -0.7], [-177, 117, 2.4], [177, 117, -2.4]].map(([x, z, ry]) => ({ x, y: 0, z, ry })), { cell: 0 });
+      BL.place('boot', 183, 0, -52, { ry: 1.25 }); BL.place('boot', 184, 0, -22, { ry: 1.75 });
+      BL.place('whistle', -182, 0, 40, { ry: -1.2 }); BL.place('trophy', 0, 0, 122, { ry: 0.4 }); BL.place('drink', -181, 0, -40); BL.place('seedbox', 182, 0, 46, { ry: -1.1 });
+      // flowers in the grass beside the course (with random numbers of their own: the race stays as it is)
+      const q = K.rng(77), kinds = { lawndaisy: [], dandelion: [], clover: [] };
+      for (let i = 0; i < 420; i++) {
+        const x = PITCH.x0 + 4 + q() * (PITCH.w - 8), z = PITCH.z0 + 4 + q() * (PITCH.d - 8), k = q(), s = 0.85 + q() * 0.5, ry = q() * 6.3;
+        if (Math.sin(x * 0.055 + 1) * Math.sin(z * 0.08) < -0.15 || track.distTo(x, z).dist < W / 2 + 3.2) continue; // (in patches)
+        kinds[k < 0.5 ? 'lawndaisy' : k < 0.82 ? 'dandelion' : 'clover'].push({ x, y: 0.95, z, ry, s });
+      }
+      for (const [n, l] of Object.entries(kinds)) if (l.length) BL.many(n, l, { cell: 160, cast: false, mat: BL.thin });
+    }
     TM.startLine(40, 0.05);
   },
 

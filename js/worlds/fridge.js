@@ -78,7 +78,9 @@ export default {
     // handles: chrome bars on the opening side
     const chrome = K.metal(0xe8ecf0, 0.12);
     for (const [za, zb] of [[-118, -72], [-38, 24]]) {
-      K.mesh(G.cyl(2.2, 2.2, zb - za, 18), chrome, 124, 6, (za + zb) / 2, { rx: PI / 2 }); for (const q of [za + 4, zb - 4]) K.mesh(G.cyl(1.6, 2, 7, 14), chrome, 124, 3, q);
+      if (BL) BL.place(zb - za < 50 ? 'handle1' : 'handle2', 124, 0, (za + zb) / 2);
+      else K.mesh(G.cyl(2.2, 2.2, zb - za, 18), chrome, 124, 6, (za + zb) / 2, { rx: PI / 2 });
+      if (!BL) for (const q of [za + 4, zb - 4]) K.mesh(G.cyl(1.6, 2, 7, 14), chrome, 124, 3, q);
       K.capsule(124, za, 124, zb, 2.4, 9, { mat: 'metal' });
     }
     // the crack: open except where a ruler bridges it
@@ -134,11 +136,12 @@ export default {
       for (const x of [0.68, 0.82]) { g.strokeStyle = '#2a4fae'; g.beginPath(); g.arc(w * x, h * 0.55, w * 0.045, 0, 7); g.moveTo(w * x, h * 0.6); g.lineTo(w * x, h * 0.74); g.moveTo(w * (x - 0.05), h * 0.66); g.lineTo(w * (x + 0.05), h * 0.66); g.moveTo(w * x, h * 0.74); g.lineTo(w * (x - 0.04), h * 0.82); g.moveTo(w * x, h * 0.74); g.lineTo(w * (x + 0.04), h * 0.82); g.stroke(); }
     };
     const note = (bg, lines, fg = '#2a2a2a', font = '"Rubik"') => (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.font = `${Math.round(h / (lines.length + 1.4))}px ${font}, sans-serif`; lines.forEach((t, i) => { let k = h / (lines.length + 1.4); while (g.measureText(t).width > w * 0.88) { k *= 0.94; g.font = `${k}px ${font}, sans-serif`; } g.fillText(t, w * 0.07, h * (i + 1.1) / (lines.length + 0.6)); }); };
+    const button = (c, x, y, z) => { if (BL) { const m = BL.one('pin', c); m.position.set(x, y, z); K.add(m); } else toy([P(G.cyl(1.7, 2, 1.1, 18), c, 0, 0.6, 0), P(G.sph(1.3, 14), c, 0, 1.1, 0, { sy: 0.5 })], paint, x, y, z); };
     const sheet = (x, z, w, d, draw, ang = 0, y = 0.06, pin = 0xe23b2e, opts = {}) => {
       const c = TX.makeCanvas(256, Math.round(256 * d / w)), g = c.getContext('2d'); draw(g, c.width, c.height, K.rng(Math.round(x * 7 + z * 13)));
       const geo = new T.PlaneGeometry(w, d, 1, 10), m = K.mesh(geo, new T.MeshStandardMaterial({ map: TX.toTexture(c, { wrap: false }), roughness: 0.85, side: T.DoubleSide }), x, y, z, { rx: -PI / 2, rz: -ang });
       if (!opts.flat) A.papers.push({ m, d, ph: r() * 6, lift: opts.lift ?? 1 });
-      if (pin) { const q = [x + Math.sin(ang) * (d / 2 - 2.5), z - Math.cos(ang) * (d / 2 - 2.5)]; toy([P(G.cyl(1.7, 2, 1.1, 18), pin, 0, 0.6, 0), P(G.sph(1.3, 14), pin, 0, 1.1, 0, { sy: 0.5 })], paint, q[0], y, q[1], 0, { model: 'pin' }); if (K.offRoad(q[0], q[1], 1)) K.circle(q[0], q[1], 2, 2.4, { mat: 'plastic' }); }
+      if (pin) { const q = [x + Math.sin(ang) * (d / 2 - 2.5), z - Math.cos(ang) * (d / 2 - 2.5)]; button(pin, q[0], y, q[1]); if (K.offRoad(q[0], q[1], 1)) K.circle(q[0], q[1], 2, 2.4, { mat: 'plastic' }); }
       return m;
     };
     // on the road: less hold (physics.pull.at)
@@ -163,20 +166,25 @@ export default {
       const c = TX.makeCanvas(96), g = c.getContext('2d'); g.fillStyle = '#fff'; g.font = '92px "Lilita One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 48, 54);
       const t = TX.toTexture(c, { wrap: false }), grp = new T.Group();
       for (let k = 0; k < 5; k++) { const m = new T.Mesh(new T.PlaneGeometry(6.4, 6.4), new T.MeshStandardMaterial({ map: t, alphaTest: 0.5, color: COL[i % 6], roughness: 0.35, side: T.DoubleSide })); m.rotation.x = -PI / 2; m.position.y = 0.2 + k * 0.28; if (k < 4) m.material.color.multiplyScalar(0.72); grp.add(m); }
-      K.add(grp, { cast: false }); const top = grp.children[4]; top.castShadow = true;
+      if (BL) { grp.clear(); grp.add(BL.one(`l_${ch}`, COL[i % 6])); }
+      K.add(grp, { cast: false }); grp.children[BL ? 0 : 4].castShadow = true;
       const d = physics.addDynamic({ x, z, r: 2.5, m: 0.7, h: 1.5, mesh: grp, friction: 16, baseY: 0.12, slide: true, spin: 0.05, mat: 'plastic', keepScale: true });
       A.letters.push(d);
     };
-    'TURBO'.split('').forEach((c, i) => letter(c, -38 + i * 7.4, 94, i)); 'MILK'.split('').forEach((c, i) => letter(c, 60 + i * 7, 20, i + 2)); 'ABC'.split('').forEach((c, i) => letter(c, -90 + i * 7, -96, i + 1));
+    'TURBO'.split('').forEach((c, i) => letter(c, -38 + i * 7.4, 94, i)); 'MILK'.split('').forEach((c, i) => letter(c, 54 + i * 7, 20, i + 2)); 'ABC'.split('').forEach((c, i) => letter(c, -90 + i * 7, -96, i + 1));
 
     // ---------------- a felt pen on a string swings across the road ----------------
     {
       let L = Infinity; // its tip comes just short of the middle of the road
       for (let i = 0; i < track.N; i++) if (Math.abs(Math.atan2(track.x[i] - PEN.x, track.z[i] - PEN.z)) < PEN.amp) L = Math.min(L, Math.hypot(track.x[i] - PEN.x, track.z[i] - PEN.z) - 1.2);
       const pen = new T.Group();
-      if (BL) pen.add(BL.mesh('pen')); else pen.add(new T.Mesh(TM.geoOf([P(G.cyl(1.25, 1.25, 11, 14), 0x2a66d8, 0, 0, L - 5.5, { rx: PI / 2 }), P(G.cyl(1.32, 1.32, 4, 14), 0x153a86, 0, 0, L - 12, { rx: PI / 2 }), P(G.cone(0.8, 2, 12), 0x15171c, 0, 0, L + 0.8, { rx: PI / 2 }), P(G.cyl(0.14, 0.14, L - 13, 5), 0xe9dfc6, 0, 0, (L - 13) / 2, { rx: PI / 2 })]), paint));
+      if (BL) { // the pen's tip is its origin; a string to its ring
+        const m = BL.mesh('pen'), string = BL.dress(new T.CylinderGeometry(0.16, 0.16, L - 14, 6).rotateX(PI / 2), { color: 0xe9dfc6, rough: 0.9 });
+        m.position.z = L; string.position.z = (L - 14) / 2; pen.add(m, string);
+      } else pen.add(new T.Mesh(TM.geoOf([P(G.cyl(1.25, 1.25, 11, 14), 0x2a66d8, 0, 0, L - 5.5, { rx: PI / 2 }), P(G.cyl(1.32, 1.32, 4, 14), 0x153a86, 0, 0, L - 12, { rx: PI / 2 }), P(G.cone(0.8, 2, 12), 0x15171c, 0, 0, L + 0.8, { rx: PI / 2 }), P(G.cyl(0.14, 0.14, L - 13, 5), 0xe9dfc6, 0, 0, (L - 13) / 2, { rx: PI / 2 })]), paint));
       pen.position.set(PEN.x, 1.6, PEN.z); K.add(pen); A.pen = pen;
-      toy([P(G.cyl(2.2, 2.6, 1.6, 20), 0x2fae5a, 0, 0.8, 0)], paint, PEN.x, 0, PEN.z, 0, { model: 'pin' }); K.circle(PEN.x, PEN.z, 2.6, 2);
+      if (BL) { const m = BL.one('pin', 0x2fae5a); m.scale.setScalar(1.3); m.position.set(PEN.x, 0, PEN.z); K.add(m); } else toy([P(G.cyl(2.2, 2.6, 1.6, 20), 0x2fae5a, 0, 0.8, 0)], paint, PEN.x, 0, PEN.z);
+      K.circle(PEN.x, PEN.z, 2.6, 2);
       const tip = (t, l) => { const a = penAngle(t); return [PEN.x + Math.sin(a) * l, PEN.z + Math.cos(a) * l]; };
       K.mover({ type: 'capsule', r: 1.25, h: 3, mat: 'plastic' }, (t) => { const a = tip(t, L - 12), b = tip(t, L); return { x1: a[0], z1: a[1], x2: b[0], z2: b[1] }; });
       // computer drivers time it (Game.aiTiming): would the pen touch a car there?
@@ -197,6 +205,12 @@ export default {
       const cc = [0xd8322a, 0xf2c230, 0xff8a1c][kind];
       toy(kind === 1 ? [P(G.tor(4.4, 1.5, 2.2, 18), cc, 0, 1.5, 0, { rx: -PI / 2 }), P(G.cyl(0.4, 0.6, 1.4, 8), 0x6a4a1a, 4.2, 1.5, -0.4, { rz: PI / 2 })] : [P(G.sph(3.4, 20), cc, 0, 0.6, 0, { sy: 0.7 }), P(G.cyl(0.2, 0.3, 1.8, 6), 0x5a3a16, 0, 2.9, -1, { rx: -0.8 }), P(G.sph(1.1, 10), 0x3f9a3a, 1.2, 2.8, -1.4, { sy: 0.3, sz: 0.6 })], paint, x, 0, z, 0.4, { model: ['apple', 'banana', 'orange'][kind] });
       K.circle(x, z, kind === 1 ? 4 : 3.6, 4, { mat: 'plastic' }); fruit.push([x, z]);
+    }
+
+    // more magnets where there is room for them, out of the cars' reach
+    if (BL) {
+      for (const [n, x, z, ry] of [['badge', 24, -119, 0], ['timer', -36, 80, 0.3], ['souvenir', -77, -33, 0.12], ['thermo', 60, -9, 0], ['opener', 113, -4, 1.45], ['ladybird', 84, -41, 0.9], ['banana', -116, 113, -0.5], ['apple', 12, 92, 0.2]]) BL.place(n, x, 0, z, { ry });
+      for (const [n, x, z, ry, c] of [['star', 21, 31, 0.2, 0xffd23c], ['cloud', 40, 85, -0.1, 0x8fd0ff], ['heart', -52, -40, 0.25, 0xff7fa8], ['star', -116, -117, -0.3, 0x7ddc8a], ['heart', 112, 116, -0.2, 0xff8a4a]]) { const m = BL.one(n, c); m.position.set(x, 0, z); m.rotation.y = ry; K.add(m); }
     }
 
     // cold water runs down from the freezer: a wet streak across the climb

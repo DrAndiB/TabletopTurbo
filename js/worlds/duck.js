@@ -89,11 +89,21 @@ export default {
     };
 
     // ---------------- worktop with a hole for the sink, cupboards, kitchen floor ----------------
-    const stone = TX.mottledTextures({ size: 512, a: 0x5c6a66, b: 0x77867f, seed: 9, period: 18, bump: 0.6 });
-    for (const x of Object.values(stone)) if (x && x.isTexture) { x.wrapS = x.wrapT = T.RepeatWrapping; x.repeat.set(1 / 60, 1 / 60); }
+    // terrazzo: chips of stone in a dark ground, polished
+    const stone = (() => {
+      const N = 1024, c = TX.makeCanvas(N), g = c.getContext('2d'), q = K.rng(9), cols = ['#5d6d66', '#5d6d66', '#6d7d75', '#38443f', '#38443f', '#87958c', '#c9c1ac', '#a98760', '#2a332f'];
+      g.fillStyle = '#4a5852'; g.fillRect(0, 0, N, N);
+      for (let i = 0; i < 2600; i++) {
+        const x = q() * N, y = q() * N, s = i < 420 ? 7 + q() * 11 : 1.5 + q() * 4.5, a0 = q() * 6.3, n = 4 + Math.floor(q() * 3), pts = [];
+        for (let k = 0; k < n; k++) { const a = a0 + (k / n) * TAU, l = s * (0.65 + 0.5 * q()); pts.push([Math.cos(a) * l * 1.25, Math.sin(a) * l * 0.85]); }
+        g.fillStyle = cols[Math.floor(q() * cols.length)]; g.globalAlpha = i < 420 ? 0.8 : 0.6;
+        for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { if (x + ox < -30 || x + ox > N + 30 || y + oy < -30 || y + oy > N + 30) continue; g.beginPath(); for (const [a, b] of pts) g.lineTo(x + ox + a, y + oy + b); g.fill(); }
+      }
+      const map = TX.toTexture(c, { repeat: [1 / 72, 1 / 72] }); map.anisotropy = 8; return { map };
+    })();
     {
       const top = new T.Shape(); top.moveTo(-190, -130); top.lineTo(162, -130); top.lineTo(162, 100); top.lineTo(-190, 100); top.closePath(); top.holes.push(sinkShape(1.2, new T.Path()));
-      const g = new T.ShapeGeometry(top, 10); flat(g, K.std({ map: stone.map, roughness: 0.35, metalness: 0 }), -0.02);
+      const g = new T.ShapeGeometry(top, 10); flat(g, K.std({ map: stone.map, roughness: 0.28, metalness: 0 }), -0.02);
       K.mesh(new T.BoxGeometry(352, 6, 3), K.std({ color: 0x55625e, roughness: 0.35 }), -14, -3.02, 99.6); K.mesh(new T.BoxGeometry(3, 6, 230), K.std({ color: 0x55625e, roughness: 0.35 }), 161, -3.02, -15);
       K.mesh(new T.BoxGeometry(346, 60, 4), K.std({ color: 0xe9e2d2, roughness: 0.6 }), -14, -36, 95); K.mesh(new T.BoxGeometry(4, 60, 226), K.std({ color: 0xe9e2d2, roughness: 0.6 }), 157, -36, -15);
       const c = TX.makeCanvas(256), q = c.getContext('2d'); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { q.fillStyle = (x + y) % 2 ? '#d9cdb8' : '#a8603f'; q.fillRect(x * 64, y * 64, 64, 64); }
@@ -112,8 +122,8 @@ export default {
       const wall = K.metal(0xaab4ba, 0.45); wall.side = T.DoubleSide; K.mesh(w, wall, 0, 0, 0, { cast: false });
       const f = new T.ShapeGeometry(sinkShape(0), 10); flat(f, K.metal(0x9aa6ad, 0.5), D);
       const plate = K.ceramic(0xf4f1e8), prof = [[0, 0.4], [6, 0.4], [7, 1], [11, 2.4], [11.6, 2.6], [11, 2], [6.5, 0.2], [0, 0]].map(([a, b]) => new T.Vector2(a, b));
-      for (const [x, z, y, s, t] of [[-34, -20, 0, 1.1, 0.05], [-30, -17, 2, 1, 0.12], [52, 24, 0, 1.2, -0.06], [66, -22, 0, 0.9, 0.1], [6, 20, 0, 1, 0.3], [-48, 24, 0, 0.8, 0]]) K.mesh(new T.LatheGeometry(prof, 32), plate, x, D + y + 0.4, z, { rx: t, rz: t * 0.7, scale: s, cast: false });
-      for (const [x, z, a] of [[20, -4, 0.5], [24, -2, 0.7], [-8, -30, -0.4], [40, 6, 1.4]]) toy([P(G.box(17, 0.5, 1), 0xd8dde0, 0, 0, 0), P(G.sph(2, 14), 0xd8dde0, 10, 0, 0, { sy: 0.25, sx: 1.5 })], steel, x, D + 1, z, a, { cast: false });
+      for (const [x, z, y, s, t] of [[-34, -20, 0, 1.1, 0.05], [-30, -17, 2, 1, 0.12], [52, 24, 0, 1.2, -0.06], [66, -22, 0, 0.9, 0.1], [6, 20, 0, 1, 0.3], [-48, 24, 0, 0.8, 0]]) if (BL) { const m = BL.place('plate', x, D + y + 0.4, z, { scale: s }); m.rotation.x = t; m.rotation.z = t * 0.7; m.castShadow = false; } else K.mesh(new T.LatheGeometry(prof, 32), plate, x, D + y + 0.4, z, { rx: t, rz: t * 0.7, scale: s, cast: false });
+      for (const [x, z, a] of [[20, -4, 0.5], [24, -2, 0.7], [-8, -30, -0.4], [40, 6, 1.4]]) if (BL) BL.place(x === 24 || x === 40 ? 'fork' : 'tspoon', x, D + 1.2, z, { ry: -a }).castShadow = false; else toy([P(G.box(17, 0.5, 1), 0xd8dde0, 0, 0, 0), P(G.sph(2, 14), 0xd8dde0, 10, 0, 0, { sy: 0.25, sx: 1.5 })], steel, x, D + 1, z, a, { cast: false });
       // the water: clear blue with ripples, light on the crests
       const nn = TX.mottledTextures({ size: 256, a: 0x8080ff, b: 0x8080ff, seed: 21, period: 9, bump: 3.2 }).normalMap; nn.wrapS = nn.wrapT = T.RepeatWrapping; nn.repeat.set(1 / 70, 1 / 70);
       const wm = new T.MeshPhysicalMaterial({ color: 0x16a6d8, transparent: true, opacity: 0.72, roughness: 0.08, metalness: 0, normalMap: nn, normalScale: new T.Vector2(0.3, 0.3), clearcoat: 1, clearcoatRoughness: 0.03 });
@@ -198,32 +208,35 @@ export default {
       K.box(0, -101, 165, 2, 0, 60, { mat: 'glass' }); K.box(-160, 0, 2, 105, 0, 60, { mat: 'stone' });
     }
     // flower pots along the window
-    const leafy = (x, z, c) => { toy([P(G.cyl(4.2, 3.2, 6, 20), 0xc8643c, 0, 3, 0), P(G.cyl(4.6, 4.6, 1.4, 20), 0xd6764c, 0, 6, 0), ...Array.from({ length: 11 }, (_, i) => P(G.sph(2.3, 10), i % 3 ? 0x4f9a3c : 0x6cb84a, Math.cos(i * 2.4) * (1 + i * 0.28), 8 + (i % 4) * 1.3, Math.sin(i * 2.4) * (1 + i * 0.28), { sy: 0.7 })), ...Array.from({ length: 5 }, (_, i) => P(G.sph(1, 8), c, Math.cos(i * 1.3) * 3.4, 12 + (i % 2), Math.sin(i * 1.3) * 3.4))], paint, x, SILL, z, 0, { model: 'pot' }); K.circle(x, z, 4.5, SILL + 9, { mat: 'stone' }); };
+    const leafy = (x, z, c) => { if (BL) { const m = BL.one('pot', c, BL.thin); m.position.set(x, SILL, z); m.rotation.y = x; K.add(m); } else toy([P(G.cyl(4.2, 3.2, 6, 20), 0xc8643c, 0, 3, 0), P(G.cyl(4.6, 4.6, 1.4, 20), 0xd6764c, 0, 6, 0), ...Array.from({ length: 11 }, (_, i) => P(G.sph(2.3, 10), i % 3 ? 0x4f9a3c : 0x6cb84a, Math.cos(i * 2.4) * (1 + i * 0.28), 8 + (i % 4) * 1.3, Math.sin(i * 2.4) * (1 + i * 0.28), { sy: 0.7 })), ...Array.from({ length: 5 }, (_, i) => P(G.sph(1, 8), c, Math.cos(i * 1.3) * 3.4, 12 + (i % 2), Math.sin(i * 1.3) * 3.4))], paint, x, SILL, z); K.circle(x, z, 4.5, SILL + 9, { mat: 'stone' }); };
     leafy(-149, -90, 0xff6a8a); leafy(-76, -94.4, 0xffd23c); leafy(-24, -94.4, 0xff8a3c); leafy(-151, -34, 0xd86aff);
 
     // ---------------- on the worktop ----------------
     // kettle on its hob: the steam comes out of the spout
     {
-      const red = 0xe2473c; K.mesh(G.cyl(17, 17, 0.5, 40), K.std({ color: 0x15181a, roughness: 0.15 }), 96, 0.25, -62, { cast: false }); K.mesh(new T.TorusGeometry(12, 0.5, 6, 40), new T.MeshBasicMaterial({ color: 0xff5a2c }), 96, 0.55, -62, { rx: PI / 2, cast: false });
+      const red = 0xe2473c; if (BL) BL.place('hob', 96, 0, -62); else { K.mesh(G.cyl(17, 17, 0.5, 40), K.std({ color: 0x15181a, roughness: 0.15 }), 96, 0.25, -62, { cast: false }); K.mesh(new T.TorusGeometry(12, 0.5, 6, 40), new T.MeshBasicMaterial({ color: 0xff5a2c }), 96, 0.55, -62, { rx: PI / 2, cast: false }); }
       toy([P(G.cyl(8, 11.5, 13, 28), red, 0, 7, 0), P(G.sph(8, 24), red, 0, 13.5, 0, { sy: 0.45 }), P(G.sph(1.6, 12), 0x222222, 0, 18, 0), P(G.cyl(1.2, 2.6, 11, 14), red, 12, 9, 0, { rz: -0.85 }), P(G.tor(8.5, 1, PI, 24), 0x222222, 0, 14, 0)], paint, 96, 0.5, -62, PI * 0.88, { model: 'kettle' }); K.circle(96, -62, 11.5, 18, { mat: 'metal' });
-      const puff = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false }); A.puffs = [];
-      for (const q of STEAM) for (let i = 0; i < 9; i++) { const m = K.mesh(G.sph(1, 12), puff, q.x, 0, q.z, { cast: false, receive: false }); A.puffs.push({ m, q, u: i / 9, a: r() * TAU }); }
+      // steam: soft wisps, each turned its own way
+      const c = TX.makeCanvas(128), g = c.getContext('2d'), q0 = K.rng(5);
+      for (let i = 0; i < 26; i++) { const a = q0() * TAU, d = q0() * 30, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, s = 12 + q0() * 20, gr = g.createRadialGradient(x, y, 0, x, y, s); gr.addColorStop(0, i % 3 ? 'rgba(255,255,255,0.30)' : 'rgba(196,208,220,0.30)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
+      const wisp = TX.toTexture(c, { wrap: false }); A.puffs = [];
+      for (const q of STEAM) for (let i = 0; i < 9; i++) { const a = r() * TAU, m = new T.Sprite(new T.SpriteMaterial({ map: wisp, transparent: true, opacity: 0.7, depthWrite: false, rotation: a })); m.position.set(q.x, 0, q.z); m.renderOrder = 4; K.add(m, { cast: false, receive: false }); A.puffs.push({ m, q, u: i / 9, a }); }
       // the second one rises from a cup of tea on a raft (a sponge) in the sink
-      toy([P(G.rbox(13, 2.6, 9, 1), 0xf6d13a, 0, 0.6, 0), P(G.rbox(13, 1, 9, 0.4), 0x3c9a5a, 0, 2.2, 0)], paint, STEAM[1].x, 0, STEAM[1].z, 0.5, { model: 'sponge' }); K.mesh(K.lathe([[0, 0], [2.4, 0], [3.6, 3.6], [3.4, 3.6], [2.3, 0.4], [0, 0.4]], 24), K.ceramic(0xf4f1e8), STEAM[1].x, 2.7, STEAM[1].z); K.circle(STEAM[1].x, STEAM[1].z, 5.6, 6, { mat: 'soft' });
+      toy([P(G.rbox(13, 2.6, 9, 1), 0xf6d13a, 0, 0.6, 0), P(G.rbox(13, 1, 9, 0.4), 0x3c9a5a, 0, 2.2, 0)], paint, STEAM[1].x, 0, STEAM[1].z, 0.5, { model: 'sponge' }); if (BL) BL.place('cup', STEAM[1].x, 2.6, STEAM[1].z, { ry: 0.7 }); else K.mesh(K.lathe([[0, 0], [2.4, 0], [3.6, 3.6], [3.4, 3.6], [2.3, 0.4], [0, 0.4]], 24), K.ceramic(0xf4f1e8), STEAM[1].x, 2.7, STEAM[1].z); K.circle(STEAM[1].x, STEAM[1].z, 5.6, 6, { mat: 'soft' });
     }
     // washing-up bottle, a stack of plates, jars, a knife and carrots; peas and sugar to shove about
-    const jar = (x, z, c, h = 9, q = 4.2) => { toy([P(G.cyl(q, q, h, 24), c, 0, h / 2, 0), P(G.cyl(q * 0.92, q * 0.92, 1.8, 24), 0xf1ead8, 0, h + 0.9, 0)], paint, x, 0, z, 0, { model: 'jar' }); K.circle(x, z, q, h + 1, { mat: 'glass' }); };
+    const jar = (x, z, c, h = 9, q = 4.2) => { if (BL) { const m = BL.one('jar', c); m.scale.set(q / 4.2, h / 9, q / 4.2); m.position.set(x, 0, z); m.rotation.y = 0.3 + x; K.add(m); } else toy([P(G.cyl(q, q, h, 24), c, 0, h / 2, 0), P(G.cyl(q * 0.92, q * 0.92, 1.8, 24), 0xf1ead8, 0, h + 0.9, 0)], paint, x, 0, z); K.circle(x, z, q, h + 1, { mat: 'glass' }); };
     jar(118, -30, 0xc8642c); jar(128, -36, 0x7a9a3a, 11); jar(140, -26, 0x9a5a2a, 8); jar(148, 86, 0xd8a83a); jar(96, 52, 0x8a3a5a, 7, 3.6);
     toy([P(G.cyl(5, 5.4, 16, 24), 0x3ac06a, 0, 8, 0, { sz: 0.6 }), P(G.cyl(2, 3.6, 4, 16), 0x3ac06a, 0, 17.6, 0), P(G.cyl(1.4, 1.4, 3, 12), 0xffffff, 0, 20.5, 0), P(G.cyl(5.1, 5.45, 7, 24), 0xffffff, 0, 8, 0, { sz: 0.63 })], paint, 104, 0, -22, 0.4, { model: 'bottle' }); K.circle(104, -22, 5, 20, { mat: 'plastic' });
-    K.mesh(K.lathe([[0, 0], [10, 0], [13, 2], [13, 6], [10, 5.4], [0, 5]], 40), K.ceramic(0xdfeaf2), -92, 0, 60); K.circle(-92, 60, 13, 6, { mat: 'stone' });
+    if (BL) BL.place('bowl', -92, 0, 60); else K.mesh(K.lathe([[0, 0], [10, 0], [13, 2], [13, 6], [10, 5.4], [0, 5]], 40), K.ceramic(0xdfeaf2), -92, 0, 60); K.circle(-92, 60, 13, 6, { mat: 'stone' });
     toy([P(G.box(22, 0.5, 5), 0xdfe5e8, 8, 0.3, 0), P(G.rbox(13, 1.6, 3.6, 0.7), 0x3a2a20, -10, 0.8, 0)], paint, 24, 0, 63, 0.1, { model: 'knife' }); K.box(20, 63, 17, 2.2, 0.1, 1.4, { mat: 'metal' });
     for (const [x, z, a] of [[50, 58, 0.4], [58, 55, 0.7], [-20, 62, -0.2]]) { const g = G.cone(2.2, 15, 14); toy([P(g, 0xff8a24, 0, 2, 0, { rz: -PI / 2 }), P(G.sph(1.6, 8), 0x4f9a3c, -8.4, 2, 0, { sx: 1.8 })], paint, x, 0, z, a, { model: 'carrot' }); K.capsule(x - Math.cos(a) * 6, z - Math.sin(a) * 6, x + Math.cos(a) * 4, z + Math.sin(a) * 4, 1.8, 3.6, { mat: 'soft' }); }
     const small = (x, z, R, mesh, m = 0.35, friction = 14) => physics.addDynamic({ x, z, r: R, m, h: R * 2, mesh, friction, baseY: 0, slide: true, spin: 0.2, mat: 'soft', keepScale: true });
-    for (let i = 0; i < 16; i++) { const s = 90 + i * 17, p = track.place(s, (r() - 0.5) * 11); if (inSink(p.x, p.z, -6)) continue; const g = new T.Group(); g.add(new T.Mesh(G.sph(1, 12).translate(0, 1, 0), K.plastic(0x74c043, 0.4))); K.add(g); small(p.x, p.z, 1, g, 0.12, 9); }
-    for (const [x, z] of [[-70, 60], [-66, 62], [150, 30], [146, 24], [-150, 90]]) { const g = new T.Group(); g.add(new T.Mesh(new K.RoundedBoxGeometry(3.4, 3.4, 3.4, 2, 0.3).translate(0, 1.7, 0), K.std({ color: 0xffffff, roughness: 0.8 }))); K.add(g); small(x, z, 1.9, g, 0.6, 26); }
+    for (let i = 0; i < 16; i++) { const s = 90 + i * 17, p = track.place(s, (r() - 0.5) * 11); if (inSink(p.x, p.z, -6)) continue; const g = new T.Group(); if (BL) { const m = BL.mesh('pea'); m.rotation.y = i * 2; g.add(m); } else g.add(new T.Mesh(G.sph(1, 12).translate(0, 1, 0), K.plastic(0x74c043, 0.4))); K.add(g); small(p.x, p.z, 1, g, 0.12, 9); }
+    for (const [x, z] of [[-70, 60], [-66, 62], [150, 30], [146, 24], [-150, 90]]) { const g = new T.Group(); g.add(BL ? BL.mesh('sugar') : new T.Mesh(new K.RoundedBoxGeometry(3.4, 3.4, 3.4, 2, 0.3).translate(0, 1.7, 0), K.std({ color: 0xffffff, roughness: 0.8 }))); K.add(g); small(x, z, 1.9, g, 0.6, 26); }
     // corks and little rubber ducklings afloat
     for (const [x, z, k] of [[44, -2, 0], [-20, 14, 0], [20, -10, 1], [70, 16, 1], [-44, -14, 0], [-6, 34, 1]]) {
-      const g = new T.Group(); g.add(new T.Mesh(k ? TM.geoOf([P(G.sph(1.5, 14), 0xffd23c, 0, 0.6, 0, { sx: 1.2, sy: 0.8 }), P(G.sph(0.95, 12), 0xffd23c, 0.9, 1.9, 0), P(G.cone(0.4, 0.9, 8), 0xff7a1c, 2, 1.8, 0, { rz: -PI / 2 })]) : TM.geoOf([P(G.cyl(1.3, 1.1, 2.6, 14), 0xc89a62, 0, 0.3, 0, { rx: PI / 2 })]), paint)); K.add(g); A.bob.push(g.children[0]); small(x, z, 1.5, g, 0.3, 7);
+      const g = new T.Group(); g.add(BL ? BL.mesh(k ? 'duckling' : 'cork') : new T.Mesh(k ? TM.geoOf([P(G.sph(1.5, 14), 0xffd23c, 0, 0.6, 0, { sx: 1.2, sy: 0.8 }), P(G.sph(0.95, 12), 0xffd23c, 0.9, 1.9, 0), P(G.cone(0.4, 0.9, 8), 0xff7a1c, 2, 1.8, 0, { rz: -PI / 2 })]) : TM.geoOf([P(G.cyl(1.3, 1.1, 2.6, 14), 0xc89a62, 0, 0.3, 0, { rx: PI / 2 })]), paint)); K.add(g); A.bob.push(g.children[0]); small(x, z, 1.5, g, 0.3, 7);
     }
 
     // ---------------- in the air: rings of soap bubbles, a chain of small ones between them ----------------
@@ -315,7 +328,7 @@ export default {
     A.drop.visible = u > w; // it swells at the spout, then falls
     if (u > w) { const v = (u - w) / TAP.warn, f = Math.max(0, (v - 0.72) / 0.28); A.drop.scale.setScalar(0.4 + 1.5 * Math.min(1, v / 0.72)); A.drop.position.y = 23.4 - 23.4 * f * f; }
     A.ringM.forEach((m, i) => { const v = (time - (A.dripT ?? -99) - i * 0.18) / 0.9; m.visible = v > 0 && v < 1; if (m.visible) { m.scale.setScalar(1 + TAP.reach * v); m.material.opacity = 0.75 * (1 - v); } });
-    for (const p of A.puffs) { const v = (p.u + time * 0.16) % 1, k = p.q; p.m.position.set(k.x + Math.sin(p.a + v * 5) * k.r * 0.3, 5 + v * 17, k.z + Math.cos(p.a + v * 4) * k.r * 0.3); p.m.scale.setScalar(k.r * (0.3 + 0.55 * v) * Math.sin(Math.min(1, v * 1.02) * PI) ** 0.5); }
+    for (const p of A.puffs) { const v = (p.u + time * 0.16) % 1, k = p.q; p.m.position.set(k.x + Math.sin(p.a + v * 5) * k.r * 0.3, 5 + v * 17, k.z + Math.cos(p.a + v * 4) * k.r * 0.3); p.m.scale.setScalar(k.r * (0.8 + 1.7 * v)); p.m.material.opacity = 0.9 * Math.sin(Math.min(1, v * 1.02) * PI) ** 0.7; p.m.material.rotation = p.a + v * 1.6; }
     A.rings.forEach((q, i) => { const v = q.pop != null ? time - q.pop : 9; q.g.position.y = q.y + Math.sin(time * 1.3 + i) * 0.5; q.g.scale.setScalar(v < 0.35 ? 1 + v * 1.4 : v < 1.6 ? 0.001 : Math.min(1, (v - 1.6) * 2)); });
     A.bob.forEach((m, i) => { m.position.y = Math.sin(time * 2 + i * 1.7) * 0.14; m.rotation.x = Math.sin(time * 1.5 + i) * 0.1; });
   },

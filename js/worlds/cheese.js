@@ -102,8 +102,24 @@ export default {
       return f;
     };
     const paths = contour(hollow, SLAB.x0 - 6, SLAB.x1 + 6, SLAB.z0 - 6, SLAB.z1 + 6, 2);
-    const holesTex = (w, h, n, base, deep, seed) => { const c = TX.makeCanvas(w, h), g = c.getContext('2d'), q = K.rng(seed); g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const x = q() * w, y = q() * h, s = 3 + q() * q() * 26; for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { const gr = g.createRadialGradient(x + ox - s * 0.25, y + oy - s * 0.3, s * 0.1, x + ox, y + oy, s); gr.addColorStop(0, deep); gr.addColorStop(0.8, deep); gr.addColorStop(1, 'rgba(255,240,170,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(x + ox, y + oy, s, s * 0.85, 0, 0, TAU); g.fill(); } } return TX.toTexture(c, { repeat: [1, 1] }); };
-    const wallMat = K.std({ map: holesTex(512, 128, 34, '#ffdf7e', 'rgba(206,146,34,0.55)', 5), roughness: 0.55, side: T.DoubleSide });
+    // cheese: a soft, blotchy ground with eyes, lit from the upper left (as the sun stands here) so that they look sunk in
+    const holesTex = (w, h, n, base, deep, seed) => {
+      const c = TX.makeCanvas(w, h), g = c.getContext('2d'), q = K.rng(seed), eyes = [];
+      const round = (x, y, m, fn) => { for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) if (x + ox > -m && x + ox < w + m && y + oy > -m && y + oy < h + m) { g.save(); g.translate(x + ox, y + oy); fn(); g.restore(); } };
+      g.fillStyle = base; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 90; i++) { const x = q() * w, y = q() * h, s = w * (0.03 + 0.09 * q()), light = q() < 0.5; round(x, y, s, () => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, s); gr.addColorStop(0, light ? 'rgba(255,236,160,0.20)' : 'rgba(214,146,40,0.16)'); gr.addColorStop(1, light ? 'rgba(255,236,160,0)' : 'rgba(214,146,40,0)'); g.fillStyle = gr; g.fillRect(-s, -s, 2 * s, 2 * s); }); }
+      for (let i = 0; i < 900 && eyes.length < n; i++) {
+        const s = w * (0.004 + 0.030 * q() * q()), x = q() * w, y = q() * h; if (eyes.some(([a, b, t]) => Math.hypot(Math.min(Math.abs(a - x), w - Math.abs(a - x)), Math.min(Math.abs(b - y), h - Math.abs(b - y))) < s + t + w * 0.012)) continue;
+        eyes.push([x, y, s]); const a = q() * PI, k = 0.78 + 0.2 * q();
+        round(x, y, s * 1.4, () => {
+          g.beginPath(); g.ellipse(s * 0.09, s * 0.09, s * 1.07, s * 1.07 * k, a, 0, TAU); g.fillStyle = 'rgba(255,244,190,0.65)'; g.fill();
+          g.beginPath(); g.ellipse(0, 0, s, s * k, a, 0, TAU); g.fillStyle = deep; g.fill(); g.clip();
+          const gr = g.createRadialGradient(s * 0.55, s * 0.55, s * 0.1, s * 0.25, s * 0.25, s * 1.45); gr.addColorStop(0, 'rgba(255,222,120,0.95)'); gr.addColorStop(0.5, 'rgba(226,160,50,0.25)'); gr.addColorStop(1, 'rgba(120,66,8,0.60)'); g.fillStyle = gr; g.fillRect(-s * 1.2, -s * 1.2, s * 2.4, s * 2.4);
+        });
+      }
+      const t = TX.toTexture(c, { repeat: [1, 1] }); t.anisotropy = 8; return t;
+    };
+    const wallMat = K.std({ map: holesTex(1024, 256, 40, '#f7cf6c', '#d99a34', 5), roughness: 0.55, side: T.DoubleSide });
     {
       const pos = [], uv = [], idx = []; const H = UP - THICK + 0.05;
       for (const p of paths) {
@@ -144,7 +160,7 @@ export default {
       for (const h of all) { const p = new T.Path(); ring(h, 0.35).forEach(([x, z], i) => (i ? p.lineTo(x, z) : p.moveTo(x, z))); p.closePath(); sh.holes.push(p); }
       const g = new T.ExtrudeGeometry(sh, { depth: THICK - 0.7, bevelEnabled: true, bevelSize: 0.35, bevelThickness: 0.35, bevelSegments: 2, curveSegments: 10 }); g.rotateX(PI / 2);
       const uv = g.attributes.uv, po = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, po.getX(i) / 70, (po.getZ(i) + po.getY(i)) / 70);
-      A.slab = K.mesh(g, see(K.phys({ map: holesTex(1024, 1024, 46, '#ffd766', 'rgba(222,160,48,0.42)', 11), roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 })), 0, UP - 0.35, 0, { cast: true });
+      A.slab = K.mesh(g, see(K.phys({ map: holesTex(1024, 1024, 62, '#f3c556', '#d49430', 11), roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 })), 0, UP - 0.35, 0, { cast: true });
       // the road, left open over the holes
       const f = (n) => n.toFixed(3), cond = holes.map((h) => `(pow(abs(dot(p - vec2(${f(h.x)}, ${f(h.z)}), vec2(${f(Math.cos(h.ang))}, ${f(Math.sin(h.ang))}))) / ${f(h.a + 0.3)}, ${f(h.p)}) + pow(abs(dot(p - vec2(${f(h.x)}, ${f(h.z)}), vec2(${f(-Math.sin(h.ang))}, ${f(Math.cos(h.ang))}))) / ${f(h.b + 0.3)}, ${f(h.p)}) < 1.0)`).join(' || ');
       TM.cutAway(strip((i) => lv[i] === 1 || (lv[i] === 2 && track.x[i] > 0) || (track.x[i] < RAMP.x1 + 0.5 && track.z[i] < -60), -W2, W2, () => UP + 0.06, see(K.std({ map: deli('#d8402f'), roughness: 0.9 }))), cond, 'cheese-road');
@@ -155,7 +171,12 @@ export default {
       const rm = K.mesh(rg, see(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide, depthWrite: false })), 0, 0, 0, { cast: false }); rm.renderOrder = 1;
     }
     const upMat = see(K.plastic(0xffffff, 0.45, { vertexColors: true }));
-    const onTop = (parts, x, z, a = 0, model) => toy(parts, upMat, x, UP, z, a, { parent: U, model });
+    const upProp = BL && see(BL.mat.clone()); // the models up there fade with the floor, so they have a material of their own
+    const onTop = (parts, x, z, a = 0, model = null, color = null) => {
+      if (!BL) return toy(parts, upMat, x, UP, z, a, { parent: U });
+      const m = color == null ? BL.mesh(model, upProp) : BL.one(model, color, upProp);
+      m.position.set(x, UP, z); m.rotation.y = -a; U.add(m); return m;
+    };
     K.onFloor(1, () => {
       // the rind: a rim all round, and beside the ramp's opening
       const Z = SLAB, m = 1.6, pts = [[Z.x0 + m, Z.z0 + 9], [Z.x0 + 9, Z.z0 + m], [Z.x1 - 9, Z.z0 + m], [Z.x1 - m, Z.z0 + 9], [Z.x1 - m, Z.z1 - 9], [Z.x1 - 9, Z.z1 - m], [Z.x0 + 9, Z.z1 - m], [Z.x0 + m, Z.z1 - 9]], parts = [];
@@ -164,7 +185,7 @@ export default {
       const e = RAMP.x1 + 1, f = RAMP.x0 + 8.5, zb = RAMP.w / 2 + 2; bar([e, RAMP.z - zb], [f, RAMP.z - zb], 0.9, 0xe2a838); bar([f, RAMP.z - zb], [f, RAMP.z + zb], 0.9, 0xe2a838); bar([f, RAMP.z + zb], [e, RAMP.z + zb], 0.9, 0xe2a838);
       onTop(parts, 0, 0, 0, 'rind');
       // things on top: party sticks with flags, olives, grapes, a cracker as a chicane, honey on the road
-      const flag = (x, z, c) => { if (!K.offRoad(x, z, 2) || !solid(x, z)) return; onTop([P(G.cyl(0.35, 0.35, 15, 8), 0xe8d6a8, 0, 7, 0), P(G.box(6, 4, 0.2), c, 3, 12, 0), P(G.sph(0.8, 10), c, 0, 14.6, 0)], x, z, 0.3, 'flag'); K.circle(x, z, 1, UP + 12, { mat: 'wood' }); };
+      const flag = (x, z, c) => { if (!K.offRoad(x, z, 2) || !solid(x, z)) return; onTop([P(G.cyl(0.35, 0.35, 15, 8), 0xe8d6a8, 0, 7, 0), P(G.box(6, 4, 0.2), c, 3, 12, 0), P(G.sph(0.8, 10), c, 0, 14.6, 0)], x, z, 0.3, 'flag', c); K.circle(x, z, 1, UP + 12, { mat: 'wood' }); };
       for (const [x, z, c] of [[-70, -58, 0xd8402f], [30, -44, 0x2f8a4a], [-90, 10, 0x2f6fc4], [100, -30, 0xf0a020], [48, 16, 0xd8402f], [-6, 20, 0x2f8a4a], [100, 30, 0x2f6fc4], [-60, 40, 0xf0a020]]) flag(x, z, c);
       const olive = (x, z, s = 1) => { if (!K.offRoad(x, z, 3) || !solid(x, z)) return; onTop([P(G.sph(3 * s, 18), 0x7f9a3a, 0, 1.6 * s, 0, { sx: 1.25 }), P(G.cyl(0.9 * s, 0.9 * s, 1, 12), 0xd8322a, 3.5 * s, 1.7 * s, 0, { rz: PI / 2 })], x, z, x, 'olive'); K.circle(x, z, 3.3 * s, UP + 4, { mat: 'soft' }); };
       for (const [x, z] of [[-96, -46], [-104, -8], [26, -56], [62, 2], [-6, -8], [60, 40], [110, -70], [-120, 40], [8, 22], [104, 6]]) olive(x, z);
@@ -177,7 +198,7 @@ export default {
     {
       const p = TRAP.at = { x: TRAP.x, z: TRAP.z, angle: TRAP.ang };
       const base = toy([P(G.rbox(TRAP.len + 3, 0.5, TRAP.wid, 0.2), 0xd8a868, 0, 0.15, 0), P(G.box(2.4, 0.3, 3), 0xd8322a, 2.6, 0.5, 0), P(G.cyl(0.5, 0.5, TRAP.wid - 1, 10), 0xb8c0c6, 0, 0.7, 0, { rx: PI / 2 }), P(G.rbox(1.8, 1.1, 1.8, 0.3), 0xffd24a, 2.6, 1.1, 0)], paint, p.x, 0.06, p.z, p.angle, { model: 'trap' });
-      const bar = new T.Mesh(geoOf([P(G.cyl(0.28, 0.28, TRAP.wid - 1.2, 8), 0xdfe6ea, 5, 0, 0, { rx: PI / 2 }), ...[-1, 1].map((q) => P(G.cyl(0.28, 0.28, 5, 8), 0xdfe6ea, 2.5, 0, q * (TRAP.wid - 1.4) / 2, { rz: PI / 2 }))]), K.metal(0xdfe6ea, 0.25)); bar.castShadow = true; bar.position.y = 0.8; base.add(bar); A.bar = bar;
+      const bar = BL ? BL.mesh('trapbar') : new T.Mesh(geoOf([P(G.cyl(0.28, 0.28, TRAP.wid - 1.2, 8), 0xdfe6ea, 5, 0, 0, { rx: PI / 2 }), ...[-1, 1].map((q) => P(G.cyl(0.28, 0.28, 5, 8), 0xdfe6ea, 2.5, 0, q * (TRAP.wid - 1.4) / 2, { rz: PI / 2 }))]), K.metal(0xdfe6ea, 0.25)); bar.castShadow = true; bar.position.y = 0.8; base.add(bar); A.bar = bar;
       // melted cheese where the short cut lands: it costs some of what it gains
       { const sp = K.spill(-8, 44, 7.6, K.liquid(0xffc63a), { stretch: 1.25, angle: 0.25, y: 0.1, thick: 0.25 }); K.onFloor(0, () => K.surface('sticky', { poly: sp.poly, liquid: 'honey' })); }
       // green paper shows the way out of the den
@@ -190,7 +211,7 @@ export default {
     {
       const s = sOn(CAT.x, -76, 0), p = track.at(s); CAT.z = p.z; CAT.zIn = p.z - W2 - 2.4;
       const paw = new T.Group(), fur = 0xe08a3a, dark = 0xb8601e, pale = 0xfff2dc;
-      paw.add(new T.Mesh(geoOf([P(G.cyl(2.3, 3, 26, 18), fur, 0, 0, -14.5, { rx: PI / 2 }), ...[0, 1, 2, 3].map((i) => P(G.cyl(2.46 + i * 0.13, 2.52 + i * 0.13, 1.1, 18), dark, 0, 0, -6 - i * 4.4, { rx: PI / 2 })), P(G.sph(2.9, 18), pale, 0, -0.1, 0, { sy: 0.85 }), ...[-1.5, -0.5, 0.5, 1.5].map((i) => P(G.sph(1.15, 12), pale, i * 1.25, -0.2, 2.3 - Math.abs(i) * 0.4)), ...[-1.5, -0.5, 0.5, 1.5].map((i) => P(G.cone(0.22, 1, 6), 0xffffff, i * 1.25, -0.5, 3.7 - Math.abs(i) * 0.4, { rx: PI / 2 }))]), paint)); paw.children[0].castShadow = true; K.add(paw); A.paw = paw;
+      paw.add(BL ? BL.mesh('paw') : new T.Mesh(geoOf([P(G.cyl(2.3, 3, 26, 18), fur, 0, 0, -14.5, { rx: PI / 2 }), ...[0, 1, 2, 3].map((i) => P(G.cyl(2.46 + i * 0.13, 2.52 + i * 0.13, 1.1, 18), dark, 0, 0, -6 - i * 4.4, { rx: PI / 2 })), P(G.sph(2.9, 18), pale, 0, -0.1, 0, { sy: 0.85 }), ...[-1.5, -0.5, 0.5, 1.5].map((i) => P(G.sph(1.15, 12), pale, i * 1.25, -0.2, 2.3 - Math.abs(i) * 0.4)), ...[-1.5, -0.5, 0.5, 1.5].map((i) => P(G.cone(0.22, 1, 6), 0xffffff, i * 1.25, -0.5, 3.7 - Math.abs(i) * 0.4, { rx: PI / 2 }))]), paint)); paw.children[0].castShadow = true; K.add(paw); A.paw = paw;
       const tip = (t) => { const q = pawAt(t); return [CAT.x + q.a * 5, CAT.zIn - 4 + q.k * 13]; }; A.pawTip = tip;
       K.onFloor(0, () => K.mover({ type: 'capsule', r: 2.4, h: 5, mat: 'soft' }, (t) => { const q = tip(t); return { x1: q[0], z1: q[1], x2: q[0], z2: q[1] - 24 }; }));
       A.haz.push({ name: 'cat', s, lo: -1, hi: W2, busy: (t) => pawAt(t).k > 0.1 }); // (westbound: the back wall is on the right)
@@ -203,10 +224,15 @@ export default {
       const cracker = (x, z, a) => { const l = [P(G.rbox(13, 1.2, 13, 0.5), 0xe0b066, 0, 0.6, 0)]; for (let i = 0; i < 9; i++) l.push(P(G.cyl(0.35, 0.35, 0.1, 8), 0x9a6a2a, (i % 3) * 3.6 - 3.6, 1.22, Math.floor(i / 3) * 3.6 - 3.6)); toy(l, paint, x, 0, z, a, { model: 'cracker' }); K.box(x, z, 6.5, 6.5, a, 1.4, { mat: 'wood' }); };
       cracker(-20, 66, 0.2); cracker(-6, 67, -0.3); cracker(50, 67, 0.1);
       toy([P(G.box(46, 0.5, 6), 0xe3e8ea, 10, 0.4, 0), P(G.rbox(20, 2.2, 4, 1), 0x3a2418, -22, 1.1, 0)], paint, 0, 0, 93.6, 0.02, { model: 'knife' });
-      const small = (x, z, R, geo, c, m = 0.4) => { const g = new T.Group(); g.add(new T.Mesh(geo, K.plastic(c, 0.4))); K.add(g); physics.addDynamic({ x, z, r: R, m, h: R * 2, mesh: g, friction: 16, baseY: 0, slide: true, spin: 0.2, mat: 'soft', keepScale: true }); };
+      const small = (x, z, R, geo, c, m = 0.4) => { const g = new T.Group(); g.add(BL ? BL.mesh('grape') : new T.Mesh(geo, K.plastic(c, 0.4))); g.rotation.y = x; K.add(g); physics.addDynamic({ x, z, r: R, m, h: R * 2, mesh: g, friction: 16, baseY: 0, slide: true, spin: 0.2, mat: 'soft', keepScale: true }); };
       for (const [x, z] of [[-40, 79], [22, 86], [70, 75], [96, 74], [-90, 86]]) small(x, z, 1.7, G.sph(1.7, 14).translate(0, 1.7, 0), 0x7d4a8f);
       for (const [x, z] of [[126, 70], [-134, 80], [134, 84]]) { toy([P(G.sph(3.6, 14), 0xa8743c, 0, 3, 0, { sy: 0.9 }), P(G.tor(3.5, 0.3, TAU, 20), 0x7a4e22, 0, 3, 0)], paint, x, 0, z, x, { model: 'walnut' }); K.circle(x, z, 3.6, 6, { mat: 'wood' }); }
       K.mesh(K.lathe([[0, 0], [12, 0], [12.4, 0.8], [2, 2], [1.4, 4], [1.4, 26], [6, 30], [13, 38], [14, 48], [12, 58]], 40), K.glass(0xffffff, 0.25), 176, -8, 40); K.mesh(K.lathe([[0, 30], [6, 31], [12.6, 38], [13.4, 46], [0, 46]], 40), K.liquid(0x7a1430, { transparent: true, opacity: 0.85 }), 176, -8, 40);
+    }
+    // the rest of the supper, on the board's edge and on the cloth beside it
+    if (BL) {
+      for (const [n, x, y, z, ry] of [['camembert', -182, -8, 24, 0.5], ['pear', -176, -8, -58, 0.8], ['baguette', -62, -8, 118, 0.12], ['salami', 62, -8, 117, 0.2], ['pear', 116, -8, 116, 2.2], ['salami', 176, -8, -46, 1.2],
+        ['cube', 142, 0, -22, 0.4], ['cube', 143, 0, -62, 1.1], ['cube', -142, 0, -24, 0.7], ['cube', -141, 0, 30, 0.2], ['cube', 142, 0, 14, 0.9]]) BL.place(n, x, y, z, { ry });
     }
     TM.startLine(60, 0.12);
     void N;
@@ -264,7 +290,7 @@ export default {
     for (const e of game.cars) { if (e.out || (game.state !== 'attract' && !e.human && game.cars.some((o) => o.human && !o.finished && !o.out))) continue; const d = Math.hypot(e.car.x - game.camX, e.car.z - game.camZ); if (d < bd) { bd = d; best = e.car; } }
     const under = best && best.level === 0 && best.y < UP - 3 && (inSlab(best.x, best.z + 3) || inSlab(best.x + best.vx * 0.4, best.z + best.vz * 0.4 + 3)) ? 1 : 0; // (clear before the car drives in)
     A.fade += (under - A.fade) * (1 - Math.exp(-7 * Math.min(0.1, dt || 0.016)));
-    const op = 1 - 0.86 * A.fade; for (const m of A.uMats) { m.opacity = m === A.slab.material ? 1 - 0.97 * A.fade : 1 - 0.91 * A.fade; m.depthWrite = op > 0.9; }
+    const op = 1 - 0.86 * A.fade; for (const m of A.uMats) { m.opacity = m === A.slab.material ? 1 - 0.99 * A.fade : 1 - 0.972 * A.fade; m.depthWrite = op > 0.9; }
     A.U.visible = op > 0.3;
   },
 };
