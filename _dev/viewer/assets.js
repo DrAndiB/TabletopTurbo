@@ -10,7 +10,7 @@ import { QUALITY } from '../../js/render.js';
 
 export const world = async (id) => (await import(`../../js/worlds/${id}.js`)).default;
 // A whole table as the game builds it, once with the old and once with the new objects.
-const SHOWN_AT = { grund: 41, nile: 1.5 }; // seconds: a moment at which the trains, or the crocodile and the hippo, can be seen
+const SHOWN_AT = { grund: 41, nile: 1.5, cheese: 5.7, longgrass: 1.4 }; // seconds: a moment at which the trains, the crocodile and the hippo, the cat's paw or the mole can be seen
 const tables = new Map();
 function table(id, set) {
   const key = `${id} ${set}`;
@@ -52,7 +52,7 @@ const car = (id, name, size = 5.2, y = 0.8) => ({
   async make(set, color) {
     if (set === 'new' && !(await loadCarModel(id))) throw new Error(`no model for ${id}`);
     const m = buildCar(id, PLAYER_COLORS[color], color + 1, set === 'old');
-    syncCar(m, { x: 0, y: id === 'boat' ? 0.42 : 0, z: 0, angle: 0, w: 0, fwdSpeed: 0, speed: 0, airborne: false, vy: 0, groundSlope: 0, lastRamp: null, state: 'show', index: 0, throttle: 0, stun: 0, wheelSpin: 0.35, steerVis: 0.45, groundY: 0 }, 0);
+    syncCar(m, { x: 0, y: id === 'boat' ? 0.42 : 0, z: 0, angle: 0, w: 0, fwdSpeed: 0, speed: 0, airborne: false, vy: 0, groundSlope: 0, lastRamp: null, state: 'show', index: 0, throttle: 0, stun: 0, wheelSpin: 0.35, steerVis: 0.45, groundY: 0, spec: {} }, 0);
     return { root: m.root, extra: m.shadow, dispose: () => disposeCar(m) };
   },
 });
@@ -61,7 +61,7 @@ export const ASSETS = [
   car('sports', 'Sports car'), car('rally', 'Rally car'), car('drifter', 'Drifter'), car('formula', 'Formula car'), car('truck', 'Pickup', 5.6, 1.1),
   car('suv', 'SUV', 5.6, 1), car('monster', 'Monster truck', 6.4, 1.6), car('buggy', 'Buggy', 5.4, 1.1), car('rover', 'Mars rover', 5.6, 1.4), car('boat', 'Boat', 5.6, 1),
   car('hover', 'Hovercraft', 5.6, 1), car('bumper', 'Bumper car', 5.4, 1.4), car('snowmobile', 'Snowmobile', 5.2, 1),
-  car('bob', 'Bobsleigh', 5.4, 1),
+  car('bob', 'Bobsleigh', 5.4, 1), car('mower', 'Ride-on mower', 5.4, 1.3), car('magnet', 'Magnet car', 5.2, 0.8), car('duck', 'Rubber duck', 5.6, 1.6), car('mouse', 'Clockwork mouse', 5.6, 1.1),
   ...[['toast', 'Toast ramp', { s: 98, off: -3.2 }, 7, 14, 1.4], ['plate', 'Egg and toast', [-70, 14], 14, 34, 1], ['croissant', 'Croissant', [-34, 36], 3, 17, 1.6], ['strawberry', 'Strawberry', [-12, 18], 2, 8.4, 1.8],
     ['banana', 'Banana', [60, 40], 2, 23, 1.6], ['orange', 'Orange', [40, -22], 2, 8.6, 3.6], ['apple', 'Apple', [-40, -6], 2, 9.6, 4],
     ['chick', 'Clockwork chick', chick, 4, 9.5, 3.8, 0, 2.5], ['jamjar', 'Jam jar', [-7, -38], 10, 27, 4, 0.2, -1.5], ['napkin', 'Napkin and knife', [-100, 84], 4, 25, 1, 0], ['shakers', 'Salt and pepper', [138, -4], 5, 15, 4, 0], ['box', 'Cereal box', [-128, -86], 3, 50, 22, 0]].map((a) => thing('breakfast', 'Breakfast table', ...a)),
@@ -518,4 +518,25 @@ export const ASSETS = [
 ['bauble2', 'Rolling baubles', 24, [-60, -93], 2, 1.45, .5],
 ['rug', 'Rug', 170, [0, 30], 0, 1.45, .9]].map((a) => whole('beemchen', 'Beemchen Circuit', ...a)),
   whole('beemchen', 'Beemchen Circuit', 'table', 'Whole table', 330),
+  // Long Grass
+  ...[['goal', 'Goal and long grass', 40, onTrack(112, 0, 0), 3, 1.45, 0.5], ['mole', 'Molehill', 20, onTrack(20, 77, 3.2), 0.5, 1.45, 0.6], ['football', 'Football on the centre spot', 24, [0, 0], 2, 1.45, 0.6],
+    ['stand', 'Stand and boards', 80, [-34, -108], 5, 1.45, 0.4], ['flood', 'Floodlight and corner flag', 54, [168, -108], 12, 1.9, 0.35], ['boots', 'Football boots', 50, [183, -38], 3, 0.6, 0.5], ['whistle', 'Whistle', 30, [-182, 40], 2, 1.45, 0.6],
+    ['trophy', 'Cup', 30, [0, 122], 5, 1.45, 0.4], ['drink', 'Sports drink', 30, [-181, -40], 5, 1.45, 0.4], ['seedbox', 'Box of grass seed', 40, [182, 46], 8, 2.6, 0.4], ['mown', 'Mown lane and flowers', 40, { s: 60 }, 0, 1.45, 0.7]].map((a) => whole('longgrass', 'Long Grass', ...a)),
+  whole('longgrass', 'Long Grass', 'longgrass', 'Whole table', 340),
+  // Fridge Door
+  ...[['letters', 'Letters', 50, [-16, 94], 0, 1.57, 1.1], ['timer', 'Egg timer', 26, [-36, 80], 1, 1.57, 0.9], ['souvenir', 'Holiday magnet', 26, [-77, -33], 0, 1.57, 1.1], ['opener', 'Bottle opener and handle', 60, [113, -4], 1, 1.57, 1],
+    ['thermo', 'Thermometer', 28, [60, -9], 0, 1.57, 1.1], ['fruit', 'Fruit magnets', 34, [12, 92], 1, 1.57, 0.9], ['banana', 'Banana magnet', 28, [-116, 113], 1, 1.57, 0.9], ['ladybird', 'Ladybird', 22, [84, -41], 1, 1.57, 0.8], ['badge', 'Maker\'s badge', 40, [24, -119], 0, 1.57, 0.9],
+    ['pen', 'Swinging pen', 50, [-32, -8], 1, 1.57, 1], ['heart', 'Heart', 24, [-52, -40], 0, 1.57, 1], ['cloud', 'Cloud and star', 80, [32, 58], 0, 1.57, 1.1]].map((a) => whole('fridge', 'Fridge Door', ...a)),
+  whole('fridge', 'Fridge Door', 'fridge', 'Whole table', 290, null, 0, 1.57, 1.2),
+  // Duck Triathlon
+  ...[['kettle', 'Kettle, hob and steam', 56, [60, -56], 6, 1.45, 0.5], ['cookbook', 'Cookbook jump', 44, [14, -80], 13, 1.45, 0.5], ['board', 'Chopping board to the windowsill', 60, [-92, -6], 4, 1.45, 0.6], ['pots', 'Flower pots at the window', 60, [-50, -94], 14, 1.45, 0.4],
+    ['sponge', 'Sponge and cup', 32, [22, 16], 1, 1.45, 0.6], ['bottle', 'Washing-up liquid', 34, [104, -22], 8, 1.45, 0.4],
+    ['peas', 'Bowl of peas', 40, [-92, 60], 2, 1.45, 0.6], ['carrots', 'Knife and carrots', 60, [38, 60], 1, 1.45, 0.7], ['sugar', 'Sugar cubes', 20, [-68, 61], 1, 1.45, 0.6], ['rainbow', 'Rainbow road through the air', 130, [20, -10], 8, 1.45, 0.6]].map((a) => whole('duck', 'Duck Triathlon', ...a)),
+  whole('duck', 'Duck Triathlon', 'triathlon', 'Whole table', 340),
+  // The Big Cheese (the paw and the trap are on the lower floor, hidden from above: shown on their own)
+  thing('cheese', 'The Big Cheese', 'paw', "Cat's paw", [29, -76], 9, 30, 2, 0.2, 0.9), thing('cheese', 'The Big Cheese', 'trap', 'Mousetrap', [-31, 27.5], 3, 15, 1.2),
+  ...[['ramp', 'Ramp to the upper floor', 60, [-64, -75.5], 5, 1.45, 0.5], ['grapes', 'Grapes and a flag', 36, [-100, 34], 11, 1.45, 0.55],
+    ['holes', 'Holes in the upper floor', 70, [30, -10], 9, 1.45, 0.8], ['knife', 'Cheese knife', 70, [2, 93.6], 1, 1.45, 0.6], ['walnuts', 'Walnuts', 28, [130, 77], 1, 1.45, 0.6], ['cube', 'Cheese cubes', 24, [142, -22], 1, 0.6, 0.6], ['camembert', 'Camembert', 50, [-182, 24], -5, 1.9, 0.5],
+    ['pear', 'Pear', 40, [-176, -58], -2, 1.45, 0.45], ['baguette', 'Baguette', 80, [-62, 118], -5, 1.45, 0.5], ['salami', 'Salami', 60, [62, 117], -5, 1.45, 0.5], ['glass', 'Glass of red', 90, [176, 40], 18, 1.9, 0.3]].map((a) => whole('cheese', 'The Big Cheese', ...a)),
+  whole('cheese', 'The Big Cheese', 'cheese', 'Whole table', 330),
 ];

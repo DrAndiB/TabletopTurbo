@@ -1,5 +1,26 @@
 # Tabletop Turbo: roadmap and idea bank
 
+## After 1.9.1 (30 December 2026): the Topsy-Turvy Cup
+
+Four tables that each race in a way the other 52 don't, each with a vehicle of its own (56 tables, 14 cups, 18 vehicles).
+Tried out in a test copy first: "love the changed experience".
+
+| Table | Level | New idea | Vehicle |
+|---|---|---|---|
+| Long Grass | easy | mown grass is faster than long grass, so the best line is the one you cut; moles | ride-on mower |
+| Fridge Door | medium | the table stands upright: slow climbs, wild descents, and the door is slammed now and then | magnet car |
+| Duck Triathlon | hard | one lap by road, water and air | rubber duck |
+| The Big Cheese | expert | two floors; a hole drops you onto the lower one and you race on; mousetrap, cat's paw | clockwork mouse |
+
+- **Duck Triathlon's flight** was hard to find in the first version: a rainbow road with running arrows and balloons marks
+  the way, there is a hint before the first take-off, more time in the air before a car is put back, and a run-up after it.
+- **The Big Cheese**: the upper floor turns to glass while your car is under it. Light is blended before the tone correction,
+  so a bright floor veils far more than its opacity says: the slab goes down to 1 %. Loading took 10 s, now 3 s
+  (`hollow()` only looks at the walls near by; the walls are the same to the last digit).
+- Vehicles, scenery, engines, backgrounds, events and music are made like those of the other tables (`vehicles/`,
+  `props/`, `sound/`). New: single recorded events such as the fridge door and the cat (`SHOTS` in `js/samples.js`).
+- The other 52 tables race exactly as before (Pro and Matched, compared to the last digit), so `RULES` stays at 2.
+
 ## After 1.9.1 (29 December 2026): what the first log showed
 
 Andreas's first pasted log (`RULES` 1, races of 29 December): Pro is close on most tables, but on a few the rivals were
@@ -348,6 +369,9 @@ run, a frozen Upper Sûre lake.
 
 ## Idea bank (not for the next version)
 
+- **Spares from the Topsy-Turvy Cup:** Toy Car Park (lift or spiral ramp, tow trucks), Tier Drop (wedding cake, teacups),
+  Chest of Drawers (roller skates), Labyrinth (tilting board, hamster balls), Salad Bowl Speedway (banked walls, fruit on
+  wheels), Ant Farm (forking tunnels, beetles), High Tide (sand yachts), Grand Piano (metronomes on wheels).
 - **More Luxembourg tracks** (spares from the Grand Duchy Cup brainstorm): Kirchberg (red bridge, tram,
   Pfaffenthal lift), Vianden (castle, chairlift), Mullerthal (sandstone gorges), Esch-Belval blast furnaces (could
   double as an industrial drift track).
