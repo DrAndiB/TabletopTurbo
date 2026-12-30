@@ -11,10 +11,15 @@ import { QUALITY } from '../../js/render.js';
 export const world = async (id) => (await import(`../../js/worlds/${id}.js`)).default;
 // A whole table as the game builds it, once with the old and once with the new objects.
 const SHOWN_AT = { grund: 41, nile: 1.5, cheese: 5.7, longgrass: 1.4 }; // seconds: a moment at which the trains, the crocodile and the hippo, the cat's paw or the mole can be seen
-const tables = new Map();
+const tables = new Map(), KEEP = 6; // built tables kept in memory (three, old and new): a phone cannot hold them all
+function forget(p, id) {
+  if (![...tables.keys()].some((k) => k.startsWith(`${id} `))) world(id).then((def) => def.unload?.()); // the table's module holds on to its last build
+  p.then(({ kit }) => kit.group.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); } o.dispose?.(); }), () => {});
+}
 function table(id, set) {
   const key = `${id} ${set}`;
-  if (!tables.has(key)) tables.set(key, (async () => {
+  const had = tables.get(key); if (had) { tables.delete(key); tables.set(key, had); return had; } // the last one used goes to the end
+  tables.set(key, (async () => {
     const def = await world(id), track = new Track(def.track.points, { width: def.track.width ?? 14 });
     const physics = new PhysicsWorld(track, { bounds: def.bounds, fallOffEdges: true, floorY: def.floorY ?? -70, offroad: null, gravity: 1 });
     const kit = makeKit({ scene: new THREE.Scene(), track, physics, quality: QUALITY.medium, seed: def.seed ?? 7 });
@@ -23,6 +28,7 @@ function table(id, set) {
     def.animate?.(SHOWN_AT[id] ?? 0, 0, { state: 'show', cars: [], onScreen: () => false, sound: {}, camX: 0, camZ: 0, R: { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), sun: {}, hemi: {} } });
     kit.group.updateMatrixWorld(true); return { kit, track };
   })());
+  while (tables.size > KEEP) { const [k, p] = tables.entries().next().value; tables.delete(k); forget(p, k.split(' ')[0]); }
   return tables.get(key);
 }
 const where = (at, kit, track) => { if (typeof at === 'function') return at(kit, track); if (Array.isArray(at)) return at; const p = track.place(at.s, at.off); return [p.x, p.z]; };
