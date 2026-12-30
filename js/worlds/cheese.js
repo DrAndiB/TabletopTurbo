@@ -94,11 +94,17 @@ export default {
     const low = []; for (let i = 0; i < N; i += 2) if (lv[i] !== 1) low.push([track.x[i], track.z[i], W2 + 2.2]);
     low.push([1, 4, 14], ...DEN); // the cavern under the drop, the den of the short cut
     const cxS = (SLAB.x0 + SLAB.x1) / 2, czS = (SLAB.z0 + SLAB.z1) / 2;
+    // per square of 6 cm the circles that can be the deepest one somewhere in it (asked half a million times: all of them took seconds)
+    const squares = new Map(), around = (x, z) => {
+      const i = Math.floor(x / 6), j = Math.floor(z / 6), k = i * 4096 + j; let l = squares.get(k);
+      if (!l) { const e = low.map(([a, b, q]) => q - Math.hypot(i * 6 + 3 - a, j * 6 + 3 - b)), least = e.reduce((m, v) => Math.max(m, v), -Infinity) - 6 * Math.SQRT2 - 0.001; squares.set(k, (l = low.filter((_, n) => e[n] >= least))); }
+      return l;
+    };
     const hollow = (x, z) => {
       const dx = Math.abs(x - cxS) - ((SLAB.x1 - SLAB.x0) / 2 - 1 - SLAB.r), dz = Math.abs(z - czS) - ((SLAB.z1 - SLAB.z0) / 2 - 1 - SLAB.r);
       let f = Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0) - SLAB.r; // outside the slab
       if (x < RAMP.x1 + 0.4 && z < -58) return f; // the slab goes on behind the ramp's top
-      for (const [a, b, q] of low) { const e = q - Math.hypot(x - a, z - b); if (e > f) f = e; }
+      for (const [a, b, q] of around(x, z)) { const e = q - Math.hypot(x - a, z - b); if (e > f) f = e; }
       return f;
     };
     const paths = contour(hollow, SLAB.x0 - 6, SLAB.x1 + 6, SLAB.z0 - 6, SLAB.z1 + 6, 2);
